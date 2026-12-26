@@ -645,6 +645,14 @@ nut_sapling.minable = {
 }
 nut_sapling.localised_description = {"entity-description.nut-sapling"}
 
+-- The condition that Space Age gives to the chests of the base game: no feeders on space platforms.
+-- Without Space Age, the game refuses to load a prototype with surface conditions.
+if mods["space-age"] then
+  for _, prototype in ipairs({feeder, empty_feeder, steel_feeder, empty_steel_feeder}) do
+    prototype.surface_conditions = {{property = "gravity", min = 0.1}}
+  end
+end
+
 data:extend({
   squirrel_corpse,
   squirrel,
