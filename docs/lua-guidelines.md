@@ -4,6 +4,20 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 
 `npm run lint:lua` and `npm run check:types` check the other rules, and each finding says what is wrong. The reasons for our own checks are in [check-lua-rules.js](../scripts/check-lua-rules.js).
 
+## Stages
+
+Factorio runs the mod in three stages, each with its own Lua state. Only prototypes and settings reach the runtime stage: read them through `prototypes` and `settings`.
+
+| Stage | Files | Its globals |
+|---|---|---|
+| settings | `settings*.lua` | `data`, `mods` |
+| data | `data*.lua`, `prototypes/` | `data`, `mods`, `settings.startup` |
+| runtime | `control.lua`, `scripts/`, `migrations/` | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
+
+- While `control.lua` and `scripts/` load, `game` and `rendering` are not available yet, and `storage` does not contain the saved data. Use them in functions that an event calls.
+- `prototypes/` also requires `scripts/constants.lua`. Such a shared file uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
+- `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. For cycles, see [Module packages](#module-packages).
+
 ## Module packages
 
 - A package lives at `scripts/<name>/`. Its entry point and hub is `module.lua`, and other packages require only this file, for example `require("scripts.regions.module")`. Keep the tick loop in the hub.
@@ -36,6 +50,7 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 - To keep something active around players, use `scripts/util/player_places.lua`. It returns the place of the engineer and, in remote view, also the map view.
 - For the other end of an underground belt, read `underground_belt_neighbour`. `belt_neighbours` does not contain that end.
 - `surface.request_to_generate_chunks(position, radius)` and then `surface.force_generate_chunk_requests()` generate chunks at once, also in `on_init`.
+- `inventory.get_item_count(name)` counts only items of normal quality. For all qualities, add up `count` over the entries of `get_contents()`, a list with `name`, `count`, and `quality`.
 - The inventories of crafting machines and labs are in [prototype-guidelines.md](prototype-guidelines.md#crafting-machines).
 
 ## Localised strings
