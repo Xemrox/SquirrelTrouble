@@ -6,7 +6,7 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 
 ## Stages
 
-Factorio runs the mod in three stages, each with its own Lua state. Only prototypes and settings reach the runtime stage: read them through `prototypes` and `settings`.
+Before you write code that runs while the game starts or a save loads, or registers an event only under a condition, read `auxiliary/data-lifecycle.html` in the [local docs](#looking-up-the-api). It says what exists at each step and what causes desyncs.
 
 | Stage | Files | Its globals |
 |---|---|---|
@@ -14,7 +14,6 @@ Factorio runs the mod in three stages, each with its own Lua state. Only prototy
 | data | `data*.lua`, `prototypes/` | `data`, `mods`, `settings.startup` |
 | runtime | `control.lua`, `scripts/`, `migrations/` | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
 
-- While `control.lua` and `scripts/` load, `game` and `rendering` are not available yet, and `storage` does not contain the saved data. Use them in functions that an event calls.
 - `prototypes/` also requires `scripts/constants.lua`. Such a shared file uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
 - `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. For cycles, see [Module packages](#module-packages).
 
@@ -30,15 +29,16 @@ Factorio runs the mod in three stages, each with its own Lua state. Only prototy
 
 ## Events
 
+- Before you handle an event that the mod does not use yet, look it up in `events.html`, which also names its filter.
 - Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
-- Register each event, custom input and `on_nth_tick` interval once in `scripts/runtime.lua`. A second registration silently replaces the first one, even with different filters.
+- Register each event, custom input and `on_nth_tick` interval once in `scripts/runtime.lua`. A second registration silently replaces the first one.
 - A registered handler is a dispatcher: it validates the event, filters by entity, input or context, and calls the subsystem. Extend the existing dispatcher for a new reaction.
 - Extend the event filter too. `on_entity_damaged` fires only for the squirrel entities, so a reaction to damage on any other entity never runs until that entity is in the filter.
 
 ## Storage
 
 - `ensure()` in `scripts/storage.lua` gives each key its default value: `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh call it. When you remove a key, set it to `nil` there, so that old saves drop it.
-- `on_load` may only read `storage`, and `game` does not exist there. Use it for one thing: to register an event handler again that was registered under a condition. A player who joins a multiplayer game runs only `control.lua` and `on_load`, so a missing registration causes a desync.
+- Before you store a new kind of value, read `auxiliary/storage.html`.
 - Store the `LuaEntity` itself, not its unit number: the game cannot find most entities by it.
 - Before you change the shape of stored data, read [old-saves.md](old-saves.md).
 
@@ -62,9 +62,19 @@ A localised string takes at most **20 parameters**, without the key. For more, n
 Before you call an API that the mod does not call yet, or one that the changelog lists as changed, look it up in this order. [api-online.md](api-online.md) has the addresses for a machine without Factorio, and links that also help with one: what Factorio adds to Lua, the names of all base game prototypes, and other mods.
 
 1. Context7, to find the API and what it does: `ctx7 docs /websites/lua-api_factorio_stable "<query>"`. Its snippets are partly rewritten summaries, so exact types and signatures can be wrong.
-2. The local HTML docs, for exact types and signatures. They always match the installed version: `C:/Program Files/Factorio/doc-html/` (WSL: `/mnt/c/Program Files/Factorio/doc-html/`), e.g. `classes/LuaEntity.html`.
-3. The local changelog, sections `Scripting` and `Modding`, to find what changed between versions: `C:/Program Files/Factorio/data/changelog.txt`.
-4. The local base game code, for a working example of a prototype: `C:/Program Files/Factorio/data/base/prototypes/`.
+2. The local HTML docs in `doc-html/`, for exact types and signatures, e.g. `classes/LuaEntity.html`. They always match the installed version.
+3. The local changelog, sections `Scripting` and `Modding`, to find what changed between versions: `data/changelog.txt`.
+4. The local base game code, for a working example of a prototype: `data/base/prototypes/`.
+
+The local paths start in the folder of the game:
+
+| System | Standalone | Steam |
+|---|---|---|
+| Windows | `C:/Program Files/Factorio/` | `C:/Program Files (x86)/Steam/steamapps/common/Factorio/` |
+| WSL | `/mnt/c/Program Files/Factorio/` | `/mnt/c/Program Files (x86)/Steam/steamapps/common/Factorio/` |
+| Linux | where it was unpacked, e.g. `~/factorio/` | `~/.local/share/Steam/steamapps/common/Factorio/` |
+
+If none of them exists, ask for the folder. If it has no `doc-html/`, like the headless server, take the API docs from [api-online.md](api-online.md).
 
 ## Types
 
