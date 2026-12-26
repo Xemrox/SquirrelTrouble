@@ -4,6 +4,19 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 
 `npm run lint:lua` and `npm run check:types` check the other rules, and each finding says what is wrong. The reasons for our own checks are in [check-lua-rules.js](../scripts/check-lua-rules.js).
 
+## Stages
+
+Factorio runs the mod in three stages, each with its own Lua state. Only prototypes and settings reach the runtime stage: read them through `prototypes` and `settings`.
+
+| Stage | Files | Its globals |
+|---|---|---|
+| settings | `settings*.lua` | `data`, `mods` |
+| data | `data*.lua`, `prototypes/` | `data`, `mods`, `settings` |
+| runtime | `control.lua`, `scripts/`, `migrations/` | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
+
+- `prototypes/` also requires `scripts/constants.lua`. Such a shared file uses none of these globals while it loads. No check sees that.
+- `require` works only while `control.lua` loads, so it stands at the top of a file. For cycles, see [Module packages](#module-packages).
+
 ## Module packages
 
 - A package lives at `scripts/<name>/`. Its entry point and hub is `module.lua`, and other packages require only this file, for example `require("scripts.regions.module")`. Keep the tick loop in the hub.
@@ -36,6 +49,7 @@ Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistak
 - To keep something active around players, use `scripts/util/player_places.lua`. It returns the place of the engineer and, in remote view, also the map view.
 - For the other end of an underground belt, read `underground_belt_neighbour`. `belt_neighbours` does not contain that end.
 - `surface.request_to_generate_chunks(position, radius)` and then `surface.force_generate_chunk_requests()` generate chunks at once, also in `on_init`.
+- For the number of one item, call `inventory.get_item_count(name)`. `get_contents()` returns a list of entries with `name`, `count`, and `quality`.
 - The inventories of crafting machines and labs are in [prototype-guidelines.md](prototype-guidelines.md#crafting-machines).
 
 ## Localised strings
