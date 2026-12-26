@@ -478,6 +478,24 @@ empty_steel_feeder.picture = feeder_picture(
   7
 )
 
+-- PROTOTYPE #164: the nuts alone, on the canvas of the feeder, so shift and scale are those of feeder_picture.
+---@param tier string
+---@param width integer
+---@param height integer
+---@return data.SpritePrototype
+local function feeder_nuts(tier, width, height)
+  return {
+    type = "sprite",
+    name = tier .. "-feeder-nuts",
+    filename = "__squirrel_madness__/graphics/entities/structures/" .. tier .. "-feeder-nuts.png",
+    priority = "extra-high",
+    width = width,
+    height = height,
+    shift = util.by_pixel(0.5, -2),
+    scale = 0.5
+  }
+end
+
 local survey = create_survey_station()
 
 local stash = clone_container("wooden-chest", "forest-stash")
@@ -666,6 +684,8 @@ data:extend({
   empty_feeder,
   steel_feeder,
   empty_steel_feeder,
+  feeder_nuts("wooden", 62, 72),
+  feeder_nuts("steel", 64, 80),
   survey,
   stash
 })

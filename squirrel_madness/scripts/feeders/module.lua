@@ -2,6 +2,7 @@ local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local inventory_ops = require("scripts.feeders.inventory")
 local coverage = require("scripts.feeders.coverage")
+local nut_overlay = require("scripts.feeders.nut_overlay")
 
 local feeders = {}
 
@@ -34,6 +35,7 @@ end
 ---@field position MapPosition.struct
 ---@field nut_count integer
 ---@field stocked boolean
+---@field nuts_drawing LuaRenderObject?
 
 ---@param entity LuaEntity?
 ---@param nut_count integer
@@ -43,11 +45,13 @@ local function upsert_record(entity, nut_count)
     return nil
   end
 
+  local previous = storage.feeders[entity.unit_number]
   storage.feeders[entity.unit_number] = {
     surface_index = entity.surface.index,
     position = clone_position(entity.position),
     nut_count = nut_count,
-    stocked = inventory_ops.is_stocked(nut_count)
+    stocked = inventory_ops.is_stocked(nut_count),
+    nuts_drawing = previous and previous.nuts_drawing
   }
 
   return storage.feeders[entity.unit_number]
@@ -137,6 +141,8 @@ end
 ---@param entity LuaEntity
 ---@param target_name string
 ---@return LuaEntity?
+-- PROTOTYPE #164: unused, kept to compare. Filling and emptying toggles a drawing instead.
+---@diagnostic disable-next-line: unused
 local function replace_variant(entity, target_name)
   local replacement = entity.surface.create_entity({
     name = target_name,
@@ -197,6 +203,7 @@ function feeders.unregister(entity)
   end
 
   if unit_number then
+    nut_overlay.remove(storage.feeders[unit_number])
     storage.feeders[unit_number] = nil
   end
 end
@@ -206,6 +213,7 @@ function feeders.rebuild_tracking(surface_index)
   if surface_index then
     for unit_number, record in pairs(storage.feeders or {}) do
       if record.surface_index == surface_index then
+        nut_overlay.remove(record)
         storage.feeders[unit_number] = nil
       end
     end
@@ -222,6 +230,9 @@ function feeders.rebuild_tracking(surface_index)
     return
   end
 
+  for _, record in pairs(storage.feeders or {}) do
+    nut_overlay.remove(record)
+  end
   storage.feeders = {}
 
   for _, surface in pairs(game.surfaces) do
@@ -246,20 +257,13 @@ function feeders.sync_entity(entity)
   if record then
     stocked_before = record.stocked
   end
-  local variant = constants.feeder_variant_by_name[entity.name]
-  local desired_name = inventory_ops.wants_full_variant(nut_count) and variant.full or variant.empty
-  local changed_visual = false
 
-  if desired_name ~= entity.name then
-    entity = replace_variant(entity, desired_name)
-    changed_visual = entity ~= nil
-    if not entity then
-      return nil, false, stocked_before ~= inventory_ops.is_stocked(nut_count)
-    end
-  end
-
-  local stocked_after = inventory_ops.is_stocked(inventory_ops.get_nut_count(entity))
-  upsert_record(entity, inventory_ops.get_nut_count(entity))
+  -- PROTOTYPE #164: the entity stays, only the drawing changes. An entity with the filled picture of today
+  -- gets no drawing and also stays, so that both looks can stand next to each other.
+  local stocked_after = inventory_ops.is_stocked(nut_count)
+  local current = upsert_record(entity, nut_count)
+  local changed_visual = current ~= nil
+    and nut_overlay.sync(current, entity, inventory_ops.wants_full_variant(nut_count))
 
   if stocked_before ~= stocked_after then
     regions.mark_dirty(entity.surface.index, entity.position)
