@@ -37,6 +37,30 @@ const RULES = [
   ["storage in the data stage", "prototypes/a.lua",
     "storage.unknown = 1", /^1 storage is nil here: this file runs in the data stage/,
     "local storage = {}\nstorage.unknown = 1"],
+  ["active_mods in the data stage", "data-updates.lua",
+    'if script.active_mods["space-age"] then end', /^1 script is nil here.*Read mods\["<name>"\] instead/,
+    'if mods["space-age"] then end'],
+  ["active_mods in the settings stage", "settings.lua",
+    'if script.active_mods["space-age"] then end', /^1 script is nil here.*Read mods\["<name>"\] instead/,
+    'if mods["space-age"] then end'],
+  ["prototypes in the data stage", "prototypes/a.lua",
+    "local x = prototypes.item.wood", /^1 prototypes is nil here.*Read data\.raw instead/,
+    "local x = data.raw.item.wood"],
+  ["prototypes in the settings stage", "settings-updates.lua",
+    "local x = prototypes.item.wood", /^1 prototypes is nil here.*Move this code to the data stage/,
+    "local x = data.raw"],
+  ["runtime settings in the data stage", "prototypes/a.lua",
+    "local x = settings.global.a", /^1 settings\.global is nil here: the data stage has only settings\.startup/,
+    "local x = settings.startup.a"],
+  ["game while a script loads", "scripts/a.lua",
+    "local tick = game.tick", /^1 Move this into a function that runs in an event/,
+    "local function f()\n  return game.tick\nend"],
+  ["storage while control.lua loads", "control.lua",
+    "storage.squirrels = {}", /^1 Move this into a function that runs in an event.*storage is not ready/,
+    "script.on_init(function()\n  storage.squirrels = {}\nend)"],
+  ["rendering while a script loads", "scripts/a.lua",
+    "if x then rendering.clear() end", /^1 Move this into a function that runs in an event/,
+    "local entity = prototypes.entity, settings.startup"],
   ["event in the data stage", "data-updates.lua",
     "script.on_event(1, f)", /^1 script is nil here: this file runs in the data stage/,
     "local x = {script = 1, game = 2}"],
@@ -115,6 +139,14 @@ test("fails without the file that lists the storage keys", () => {
 test("reports only the syntax error when storage.lua has one", () => {
   const findings = checkRules({ "scripts/storage.lua": "x = 1 // 2", "scripts/a.lua": "function f() return storage.squirrels end" });
   assert.deepEqual(findings.map(({ file }) => file), ["scripts/storage.lua"]);
+});
+
+test("allows game and storage at the top of a migration", () => {
+  assert.deepEqual(linesOf("migrations/a.lua", "storage.squirrels = {game.tick}"), []);
+});
+
+test("allows require in a function of a prototype file, because all of its code runs while it loads", () => {
+  assert.deepEqual(linesOf("prototypes/a.lua", 'local function f()\n  return require("scripts.b")\nend'), []);
 });
 
 test("allows events in runtime.lua", () => {

@@ -8,16 +8,23 @@ const MOD = "squirrel_madness";
 const STORAGE_FILE = "scripts/storage.lua";
 const EVENTS_FILE = "scripts/runtime.lua";
 
-// The globals that exist only in some stages of Factorio, and what to do in a file of another stage.
-const MOVE_TO_RUNTIME = "Move this code to scripts/ and call it from an event.";
+// The stages that have a global, for the globals that some stage of Factorio lacks.
 const STAGE_GLOBALS = {
-  ...Object.fromEntries(["commands", "game", "rcon", "remote", "rendering", "script", "storage"]
-    .map((name) => [name, { stages: ["runtime"], advice: MOVE_TO_RUNTIME }])),
-  prototypes: { stages: ["runtime"], advice: "Read data.raw instead." },
-  data: { stages: ["settings", "data"], advice: "Read a prototype through prototypes, and change one in prototypes/." },
-  mods: { stages: ["settings", "data"], advice: "Read script.active_mods instead." },
-  settings: { stages: ["data", "runtime"], advice: "The game reads the settings only after this stage." },
+  ...Object.fromEntries(["commands", "game", "prototypes", "rcon", "remote", "rendering", "script", "storage"].map((name) => [name, ["runtime"]])),
+  data: ["settings", "data"],
+  mods: ["settings", "data"],
+  settings: ["data", "runtime"],
 };
+
+// What to do instead of using a global, or the given field of it, in a stage that lacks it.
+function stageAdvice(name, field, stage) {
+  if (name === "script" && field === "active_mods") return 'Read mods["<name>"] instead.';
+  if (name === "prototypes") return stage === "data" ? "Read data.raw instead." : "Only the prototypes of settings exist in this stage. Move this code to the data stage and read data.raw there.";
+  if (name === "data") return "Read a prototype through prototypes, and change one in prototypes/.";
+  if (name === "mods") return 'Read script.active_mods["<name>"] instead.';
+  if (name === "settings") return "The game reads the settings only after this stage.";
+  return "Move this code to scripts/ and call it from an event.";
+}
 
 function stageOf(file) {
   if (/^settings[^/]*\.lua$/.test(file)) return "settings";
@@ -27,16 +34,18 @@ function stageOf(file) {
 const BLOCK = Symbol("block");
 
 const MESSAGES = {
-  require: "Move this require to the top of the file. Factorio allows it only while control.lua loads, so here it crashes on the first call. Break a cycle with install(deps) instead.",
+  require: "Move this require to the top of the file. It works only while a file loads, so it crashes in an event or another function that runs later. Break a cycle with install(deps) instead.",
   copy: "Use the field through its module at each place, without a local copy. The use then shows which file the value comes from, and a search for its name finds every use. If the value changes at runtime and you need the earlier one, get it from a function of the module.",
   event: `Register the event in ${EVENTS_FILE} and call your function from there. A second registration for the same event or interval silently replaces the first one.`,
-  stage: (name, stage) => `${name} is nil here: this file runs in the ${stage} stage, and ${name} exists only in the ${STAGE_GLOBALS[name].stages.join(" and ")} stage. ${STAGE_GLOBALS[name].advice}`,
+  stage: (name, field, stage) => `${name} is nil here: this file runs in the ${stage} stage, and ${name} exists only in the ${STAGE_GLOBALS[name].join(" and ")} stage. ${stageAdvice(name, field, stage)}`,
+  startup: (field) => `settings.${field} is nil here: the data stage has only settings.startup. Read the other settings in scripts/.`,
   storage: (key) => `Give storage.${key} a default value in ensure() in ${STORAGE_FILE}. Otherwise it is nil in a new game and in old saves.`,
   removedStorage: (key) => `Do not use storage.${key}: ensure() in ${STORAGE_FILE} removes this old key, so it is always nil here.`,
   contents: "Use ipairs and read name and count of each element. get_contents() returns an array of objects, not counts by item name.",
   active: "For a LuaEntity, write disabled_by_script instead: true freezes it, false releases it. Its active is read-only since Factorio 2.1. For a table of our own, use another field name, because this check cannot tell the two apart.",
   spill: "Pass one table with position, stack and allow_belts, which is usually false. Without allow_belts, items can land on belts.",
-  load: (name) => `Move this into it(), before_each() or another hook. A describe body and the top of a test file run at load time, when ${name} is not ready.`,
+  load: (name) => `Move this into a function that runs in an event. This code runs while the file loads, when ${name} is not ready.`,
+  testLoad: (name) => `Move this into it(), before_each() or another hook. A describe body and the top of a test file run while the file loads, when ${name} is not ready.`,
   lookup: "Store the LuaEntity itself instead of its unit number. This lookup returns nil unless the prototype has the flag get-by-unit-number, and spawners, belts, containers and our own entities do not have it.",
 };
 
@@ -91,6 +100,8 @@ function checkFile(file, ast, storageKeys) {
   const stage = stageOf(file);
   const inScripts = file.startsWith("scripts/");
   const inTests = file.startsWith("tests/");
+  // A migration runs when the game is ready.
+  const loadsBeforeGame = stage === "runtime" && !file.startsWith("migrations/");
   const report = (node, message) =>
     findings.push({ file, line: node.loc.start.line, column: node.loc.start.column + 1, message });
 
@@ -131,10 +142,19 @@ function checkFile(file, ast, storageKeys) {
     else if (inScripts && file !== STORAGE_FILE) report(node, MESSAGES.removedStorage(key));
   }
 
+  // The field is undefined unless the code reads `name.field`.
+  function checkGlobal(node, field, scope, atLoad) {
+    const { name } = node;
+    if (scope[name] || !Object.hasOwn(STAGE_GLOBALS, name)) return;
+    if (!STAGE_GLOBALS[name].includes(stage)) report(node, MESSAGES.stage(name, field, stage));
+    else if (stage === "data" && name === "settings" && field && field !== "startup") report(node, MESSAGES.startup(field));
+    else if (atLoad && /^(game|rendering|storage)$/.test(name)) report(node, MESSAGES[inTests ? "testLoad" : "load"](name));
+  }
+
   function checkCall(node, scope, inFunction) {
     const name = dottedName(node.base);
     const [first] = argumentsOf(node);
-    if (name === "require" && inFunction) report(node, MESSAGES.require);
+    if (name === "require" && inFunction && stage === "runtime") report(node, MESSAGES.require);
     if (/^script\.on_(event|nth_tick)$/.test(name) && stage === "runtime" && file !== EVENTS_FILE) report(node, MESSAGES.event);
     if (name === "game.get_entity_by_unit_number" && stage === "runtime") report(node, MESSAGES.lookup);
     if (name === "pairs" && (isGetContents(first) || scope[first?.name]?.kind === "contents")) report(node, MESSAGES.contents);
@@ -142,7 +162,7 @@ function checkFile(file, ast, storageKeys) {
       && !first.fields.some((field) => field.key?.name === "allow_belts")) report(node, MESSAGES.spill);
   }
 
-  // atLoad is true for test code that runs while the file loads.
+  // atLoad is true for runtime code that runs while the file loads.
   function walk(node, scope, inFunction, atLoad) {
     const visit = (nodes, inner = scope) => nodes.forEach((next) => walk(next, inner, inFunction, atLoad));
 
@@ -209,15 +229,14 @@ function checkFile(file, ast, storageKeys) {
         return;
       case "MemberExpression":
         checkStorageKey(node, scope);
-        visit([node.base]);
+        if (node.base.type === "Identifier") checkGlobal(node.base, node.identifier.name, scope, atLoad);
+        else visit([node.base]);
         return;
       case "IndexExpression":
         checkStorageKey(node, scope);
         break;
       case "Identifier":
-        if (scope[node.name]) return;
-        if (Object.hasOwn(STAGE_GLOBALS, node.name) && !STAGE_GLOBALS[node.name].stages.includes(stage)) report(node, MESSAGES.stage(node.name, stage));
-        else if (atLoad && /^(game|storage)$/.test(node.name)) report(node, MESSAGES.load(node.name));
+        checkGlobal(node, undefined, scope, atLoad);
         return;
     }
     visit(children(node));
@@ -230,7 +249,7 @@ function checkFile(file, ast, storageKeys) {
   }
 
   const top = Object.create(null);
-  ast.body.forEach((node) => walk(node, top, false, inTests));
+  ast.body.forEach((node) => walk(node, top, false, loadsBeforeGame));
 
   // A local that gets a second value is not a copy but a running value.
   for (const { values, copy } of bindings) if (values === 1 && copy) report(copy, MESSAGES.copy);
