@@ -57,11 +57,11 @@ local function finish_belt_inspection(record, entity, tick)
   modes.send_home(record, entity, tick)
 end
 
--- Without cargo, the squirrel can take any quality. Cargo from a save of an older version has no
+-- Without loot, the squirrel can take any quality. Loot from a save of an older version has no
 -- quality and is normal.
 ---@param record SquirrelRecord
 ---@return string?
-local function cargo_quality(record)
+local function loot_quality(record)
   return record.carrying and (record.carrying.quality or "normal") or nil
 end
 
@@ -111,7 +111,7 @@ local function look_for_item_nearby(record, entity, belt_entity, tick)
     tick,
     entity.position,
     record.target.item_name --[[@as string]],
-    cargo_quality(record)
+    loot_quality(record)
   )
   if replacement then
     record.target = replacement
@@ -133,7 +133,7 @@ end
 ---@return boolean
 local function grab_items(record, entity, belt_entity, item_name, capacity, tick)
   local count = math.min(constants.squirrel_belt_grab_amount, capacity)
-  local removed, quality = belt_ops.remove_belt_item(belt_entity, item_name, count, cargo_quality(record))
+  local removed, quality = belt_ops.remove_belt_item(belt_entity, item_name, count, loot_quality(record))
   if removed <= 0 then
     return false
   end

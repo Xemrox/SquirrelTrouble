@@ -21,7 +21,7 @@ local place = field.place
 local spawn_squirrel = field.spawn_squirrel
 local surface = scene.surface
 
--- A squirrel that sits on a belt and rides along, with cargo, a stash, and all fields of the other modes.
+-- A squirrel that sits on a belt and rides along, with loot, a stash, and all fields of the other modes.
 ---@return SquirrelRecord
 ---@return LuaEntity
 local function spawn_busy_squirrel()
@@ -136,7 +136,7 @@ describe("squirrels.modes", function()
     assert_no_focus(record)
   end)
 
-  it("lets a squirrel retreat to a new stash with its cargo", function()
+  it("lets a squirrel retreat to a new stash with its loot", function()
     local record = spawn_busy_squirrel()
 
     modes.start_retreat(record, record.entity, TICK)
