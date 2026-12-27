@@ -1,7 +1,7 @@
 -- The focus of an excursion: the target that a squirrel saw from far away and roams towards.
 
 local cooldowns = require("scripts.squirrels.cooldowns")
-local intent_ops = require("scripts.squirrels.intent")
+local item_choice = require("scripts.squirrels.item_choice")
 local position_ops = require("scripts.squirrels.position")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
@@ -49,9 +49,9 @@ local function target_on_arrival(record, entity, tick)
   local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick)
   record.state = state
 
-  local target = targeting.refresh_target_from_entity(target_entity, focus.target_type, focus.item_name)
-  local intent = target and intent_ops.local_target_intent(state, report, focus.target_type, cooldowns.theft_is_available(record, tick))
-  if not intent then
+  local intent = targeting.intent_at(record, state, report, target_entity, focus.target_type, tick)
+  local target = intent and item_choice.choose_item(target_entity, focus.target_type, focus.item_name)
+  if not target then
     set_excursion_focus(record, nil, nil)
     return nil, nil
   end
