@@ -5,15 +5,12 @@
 
 local lifecycle = require("scripts.habitat.lifecycle")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
+
+local surface = scene.surface
 
 -- Origin placed well clear of milestone tests and the other package tests.
 local ORIGIN = {x = 1400, y = 1400}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param entries table?
 ---@return integer
@@ -25,48 +22,12 @@ local function count(entries)
   return total
 end
 
-local function reset_lifecycle_storage()
-  storage.saplings = {}
-  storage.next_sapling_id = 1
-  storage.harvested_nut_trees = {}
-  storage.next_harvested_nut_tree_id = 1
-  storage.pending_entity_replacements = {}
-  storage.regions = {}
-end
-
-local function cleanup_lifecycle_entities()
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = {{ORIGIN.x - 64, ORIGIN.y - 64}, {ORIGIN.x + 64, ORIGIN.y + 64}},
-    name = {
-      constants.names.nut_tree,
-      constants.names.nut_tree_harvested,
-      constants.names.nut_sapling
-    }
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-end
-
 describe("habitat.lifecycle submodule", function()
   before_each(function()
-    spawned = {}
-    reset_lifecycle_storage()
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    cleanup_lifecycle_entities()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    cleanup_lifecycle_entities()
-    reset_lifecycle_storage()
-  end)
+  after_each(scene.tear_down)
 
   ---@param name string
   ---@param position MapPosition?
@@ -79,7 +40,6 @@ describe("habitat.lifecycle submodule", function()
     })
     assert.is_not_nil(entity)
     ---@cast entity -?
-    spawned[#spawned + 1] = entity
     return entity
   end
 
@@ -132,7 +92,6 @@ describe("habitat.lifecycle submodule", function()
       limit = 1
     })[1]
     assert.is_not_nil(created_tree)
-    spawned[#spawned + 1] = created_tree
   end)
 
   it("re-registers a harvested nut tree when its scheduled replacement resolves", function()
@@ -158,7 +117,6 @@ describe("habitat.lifecycle submodule", function()
       limit = 1
     })[1]
     assert.is_not_nil(harvested)
-    spawned[#spawned + 1] = harvested
   end)
 
   it("registers a sapling with the configured maturation delay", function()
@@ -188,7 +146,6 @@ describe("habitat.lifecycle submodule", function()
       limit = 1
     })[1]
     assert.is_not_nil(matured)
-    spawned[#spawned + 1] = matured
   end)
 
   it("force_mature_all_saplings ignores saplings on other surfaces", function()
