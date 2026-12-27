@@ -97,7 +97,7 @@ function updateBaseline(baselineFile, scripts, inputs) {
   return output;
 }
 
-module.exports = { listScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, listScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
