@@ -1,4 +1,4 @@
--- Stolen cargo must survive every way a squirrel leaves its place in the real
+-- Stolen loot must survive every way a squirrel leaves its place in the real
 -- world: it is killed, relocated, removed because no player is near, or it
 -- vanishes without an event.
 
@@ -43,7 +43,7 @@ local function count_on_ground(position)
   return total
 end
 
-describe("stolen cargo", function()
+describe("stolen loot", function()
   local player_position ---@type MapPosition
   local squirrel_id ---@type integer
   local squirrel_entity ---@type LuaEntity
@@ -112,7 +112,7 @@ describe("stolen cargo", function()
     player().teleport(ORIGIN, surface())
     local home = storage.squirrels[squirrel_id].home_position
 
-    -- destroy() raises no event, so nothing has spilled the cargo yet.
+    -- destroy() raises no event, so nothing has spilled the loot yet.
     storage.squirrel_last_cleanup_tick = game.tick
     squirrel_entity.destroy()
     assert.equal(0, count_on_ground(home))
@@ -214,14 +214,14 @@ describe("stolen cargo", function()
   end)
 
   it("is given up with its squirrel when the surface is deleted", function()
-    local doomed_surface = game.create_surface("squirrel-cargo-test-" .. game.tick)
+    local doomed_surface = game.create_surface("squirrel-loot-test-" .. game.tick)
     doomed_surface.request_to_generate_chunks({x = 0, y = 0}, 1)
     doomed_surface.force_generate_chunk_requests()
     local doomed_id = squirrels.debug_spawn_squirrel(doomed_surface.index, {x = 0, y = 0}, game.tick)
     assert.is_not_nil(doomed_id)
     storage.squirrels[doomed_id].carrying = {name = ITEM, count = 4}
     storage.squirrel_last_cleanup_tick = game.tick
-    -- The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the cargo before that.
+    -- The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the loot before that.
     squirrels.entity_for_squirrel_id(doomed_id).destroy()
     game.delete_surface(doomed_surface)
 

@@ -40,7 +40,7 @@ local function carrying_remaining_capacity(record, item_name)
   return math.max(0, carrying_stack_size(item_name) - carrying_count(record, item_name))
 end
 
--- Puts the cargo into the stash. Returns false and keeps the cargo when no
+-- Puts the loot into the stash. Returns false and keeps the loot when no
 -- stash can take it.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
@@ -68,8 +68,8 @@ local function deposit(record, entity)
   return false
 end
 
--- Drops the cargo on the ground. Call it when a squirrel leaves the place
--- where it carries the cargo, so that stolen items are not lost. They are lost
+-- Drops the loot on the ground. Call it when a squirrel leaves the place
+-- where it carries the loot, so that stolen items are not lost. They are lost
 -- only when the ground there was deleted and no other ground is near.
 ---@param record SquirrelRecord
 ---@param surface LuaSurface
@@ -106,7 +106,7 @@ local function deposit_or_spill(record, entity)
 end
 
 -- A squirrel carries one quality at a time, so more of the same item must
--- have the quality of the cargo.
+-- have the quality of the loot.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity?
 ---@param item_name string
