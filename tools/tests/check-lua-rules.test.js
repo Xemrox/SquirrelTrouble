@@ -3,9 +3,16 @@ const assert = require("node:assert/strict");
 const { checkRules, findLateRequires } = require("../../scripts/check-lua-rules.js");
 
 const STORAGE = `
+local TABLES = {
+  squirrels = keep
+}
+local NUMBERS = {
+  next_squirrel_id = 1
+}
+local REMOVED = {
+  "old_panels"
+}
 function storage_lib.ensure()
-  storage.squirrels = storage.squirrels or {}
-  storage.old_panels = nil
 end`;
 
 const linesOf = (file, source) =>
@@ -77,10 +84,10 @@ const RULES = [
     "script.on_nth_tick(60, f)", /^1 Register the event in scripts\/runtime\.lua/,
     "script.on_init(f)"],
   ["storage key without a default", "scripts/a.lua",
-    "local function f()\n  return storage.squirels\nend", /^2 Give storage\.squirels a default value/,
-    "local function f()\n  return storage.squirrels\nend"],
+    "local function f()\n  return storage.squirels\nend", /^2 Add squirels to TABLES or NUMBERS/,
+    "local function f()\n  return storage.squirrels, storage.next_squirrel_id\nend"],
   ["storage key as a text", "scripts/a.lua",
-    'local function f()\n  return storage["squirels"]\nend', /^2 Give storage\.squirels a default value/,
+    'local function f()\n  return storage["squirels"]\nend', /^2 Add squirels to TABLES or NUMBERS/,
     'local function f(key)\n  return storage["squirrels"], storage[key]\nend'],
   ["removed storage key", "scripts/a.lua",
     "local function f()\n  return storage.old_panels\nend", /^2 Do not use storage\.old_panels/,

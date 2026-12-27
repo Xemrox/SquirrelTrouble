@@ -37,7 +37,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 
 ## Storage
 
-- `ensure()` in `scripts/storage.lua` gives each key its default value: `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh call it. When you remove a key, set it to `nil` there, so that old saves drop it.
+- `scripts/storage.lua` names each stored table and number once, with its first value. For a table, say there how the entries of a deleted surface leave it. `on_init`, `on_configuration_changed`, and the periodic refresh call `ensure()`, which adds what is missing. When you remove a key, add it to `REMOVED`, so that old saves drop it.
 - Before you store a new kind of value, read `auxiliary/storage.html`.
 - Store the `LuaEntity` itself, not its unit number: the game cannot find most entities by it.
 - Before you change the shape of stored data, read [old-saves.md](old-saves.md).

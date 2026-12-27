@@ -39,7 +39,7 @@ const MESSAGES = {
   event: `Register the event in ${EVENTS_FILE} and call your function from there. A second registration for the same event or interval silently replaces the first one.`,
   stage: (name, field, stage) => `${name} is nil here: this file runs in the ${stage} stage, and ${name} exists only in the ${STAGE_GLOBALS[name].join(" and ")} stage. ${stageAdvice(name, field, stage)}`,
   startup: (field) => `settings.${field} is nil here: the data stage has only settings.startup. Read the other settings in scripts/.`,
-  storage: (key) => `Give storage.${key} a default value in ensure() in ${STORAGE_FILE}. Otherwise it is nil in a new game and in old saves.`,
+  storage: (key) => `Add ${key} to TABLES or NUMBERS in ${STORAGE_FILE}. Otherwise storage.${key} is nil in a new game and in old saves.`,
   removedStorage: (key) => `Do not use storage.${key}: ensure() in ${STORAGE_FILE} removes this old key, so it is always nil here.`,
   contents: "Use ipairs and read name and count of each element. get_contents() returns an array of objects, not counts by item name.",
   active: "For a LuaEntity, write disabled_by_script instead: true freezes it, false releases it. Its active is read-only since Factorio 2.1. For a table of our own, use another field name, because this check cannot tell the two apart.",
@@ -79,19 +79,13 @@ function storageKey(node) {
   return node.type === "IndexExpression" ? /^["'](\w+)["']$/.exec(node.index.raw)?.[1] : undefined;
 }
 
-// ensure() gives each key a default value, and sets a removed key to nil.
+// The names in the lists TABLES, NUMBERS, and REMOVED of the storage file.
 function readStorageKeys(ast) {
-  const ensured = new Set(), removed = new Set();
-  (function walk(node) {
-    if (node.type === "AssignmentStatement") {
-      node.variables.forEach((variable, i) => {
-        const key = storageKey(variable);
-        if (key) (node.init[i]?.type === "NilLiteral" ? removed : ensured).add(key);
-      });
-    }
-    children(node).forEach(walk);
-  })(ast);
-  return { ensured, removed };
+  const fieldsOf = (list) => ast.body.find((node) => node.type === "LocalStatement" && node.variables[0].name === list)?.init[0].fields ?? [];
+  return {
+    ensured: new Set(["TABLES", "NUMBERS"].flatMap(fieldsOf).map((field) => field.key.name)),
+    removed: new Set(fieldsOf("REMOVED").map((field) => field.value.raw.slice(1, -1))),
+  };
 }
 
 function checkFile(file, ast, storageKeys) {
