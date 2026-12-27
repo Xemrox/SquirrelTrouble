@@ -104,7 +104,7 @@ describe("relocation of a squirrel", function()
     assert.is_true(after.squirrel_unrest < before.squirrel_unrest)
   end)
 
-  it("records readable destination metrics when a squirrel is relocated", function()
+  it("records the destination metrics when a squirrel is relocated", function()
     local squirrel_id = spawn_squirrel_for_relocation()
     local destination = remote.call(constants.mod_name, "debug_find_relocation_destination", surface().index, ORIGIN.x, ORIGIN.y)
     local incident = remote.call(constants.mod_name, "debug_relocate_squirrel", squirrel_id, player().index)

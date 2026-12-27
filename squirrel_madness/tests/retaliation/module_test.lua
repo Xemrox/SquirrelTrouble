@@ -194,7 +194,7 @@ describe("retaliation", function()
     player_tag.destroy()
   end)
 
-  it("attributes squirrel deaths and escalates revenge-wave selection", function()
+  it("attributes a squirrel death to the player and queues a revenge wave", function()
     local squirrel_entity, position = spawn_squirrel_near_nest()
     local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)
 
