@@ -1,14 +1,13 @@
--- Behavioral tests for scripts/squirrels/population.lua. Installs the submodule
--- with controllable stubs for the hub callbacks and exercises the spawn-site
--- helpers, region counting and the removal of distant squirrels against live entities, trees and
--- storage. The tests at the end run the real ensure_population_in_region and
--- seed_chunk_population through the debug remote.
+-- Behavioral tests for scripts/squirrels/population.lua: the places where squirrels appear, how many
+-- live in a region, and the removal of distant squirrels, with real entities, trees, and storage.
+-- The tests at the end run ensure_population_in_region and seed_chunk_population through the debug remote.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
-local population_module = require("scripts.squirrels.population")
+local population = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
+local record_ops = require("scripts.squirrels.record")
 local scene = require("tests.scene")
 local theft_scene = require("tests.squirrels.theft_scene")
 
@@ -17,38 +16,8 @@ local TREE_NAME = "tree-01"
 local surface = scene.surface
 
 describe("squirrels.population submodule", function()
-  local population ---@type table<string, function>
-  local removed_ids ---@type table<integer, boolean>
-
-  ---@param overrides table<string, function>?
-  ---@return SquirrelPopulation
-  local function install_population(overrides)
-    local deps = {
-      create_record = function() end,
-      process_idle_decision = function() end,
-      ensure_squirrel_force = function() return game.forces.player end,
-      region_report = function() return nil end,
-      chunk_area = function() return nil end,
-      ---@param reference LuaEntity
-      ---@return LuaEntity
-      resolve_entity_reference = function(reference) return reference end,
-      ---@param squirrel_id integer
-      remove_record = function(squirrel_id)
-        removed_ids[squirrel_id] = true
-        storage.squirrels[squirrel_id] = nil
-      end,
-      deposit_or_spill = function() end
-    }
-    for key, value in pairs(overrides or {}) do
-      deps[key] = value
-    end
-    return population_module.install(deps)
-  end
-
   before_each(function()
     scene.set_up(AREA)
-    removed_ids = {}
-    population = install_population()
   end)
 
   after_each(scene.tear_down)
@@ -121,40 +90,32 @@ describe("squirrels.population submodule", function()
     assert.equal(3, population.count_region_squirrels(surface().index, 9, 9))
   end)
 
-  it("removes squirrels in regions that are not active", function()
-    local entity = surface().create_entity({
-      name = "wooden-chest",
-      position = {x = AREA.x + 5, y = AREA.y + 5},
-      force = "neutral"
-    })
-    storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
+  ---@return SquirrelRecord
+  ---@return LuaEntity
+  local function create_squirrel_in_region_9()
+    local entity = surface().create_entity({name = constants.names.squirrel, position = {x = AREA.x + 5, y = AREA.y + 5}, force = "neutral"})
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return record_ops.create_record(entity, entity.position, 9, 9, game.tick) --[[@as SquirrelRecord]], entity
+  end
 
-    local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
-    entry.ids = {[1] = true}
-    entry.count = 1
+  it("removes squirrels in regions that are not active", function()
+    local record, entity = create_squirrel_in_region_9()
 
     population.remove_distant_squirrels({})
 
-    assert.is_true(removed_ids[1])
+    assert.is_nil(storage.squirrels[record.squirrel_id])
+    assert.equal(0, population.count_region_squirrels(surface().index, 9, 9))
     assert.is_false(entity.valid)
   end)
 
   it("keeps squirrels whose region is in the active set", function()
-    local entity = surface().create_entity({
-      name = "wooden-chest",
-      position = {x = AREA.x + 6, y = AREA.y + 6},
-      force = "neutral"
-    })
-    storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
-
-    local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
-    entry.ids = {[1] = true}
-    entry.count = 1
+    local record, entity = create_squirrel_in_region_9()
 
     local active_lookup = {[storage_ops.active_region_key(surface().index, 9, 9)] = true}
     population.remove_distant_squirrels(active_lookup)
 
-    assert.is_nil(removed_ids[1])
+    assert.equal(record, storage.squirrels[record.squirrel_id])
     assert.is_true(entity.valid)
   end)
 

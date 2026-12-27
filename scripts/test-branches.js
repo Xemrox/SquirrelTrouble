@@ -1,11 +1,10 @@
 // Runs all runtime tests and writes branch coverage to ../.factorio-test/script-output/branches.info.
 // This is a run of its own, because wrapped conditions change which lines count as covered.
-const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { RECORDER, WRITER, instrument, toLcov } = require("./branch-coverage.js");
+const { DATA, run } = require("./test-factorio.js");
 
-const DATA = path.join(__dirname, "../../.factorio-test");
 const IDS = path.join(DATA, "script-output/branches.txt");
 const REPORT = path.join(DATA, "script-output/branches.info");
 const COPY = path.join(DATA, "branches-mod");
@@ -26,13 +25,9 @@ const control = path.join(COPY, "control.lua");
 fs.writeFileSync(control, RECORDER + fs.readFileSync(control, "utf8"));
 fs.appendFileSync(path.join(COPY, "scripts/tests.lua"), WRITER);
 
-const { status } = spawnSync(
-  process.execPath,
-  // A relative path, because WSL starts the Windows version of Node, which reads absolute paths differently.
-  [path.join(__dirname, "test-factorio.js"), "run", "--mod-path=../.factorio-test/branches-mod"],
-  { stdio: "inherit" }
-);
-if (status !== 0) process.exit(status ?? 1);
+// A relative path, because WSL starts the Windows version of Node, which reads absolute paths differently.
+const status = run(["run", `--mod-path=${path.relative(path.join(__dirname, ".."), COPY).replaceAll("\\", "/")}`]);
+if (status !== 0) process.exit(status);
 if (!fs.existsSync(IDS)) {
   console.error(`Error: the test run wrote no branches to ${IDS}`);
   process.exit(1);

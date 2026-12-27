@@ -1,13 +1,15 @@
 -- Behavioral tests for scripts/squirrels/debug.lua. Most tests call the debug
 -- functions of the squirrels package on real squirrels, belts and stashes.
--- The rest install the submodule with stubs for the hub functions, to control
--- what the squirrel finds or to reach a failure that the real hub never causes.
+-- The rest replace a function of another module for one test, to control
+-- what the squirrel finds or to reach a failure that never happens otherwise.
 
 local constants = require("scripts.constants")
-local debug_module = require("scripts.squirrels.debug")
+local item_choice = require("scripts.squirrels.item_choice")
+local population = require("scripts.squirrels.population")
 local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local state_ops = require("scripts.squirrels.state")
+local targeting = require("scripts.squirrels.targeting")
 
 local ORIGIN = {x = -5200, y = 5200}
 local REGION_X, REGION_Y = -82, 81
@@ -85,6 +87,24 @@ local function assert_near(expected, actual)
 end
 
 describe("squirrels.debug", function()
+  local replaced = {} ---@type {module: table, name: string, original: function}[]
+
+  -- Until the end of the test.
+  ---@param module table
+  ---@param name string
+  ---@param replacement function
+  local function replace(module, name, replacement)
+    replaced[#replaced + 1] = {module = module, name = name, original = module[name]}
+    module[name] = replacement
+  end
+
+  after_each(function()
+    for _, entry in ipairs(replaced) do
+      entry.module[entry.name] = entry.original
+    end
+    replaced = {}
+  end)
+
   before_each(function()
     scene.set_up(ORIGIN)
   end)
@@ -490,15 +510,13 @@ describe("squirrels.debug", function()
     ---@return SquirrelTargetReport?
     local function report_targets(local_target, excursion_target)
       local squirrel_id = spawn_squirrel()
-      local deps = ({
-        find_local_target = function()
-          return local_target, local_target and "steal"
-        end,
-        find_excursion_target = function()
-          return excursion_target, excursion_target and "inspect"
-        end
-      }) --[[@as SquirrelDebugDeps]]
-      return debug_module.install(deps).debug_target_for_squirrel(squirrel_id, TICK)
+      replace(targeting, "find_local_target", function()
+        return local_target, local_target and "steal"
+      end)
+      replace(targeting, "find_excursion_target", function()
+        return excursion_target, excursion_target and "inspect"
+      end)
+      return squirrels.debug_target_for_squirrel(squirrel_id, TICK)
     end
 
     it("prefers the nearby target over the excursion target", function()
@@ -562,23 +580,22 @@ describe("squirrels.debug", function()
   end)
 
   describe("debug_advance_runtime", function()
-    local function install_with_tick_log()
+    ---@return integer[]
+    local function log_ticks()
       local ticks = {}
-      local deps = ({
-        on_tick = function(tick)
-          ticks[#ticks + 1] = tick
-        end
-      }) --[[@as SquirrelDebugDeps]]
-      return debug_module.install(deps), ticks
+      replace(squirrels, "on_tick", function(tick)
+        ticks[#ticks + 1] = tick
+      end)
+      return ticks
     end
 
     it("runs each tick after the start and reports all surfaces", function()
-      local debug_ops, ticks = install_with_tick_log()
+      local ticks = log_ticks()
       spawn_squirrel()
       local _, other = spawn_squirrel()
       other.surface_index = OTHER_SURFACE_INDEX
 
-      local report = debug_ops.debug_advance_runtime(3, TICK)
+      local report = squirrels.debug_advance_runtime(3, TICK)
 
       assert.same({TICK + 1, TICK + 2, TICK + 3}, ticks)
       assert.equal(TICK + 3, report.tick)
@@ -586,35 +603,28 @@ describe("squirrels.debug", function()
     end)
 
     it("starts at the current tick by default", function()
-      local debug_ops, ticks = install_with_tick_log()
+      local ticks = log_ticks()
 
-      debug_ops.debug_advance_runtime(1)
+      squirrels.debug_advance_runtime(1)
 
       assert.same({game.tick + 1}, ticks)
     end)
   end)
 
-  describe("a debug command that the hub cannot serve", function()
+  describe("a debug command that finds nothing", function()
     it("spawns nothing when there is no free position", function()
-      local created = false
-      local deps = ({
-        ensure_squirrel_force = function() return game.forces["player"] end,
-        spawn_position_near_anchor = function() return nil end,
-        create_record = function() created = true end
-      }) --[[@as SquirrelDebugDeps]]
-      local debug_ops = debug_module.install(deps)
+      replace(population, "spawn_position_near_anchor", function() return nil end)
 
-      assert.is_nil(debug_ops.debug_spawn_squirrel(surface().index, ORIGIN, TICK))
-      assert.is_false(created)
+      assert.is_nil(squirrels.debug_spawn_squirrel(surface().index, ORIGIN, TICK))
+      assert.same({}, storage.squirrels)
     end)
 
     it("leaves the squirrel alone when the belt offers no target", function()
       create_belt()
       local squirrel_id, record = spawn_squirrel()
-      local deps = ({choose_belt_item = function() return nil end}) --[[@as SquirrelDebugDeps]]
-      local debug_ops = debug_module.install(deps)
+      replace(item_choice, "choose_belt_item", function() return nil end)
 
-      assert.is_nil(debug_ops.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK))
+      assert.is_nil(squirrels.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK))
       assert.is_nil(record.intent)
       assert.same(ORIGIN, {x = record.entity.position.x, y = record.entity.position.y})
     end)

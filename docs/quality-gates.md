@@ -31,7 +31,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 ### Linux Factorio for mutation tests in WSL
 
-1. Download the headless Linux server from <https://factorio.com/download>, in the version that [checks.yml](../.github/workflows/checks.yml) uses.
+1. Download the headless Linux server from <https://factorio.com/download>, in the version that [factorio-version.sh](../tools/factorio-version.sh) names.
 2. Unpack it in the Linux file system, because `/mnt/c` is slow:
 
    ```bash
@@ -68,7 +68,7 @@ The score of a function rises with its complexity and falls with its line covera
 `tools/crap-baseline.json` holds the older functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
 
 - **You moved or renamed a listed function:** edit its key by hand and keep the score. Otherwise the check treats it as new.
-- **You improved a listed function:** after `npm run check:crap`, run `node scripts/check-crap.js ../.factorio-test/script-output/lcov.info --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
+- **You improved a listed function:** after `npm run check:crap`, run `node scripts/check-crap.js --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
 
 ## Mutation tests
 

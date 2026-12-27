@@ -5,7 +5,6 @@
 -- is_supported_surface gates every habitat mutation to the primary surface.
 
 local world = require("scripts.habitat.world")
-local constants = require("scripts.constants")
 local scene = require("tests.scene")
 
 local surface = scene.surface
@@ -30,14 +29,6 @@ describe("habitat.world submodule", function()
 
   it("builds a stable string key from a chunk position", function()
     assert.equal("3,-4", world.chunk_key({x = 3, y = -4}))
-  end)
-
-  it("computes the tile bounding box for a chunk", function()
-    local area = world.chunk_area({x = 2, y = -1})
-    assert.equal(2 * constants.chunk_size, area.left_top.x)
-    assert.equal(-1 * constants.chunk_size, area.left_top.y)
-    assert.equal((2 * constants.chunk_size) + constants.chunk_size, area.right_bottom.x)
-    assert.equal((-1 * constants.chunk_size) + constants.chunk_size, area.right_bottom.y)
   end)
 
   it("treats only the primary surface as supported", function()

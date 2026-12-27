@@ -3,8 +3,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("./check-crap.js");
-
-const DATA = path.join(__dirname, "../../.factorio-test");
+const { DATA } = require("./test-factorio.js");
 
 // Adds `branches` and `taken` to each function. A branch belongs to the innermost function around it.
 function countBranches(functions, report) {
@@ -65,8 +64,7 @@ if (require.main === module) {
     env: { ...process.env, TZ: "UTC" },
   }).trim().split(" ");
   const { summary } = JSON.parse(fs.readFileSync(path.join(DATA, "test-results.json"), "utf8"));
-  const output = path.join(DATA, "script-output");
-  const report = fs.readFileSync(path.join(output, "branches.info"), "utf8");
-  const functions = countBranches(scoreMod(path.join(output, "lcov.info")), report);
+  const report = fs.readFileSync(path.join(DATA, "script-output/branches.info"), "utf8");
+  const functions = countBranches(scoreMod(), report);
   console.log(JSON.stringify({ sha, date, ...summarize(functions, summary), commits: countCommits(date) }));
 }

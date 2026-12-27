@@ -1,10 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const { parseLcov, measureFunctions, scoreFunctions, findRegressions } = require("../../scripts/check-crap.js");
+const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline } = require("../../scripts/check-crap.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
 
@@ -77,26 +73,23 @@ test("only new or worse functions above the limit are regressions", () => {
     { key: "at the limit", crap: 15 },
   ];
   const baseline = { same: 43, worse: 43, better: 40 };
-  assert.deepEqual(findRegressions(functions, baseline).map((f) => f.key), ["worse", "new"]);
+  assert.deepEqual(compareWithBaseline(functions, baseline).regressions.map((f) => f.key), ["worse", "new"]);
 });
 
-test("--update-baseline refuses new and worse functions and keeps the file", () => {
-  const root = path.join(__dirname, "..", "..");
-  const baselinePath = path.join(root, "tools", "crap-baseline.json");
-  const before = fs.readFileSync(baselinePath, "utf8");
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "crap-"));
-  try {
-    // Covers one line only, so nearly all functions count as not tested.
-    const lcovPath = path.join(folder, "lcov.info");
-    fs.writeFileSync(lcovPath, "SF:squirrel_madness/scripts/storage.lua\nDA:4,1\nend_of_record\n");
-    const script = path.join(root, "scripts", "check-crap.js");
-    const { status, stdout } = spawnSync(process.execPath, [script, lcovPath, "--update-baseline"], { encoding: "utf8" });
+test("a regression leaves the baseline as it is", () => {
+  const functions = [{ key: "new", crap: 16 }, { key: "better", crap: 20 }];
+  assert.equal(compareWithBaseline(functions, { better: 40 }).lowered, undefined);
+});
 
-    assert.equal(status, 1);
-    assert.match(stdout, /squirrel_selection\.refresh/);
-    assert.equal(fs.readFileSync(baselinePath, "utf8"), before);
-  } finally {
-    fs.writeFileSync(baselinePath, before);
-    fs.rmSync(folder, { recursive: true });
-  }
+test("the lowered baseline has today's scores above the limit, sorted by key", () => {
+  const functions = [
+    { key: "b", crap: 30 },
+    { key: "shared", crap: 28 },
+    { key: "shared", crap: 20 },
+    { key: "a", crap: 16 },
+    { key: "good now", crap: 12 },
+  ];
+  const { regressions, lowered } = compareWithBaseline(functions, { b: 40, shared: 28, a: 16, "good now": 50, removed: 90 });
+  assert.deepEqual(regressions, []);
+  assert.equal(JSON.stringify(lowered), '{"a":16,"b":30,"shared":28}');
 });

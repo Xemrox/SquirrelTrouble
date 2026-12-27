@@ -2,17 +2,19 @@
 //
 // CRAP = complexity² × (1 − coverage)³ + complexity
 //
-// `check-crap.js <lcov file>` compares the scores with tools/crap-baseline.json.
+// `check-crap.js` reads the coverage of the last `npm run test:coverage` and compares the scores with tools/crap-baseline.json.
 // `--update-baseline` writes lower scores into that file and removes functions
 // that are no longer above the limit. It refuses when a function is new or worse.
 const fs = require("node:fs");
 const path = require("node:path");
 const luaparse = require("luaparse");
+const { DATA } = require("./test-factorio.js");
 
 const LIMIT = 15;
 const ROOT = path.join(__dirname, "..");
 const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "crap-baseline.json");
+const LCOV = path.join(DATA, "script-output/lcov.info");
 
 const BRANCHES = new Set([
   "IfClause", "ElseifClause", "WhileStatement", "RepeatStatement",
@@ -99,14 +101,22 @@ function scoreFunctions(functions, coverage) {
   });
 }
 
-function findRegressions(functions, baseline) {
-  return functions.filter((fn) => fn.crap > LIMIT && !(fn.crap <= baseline[fn.key]));
+// Returns the functions that are new or worse above the limit. Without any, `lowered` is the baseline of today's scores.
+function compareWithBaseline(functions, baseline) {
+  const above = functions.filter((fn) => fn.crap > LIMIT);
+  const regressions = above.filter((fn) => !(fn.crap <= baseline[fn.key]));
+  if (regressions.length > 0) return { regressions };
+
+  // Functions can share a key, and the highest score counts.
+  const lowered = {};
+  for (const fn of above.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : a.crap - b.crap)) lowered[fn.key] = fn.crap;
+  return { regressions, lowered };
 }
 
 // Returns the scores of all functions of the mod, the highest first.
-function scoreMod(lcovPath) {
-  const coverage = parseLcov(fs.readFileSync(lcovPath, "utf8"));
-  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcovPath}`);
+function scoreMod() {
+  const coverage = parseLcov(fs.readFileSync(LCOV, "utf8"));
+  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${LCOV}`);
 
   const files = fs
     .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
@@ -121,7 +131,7 @@ function scoreMod(lcovPath) {
 
 function main(args) {
   const update = args.includes("--update-baseline");
-  const functions = scoreMod(args.find((arg) => !arg.startsWith("--")));
+  const functions = scoreMod();
 
   console.log("  CRAP   CC   Cov  Function");
   for (const fn of functions.slice(0, 15)) {
@@ -131,7 +141,7 @@ function main(args) {
     );
   }
 
-  const regressions = findRegressions(functions, JSON.parse(fs.readFileSync(BASELINE, "utf8")));
+  const { regressions, lowered } = compareWithBaseline(functions, JSON.parse(fs.readFileSync(BASELINE, "utf8")));
   for (const fn of regressions) {
     const message = `CRAP score of ${fn.name} is ${fn.crap}, limit ${LIMIT}. Add tests or make the function simpler.`;
     console.log(
@@ -149,14 +159,11 @@ function main(args) {
   }
 
   if (update) {
-    const above = functions.filter((fn) => fn.crap > LIMIT).reverse();
-    // Functions can share a key. The last one, with the highest score, wins.
-    const entries = Object.fromEntries(above.map((fn) => [fn.key, fn.crap]));
-    fs.writeFileSync(BASELINE, JSON.stringify(entries, Object.keys(entries).sort(), 2) + "\n");
-    console.log(`Wrote ${Object.keys(entries).length} function(s) to ${path.relative(ROOT, BASELINE)}`);
+    fs.writeFileSync(BASELINE, JSON.stringify(lowered, null, 2) + "\n");
+    console.log(`Wrote ${Object.keys(lowered).length} function(s) to ${path.relative(ROOT, BASELINE)}`);
   }
 }
 
-module.exports = { LIMIT, parseLcov, measureFunctions, scoreFunctions, findRegressions, scoreMod };
+module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod };
 
 if (require.main === module) main(process.argv.slice(2));

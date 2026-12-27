@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {DATA, readEnv} = require('../../scripts/test-factorio.js');
 
 const rootDir = path.resolve(__dirname, '..', '..');
 const modDir = path.join(rootDir, 'squirrel_madness');
-const factorioTestDir = path.resolve(rootDir, '..', '.factorio-test');
 const assetPathPattern = /__([A-Za-z0-9_-]+)__\/([A-Za-z0-9_./-]+)/g;
 const sourceExtensions = new Set(['.lua', '.json']);
 const assetExtensions = new Set([
@@ -36,97 +36,10 @@ function walkFiles(dir, matches = []) {
   return matches;
 }
 
-function parseEnvFile(envPath) {
-  if (!fs.existsSync(envPath)) {
-    return {};
-  }
-
-  const values = {};
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) {
-      continue;
-    }
-
-    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
-    if (!match) {
-      continue;
-    }
-
-    let value = match[2].trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-
-    values[match[1]] = value;
-  }
-
-  return values;
-}
-
-function windowsPathToPosix(candidate) {
-  if (typeof candidate !== 'string') {
-    return null;
-  }
-
-  if (candidate.startsWith('/')) {
-    return candidate;
-  }
-
-  const match = candidate.match(/^([A-Za-z]):\\(.*)$/);
-  if (!match) {
-    return candidate;
-  }
-
-  return path.posix.join(
-    '/mnt',
-    match[1].toLowerCase(),
-    match[2].replace(/\\/g, '/')
-  );
-}
-
-function factorioPathCandidates(rawCandidate) {
-  const candidates = [];
-
-  if (typeof rawCandidate !== 'string' || rawCandidate.length === 0) {
-    return candidates;
-  }
-
-  candidates.push(rawCandidate);
-
-  const posixCandidate = windowsPathToPosix(rawCandidate);
-  if (posixCandidate && posixCandidate !== rawCandidate) {
-    candidates.push(posixCandidate);
-  }
-
-  return candidates;
-}
-
 // The headless build has no images, so its folder does not count.
 function findFactorioRoot() {
-  const envValues = parseEnvFile(path.join(rootDir, '.env.local'));
-  const localConfigPath = path.join(rootDir, '.factorio-test.local.json');
-  const candidates = [];
-
-  if (process.env.FACTORIO_PATH) {
-    candidates.push(process.env.FACTORIO_PATH);
-  }
-
-  if (envValues.FACTORIO_PATH) {
-    candidates.push(envValues.FACTORIO_PATH);
-  }
-
-  if (fs.existsSync(localConfigPath)) {
-    const config = JSON.parse(fs.readFileSync(localConfigPath, 'utf8'));
-    if (config.factorioPath) {
-      candidates.push(config.factorioPath);
-    }
-  }
+  const configured = readEnv().FACTORIO_PATH;
+  const candidates = configured ? [configured] : [];
 
   // Default folders on Windows, WSL, and Linux.
   candidates.push(
@@ -137,28 +50,26 @@ function findFactorioRoot() {
     path.join(os.homedir(), '.local/share/Steam/steamapps/common/Factorio/bin/x64/factorio')
   );
 
-  for (const rawCandidate of candidates) {
-    for (const candidate of factorioPathCandidates(rawCandidate)) {
-      let current = fs.existsSync(candidate) ? candidate : path.dirname(candidate);
-      if (!fs.existsSync(current)) {
-        continue;
+  for (const candidate of candidates) {
+    let current = fs.existsSync(candidate) ? candidate : path.dirname(candidate);
+    if (!fs.existsSync(current)) {
+      continue;
+    }
+
+    if (fs.statSync(current).isFile()) {
+      current = path.dirname(current);
+    }
+
+    while (true) {
+      if (fs.existsSync(path.join(current, 'data', 'base', 'graphics', 'icons', 'iron-plate.png'))) {
+        return current;
       }
 
-      if (fs.statSync(current).isFile()) {
-        current = path.dirname(current);
+      const parent = path.dirname(current);
+      if (parent === current) {
+        break;
       }
-
-      while (true) {
-        if (fs.existsSync(path.join(current, 'data', 'base', 'graphics', 'icons', 'iron-plate.png'))) {
-          return current;
-        }
-
-        const parent = path.dirname(current);
-        if (parent === current) {
-          break;
-        }
-        current = parent;
-      }
+      current = parent;
     }
   }
 
@@ -166,7 +77,7 @@ function findFactorioRoot() {
 }
 
 function findDependencyModRoot(modName) {
-  const modsDir = path.join(factorioTestDir, 'mods');
+  const modsDir = path.join(DATA, 'mods');
   if (!fs.existsSync(modsDir)) {
     return null;
   }

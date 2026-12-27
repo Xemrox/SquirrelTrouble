@@ -72,11 +72,6 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      # Keep the version the same as in scripts/check-lua.sh.
-      # The checksums are on https://factorio.com/download/sha256sums/.
-      FACTORIO_VERSION: 2.1.28
-      FACTORIO_SHA256: 5f207455970c4cfb9eee40c258c08122c7544a2b1f2bcf9d02bb94d901c33cbb
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,11 +83,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Download the headless Factorio server
-        run: |
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/factorio.tar.xz" \
-            "https://factorio.com/get-download/$FACTORIO_VERSION/headless/linux64"
-          echo "$FACTORIO_SHA256  $RUNNER_TEMP/factorio.tar.xz" | sha256sum --check
-          tar -xJf "$RUNNER_TEMP/factorio.tar.xz" -C "$RUNNER_TEMP"
+        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
       - name: Install the FactorioTest mod
         run: |
           mkdir -p ../.factorio-test/mods
