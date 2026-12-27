@@ -19,7 +19,6 @@ debug/
 # Local Factorio runtime and test scratch data
 .factorio/
 .factorio-test/
-.factorio-test.local.json
 .lua-mutation-test/
 mutation-report.html
 

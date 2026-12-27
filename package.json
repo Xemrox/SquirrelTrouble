@@ -10,7 +10,7 @@
     "test:coverage": "node scripts/test-coverage.js",
     "test:branches": "node scripts/test-branches.js",
     "test:mutation": "bash scripts/test-mutation.sh",
-    "check:crap": "npm run test:coverage && node scripts/check-crap.js ../.factorio-test/script-output/lcov.info"
+    "check:crap": "npm run test:coverage && node scripts/check-crap.js"
   },
   "dependencies": {
     "factoriomod-debug": "^2.1.9"
