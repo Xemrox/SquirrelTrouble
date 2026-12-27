@@ -4,44 +4,18 @@
 -- decomposition of the squirrel runtime cannot silently change stash behavior.
 
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 local stash = require("scripts.squirrels.stash")
 
 local REGION_X, REGION_Y = 5, 5
 local ORIGIN = {x = 300, y = 300}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function reset_stash_storage()
-  storage.squirrel_stashes = {}
-  storage.squirrel_stashes_by_region = {}
-  storage.squirrel_stash_target_counts = {}
-  storage.next_squirrel_stash_id = 1
-end
-
-local function destroy_test_stashes()
-  for _, entity in ipairs(surface().find_entities_filtered({name = constants.names.stash})) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-end
+local surface = scene.surface
 
 describe("squirrels.stash submodule", function()
   before_each(function()
-    reset_stash_storage()
-    -- ensure_stash places via can_place_entity / find_non_colliding_position,
-    -- which require generated chunks around the stash origin.
-    surface().request_to_generate_chunks(ORIGIN, 1)
-    surface().force_generate_chunk_requests()
-    destroy_test_stashes()
+    scene.set_up(ORIGIN)
   end)
-
-  after_each(function()
-    destroy_test_stashes()
-    reset_stash_storage()
-  end)
+  after_each(scene.tear_down)
 
   ---@param position MapPosition?
   ---@return LuaEntity
@@ -151,19 +125,7 @@ describe("squirrels.stash submodule", function()
     })
   end
 
-  local function clear_test_trees()
-    for _, tree in ipairs(surface().find_entities_filtered({
-      type = "tree",
-      position = ORIGIN,
-      radius = 24
-    })) do
-      tree.destroy()
-    end
-  end
-
   it("moves a stash out from behind a tree canopy", function()
-    clear_test_trees()
-
     -- a trunk just south of the origin: nothing collides, but its canopy draws over the origin
     local tree = surface().create_entity({
       name = "tree-01",
@@ -186,13 +148,9 @@ describe("squirrels.stash submodule", function()
       position = chosen --[[@as MapPosition]],
       force = "neutral"
     }))
-
-    clear_test_trees()
   end)
 
   it("still returns a position when every nearby spot is under canopy", function()
-    clear_test_trees()
-
     -- Grid the area with trunks spaced widely enough that gaps remain placeable, but close enough
     -- that every gap sits in some trunk's canopy shadow. Packing them tighter would instead test the
     -- unrelated "no room at all" case, where there is genuinely nowhere to put a stash.
@@ -222,8 +180,6 @@ describe("squirrels.stash submodule", function()
       position = chosen --[[@as MapPosition]],
       force = "neutral"
     }))
-
-    clear_test_trees()
   end)
 
   it("destroys empty untargeted stashes and prunes stale references", function()

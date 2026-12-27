@@ -2,12 +2,10 @@
 -- the real player, who is moved and switched to remote view.
 
 local position_ops = require("scripts.squirrels.position")
+local scene = require("tests.scene")
 
 local ENGINEER = {x = -5200, y = -5200}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("squirrels.position submodule", function()
   it("copies a position, so that later changes to the original do not reach the copy", function()

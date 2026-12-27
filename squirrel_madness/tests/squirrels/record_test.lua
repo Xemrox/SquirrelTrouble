@@ -4,57 +4,36 @@
 
 local constants = require("scripts.constants")
 local record_ops = require("scripts.squirrels.record")
+local scene = require("tests.scene")
 local stash = require("scripts.squirrels.stash")
 
 local ORIGIN = {x = 340, y = 340}
 local REGION_X, REGION_Y = 5, -3
 local REGION_KEY = "5,-3"
 local SPAWN_TICK = 4321
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function reset_record_storage()
-  storage.squirrels = {}
-  storage.next_squirrel_id = 1
-  storage.squirrel_region_index = {}
-  storage.squirrel_entity_index = {}
-  storage.squirrel_region_activity = {}
-  storage.squirrel_stash_target_counts = {}
-end
+local surface = scene.surface
 
 local function region_entry()
   return (storage.squirrel_region_index[surface().index] or {})[REGION_KEY]
 end
 
 describe("squirrels.record submodule", function()
-  local entities = {}
+  local entity_count ---@type integer
 
   before_each(function()
-    entities = {}
-    reset_record_storage()
-    surface().request_to_generate_chunks(ORIGIN, 1)
-    surface().force_generate_chunk_requests()
+    entity_count = 0
+    scene.set_up(ORIGIN)
   end)
-
-  after_each(function()
-    for _, entity in ipairs(entities) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-    reset_record_storage()
-  end)
+  after_each(scene.tear_down)
 
   local function new_entity()
     local entity = surface().create_entity({
       name = constants.names.squirrel,
-      position = {x = ORIGIN.x + #entities * 2, y = ORIGIN.y},
+      position = {x = ORIGIN.x + entity_count * 2, y = ORIGIN.y},
       force = game.forces[constants.squirrel_force_name] or game.forces["player"]
     })
     assert.is_not_nil(entity)
-    entities[#entities + 1] = entity
+    entity_count = entity_count + 1
     return entity
   end
 

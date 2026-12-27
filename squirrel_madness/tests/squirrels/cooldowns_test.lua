@@ -3,24 +3,16 @@
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
+local scene = require("tests.scene")
 
 local TICK = 100000
 
 describe("squirrels.cooldowns", function()
-  local saved_activity
-  local saved_cooldowns
-
+  -- These tests need no place, only the storage reset.
   before_each(function()
-    saved_activity = storage.squirrel_region_activity
-    saved_cooldowns = storage.squirrel_target_cooldowns
-    storage.squirrel_region_activity = {}
-    storage.squirrel_target_cooldowns = {}
+    scene.set_up()
   end)
-
-  after_each(function()
-    storage.squirrel_region_activity = saved_activity
-    storage.squirrel_target_cooldowns = saved_cooldowns
-  end)
+  after_each(scene.tear_down)
 
   ---@param region_x integer
   ---@return SquirrelRecord
