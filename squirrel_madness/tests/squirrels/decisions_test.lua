@@ -59,7 +59,7 @@ describe("squirrels.decisions of an idle squirrel", function()
     decisions.process_idle_decision(record, record.entity, TICK)
   end
 
-  it("lets it flee while its fear lasts, even with cargo", function()
+  it("lets it flee while its fear lasts, even with loot", function()
     local record = spawn_squirrel()
     record.fear_until_tick = TICK + 1
     record.fear_position = at(3, 0)
@@ -71,7 +71,7 @@ describe("squirrels.decisions of an idle squirrel", function()
     assert.is_true(record.destination.x < at(0, 0).x)
   end)
 
-  it("lets it retreat with its cargo, even when a target is near", function()
+  it("lets it retreat with its loot, even when a target is near", function()
     place_belt(at(3, 0))
     local record = spawn_squirrel()
     record.carrying = {name = "iron-plate", count = 1}
@@ -340,7 +340,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     return record
   end
 
-  it("sends it home after it has put its cargo into the stash", function()
+  it("sends it home after it has put its loot into the stash", function()
     local record = retreat()
     local stash = record.target.entity ---@type LuaEntity
     assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
@@ -370,7 +370,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     return total
   end
 
-  it("lets it drop its cargo when its time is over far away from the stash", function()
+  it("lets it drop its loot when its time is over far away from the stash", function()
     local record = retreat()
     local stash = record.target.entity
 
@@ -413,7 +413,7 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     assert.same(other_stash.position, record.destination)
   end)
 
-  it("lets it rest with its cargo when no stash can take it", function()
+  it("lets it rest with its loot when no stash can take it", function()
     local record = retreat()
     assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
     -- There is no stash on a surface that does not exist.
