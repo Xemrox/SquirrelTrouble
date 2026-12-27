@@ -5,6 +5,7 @@ local flee = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local carrying_ops = require("scripts.squirrels.carrying")
+local lifecycle = require("scripts.squirrels.lifecycle")
 local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
 local debug_ops = require("scripts.squirrels.debug")
@@ -51,19 +52,9 @@ local function remove_vanished_squirrels(tick)
 
   storage.squirrel_last_cleanup_tick = tick
 
-  for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
-    local entity = target_ops.resolve_entity_reference(record.entity)
-    if not (entity and entity.valid) then
-      -- The entity vanished without a removal event. LuaEntity.destroy() does not raise one unless the
-      -- caller passes raise_destroy, so a console command, another mod, or a deleted chunk can strand a
-      -- record here with loot still on it. Stolen goods must be recoverable. They are lost only
-      -- when the ground at the home was deleted and no other ground is near.
-      local surface = game.surfaces[record.surface_index]
-      if surface and surface.valid then
-        carrying_ops.spill(record, surface, record.home_position)
-      end
-
-      record_ops.remove_record(squirrel_id)
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    if not target_ops.resolve_entity_reference(record.entity) then
+      lifecycle.remove_vanished(record)
     end
   end
 end
@@ -71,9 +62,9 @@ end
 -- For surfaces that are gone: the loot goes with them.
 ---@param is_gone fun(surface_index: integer): boolean
 function squirrels.remove_records_by_surface(is_gone)
-  for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
     if is_gone(record.surface_index) then
-      record_ops.remove_record(squirrel_id)
+      lifecycle.discard(record)
     end
   end
 end
@@ -135,15 +126,12 @@ function squirrels.on_squirrel_removed(entity, tick)
   local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
 
   if record then
-    carrying_ops.spill(record, entity.surface, entity.position)
+    lifecycle.remove_killed(record, entity)
   end
 
   local coord = regions.position_to_region_coord(entity.position)
   state_ops.get_region_activity(entity.surface.index, coord.x, coord.y).grief_until_tick =
     (tick or game.tick) + constants.squirrel_grief_duration
-  if squirrel_id then
-    record_ops.remove_record(squirrel_id)
-  end
 end
 
 ---@param entity LuaEntity

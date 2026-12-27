@@ -1,6 +1,6 @@
 local constants = require("scripts.constants")
-local carrying_ops = require("scripts.squirrels.carrying")
 local decisions = require("scripts.squirrels.decisions")
+local lifecycle = require("scripts.squirrels.lifecycle")
 local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
 local player_places = require("scripts.util.player_places")
@@ -307,22 +307,12 @@ local function ensure_population_in_region(surface, region_x, region_y, tick, fi
       break
     end
 
-    local entity = surface.create_entity({
-      name = constants.names.squirrel,
-      position = position,
-      force = squirrel_force,
-      create_build_effect_smoke = false,
-      spawn_decorations = false
-    })
-
-    if not (entity and entity.valid) then
+    local record = lifecycle.spawn(surface, position, region_x, region_y, tick)
+    if not record then
       break
     end
 
-    local record = record_ops.create_record(entity, position, region_x, region_y, tick)
-    if record then
-      decisions.process_idle_decision(record, entity, tick)
-    end
+    decisions.process_idle_decision(record, record.entity, tick)
     created = created + 1
   end
 
@@ -362,20 +352,7 @@ local function seed_chunk_population(surface, chunk_position, area, tick)
     return 0
   end
 
-  local entity = surface.create_entity({
-    name = constants.names.squirrel,
-    position = position,
-    force = squirrel_force,
-    create_build_effect_smoke = false,
-    spawn_decorations = false
-  })
-
-  if not (entity and entity.valid) then
-    return 0
-  end
-
-  local record = record_ops.create_record(entity, position, coord.x, coord.y, tick or game.tick)
-  return record and 1 or 0
+  return lifecycle.spawn(surface, position, coord.x, coord.y, tick or game.tick) and 1 or 0
 end
 
 ---@param active_lookup table<string, true>
@@ -396,9 +373,7 @@ local function remove_distant_squirrels(active_lookup)
             -- A vanished squirrel keeps its record here: remove_vanished_squirrels drops its loot first.
             local entity = target_ops.resolve_entity_reference(record.entity)
             if entity then
-              carrying_ops.deposit_or_spill(record, entity)
-              entity.destroy()
-              record_ops.remove_record(squirrel_id)
+              lifecycle.put_away(record, entity)
             end
           end
         end

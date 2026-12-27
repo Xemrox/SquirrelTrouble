@@ -1,14 +1,13 @@
-local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local belt_ops = require("scripts.squirrels.belt")
 local belt_theft = require("scripts.squirrels.belt_theft")
 local item_choice = require("scripts.squirrels.item_choice")
+local lifecycle = require("scripts.squirrels.lifecycle")
 local population = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
 local record_ops = require("scripts.squirrels.record")
 local stash_ops = require("scripts.squirrels.stash")
 local storage_ops = require("scripts.squirrels.storage")
-local render_ops = require("scripts.squirrels.render")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 local view = require("scripts.squirrels.view")
@@ -83,17 +82,9 @@ end
 function M.debug_clear_surface(surface_index)
   local destroyed = 0
 
-  for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
-    if not surface_index or record.surface_index == surface_index then
-      local entity = target_ops.resolve_entity_reference(record.entity)
-
-      if entity and entity.valid then
-        render_ops.destroy_render(record)
-        entity.destroy()
-        destroyed = destroyed + 1
-      end
-
-      record_ops.remove_record(squirrel_id)
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    if (not surface_index or record.surface_index == surface_index) and lifecycle.discard(record) then
+      destroyed = destroyed + 1
     end
   end
 
@@ -316,20 +307,8 @@ function M.debug_spawn_squirrel(surface_index, position, tick)
     return nil
   end
 
-  local entity = surface.create_entity({
-    name = constants.names.squirrel,
-    position = spawn_position,
-    force = squirrel_force,
-    create_build_effect_smoke = false,
-    spawn_decorations = false
-  })
-
-  if not (entity and entity.valid) then
-    return nil
-  end
-
   local coord = regions.position_to_region_coord(spawn_position)
-  local record = record_ops.create_record(entity, spawn_position, coord.x, coord.y, tick or game.tick)
+  local record = lifecycle.spawn(surface, spawn_position, coord.x, coord.y, tick or game.tick)
   return record and record.squirrel_id or nil
 end
 

@@ -4,6 +4,7 @@
 local constants = require("scripts.constants")
 local carrying = require("scripts.squirrels.carrying")
 local field = require("tests.squirrels.field")
+local stash_ops = require("scripts.squirrels.stash")
 
 local at = field.at
 local surface = field.surface
@@ -13,6 +14,30 @@ local MISSING_SURFACE_INDEX = 9999
 
 local function spawn_squirrel()
   return field.spawn_squirrel(field.CENTER, field.CENTER)
+end
+
+-- A stash of the squirrel with room for only some more nuts.
+---@param record SquirrelRecord
+---@param room integer
+---@return LuaInventory
+local function almost_full_stash(record, room)
+  local stash = field.place(constants.names.stash, at(4, 0))
+  stash_ops.set_record_stash(record, stash_ops.register_stash(stash, record.region_x, record.region_y))
+  local inventory = stash.get_inventory(defines.inventory.chest) --[[@as LuaInventory]]
+  inventory.insert({name = constants.names.nut, count = 100000})
+  assert.equal(room, inventory.remove({name = constants.names.nut, count = room}))
+  return inventory
+end
+
+---@return integer
+local function nuts_on_ground()
+  local count = 0
+  for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = field.CENTER, radius = 8})) do
+    if item.stack.name == constants.names.nut then
+      count = count + item.stack.count
+    end
+  end
+  return count
 end
 
 describe("squirrels.carrying submodule", function()
@@ -76,6 +101,31 @@ describe("squirrels.carrying submodule", function()
     assert.equal(4, stash.get_inventory(defines.inventory.chest).get_item_count(constants.names.nut))
   end)
 
+  it("keeps the part of the loot that does not fit into the stash", function()
+    local record = spawn_squirrel()
+    local inventory = almost_full_stash(record, 3)
+    local before = inventory.get_item_count(constants.names.nut)
+    carrying.set_carrying(record, record.entity, constants.names.nut, 8)
+
+    local ok = carrying.deposit(record, record.entity)
+
+    assert.is_false(ok)
+    assert.equal(before + 3, inventory.get_item_count(constants.names.nut))
+    assert.equal(5, record.carrying.count)
+    assert.equal("5", record.render_count_id.text)
+  end)
+
+  it("spills the part of the loot that does not fit into the stash", function()
+    local record = spawn_squirrel()
+    almost_full_stash(record, 3)
+    carrying.set_carrying(record, record.entity, constants.names.nut, 8)
+
+    carrying.deposit_or_spill(record, record.entity)
+
+    assert.equal(5, nuts_on_ground())
+    assert.is_nil(record.carrying)
+  end)
+
   it("keeps carried loot when no stash is available", function()
     -- A stash cannot stand on water, and the search for a place ends before the water does.
     local radius = constants.squirrel_stash_search_radius + 2
@@ -105,13 +155,7 @@ describe("squirrels.carrying submodule", function()
 
     carrying.deposit_or_spill(record, record.entity)
 
-    local spilled = 0
-    for _, item in ipairs(surface().find_entities_filtered({name = "item-on-ground", position = field.CENTER, radius = 8})) do
-      if item.stack.name == constants.names.nut then
-        spilled = spilled + item.stack.count
-      end
-    end
-    assert.equal(4, spilled)
+    assert.equal(4, nuts_on_ground())
     assert.is_nil(record.carrying)
     assert.is_nil(record.render_id)
   end)
