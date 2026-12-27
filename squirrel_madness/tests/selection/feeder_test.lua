@@ -4,14 +4,10 @@
 local feeders = require("scripts.feeders.module")
 local selection = require("scripts.selection.module")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
 local ORIGIN = {x = 1500, y = 1500}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 local function player()
   return game.players[1]
@@ -19,27 +15,12 @@ end
 
 describe("selection feeder overlay", function()
   before_each(function()
-    storage.feeders = {}
-    spawned = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-
-    for _, existing in ipairs(surface().find_entities_filtered({
-      position = ORIGIN,
-      radius = 40,
-      name = constants.feeder_entity_names
-    })) do
-      existing.destroy()
-    end
+    scene.set_up(ORIGIN)
   end)
 
   after_each(function()
     selection.feeder.clear(player().index)
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
+    scene.tear_down()
   end)
 
   it("draws the overlay with the radius that the protection check uses", function()
@@ -50,7 +31,6 @@ describe("selection feeder overlay", function()
     })
     assert.is_not_nil(feeder)
     ---@cast feeder -?
-    spawned[#spawned + 1] = feeder
     assert.equal(20, feeder.get_inventory(defines.inventory.chest).insert({
       name = constants.names.nut,
       count = 20
@@ -69,7 +49,6 @@ describe("selection feeder overlay", function()
       position = ORIGIN,
       force = game.forces.player
     })
-    spawned[#spawned + 1] = feeder
     local inventory = feeder.get_inventory(defines.inventory.chest)
 
     assert.is_not_nil(inventory)

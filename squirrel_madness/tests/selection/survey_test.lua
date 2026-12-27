@@ -3,24 +3,18 @@
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 
 local POSITION = {x = 3600, y = 3000}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("selection survey report", function()
   before_each(function()
-    storage.regions = {}
-    surface().request_to_generate_chunks(POSITION, 3)
-    surface().force_generate_chunk_requests()
+    scene.set_up(POSITION)
   end)
 
-  after_each(function()
-    storage.regions = {}
-  end)
+  after_each(scene.tear_down)
 
   it("lists squirrel deaths, rough handling and relocations in the exact report", function()
     regions.note_squirrel_death(surface().index, POSITION, 1, game.tick)
@@ -44,16 +38,7 @@ describe("selection survey report", function()
   end)
 
   it("shows the values of the cluster report on the station panel", function()
-    local tiles = {}
-    for x = -12, 12 do
-      for y = -12, 12 do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = POSITION.x + x, y = POSITION.y + y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
-
     local player = game.players[1]
-    local spawned = {}
     ---@param name string
     ---@param x_offset number
     ---@return LuaEntity
@@ -65,7 +50,6 @@ describe("selection survey report", function()
       })
       assert.is_not_nil(entity)
       ---@cast entity -?
-      spawned[#spawned + 1] = entity
       return entity
     end
 
@@ -87,9 +71,6 @@ describe("selection survey report", function()
     end
 
     selection.survey.clear(player.index)
-    for _, entity in ipairs(spawned) do
-      entity.destroy()
-    end
 
     ---@param key string
     ---@param index integer
