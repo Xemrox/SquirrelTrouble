@@ -1,26 +1,44 @@
 // Runs FactorioTest on every system: `node scripts/test-factorio.js run [options] [filter...]`.
-const { spawnSync } = require("node:child_process");
+// Other scripts start a run through run(), and find its files in DATA.
+const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { parseEnv } = require("node:util");
 const { findLateRequires, printFindings, readMod } = require("./check-lua-rules.js");
 
 const ROOT = path.join(__dirname, "..");
-const LOG = path.join(ROOT, "../.factorio-test/factorio-current.log");
-const RESULTS = path.join(ROOT, "../.factorio-test/test-results.json");
+const DATA = path.join(ROOT, require("../factorio-test.json").dataDirectory);
+const LOG = path.join(DATA, "factorio-current.log");
+const RESULTS = path.join(DATA, "test-results.json");
+const CLI = "node_modules/factorio-test-cli/cli.js";
 
-function command(args) {
-  if (process.platform !== "win32") {
-    return ["bash", ["scripts/test-factorio.sh", ...args]];
-  }
-  // On Windows, `bash` can be the one of WSL, which cannot use this Node installation.
-  const envFile = path.join(ROOT, ".env.local");
-  // The file wins over a system variable, as in test-factorio.sh. process.loadEnvFile does the opposite.
-  if (fs.existsSync(envFile)) Object.assign(process.env, parseEnv(fs.readFileSync(envFile, "utf8")));
+// The system variables and .env.local. The file wins, so that a checkout can use its own Factorio.
+function readEnv(file = path.join(ROOT, ".env.local")) {
+  return { ...process.env, ...(fs.existsSync(file) ? parseEnv(fs.readFileSync(file, "utf8")) : {}) };
+}
+
+// Returns the command line that starts FactorioTest. `toWindowsPath` exists only in WSL.
+function commandFor(args, factorio, toWindowsPath) {
+  // The Factorio of Windows needs Windows paths everywhere, so it gets the Node of Windows too.
+  const leavesWsl = Boolean(toWindowsPath && factorio?.endsWith(".exe"));
   // Without a path, factorio-test-cli searches for Factorio.
-  const factorio = process.env.FACTORIO_PATH ? ["--factorio-path", process.env.FACTORIO_PATH] : [];
+  const factorioPath = factorio ? ["--factorio-path", leavesWsl ? toWindowsPath(factorio) : factorio] : [];
   // The path comes first, because an option such as --factorio-args takes all values after it.
-  return [process.execPath, ["node_modules/factorio-test-cli/cli.js", args[0], ...factorio, ...args.slice(1)]];
+  // Not through npx: after `npm ci` on Windows, its launchers start the Node of Windows in WSL.
+  return [leavesWsl ? "node.exe" : process.execPath, [CLI, args[0], ...factorioPath, ...args.slice(1)]];
+}
+
+const isWsl = () => process.platform === "linux" && /microsoft/i.test(os.release());
+const toWindowsPath = (file) => execFileSync("wslpath", ["-w", file], { encoding: "utf8" }).trim();
+
+// FACTORIO_PLAYER_DATA names a player-data.json with a Factorio login. factorio-test-cli finds it only in this folder.
+function linkPlayerData(source) {
+  if (!fs.existsSync(source)) throw new Error(`FACTORIO_PLAYER_DATA does not exist: ${source}`);
+  const link = path.join(os.homedir(), ".factorio/player-data.json");
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.rmSync(link, { force: true });
+  fs.symlinkSync(source, link);
 }
 
 // Factorio ignores prototype fields that it does not know, for example misspelled
@@ -51,15 +69,27 @@ function checkSomeTestPassed(resultsBefore) {
 
 const modifiedAt = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs;
 
-// Temporary code often starts without a lint run, so the check for this crash runs here too.
-const lateRequires = findLateRequires(readMod());
-if (lateRequires.length > 0) {
-  printFindings(lateRequires);
-  console.error("Error: Factorio was not started, because the require above would crash it");
-  process.exit(1);
+// Returns the exit code.
+function run(args) {
+  // Temporary code often starts without a lint run, so the check for this crash runs here too.
+  const lateRequires = findLateRequires(readMod());
+  if (lateRequires.length > 0) {
+    printFindings(lateRequires);
+    console.error("Error: Factorio was not started, because the require above would crash it");
+    return 1;
+  }
+
+  const env = readEnv();
+  const [command, commandArgs] = commandFor(args, env.FACTORIO_PATH, isWsl() ? toWindowsPath : undefined);
+  if (command === "node.exe") env.PATH += ":/mnt/c/Program Files/nodejs";
+  else if (process.platform !== "win32" && env.FACTORIO_PLAYER_DATA) linkPlayerData(env.FACTORIO_PLAYER_DATA);
+
+  const resultsBefore = modifiedAt(RESULTS);
+  const { status, error } = spawnSync(command, commandArgs, { cwd: ROOT, env, stdio: "inherit" });
+  if (error) throw error;
+  return status === 0 ? checkSomeTestPassed(resultsBefore) || checkUnusedPrototypeFields() : (status ?? 1);
 }
 
-const resultsBefore = modifiedAt(RESULTS);
-const { status, error } = spawnSync(...command(process.argv.slice(2)), { cwd: ROOT, stdio: "inherit" });
-if (error) throw error;
-process.exitCode = status === 0 ? checkSomeTestPassed(resultsBefore) || checkUnusedPrototypeFields() : (status ?? 1);
+module.exports = { DATA, commandFor, readEnv, run };
+
+if (require.main === module) process.exitCode = run(process.argv.slice(2));
