@@ -4,28 +4,24 @@
 
 local constants = require("scripts.constants")
 local render_ops = require("scripts.squirrels.render")
+local scene = require("tests.scene")
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local PLACE = {x = 210, y = 210}
 
 describe("squirrels.render submodule", function()
   local target
 
   before_each(function()
-    target = surface().create_entity({
+    scene.set_up(PLACE)
+    target = scene.surface().create_entity({
       name = "wooden-chest",
-      position = {x = 210, y = 210},
+      position = PLACE,
       force = game.forces.player
     })
     assert.is_not_nil(target)
   end)
 
-  after_each(function()
-    if target and target.valid then
-      target.destroy()
-    end
-  end)
+  after_each(scene.tear_down)
 
   it("maps cardinal directions to orientations", function()
     assert.equal(0, render_ops.direction_to_orientation(defines.direction.north))

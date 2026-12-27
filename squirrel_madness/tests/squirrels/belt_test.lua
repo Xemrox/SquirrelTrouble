@@ -5,33 +5,17 @@
 
 local constants = require("scripts.constants")
 local belt = require("scripts.squirrels.belt")
+local scene = require("tests.scene")
 
 local BELT_POS = {x = 220, y = 220}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function reset_belt_storage()
-  storage.squirrel_active_belt_riders = {}
-  storage.squirrel_belt_block_counts = {}
-  storage.squirrels = {}
-end
+local surface = scene.surface
 
 describe("squirrels.belt submodule", function()
   local belt_entity ---@type LuaEntity
   local rider
 
   before_each(function()
-    reset_belt_storage()
-    surface().request_to_generate_chunks(BELT_POS, 1)
-    surface().force_generate_chunk_requests()
-    for _, entity in ipairs(surface().find_entities_filtered({
-      area = {{BELT_POS.x - 10, BELT_POS.y - 10}, {BELT_POS.x + 10, BELT_POS.y + 10}},
-      type = "transport-belt"
-    })) do
-      entity.destroy()
-    end
+    scene.set_up(BELT_POS)
 
     belt_entity = surface().create_entity({
       name = "transport-belt",
@@ -50,15 +34,7 @@ describe("squirrels.belt submodule", function()
     assert.is_not_nil(rider)
   end)
 
-  after_each(function()
-    if rider and rider.valid then
-      rider.destroy()
-    end
-    if belt_entity and belt_entity.valid then
-      belt_entity.destroy()
-    end
-    reset_belt_storage()
-  end)
+  after_each(scene.tear_down)
 
   it("begins a belt ride: blocks the belt, registers the rider, records the ride", function()
     local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
@@ -134,10 +110,6 @@ describe("squirrels.belt submodule", function()
       assert.same({[tostring(belt_entity.unit_number)] = 2}, storage.squirrel_belt_block_counts)
     end)
 
-    after_each(function()
-      second_rider.destroy()
-    end)
-
     it("keeps the count through the cleanup until the last squirrel leaves", function()
       local key = tostring(belt_entity.unit_number)
 
@@ -204,7 +176,6 @@ describe("squirrels.belt submodule", function()
 
     assert.equal(belts[2], record.belt_ride.belt.entity)
     assert.same({[tostring(belts[2].unit_number)] = 1}, storage.squirrel_belt_block_counts)
-    belts[2].destroy()
   end)
 
   describe("on an underground belt", function()
@@ -229,11 +200,6 @@ describe("squirrels.belt submodule", function()
       })
       assert.is_not_nil(entrance)
       assert.is_not_nil(exit)
-    end)
-
-    after_each(function()
-      entrance.destroy()
-      exit.destroy()
     end)
 
     it("carries the rider from the entrance to the exit", function()

@@ -5,37 +5,23 @@ local constants = require("scripts.constants")
 local field = require("tests.squirrels.field")
 local movement = require("scripts.squirrels.movement")
 
-local START = {x = 5400.5, y = 5200.5}
-local DESTINATION = {x = 5406.5, y = 5197.5}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local START = field.CENTER
+local DESTINATION = field.at(6, -3)
+local surface = field.surface
 
 describe("squirrels.movement submodule", function()
   local squirrel ---@type LuaEntity?
-  local chest
 
   before_each(function()
-    surface().request_to_generate_chunks(START, 1)
-    surface().force_generate_chunk_requests()
-
+    field.set_up()
     squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"})
     assert.is_not_nil(squirrel)
   end)
 
-  after_each(function()
-    if squirrel and squirrel.valid then
-      squirrel.destroy()
-    end
-    if chest and chest.valid then
-      chest.destroy()
-    end
-    squirrel, chest = nil, nil
-  end)
+  after_each(field.tear_down)
 
   local function new_chest()
-    chest = surface().create_entity({name = "wooden-chest", position = START, force = "neutral"})
+    local chest = surface().create_entity({name = "wooden-chest", position = START, force = "neutral"})
     assert.is_not_nil(chest)
     return chest
   end
@@ -122,7 +108,7 @@ describe("squirrels.movement in the game", function()
       async(120)
       local start = field.at(direction[1] * 2, direction[2] * 2)
       local destination = field.at(direction[1] * 5.5, direction[2] * 5.5)
-      local squirrel = field.surface().create_entity({name = constants.names.squirrel, position = start, force = "neutral"})
+      local squirrel = surface().create_entity({name = constants.names.squirrel, position = start, force = "neutral"})
       assert.is_not_nil(squirrel)
       local nearest = distance(start, destination)
       movement.move_entity(squirrel, destination)

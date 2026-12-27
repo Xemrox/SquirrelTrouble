@@ -2,29 +2,26 @@
 -- serialization and resolution logic against live entities so the decomposition
 -- of the squirrel runtime cannot silently change target handling.
 
+local scene = require("tests.scene")
 local target_ops = require("scripts.squirrels.target")
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local PLACE = {x = 220, y = 220}
+local surface = scene.surface
 
 describe("squirrels.target submodule", function()
   local entity ---@type LuaEntity?
 
   before_each(function()
+    scene.set_up(PLACE)
     entity = surface().create_entity({
       name = "transport-belt",
-      position = {x = 220, y = 220},
+      position = PLACE,
       force = game.forces.player
     })
     assert.is_not_nil(entity)
   end)
 
-  after_each(function()
-    if entity and entity.valid then
-      entity.destroy()
-    end
-  end)
+  after_each(scene.tear_down)
 
   it("returns a valid entity reference and nil for invalid ones", function()
     assert.equal(entity, target_ops.resolve_entity_reference(entity))
@@ -42,7 +39,6 @@ describe("squirrels.target submodule", function()
     ---@cast tree -?
     assert.is_nil(tree.unit_number)
     local key = target_ops.target_key(tree)
-    tree.destroy()
     assert.is_truthy(string.find(key, surface().index .. ":tree-01:", 1, true))
   end)
 
@@ -81,12 +77,11 @@ describe("squirrels.target submodule", function()
     -- find filter must recover the freshly recreated entity.
     local replacement = surface().create_entity({
       name = "transport-belt",
-      position = {x = 220, y = 220},
+      position = PLACE,
       force = game.forces.player
     })
 
     local resolved = target_ops.resolve_target_reference(surface_index, target)
     assert.equal(replacement, resolved)
-    replacement.destroy()
   end)
 end)
