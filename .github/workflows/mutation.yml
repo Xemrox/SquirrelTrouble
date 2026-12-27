@@ -83,4 +83,4 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ env.REPORT }}
-          path: mutation-report.html
+          path: mutation-reports/
