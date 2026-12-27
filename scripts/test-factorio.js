@@ -7,6 +7,7 @@ const { findLateRequires, printFindings, readMod } = require("./check-lua-rules.
 
 const ROOT = path.join(__dirname, "..");
 const LOG = path.join(ROOT, "../.factorio-test/factorio-current.log");
+const RESULTS = path.join(ROOT, "../.factorio-test/test-results.json");
 
 function command(args) {
   if (process.platform !== "win32") {
@@ -39,6 +40,17 @@ function checkUnusedPrototypeFields() {
   return 0;
 }
 
+// FactorioTest calls a run in which no test ran a success, for example with a typing mistake in the filter.
+// Without an output file, or after the watch mode, there are no new results to check.
+function checkSomeTestPassed(resultsBefore) {
+  if (modifiedAt(RESULTS) === resultsBefore) return 0;
+  if (JSON.parse(fs.readFileSync(RESULTS, "utf8")).summary.passed > 0) return 0;
+  console.error("Error: no test passed. Does the filter match the name of a test? It is a Lua pattern, so write `.` for a space.");
+  return 1;
+}
+
+const modifiedAt = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs;
+
 // Temporary code often starts without a lint run, so the check for this crash runs here too.
 const lateRequires = findLateRequires(readMod());
 if (lateRequires.length > 0) {
@@ -47,6 +59,7 @@ if (lateRequires.length > 0) {
   process.exit(1);
 }
 
+const resultsBefore = modifiedAt(RESULTS);
 const { status, error } = spawnSync(...command(process.argv.slice(2)), { cwd: ROOT, stdio: "inherit" });
 if (error) throw error;
-process.exitCode = status === 0 ? checkUnusedPrototypeFields() : (status ?? 1);
+process.exitCode = status === 0 ? checkSomeTestPassed(resultsBefore) || checkUnusedPrototypeFields() : (status ?? 1);
