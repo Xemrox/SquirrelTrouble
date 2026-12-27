@@ -1,6 +1,6 @@
 -- Behavioral tests for scripts/squirrels/population.lua: the places where squirrels appear, how many
 -- live in a region, and the removal of distant squirrels, with real entities, trees, and storage.
--- The tests at the end run ensure_population_in_region and seed_chunk_population through the debug remote.
+-- The tests "in the game" run ensure_population_in_region and seed_chunk_population through the debug remote.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
@@ -242,5 +242,385 @@ describe("squirrels.population in the game", function()
     assert.equal(#before.squirrels - 1, #after_loss.squirrels)
     assert.equal(1, replenished)
     assert.equal(#before.squirrels, #final.squirrels)
+  end)
+end)
+
+describe("squirrels.population in one region", function()
+  local REGION_X, REGION_Y = 4, 4
+  -- The middle of the region. The grass of tests/scene.lua around it covers exactly the region.
+  local CENTER = {
+    x = (REGION_X + 0.5) * constants.region_tile_span,
+    y = (REGION_Y + 0.5) * constants.region_tile_span
+  }
+  local MIN_TREES = constants.squirrel_min_tree_count
+  local STABLE_TREES = constants.squirrel_stable_tree_count
+  local DENSE_TREES = constants.squirrel_dense_tree_count
+  local MIN_HEALTH = constants.squirrel_min_forest_health
+  local LIMIT = constants.max_visible_squirrels_per_region
+  local player_position ---@type MapPosition
+  local flooded_tiles = {} ---@type Tile[] the ground before the flood
+
+  before_each(function()
+    scene.set_up(CENTER)
+    player_position = game.players[1].position
+  end)
+  after_each(function()
+    game.players[1].teleport(player_position, surface())
+    surface().set_tiles(flooded_tiles, false)
+    flooded_tiles = {}
+    scene.tear_down()
+  end)
+
+  ---@param dx number
+  ---@param dy number
+  ---@return MapPosition.struct
+  local function from_center(dx, dy)
+    return {x = CENTER.x + dx, y = CENTER.y + dy}
+  end
+
+  ---@param position MapPosition
+  local function move_player(position)
+    assert.is_true(game.players[1].teleport(position, surface()))
+  end
+
+  ---@param left MapPosition
+  ---@param right MapPosition
+  ---@return number
+  local function distance(left, right)
+    return math.sqrt((left.x - right.x) ^ 2 + (left.y - right.y) ^ 2)
+  end
+
+  ---@param position MapPosition
+  local function plant(position)
+    assert.is_not_nil(scene.track_entity(surface().create_entity({name = TREE_NAME, position = position})))
+  end
+
+  ---@param name string
+  ---@param middle MapPosition.struct
+  ---@param half_size integer
+  local function lay_tiles(name, middle, half_size)
+    local tiles = {}
+    for x = middle.x - half_size, middle.x + half_size - 1 do
+      for y = middle.y - half_size, middle.y + half_size - 1 do
+        tiles[#tiles + 1] = {name = name, position = {x = x, y = y}}
+      end
+    end
+    surface().set_tiles(tiles, false)
+  end
+
+  -- Also floods the land around the region, because the search reaches a few tiles over its edge.
+  local function flood_region()
+    local half_size = (constants.region_tile_span / 2) + 16
+    if #flooded_tiles == 0 then
+      for _, tile in ipairs(surface().find_tiles_filtered({
+        area = {from_center(-half_size, -half_size), from_center(half_size, half_size)}
+      })) do
+        flooded_tiles[#flooded_tiles + 1] = {name = tile.name, position = tile.position}
+      end
+    end
+    lay_tiles("water", CENTER, half_size)
+  end
+
+  ---@param position MapPosition.struct
+  local function raise_island(position)
+    lay_tiles("grass-1", position, 1)
+  end
+
+  ---@param existing_count integer?
+  ---@return MapPosition.struct
+  local function spawn_position(existing_count)
+    local position = population.eligible_spawn_position(surface(), REGION_X, REGION_Y, existing_count, game.forces.player)
+    assert.is_not_nil(position)
+    ---@cast position MapPosition.struct
+    return position
+  end
+
+  ---@return SquirrelRecord[]
+  local function records()
+    local list = {}
+    for _, record in pairs(storage.squirrels) do
+      list[#list + 1] = record
+    end
+    table.sort(list, function(left, right)
+      return left.squirrel_id < right.squirrel_id
+    end)
+    return list
+  end
+
+  describe("number of squirrels", function()
+    -- Runs the updates of the region until no more squirrels appear, and removes the squirrels again.
+    ---@param values Partial<Region>
+    ---@return integer
+    local function squirrels_after_updates(values)
+      local all_values = { ---@type table<string, number>
+        tree_count = MIN_TREES,
+        forest_health = MIN_HEALTH,
+        squirrel_trust = 0,
+        habitat_pressure = 0,
+        squirrel_unrest = 0
+      }
+      for name, value in pairs(values --[[@as table<string, number>]]) do
+        all_values[name] = value
+      end
+      scene.set_region_values(REGION_X, REGION_Y, all_values --[[@as Partial<Region>]])
+      for _ = 1, LIMIT + 2 do
+        population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick)
+      end
+      local count = population.count_region_squirrels(surface().index, REGION_X, REGION_Y)
+      population.remove_distant_squirrels({})
+      return count
+    end
+
+    ---@param value_name string
+    ---@param cases {[1]: number, [2]: integer}[] the value and the expected number of squirrels
+    local function assert_counts(value_name, cases)
+      for _, case in ipairs(cases) do
+        local count = squirrels_after_updates({[value_name] = case[1]})
+        assert(count == case[2], value_name .. " " .. case[1] .. " gives " .. count .. " squirrels, not " .. case[2])
+      end
+    end
+
+    it("is zero with too few trees or too little forest health", function()
+      assert.equal(1, squirrels_after_updates({}))
+      assert.equal(0, squirrels_after_updates({tree_count = MIN_TREES - 1, forest_health = 100}))
+      assert.equal(0, squirrels_after_updates({tree_count = DENSE_TREES, forest_health = MIN_HEALTH - 1}))
+    end)
+
+    it("grows with the number of trees", function()
+      local step = constants.squirrel_tree_count_per_population_step
+      -- The first step of the tree count ends at the dense forest, so two squirrels come at once there.
+      assert.equal(DENSE_TREES, MIN_TREES + step)
+      assert_counts("tree_count", {
+        {STABLE_TREES - 1, 1},
+        {STABLE_TREES, 2},
+        {DENSE_TREES - 1, 2},
+        {DENSE_TREES, 4},
+        {DENSE_TREES + step - 1, 4},
+        {DENSE_TREES + step, 5}
+      })
+    end)
+
+    it("grows with forest health", function()
+      assert_counts("forest_health", {{24, 1}, {25, 2}, {39, 2}, {40, 3}, {100, 3}})
+    end)
+
+    it("grows with the trust of the squirrels", function()
+      assert_counts("squirrel_trust", {{34, 1}, {35, 2}, {49, 2}, {50, 3}, {100, 3}})
+    end)
+
+    it("grows with habitat pressure", function()
+      assert_counts("habitat_pressure", {{39, 1}, {40, 2}, {59, 2}, {60, 3}, {100, 3}})
+    end)
+
+    it("grows with the unrest of the squirrels", function()
+      assert_counts("squirrel_unrest", {{34, 1}, {35, 2}, {54, 2}, {55, 3}, {100, 3}})
+    end)
+
+    it("stops at the limit for a region", function()
+      local step = constants.squirrel_tree_count_per_population_step
+      -- With high pressure, the dense forest has six squirrels. Two more steps of trees reach the limit.
+      local at_limit = DENSE_TREES + (2 * step)
+      assert.equal(LIMIT - 1, squirrels_after_updates({tree_count = at_limit - 1, habitat_pressure = 100}))
+      assert.equal(LIMIT, squirrels_after_updates({tree_count = at_limit, habitat_pressure = 100}))
+      assert.equal(LIMIT, squirrels_after_updates({tree_count = at_limit + step, habitat_pressure = 100}))
+    end)
+  end)
+
+  describe("place near an anchor", function()
+    it("is on the side away from the player, whatever that side is", function()
+      local buffer, radius = constants.squirrel_spawn_player_buffer, 8
+      for step = 0, 7 do
+        local angle = step * math.pi / 4
+        local player = from_center(12 * math.cos(angle), 12 * math.sin(angle))
+        move_player(player)
+        local position = population.spawn_position_near_anchor(surface(), CENTER, radius, game.forces.player, buffer)
+        assert(position, "no place with the player at direction " .. step)
+        assert.is_true(distance(position, game.players[1].position) >= buffer)
+        assert.is_true(distance(position, CENTER) <= radius + 0.01)
+      end
+    end)
+
+    it("is searched up to the given radius and not closer to the player than allowed", function()
+      move_player(CENTER)
+      local buffer = constants.squirrel_spawn_relaxed_player_buffer
+      local position = population.spawn_position_near_anchor(surface(), CENTER, buffer + 2, game.forces.player, buffer)
+      assert.is_not_nil(position)
+      ---@cast position -?
+      assert.is_true(distance(position, CENTER) >= buffer)
+      assert.is_nil(population.spawn_position_near_anchor(surface(), CENTER, buffer - 2, game.forces.player, buffer))
+    end)
+  end)
+
+  describe("place in the region", function()
+    it("is at the trees farthest from the player, and each squirrel gets another tree", function()
+      local offsets = {-25, -15, -5, 5, 15, 25}
+      for _, dx in ipairs(offsets) do
+        plant(from_center(dx, 0))
+      end
+
+      ---@param position MapPosition.struct
+      ---@return number
+      local function nearest_offset(position)
+        local nearest = offsets[1]
+        for _, dx in ipairs(offsets) do
+          if distance(position, from_center(dx, 0)) < distance(position, from_center(nearest, 0)) then
+            nearest = dx
+          end
+        end
+        return nearest
+      end
+
+      for _, side in ipairs({-1, 1}) do
+        move_player(from_center(side * 50, 0))
+        local used = {}
+        for existing_count = 0, 4 do
+          used[#used + 1] = nearest_offset(spawn_position(existing_count))
+        end
+        -- Only the four farthest trees count, so the fifth squirrel is at the first tree again.
+        assert.same({side * -25, side * -15, side * -5, side * 5, side * -25}, used)
+      end
+    end)
+
+    it("is close to the tree when only a place diagonal to it is free", function()
+      for _, side in ipairs({{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) do
+        flood_region()
+        plant(CENTER)
+        local near = from_center(side[1] * 12, side[2] * 12)
+        raise_island(near)
+        for _, corner in ipairs({{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) do
+          raise_island(from_center(corner[1] * 24, corner[2] * 24))
+        end
+        assert.is_true(distance(spawn_position(), near) <= 2)
+      end
+    end)
+
+    it("is found in every part of a region without trees", function()
+      flood_region()
+      for _, dx in ipairs({-30, 0, 30}) do
+        for _, dy in ipairs({-30, 0, 30}) do
+          local island = from_center(dx, dy)
+          raise_island(island)
+          assert.is_true(distance(spawn_position(), island) <= 2)
+          lay_tiles("water", island, 1)
+        end
+      end
+      assert.is_nil(population.eligible_spawn_position(surface(), REGION_X, REGION_Y, 0, game.forces.player))
+    end)
+
+    it("is in the quarter opposite to the player in a region without trees", function()
+      for _, side in ipairs({{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) do
+        move_player(from_center(side[1] * 24, side[2] * 24))
+        local position = spawn_position()
+        assert.is_true((position.x - CENTER.x) * side[1] < 0)
+        assert.is_true((position.y - CENTER.y) * side[2] < 0)
+      end
+    end)
+  end)
+
+  it("adds one squirrel in an update, and a full region uses different trees", function()
+    for _, dx in ipairs({-25, -15, -5, 5, 15, 25}) do
+      for _, dy in ipairs({-20, 0, 20}) do
+        plant(from_center(dx, dy))
+      end
+    end
+    scene.set_region_values(REGION_X, REGION_Y, {tree_count = DENSE_TREES, forest_health = 100})
+
+    assert.equal(1, population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick))
+    assert.is_true(population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick, true) >= 3)
+
+    local squirrels = records()
+    for first = 1, 4 do
+      for second = first + 1, 4 do
+        assert.is_true(distance(squirrels[first].home_position, squirrels[second].home_position) > 5)
+      end
+    end
+  end)
+
+  it("treats exactly the regions around the player as active", function()
+    move_player(CENTER)
+    local radius = constants.squirrel_active_region_radius
+    local seen = {}
+    for _, coord in ipairs(population.active_region_coords()) do
+      assert.equal(surface().index, coord.surface_index)
+      assert.is_true(math.abs(coord.region_x - REGION_X) <= radius)
+      assert.is_true(math.abs(coord.region_y - REGION_Y) <= radius)
+      seen[coord.region_x .. ":" .. coord.region_y] = true
+    end
+    assert.equal(((2 * radius) + 1) ^ 2, table_size(seen))
+  end)
+
+  describe("new chunk", function()
+    local CHUNK = {x = REGION_X * constants.region_chunk_span, y = (REGION_Y * constants.region_chunk_span) + 1}
+    local MIN_SEED_TREES = constants.squirrel_chunk_seed_min_tree_count
+    local other_surfaces = {} ---@type LuaSurface[]
+
+    after_each(function()
+      for _, other in ipairs(other_surfaces) do
+        game.delete_surface(other)
+      end
+      other_surfaces = {}
+    end)
+
+    ---@param target LuaSurface
+    ---@param chunk ChunkPosition
+    ---@param count integer
+    local function plant_in_chunk(target, chunk, count)
+      for index = 1, count do
+        assert.is_not_nil(target.create_entity({
+          name = TREE_NAME,
+          position = {x = (chunk.x * constants.chunk_size) + (index * 4), y = (chunk.y * constants.chunk_size) + 16}
+        }))
+      end
+    end
+
+    it("gets a squirrel of its region only with enough trees", function()
+      plant_in_chunk(surface(), CHUNK, MIN_SEED_TREES - 1)
+      assert.equal(0, population.seed_chunk_population(surface(), CHUNK))
+      assert.equal(0, #records())
+
+      plant({x = (CHUNK.x * constants.chunk_size) + 16, y = (CHUNK.y * constants.chunk_size) + 24})
+      assert.equal(1, population.seed_chunk_population(surface(), CHUNK))
+      assert.equal(1, population.count_region_squirrels(surface().index, REGION_X, REGION_Y))
+      assert.equal(game.tick, records()[1].next_decision_tick)
+    end)
+
+    it("gets no squirrel when its region already has four", function()
+      plant_in_chunk(surface(), CHUNK, MIN_SEED_TREES)
+      for _ = 1, 4 do
+        assert.equal(1, population.seed_chunk_population(surface(), CHUNK))
+      end
+      assert.equal(0, population.seed_chunk_population(surface(), CHUNK))
+
+      local entry = storage_ops.get_region_squirrel_entry(surface().index, REGION_X, REGION_Y)
+      assert.equal(4, entry.count)
+      entry.count = 5
+      assert.equal(0, population.seed_chunk_population(surface(), CHUNK))
+    end)
+
+    it("gets no squirrel when every place is under water", function()
+      flood_region()
+      plant_in_chunk(surface(), CHUNK, MIN_SEED_TREES)
+      assert.equal(0, population.seed_chunk_population(surface(), CHUNK))
+    end)
+
+    it("gets no squirrel on another surface or without one", function()
+      assert.equal(0, population.seed_chunk_population(nil, CHUNK))
+      for _, name in ipairs({"a-forest", "z-forest"}) do
+        local other = game.create_surface(name)
+        other_surfaces[#other_surfaces + 1] = other
+        other.request_to_generate_chunks({16, 16}, 1)
+        other.force_generate_chunk_requests()
+        local tiles = {}
+        for x = 0, constants.chunk_size - 1 do
+          for y = 0, constants.chunk_size - 1 do
+            tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
+          end
+        end
+        other.set_tiles(tiles)
+        plant_in_chunk(other, {x = 0, y = 0}, MIN_SEED_TREES)
+        assert.equal(0, population.seed_chunk_population(other, {x = 0, y = 0}))
+      end
+      assert.equal(0, #records())
+    end)
   end)
 end)
