@@ -1,0 +1,124 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { listScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
+
+const A = "squirrel_madness/scripts/a.lua";
+const B = "squirrel_madness/scripts/b/module.lua";
+const COMMIT = "1".repeat(40);
+const LATER = "2".repeat(40);
+const SURVIVOR = { line: 2, column: 8, code: "if a == nil then", operator: "op", original: "==", replacement: "<=" };
+
+function results(file, score, more) {
+  return { file, commit: COMMIT, score, mutants: 1000, noticed: score * 10, survivors: [SURVIVOR], ...more };
+}
+
+// `update` stores the results the way `gh run download` does, one folder for each script.
+function inFolder(t) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const baselineFile = path.join(folder, "baseline.json");
+  let runs = 0;
+  return {
+    baselineFile,
+    read: () => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
+    update(list, scripts = [A, B]) {
+      const run = path.join(folder, `run-${(runs += 1)}`);
+      fs.mkdirSync(run);
+      list.forEach((result, index) => {
+        fs.mkdirSync(path.join(run, `mutation-${index}`));
+        fs.writeFileSync(path.join(run, `mutation-${index}`, "script.json"), JSON.stringify(result));
+        fs.writeFileSync(path.join(run, `mutation-${index}`, "script.html"), "<html>");
+      });
+      return updateBaseline(baselineFile, scripts, [run]).join("\n");
+    },
+  };
+}
+
+test("the first run creates the baseline with the score, the survivors, and the commit of each script", (t) => {
+  const { update, read } = inFolder(t);
+  update([results(B, 90), results(A, 85)]);
+
+  assert.deepEqual(read(), {
+    [A]: { commit: COMMIT, score: 85, mutants: 1000, noticed: 850, survivors: [SURVIVOR] },
+    [B]: { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, survivors: [SURVIVOR] },
+  });
+  assert.deepEqual(Object.keys(read()), [A, B]);
+});
+
+test("the results of a single script change only the entry of that script", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  update([results(A, 85), results(B, 90)]);
+  const before = read();
+
+  const file = path.join(path.dirname(baselineFile), "a.json");
+  fs.writeFileSync(file, JSON.stringify(results(A, 95, { commit: LATER, survivors: [] })));
+  updateBaseline(baselineFile, [A, B], [file]);
+
+  assert.deepEqual(read()[A], { commit: LATER, score: 95, mutants: 1000, noticed: 950, survivors: [] });
+  assert.deepEqual(read()[B], before[B]);
+});
+
+test("a written reason stays while the score is below the target, and goes away when the script reaches it", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  update([results(A, 70), results(B, 90)]);
+  const baseline = read();
+  baseline[A].reason = "Only the look of an effect changes.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  assert.doesNotMatch(update([results(A, 79.9)]), /without a reason/);
+  assert.equal(read()[A].reason, "Only the look of an effect changes.");
+
+  assert.match(update([results(A, 80)]), /Only the look of an effect changes\./);
+  assert.equal("reason" in read()[A], false);
+});
+
+test("the output names each script below the target that has no reason", (t) => {
+  const output = inFolder(t).update([results(A, 79.9), results(B, 80)]);
+
+  assert.match(output, new RegExp(`without a reason:\n  79\\.9 % +${A}`));
+  assert.doesNotMatch(output, new RegExp(B));
+});
+
+test("the output names each script that the baseline does not hold yet", (t) => {
+  assert.match(inFolder(t).update([results(A, 85)]), new RegExp(`Not in the baseline.*\n  ${B}`));
+});
+
+test("a script that no longer exists leaves the baseline", (t) => {
+  const { update, read } = inFolder(t);
+  update([results(A, 85), results(B, 90)]);
+
+  assert.match(update([results(B, 90)], [B]), new RegExp(`Removed.*${A}`));
+  assert.deepEqual(Object.keys(read()), [B]);
+});
+
+test("each survivor has its own line in the file, so that a diff shows which ones came and went", (t) => {
+  const { baselineFile, update } = inFolder(t);
+  update([results(A, 85, { survivors: [SURVIVOR, { ...SURVIVOR, line: 3 }] })]);
+
+  const lines = fs.readFileSync(baselineFile, "utf8").split("\n").filter((line) => line.includes('"replacement"'));
+  assert.equal(lines.length, 2);
+});
+
+test("results that do not fit into the baseline are an error and change nothing", (t) => {
+  const { baselineFile, update } = inFolder(t);
+  update([results(A, 85)]);
+  const before = fs.readFileSync(baselineFile, "utf8");
+
+  assert.throws(() => update([results(A, 90, { commit: `${COMMIT}-dirty` })]), /uncommitted changes/);
+  assert.throws(() => update([results(A, 90), results(A, 91)]), /two results/);
+  assert.throws(() => update([results("squirrel_madness/scripts/old.lua", 90)]), /old\.lua/);
+  assert.throws(() => update([]), /No results/);
+  assert.equal(fs.readFileSync(baselineFile, "utf8"), before);
+});
+
+test("every script of the mod is measured, except the constants and the list of the test files", () => {
+  const scripts = listScripts();
+
+  assert.ok(scripts.includes("squirrel_madness/scripts/runtime.lua"));
+  assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/flee.lua"));
+  assert.ok(!scripts.includes("squirrel_madness/scripts/constants.lua"));
+  assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
+});
