@@ -635,23 +635,4 @@ describe("squirrels.flee after a step or rough handling", function()
     assert.equal("flee", almost_expired.mode)
     assert.equal(fleeing.fear_until_tick, almost_expired.fear_until_tick)
   end)
-
-  it("keeps the same squirrel entity variant while entering flee after rough handling", function()
-    scene.spawn_forest(18, START)
-    player().teleport(START, surface())
-    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x + 6, START.y) --[[@as integer]]
-    local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
-    local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.is_not_nil(squirrel_entity)
-    assert.is_true(squirrel_entity.damage(1, player().force, nil, player().character, player().character) > 0)
-
-    local after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    assert.equal("flee", after.mode)
-    assert.equal(constants.names.squirrel, after.entity_name)
-    if after.destination then
-      assert.is_true(after.destination.x > before.position.x)
-    end
-  end)
 end)

@@ -158,6 +158,7 @@ describe("selection squirrel panel and overlays", function()
     end
 
     local locked = shows("locked")
+    local locked_panel = selection.squirrel.state(player().index)
 
     player().force.technologies[constants.technologies.wildlife_relocation].researched = true
     relocation.find_destination = function()
@@ -181,6 +182,10 @@ describe("selection squirrel panel and overlays", function()
     relocation.find_destination = find_destination
 
     assert.is_not_nil(locked)
+    assert.is_table(locked_panel)
+    assert.is_true(locked_panel.relocation_locked)
+    assert.is_false(locked_panel.relocation_available)
+    assert.equal(0, locked_panel.relocation_candidate_count)
     assert.is_not_nil(none)
     assert.is_not_nil(ready)
     assert.equal("4", tostring(ready[2]))
@@ -368,27 +373,6 @@ describe("selection squirrel panel and overlays", function()
     assert.equal(destination.best.habitat_pressure, panel.relocation_habitat_pressure)
     assert.equal(destination.best.tree_mass, panel.relocation_tree_mass)
     assert.equal(#destination.candidates, panel.relocation_candidate_count)
-  end)
-
-  it("marks relocation as locked before the relocation technology is researched", function()
-    local squirrel_id = spawn_squirrel_in_forest()
-    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
-
-    local rendered = remote.call(
-      constants.mod_name,
-      "debug_show_squirrel_panel",
-      player().index,
-      surface().index,
-      snapshot.position.x,
-      snapshot.position.y
-    )
-    local panel = remote.call(constants.mod_name, "debug_get_squirrel_panel_state", player().index)
-
-    assert.is_table(rendered)
-    assert.is_table(panel)
-    assert.is_true(panel.relocation_locked)
-    assert.is_false(panel.relocation_available)
-    assert.equal(0, panel.relocation_candidate_count)
   end)
 
   it("clears squirrel selection locks after player deselects and does not keep extending lock expiry", function()
