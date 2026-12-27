@@ -143,6 +143,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", function()
   end)
 end)
 
+tags("slow_other")
 describe("squirrels.chest_theft in the game loop", function()
   before_each(theft_scene.set_up)
   after_each(theft_scene.tear_down)

@@ -29,6 +29,7 @@ local function count_on_ground(position)
   return total
 end
 
+tags("slow_other")
 describe("stolen loot", function()
   local player_position ---@type MapPosition
   local squirrel_id ---@type integer

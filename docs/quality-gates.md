@@ -72,7 +72,9 @@ The score of a function rises with its complexity and falls with its line covera
 
 ## Mutation tests
 
-The script changes one Lua file in many small ways. For each change it runs the tests of that file, and then all tests if those pass. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all tests.
+The script changes one Lua file in many small ways. For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
+
+Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
 
 - **Local:** `npm run test:mutation -- <lua file>` writes `mutation-report.html`.
 - **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The report is an artifact of the run.

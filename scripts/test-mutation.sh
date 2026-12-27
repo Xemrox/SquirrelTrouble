@@ -3,47 +3,100 @@
 #
 #   test-mutation.sh squirrel_madness/scripts/regions/math.lua
 #
-# For each change it runs the tests of that file first, and all tests only if those pass.
+# For each change it runs the tests of that file first, then all fast tests, and then the slow ones. It stops at the first failure.
 # It needs the Linux version of Factorio: FACTORIO_LINUX_PATH in .env.local, or FACTORIO_PATH. Your working files stay unchanged.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 LMUT_VERSION=0.0.7
 LMUT_SHA256=344f97605d7c4522a431e164408bb59147f1428d0f94c1aea4944895ba88f3f6
 
-# run_tests [filter...]
-run_tests() {
-  local data status=0
-  data="$(mktemp -d)"
+# Tests with a tag "slow_…" simulate a long time in the game. All tests with the same tag form one part of the suite,
+# and all tests without such a tag form another one. So no test gets lost when somebody renames or adds a group.
+mapfile -t slow_tags < <(grep -rhoE '\btags\("slow_[a-z_]+"\)' squirrel_madness/tests | cut -d'"' -f2 | sort -u)
+if [[ ${#slow_tags[@]} -eq 0 ]]; then
+  echo "Error: no test has a tag \"slow_…\"" >&2
+  exit 1
+fi
+
+# run_tests [option or filter...]
+# Runs in a subshell, so that the lock on the CPU ends with it.
+run_tests() (
+  # Factorio with one CPU is several times faster here than Factorio with all CPUs, because its threads slow each other down.
+  # Each one locks its CPU, and waits when all are in use, also by another run of this script.
+  while true; do
+    for cpu in $(shuf -i "0-$(($(nproc --all) - 1))"); do
+      exec 9< "/sys/devices/system/cpu/cpu$cpu"
+      if flock -n 9; then break 2; fi
+    done
+    sleep 0.2
+  done
+
+  data="$(mktemp -d -p "$RUN_DIR")"
   mkdir "$data/mods"
   cp tools/factorio-test/*.zip "$data/mods/"
-  node node_modules/factorio-test-cli/cli.js run --factorio-path "$FACTORIO_PATH" \
+  status=0
+  taskset -c "$cpu" node node_modules/factorio-test-cli/cli.js run --factorio-path "$FACTORIO_PATH" \
     --data-directory "$data" --no-output-file --bail 1 "$@" | tee "$data/output.txt" || status=$?
   if grep -q ' 0 passed' "$data/output.txt"; then
     echo "Error: no test passed" >&2
     status=1
   fi
-  rm -rf "$data"
-  return "$status"
+  exit "$status"
+)
+
+# Runs all tests in parts: first the fast ones, then the slow parts at the same time. Stops at the first failure.
+# Runs in a subshell, so that `wait` and `jobs` see only the slow parts.
+run_parts() (
+  run_tests --tag-blacklist "${slow_tags[@]}" || exit 1
+  # Each job gets its own process group, so that kill also reaches its Factorio.
+  set -m
+  for tag in "${slow_tags[@]}"; do run_tests --tag-whitelist "$tag" & done
+  for tag in "${slow_tags[@]}"; do
+    if ! wait -n; then
+      for job in $(jobs -p); do kill -- "-$job" 2>/dev/null || true; done
+      wait
+      exit 1
+    fi
+  done
+)
+
+passed_tests() {
+  sed -nE 's/^PASS (.*) \([0-9.]+ ?(ms|s|m)\)$/\1/p' "$1" | sort
+}
+
+# Fails when a test of the full suite is in no part, or in two.
+check_parts() {
+  run_tests > "$RUN_DIR/full.txt" &
+  local full=$!
+  run_parts > "$RUN_DIR/parts.txt" || { cat "$RUN_DIR/parts.txt"; return 1; }
+  wait "$full" || { cat "$RUN_DIR/full.txt"; return 1; }
+  if ! diff <(passed_tests "$RUN_DIR/full.txt") <(passed_tests "$RUN_DIR/parts.txt"); then
+    echo "Error: the parts of the suite (>) do not contain the same tests as the full suite (<)" >&2
+    return 1
+  fi
 }
 
 # lua-mutation-test calls this for each change, in a copy of the repository.
 if [[ "${1:-}" == "--run-tests" ]]; then
+  RUN_DIR="$(mktemp -d)"
+  trap 'rm -rf "$RUN_DIR"' EXIT
   own_tests="${2/scripts/tests}"
   own_tests="${own_tests%.lua}_test.lua"
   if [[ -f "$own_tests" ]]; then
     # The names of the describe blocks, as Lua patterns.
     mapfile -t filters < <(sed -nE 's/^describe\("([^"]+)".*/\1/p' "$own_tests" | sed 's/[^[:alnum:]]/./g')
-    run_tests "${filters[@]}" || exit 1
+    # The slow ones among them run later, with the other slow tests.
+    run_tests --tag-blacklist "${slow_tags[@]}" -- "${filters[@]}" || exit 1
   fi
-  run_tests || exit 1
+  run_parts || exit 1
   exit
 fi
 
-if [[ $# -ne 1 || ! -f "$(dirname "${BASH_SOURCE[0]}")/../${1:-}" ]]; then
+if [[ $# -ne 1 || ! -f "$1" ]]; then
   echo "Usage: test-mutation.sh <lua file, from the root of the repository>" >&2
   exit 1
 fi
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [[ -f .env.local ]]; then
   # shellcheck disable=SC1091
   source .env.local
@@ -75,8 +128,11 @@ TMPDIR="$(mktemp -d)"
 export TMPDIR
 trap 'rm -rf "$TMPDIR" .lua-mutation-test' EXIT
 
+RUN_DIR="$TMPDIR"
+check_parts
+
 # Exit code 1 means that tests missed a change. That is a result, not an error.
 status=0
 "$cache/lua-mutation-test" --config "$config" run . --test-command "bash scripts/test-mutation.sh --run-tests $1" \
-  --timeout 300 --workers "${WORKERS:-4}" --report-format html --report-output mutation-report.html || status=$?
+  --timeout 600 --workers "${WORKERS:-4}" --report-format html --report-output mutation-report.html || status=$?
 [[ $status -le 1 ]]
