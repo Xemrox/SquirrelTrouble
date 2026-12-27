@@ -28,6 +28,8 @@
   a { color: inherit; text-underline-offset: 3px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-top: 24px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px 10px; min-width: 0; }
+  /* A single card in the last row fills it. */
+  .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .card h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .value { font-size: 34px; font-weight: 600; line-height: 1.2; margin-right: 8px; }
   .delta, .hint { color: var(--muted); font-size: 13px; }
@@ -61,6 +63,7 @@
   #map .tip { z-index: 2; }
   #risk { position: relative; margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
   #risk svg { height: 340px; }
+  td code { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
   summary { cursor: pointer; margin-top: 36px; font-size: 17px; font-weight: 700; }
 </style>
 </head>
@@ -79,8 +82,16 @@
     <nav id="path" aria-label="Selected module and file"></nav>
     <div id="map"></div>
     <h2>Risk: complexity against line coverage</h2>
-    <p>One dot per function, or a larger dot for several with the same values. Functions above the curve break the CRAP limit. A tile of the heatmap limits this and the list below to its module or file.</p>
+    <p>One dot per function, or a larger dot for several with the same values. Functions above the curve break the CRAP limit. A tile of the heatmap limits this and the lists below to its module or file.</p>
     <div id="risk"></div>
+    <div id="mutation" hidden>
+      <h2 id="mutation-title"></h2>
+      <p>The mutation tests change the code in many small ways, and the tests of the mod should fail each time. A change that no test notices shows where a test may be missing. Many of these changes are harmless, because the mod still behaves the same, so 100 % is not the goal. The target is <span id="target"></span> % for each script. <span id="mutation-commit"></span></p>
+      <div class="scroll"><table>
+        <thead><tr id="mutation-head"></tr></thead>
+        <tbody id="mutation-rows"></tbody>
+      </table></div>
+    </div>
     <h2 id="functions-title"></h2>
     <p>A CRAP score rises with the complexity of a function and falls with its line coverage. New functions may score at most <span id="limit"></span>.</p>
     <div class="scroll"><table>
@@ -104,6 +115,8 @@ const METRICS = [
   { title: "Line coverage", hint: "of all lines inside functions", unit: " %", get: (p) => p.lineCoverage },
   { title: "Branch coverage", hint: "of both outcomes of each condition", unit: " %", get: (p) => p.branchCoverage },
 ];
+const MUTATION = { title: "Mutation score", hint: "small changes to the code that a test notices", unit: " %", get: (p) => p.score };
+const MUTATION_TARGET = 80;
 // The steps are the lower limits of the colors 1 to 4.
 const uncovered = { steps: [5, 10, 20, 40], legend: ["95–100 %", "90–95 %", "80–90 %", "60–80 %", "below 60 %"] };
 const MEASURES = [
@@ -113,6 +126,11 @@ const MEASURES = [
   { title: "Highest CRAP score", steps: [5.1, 10.1, 15.1, 30.1], legend: ["up to 5", "up to 10", "up to 15", "up to 30", "above 30"],
     value: (n) => String(n.crap), heat: (n) => n.crap },
 ];
+// Only whole files have a mutation score, so the tiles of functions stay without a color.
+const MUTATION_MEASURE = { title: MUTATION.title, ...uncovered,
+  // Rounded down, like the score of each script.
+  value: (n) => n.mutation ? `${Math.floor((n.mutation.noticed * 1000) / n.mutation.mutants) / 10} %` : "only per file",
+  heat: (n) => n.mutation ? 100 * (1 - n.mutation.noticed / n.mutation.mutants) : undefined };
 const byId = (id) => document.getElementById(id);
 const day = (point) => new Date(point.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const round = (value) => Math.round(value * 10) / 10;
@@ -145,7 +163,7 @@ function drawChart(plot, points, metric) {
   const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - top);
 
   const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: "img",
-    "aria-label": `${metric.title}, one point per merge. The table “All merges” has all values.` });
+    "aria-label": `${metric.title}, one point per measured commit.` });
   for (const value of [low, high]) {
     chart.append(
       svg("line", { x1: left, x2: right, y1: y(value), y2: y(value), stroke: "var(--line)" }),
@@ -242,10 +260,52 @@ function layOut(nodes, x, y, width, height) {
   return tiles;
 }
 
+const isInside = (file, path) => !path || file === path || file.startsWith(`${path}/`);
+
 function combine(name, path, functions) {
   const sum = (key) => functions.reduce((total, fn) => total + fn[key], 0);
   return { name, path, functions, lines: sum("lines"), hit: sum("hit"), branches: sum("branches"), taken: sum("taken"),
     crap: Math.max(...functions.map((fn) => fn.crap)) };
+}
+
+// Adds up the mutation results of a module or file. Without results, it returns undefined.
+function mutationOf(path, mutation) {
+  const files = mutation?.details.filter(({ file }) => isInside(file, path)) ?? [];
+  const sum = (key) => files.reduce((total, file) => total + file[key], 0);
+  return sum("mutants") > 0 ? { mutants: sum("mutants"), noticed: sum("noticed") } : undefined;
+}
+
+// A change can span many lines, so only its first line appears.
+function describeChange({ original, replacement }) {
+  const short = (code) => code.includes("\n") ? `${code.split("\n")[0]} …` : code;
+  if (replacement === "") return [el("code", {}, short(original)), " removed"];
+  if (short(original) === short(replacement)) return ["a later line of this block"];
+  return [el("code", {}, short(original)), " → ", el("code", {}, short(replacement))];
+}
+
+function drawMutation(path, mutation) {
+  const files = mutation.details.filter(({ file }) => isInside(file, path));
+  byId("mutation").hidden = files.length === 0;
+  const head = (...titles) => byId("mutation-head").replaceChildren(...titles.map(([title, kind]) => el("th", kind ? { class: kind } : {}, title)));
+  const number = (value) => el("td", { class: "num" }, String(value));
+
+  if (files.length === 1) {
+    const [{ file, survivors }] = files;
+    byId("mutation-title").textContent = `Changes that no test notices in ${file}`;
+    head(["Line", "num"], ["Code"], ["Change"]);
+    const rows = survivors.map((survivor) => el("tr", {},
+      el("td", { class: "num" }, el("a", { href: `${REPO}/blob/${mutation.sha}/squirrel_madness/scripts/${file}#L${survivor.line}` }, String(survivor.line))),
+      el("td", {}, el("code", {}, survivor.code)),
+      el("td", {}, ...describeChange(survivor))));
+    byId("mutation-rows").replaceChildren(...(rows.length > 0 ? rows : [el("tr", {}, el("td", { colspan: 3 }, "None: the tests notice every change."))]));
+    return;
+  }
+  byId("mutation-title").textContent = path ? `Changes that no test notices in ${path}` : "Files with the lowest mutation scores";
+  head(["File"], ["Score", "num"], ["Changes", "num"], ["Not noticed", "num"], ["Only stopped by the time limit", "num"]);
+  const sorted = files.toSorted((a, b) => a.score - b.score);
+  byId("mutation-rows").replaceChildren(...(path ? sorted : sorted.slice(0, 15)).map((file) => el("tr", {},
+    el("td", {}, el("a", { href: `#${file.file}` }, file.file)),
+    ...[`${file.score} %`, file.mutants, file.survivors.length, file.timedOut].map(number))));
 }
 
 function drawRisk(functions, limit, github) {
@@ -327,20 +387,23 @@ function drawRisk(functions, limit, github) {
 }
 
 // The address holds the selection as #module or #module/file.lua, so the back button and links work.
-function drawDetails({ sha, details, limit }) {
-  let measure = MEASURES[0];
+function drawDetails({ sha, details, limit }, mutation) {
+  const measures = mutation ? [...MEASURES, MUTATION_MEASURE] : MEASURES;
+  let measure = measures[0];
   const map = byId("map");
   const tip = el("div", { class: "tip", hidden: "" });
   const github = (fn) => `${REPO}/blob/${sha}/squirrel_madness/scripts/${fn.file}#L${fn.line}`;
 
   function children(path) {
-    const inside = details.filter((fn) => !path || fn.file === path || fn.file.startsWith(`${path}/`));
+    const inside = details.filter((fn) => isInside(fn.file, path));
     const groups = path.endsWith(".lua") ? undefined
       : Object.groupBy(inside, (fn) => path ? fn.file : fn.file.split("/")[0]);
     const names = Object.keys(groups ?? {});
     // A module with one file shows its functions at once.
     if (!groups || (path && names.length === 1)) return { inside, nodes: inside };
-    return { inside, nodes: names.map((name) => combine(path ? name.slice(path.length + 1) : name, name, groups[name])) };
+    return { inside, nodes: names.map((name) => ({
+      ...combine(path ? name.slice(path.length + 1) : name, name, groups[name]), mutation: mutationOf(name, mutation),
+    })) };
   }
 
   function drawTile({ node, x, y, width, height }) {
@@ -352,6 +415,7 @@ function drawDetails({ sha, details, limit }) {
       node.functions
         ? `${node.functions.length} functions, highest CRAP score ${node.crap}, ${node.functions.filter((fn) => fn.crap > limit).length} above the limit`
         : `CRAP score ${node.crap}, complexity ${node.complexity}`,
+      ...(node.mutation ? [`tests notice ${node.mutation.noticed} of ${node.mutation.mutants} small changes`] : []),
     ];
     const tile = el("a", {
       class: heat === undefined ? "tile none" : "tile",
@@ -378,7 +442,7 @@ function drawDetails({ sha, details, limit }) {
 
   function draw() {
     const wanted = decodeURIComponent(location.hash.slice(1));
-    const path = details.some((fn) => fn.file === wanted || fn.file.startsWith(`${wanted}/`)) ? wanted : "";
+    const path = details.some((fn) => isInside(fn.file, wanted)) ? wanted : "";
     const { inside, nodes } = children(path);
 
     const crumbs = [el("a", { href: "#" }, "All modules")];
@@ -392,6 +456,7 @@ function drawDetails({ sha, details, limit }) {
       el("span", {}, el("i", { style: `background:var(--heat-${i})` }), label)));
 
     drawRisk(inside, limit, github);
+    if (mutation) drawMutation(path, mutation);
 
     byId("functions-title").textContent = path ? `Functions in ${path}` : "Functions with the highest CRAP scores";
     byId("functions").replaceChildren(...(path ? inside : inside.slice(0, 15)).map((fn) => el("tr", {},
@@ -400,7 +465,11 @@ function drawDetails({ sha, details, limit }) {
         .map((value) => el("td", { class: "num" }, String(value))))));
   }
 
-  for (const option of MEASURES) {
+  if (mutation) {
+    byId("target").textContent = MUTATION_TARGET;
+    byId("mutation-commit").replaceChildren("Measured on ", commitLink(mutation), `, ${day(mutation)}.`);
+  }
+  for (const option of measures) {
     const input = el("input", { type: "radio", name: "measure" });
     input.checked = option === measure;
     input.addEventListener("change", () => { measure = option; draw(); });
@@ -411,14 +480,15 @@ function drawDetails({ sha, details, limit }) {
   draw();
 }
 
-function render(points, newest) {
-  const latest = points.at(-1), previous = points.at(-2);
+function render(points, newest, mutationPoints, mutation) {
+  const latest = points.at(-1);
   byId("status").replaceChildren("Last merge into main that passed all checks: ", commitLink(latest), `, ${day(latest)}`);
   byId("limit").textContent = latest.limit;
 
-  const plots = METRICS.map((metric) => {
+  const drawCard = (metric, points, event) => {
+    const latest = points.at(-1), previous = points.at(-2);
     const change = previous && round(metric.get(latest) - metric.get(previous));
-    const delta = !previous ? "first point" : change === 0 ? "same as the merge before" : `${change > 0 ? "+" : "−"}${Math.abs(change)} since the merge before`;
+    const delta = !previous ? "first point" : change === 0 ? `same as the ${event} before` : `${change > 0 ? "+" : "−"}${Math.abs(change)} since the ${event} before`;
     const plot = el("div", { class: "plot" });
     byId("cards").append(el("section", { class: "card" },
       el("h2", {}, metric.title, " ", el("span", { class: "hint", style: "font-weight:400" }, metric.hint)),
@@ -426,7 +496,9 @@ function render(points, newest) {
       el("span", { class: "delta" }, delta),
       plot));
     return () => drawChart(plot, points, metric);
-  });
+  };
+  const plots = METRICS.map((metric) => drawCard(metric, points, "merge"));
+  if (mutation) plots.push(drawCard(MUTATION, mutationPoints, "measurement"));
   const drawAll = () => plots.forEach((draw) => draw());
   drawAll();
   addEventListener("resize", drawAll);
@@ -438,17 +510,26 @@ function render(points, newest) {
   }
   // The charts need the width of the visible section.
   byId("details").hidden = false;
-  drawDetails(newest);
+  drawDetails(newest, mutation);
+}
+
+async function load(file) {
+  const response = await fetch(file, { cache: "no-cache" });
+  // The mutation results are missing until the first measurement ends.
+  if (response.status === 404 && file.startsWith("mutation-")) return "";
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
+function parseHistory(text) {
+  const points = text.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return points.sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
 try {
-  const [history, latest] = await Promise.all(["history.jsonl", "latest.json"].map(async (file) => {
-    const response = await fetch(file, { cache: "no-cache" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.text();
-  }));
-  const points = history.trim().split("\n").map((line) => JSON.parse(line));
-  render(points.sort((a, b) => new Date(a.date) - new Date(b.date)), JSON.parse(latest));
+  const [history, latest, mutationHistory, mutation] = await Promise.all(
+    ["history.jsonl", "latest.json", "mutation-history.jsonl", "mutation-latest.json"].map(load));
+  render(parseHistory(history), JSON.parse(latest), parseHistory(mutationHistory), mutation ? JSON.parse(mutation) : undefined);
 } catch (error) {
   byId("status").textContent = `Could not load the history: ${error.message}`;
 }

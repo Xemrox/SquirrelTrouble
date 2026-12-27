@@ -1,8 +1,8 @@
 // Prints the metrics of the last `npm run check:crap` and `npm run test:branches` as one line of JSON, for the dashboard.
-const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("./check-crap.js");
+const { readCommit } = require("./read-commit.js");
 const { DATA } = require("./test-factorio.js");
 
 // Adds `branches` and `taken` to each function. A branch belongs to the innermost function around it.
@@ -42,13 +42,8 @@ function summarize(functions, tests) {
 module.exports = { countBranches, summarize };
 
 if (require.main === module) {
-  // In UTC, so that the dates of all commits can be compared as text.
-  const [sha, date] = execFileSync("git", ["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%H %cd"], {
-    encoding: "utf8",
-    env: { ...process.env, TZ: "UTC" },
-  }).trim().split(" ");
   const { summary } = JSON.parse(fs.readFileSync(path.join(DATA, "test-results.json"), "utf8"));
   const report = fs.readFileSync(path.join(DATA, "script-output/branches.info"), "utf8");
   const functions = countBranches(scoreMod(), report);
-  console.log(JSON.stringify({ sha, date, ...summarize(functions, summary) }));
+  console.log(JSON.stringify({ ...readCommit(), ...summarize(functions, summary) }));
 }
