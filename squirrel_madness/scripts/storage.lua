@@ -1,47 +1,117 @@
+-- Everything that the mod stores. A new table or number needs only one line here.
+
 local storage_lib = {}
 
+-- What happens to the entries of a surface that is gone. A new surface can get the same index.
+
+-- The key is the surface index.
+---@param name string
+---@param is_gone fun(surface_index: integer): boolean
+local function drop_by_key(name, is_gone)
+  for surface_index in pairs(storage[name]) do
+    if is_gone(surface_index) then
+      storage[name][surface_index] = nil
+    end
+  end
+end
+
+-- The key starts with the surface index and a colon. A target cooldown can also have a unit number as its key.
+---@param name string
+---@param is_gone fun(surface_index: integer): boolean
+local function drop_by_key_start(name, is_gone)
+  for key in pairs(storage[name]) do
+    local surface_index = tonumber(string.match(key, "^(%d+):")) --[[@as integer?]]
+    if surface_index and is_gone(surface_index) then
+      storage[name][key] = nil
+    end
+  end
+end
+
+-- The table is a list, and each entry has a surface_index.
+---@param name string
+---@param is_gone fun(surface_index: integer): boolean
+local function drop_from_list(name, is_gone)
+  local kept = {}
+  for _, entry in ipairs(storage[name]) do
+    if not is_gone(entry.surface_index) then
+      kept[#kept + 1] = entry
+    end
+  end
+  storage[name] = kept
+end
+
+-- The entries have no surface, or the module that writes them also drops them.
+local function keep() end
+
+---@type table<string, fun(name: string, is_gone: fun(surface_index: integer): boolean)>
+local TABLES = {
+  regions = drop_by_key,
+  seeded_chunks = drop_by_key,
+  saplings = keep,
+  harvested_nut_trees = keep,
+  pending_entity_replacements = drop_from_list,
+  force_tutorials = keep,
+  feeders = keep,
+  squirrels = keep,
+  squirrel_stashes = drop_by_key,
+  squirrel_region_activity = drop_by_key,
+  squirrel_target_cooldowns = drop_by_key_start,
+  squirrel_region_index = drop_by_key,
+  squirrel_entity_index = keep,
+  squirrel_stashes_by_region = drop_by_key,
+  squirrel_stash_target_counts = keep,
+  squirrel_damage_attribution = keep,
+  squirrel_incidents = keep,
+  squirrel_retaliation = drop_by_key_start,
+  squirrel_retaliation_feedback = keep,
+  region_refresh_queue = drop_from_list,
+  region_refresh_enqueued = drop_by_key_start,
+  player_region_centers = keep,
+  survey_station_overlays = keep,
+  feeder_selection_overlays = keep,
+  squirrel_selection_overlays = keep,
+  squirrel_selection_locks = keep,
+  squirrel_active_belt_riders = keep,
+  squirrel_belt_block_counts = keep
+}
+
+local NUMBERS = {
+  version = 8,
+  last_refresh_tick = 0,
+  next_sapling_id = 1,
+  next_harvested_nut_tree_id = 1,
+  next_squirrel_id = 1,
+  next_squirrel_stash_id = 1,
+  next_squirrel_incident_id = 1,
+  squirrel_last_cleanup_tick = 0
+}
+
+-- Old saves still have these keys.
+local REMOVED = {
+  "squirrel_region_targets",
+  "survey_station_panels",
+  "squirrel_selection_panels",
+  "squirrel_step_feedback",
+  "squirrel_ignored_removals"
+}
+
 function storage_lib.ensure()
-  storage.version = storage.version or 8
-  storage.regions = storage.regions or {}
-  storage.last_refresh_tick = storage.last_refresh_tick or 0
-  storage.seeded_chunks = storage.seeded_chunks or {}
-  storage.saplings = storage.saplings or {}
-  storage.next_sapling_id = storage.next_sapling_id or 1
-  storage.harvested_nut_trees = storage.harvested_nut_trees or {}
-  storage.next_harvested_nut_tree_id = storage.next_harvested_nut_tree_id or 1
-  storage.pending_entity_replacements = storage.pending_entity_replacements or {}
-  storage.force_tutorials = storage.force_tutorials or {}
-  storage.feeders = storage.feeders or {}
-  storage.squirrels = storage.squirrels or {}
-  storage.next_squirrel_id = storage.next_squirrel_id or 1
-  storage.squirrel_stashes = storage.squirrel_stashes or {}
-  storage.next_squirrel_stash_id = storage.next_squirrel_stash_id or 1
-  storage.squirrel_region_activity = storage.squirrel_region_activity or {}
-  storage.squirrel_target_cooldowns = storage.squirrel_target_cooldowns or {}
-  storage.squirrel_region_index = storage.squirrel_region_index or {}
-  storage.squirrel_entity_index = storage.squirrel_entity_index or {}
-  storage.squirrel_stashes_by_region = storage.squirrel_stashes_by_region or {}
-  storage.squirrel_stash_target_counts = storage.squirrel_stash_target_counts or {}
-  storage.squirrel_last_cleanup_tick = storage.squirrel_last_cleanup_tick or 0
-  storage.squirrel_damage_attribution = storage.squirrel_damage_attribution or {}
-  storage.squirrel_incidents = storage.squirrel_incidents or {}
-  storage.next_squirrel_incident_id = storage.next_squirrel_incident_id or 1
-  storage.squirrel_retaliation = storage.squirrel_retaliation or {}
-  storage.squirrel_retaliation_feedback = storage.squirrel_retaliation_feedback or {}
-  storage.region_refresh_queue = storage.region_refresh_queue or {}
-  storage.region_refresh_enqueued = storage.region_refresh_enqueued or {}
-  storage.player_region_centers = storage.player_region_centers or {}
-  storage.survey_station_overlays = storage.survey_station_overlays or {}
-  storage.feeder_selection_overlays = storage.feeder_selection_overlays or {}
-  storage.squirrel_selection_overlays = storage.squirrel_selection_overlays or {}
-  storage.squirrel_selection_locks = storage.squirrel_selection_locks or {}
-  storage.squirrel_active_belt_riders = storage.squirrel_active_belt_riders or {}
-  storage.squirrel_belt_block_counts = storage.squirrel_belt_block_counts or {}
-  storage.squirrel_region_targets = nil
-  storage.survey_station_panels = nil
-  storage.squirrel_selection_panels = nil
-  storage.squirrel_step_feedback = nil
-  storage.squirrel_ignored_removals = nil
+  for name in pairs(TABLES) do
+    storage[name] = storage[name] or {}
+  end
+  for name, first_value in pairs(NUMBERS) do
+    storage[name] = storage[name] or first_value
+  end
+  for _, name in ipairs(REMOVED) do
+    storage[name] = nil
+  end
+end
+
+---@param is_gone fun(surface_index: integer): boolean
+function storage_lib.drop_surfaces(is_gone)
+  for name, drop in pairs(TABLES) do
+    drop(name, is_gone)
+  end
 end
 
 return storage_lib
