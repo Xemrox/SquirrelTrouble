@@ -400,7 +400,7 @@ describe("squirrels.belt_theft", function()
     assert.equal(belt, record.belt_ride.belt.entity)
   end)
 
-  it("ends when a near belt has only another quality than the cargo", function()
+  it("ends when a near belt has only another quality than the loot", function()
     local belt = place_plates({})
     local record = spawn_thief(belt)
     record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
@@ -412,7 +412,7 @@ describe("squirrels.belt_theft", function()
     assert.is_true(is_on_cooldown(belt))
   end)
 
-  it("takes only normal items when the cargo has no quality", function()
+  it("takes only normal items when the loot has no quality", function()
     local belt = place_plates({{quality = QUALITY}, {quality = "normal"}})
     local record = spawn_thief(belt)
     record.carrying = {name = "iron-plate", count = 1}

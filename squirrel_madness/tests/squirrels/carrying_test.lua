@@ -1,5 +1,5 @@
 -- Behavioral tests for scripts/squirrels/carrying.lua. Real squirrels, stashes, and items on the
--- ground show what happens to the cargo.
+-- ground show what happens to the loot.
 
 local constants = require("scripts.constants")
 local carrying = require("scripts.squirrels.carrying")
