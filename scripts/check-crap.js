@@ -2,17 +2,19 @@
 //
 // CRAP = complexity² × (1 − coverage)³ + complexity
 //
-// `check-crap.js <lcov file>` compares the scores with tools/crap-baseline.json.
+// `check-crap.js` reads the coverage of the last `npm run test:coverage` and compares the scores with tools/crap-baseline.json.
 // `--update-baseline` writes lower scores into that file and removes functions
 // that are no longer above the limit. It refuses when a function is new or worse.
 const fs = require("node:fs");
 const path = require("node:path");
 const luaparse = require("luaparse");
+const { DATA } = require("./test-factorio.js");
 
 const LIMIT = 15;
 const ROOT = path.join(__dirname, "..");
 const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "crap-baseline.json");
+const LCOV = path.join(DATA, "script-output/lcov.info");
 
 const BRANCHES = new Set([
   "IfClause", "ElseifClause", "WhileStatement", "RepeatStatement",
@@ -112,9 +114,9 @@ function compareWithBaseline(functions, baseline) {
 }
 
 // Returns the scores of all functions of the mod, the highest first.
-function scoreMod(lcovPath) {
-  const coverage = parseLcov(fs.readFileSync(lcovPath, "utf8"));
-  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcovPath}`);
+function scoreMod() {
+  const coverage = parseLcov(fs.readFileSync(LCOV, "utf8"));
+  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${LCOV}`);
 
   const files = fs
     .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
@@ -129,7 +131,7 @@ function scoreMod(lcovPath) {
 
 function main(args) {
   const update = args.includes("--update-baseline");
-  const functions = scoreMod(args.find((arg) => !arg.startsWith("--")));
+  const functions = scoreMod();
 
   console.log("  CRAP   CC   Cov  Function");
   for (const fn of functions.slice(0, 15)) {
@@ -162,6 +164,6 @@ function main(args) {
   }
 }
 
-module.exports = { LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod };
+module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod };
 
 if (require.main === module) main(process.argv.slice(2));
