@@ -32,7 +32,10 @@ test("a change of nil to nil counts neither for the score nor as a survivor", ()
 });
 
 test("a change that makes the tests hang counts as noticed", () => {
-  assert.equal(run(mutant("timed_out", 3, 12, "+", "-")).score, 100);
+  const results = run(mutant("timed_out", 3, 12, "+", "-"), mutant("killed", 3, 12, "+", "*"));
+
+  assert.equal(results.score, 100);
+  assert.equal(results.timedOut, 1);
 });
 
 test("a score just below the target is not rounded up to it", () => {

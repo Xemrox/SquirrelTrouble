@@ -83,7 +83,7 @@ Slow tests are groups that simulate a long time in the game. They have a tag dir
 Each run writes two files with the name of the script, for example `squirrels-flee`:
 
 - **`.html`** is a web page that shows each change in the code.
-- **`.json`** holds the same results as data, to compare two runs: the file, the commit (with `-dirty` when you had uncommitted changes), the score, the number of changes, and each survivor. A survivor has its line and column, the code of that line, and the change from `original` to `replacement`. An empty `replacement` means that the code was removed. [mutation-results.js](../scripts/mutation-results.js) creates this file.
+- **`.json`** holds the same results as data, to compare two runs: the file, the commit (with `-dirty` when you had uncommitted changes), the score, the number of changes, how many of them the tests noticed, and each survivor. `timedOut` says how many of the noticed changes only made the tests run into the time limit. Test the script again when this number is high and the change cannot cause an endless loop. A survivor has its line and column, the code of that line, and the change from `original` to `replacement`. An empty `replacement` means that the code was removed. [mutation-results.js](../scripts/mutation-results.js) creates this file.
 
 The score in the `.json` file and in the output leaves out changes of `nil` to `nil`, because no test can notice them. The web page still counts them, so its score can be lower.
 
