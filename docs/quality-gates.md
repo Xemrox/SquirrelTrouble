@@ -72,10 +72,19 @@ The score of a function rises with its complexity and falls with its line covera
 
 ## Mutation tests
 
-The script changes one Lua file in many small ways. For each change it runs the tests of that file, and then all tests if those pass. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all tests.
+The script changes one Lua file in many small ways. For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
 
-- **Local:** `npm run test:mutation -- <lua file>` writes `mutation-report.html`.
-- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The report is an artifact of the run.
+Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
+
+- **Local:** `npm run test:mutation -- <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
+- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results.
 - **Every night, not active yet:** with its schedule turned on, the same workflow tests each script on `main` that changed, or whose test file changed, since the last successful night. It leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too. The schedule stays off until the large modules are split.
+
+Each run writes two files with the name of the script, for example `squirrels-flee`:
+
+- **`.html`** is a web page that shows each change in the code.
+- **`.json`** holds the same results as data, to compare two runs: the file, the commit (with `-dirty` when you had uncommitted changes), the score, the number of changes, and each survivor. A survivor has its line and column, the code of that line, and the change from `original` to `replacement`. An empty `replacement` means that the code was removed. [mutation-results.js](../scripts/mutation-results.js) creates this file.
+
+The score in the `.json` file and in the output leaves out changes of `nil` to `nil`, because no test can notice them. The web page still counts them, so its score can be lower.
 
 Go through every survivor. If the change makes the mod behave differently, add a test that fails with it. If the behavior stays the same, no test can notice it, so leave it: a score below 100 % is normal.
