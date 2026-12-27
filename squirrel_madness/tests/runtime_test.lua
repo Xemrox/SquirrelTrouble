@@ -375,7 +375,7 @@ describe("runtime entity creation", function()
   it("tracks a feeder that a script revives from its ghost", function()
     local ghost = surface().create_entity({
       name = "entity-ghost",
-      inner_name = constants.names.feeder_empty,
+      inner_name = constants.names.feeder,
       position = at(3, 0),
       force = player().force
     })
@@ -391,7 +391,7 @@ describe("runtime entity creation", function()
     spawn("passive-provider-chest", at(16, 0)).insert({name = constants.names.feeder, count = 1})
     surface().create_entity({
       name = "entity-ghost",
-      inner_name = constants.names.feeder_empty,
+      inner_name = constants.names.feeder,
       position = at(10, 0),
       force = player().force
     })
@@ -889,7 +889,7 @@ describe("runtime tick", function()
   end)
 
   it("shows a filled feeder as full only every 15th tick", function()
-    local feeder = spawn(constants.names.feeder_empty, at(3.5, 0.5), {raise_built = true})
+    local feeder = spawn(constants.names.feeder, at(3.5, 0.5), {raise_built = true})
     feeder.insert({name = constants.names.nut, count = 1})
     local tick = next_busy_tick()
 
@@ -1079,7 +1079,7 @@ describe("runtime start of a game or a new mod version", function()
   -- A selected feeder with nuts that the mod does not track yet, and storage
   -- without a key that the setup adds.
   local function prepare_untracked_world()
-    local feeder = spawn(constants.names.feeder_empty, at(-5.5, 0.5))
+    local feeder = spawn(constants.names.feeder, at(-5.5, 0.5))
     feeder.insert({name = constants.names.nut, count = 20})
     selection.feeder.show(player(), feeder, game.tick)
     storage.squirrel_incidents = nil

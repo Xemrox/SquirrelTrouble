@@ -398,33 +398,9 @@ feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png"
 feeder.icon_size = 64
 feeder.inventory_size = 1
 feeder.fast_replaceable_group = nil
--- The item places the empty variant. Without this, blueprints, ghosts, and upgrades do not work for the filled one.
-feeder.placeable_by = {item = "squirrel-feeder", count = 1}
 feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
 feeder.localised_description = {"entity-description.squirrel-feeder"}
 feeder.picture = feeder_picture(
-  "__squirrel_madness__/graphics/entities/structures/wooden-feeder.png",
-  "__squirrel_madness__/graphics/entities/structures/wooden-feeder-shadow.png",
-  62,
-  72,
-  104,
-  40,
-  10,
-  6.5
-)
-
-local empty_feeder = clone_container("wooden-chest", "squirrel-feeder-empty")
-empty_feeder.radius_visualisation_specification = feeder_radius_visualisation()
-make_feeder_repairable(empty_feeder, 150)
-empty_feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png"
-empty_feeder.icon_size = 64
-empty_feeder.inventory_size = 1
-empty_feeder.fast_replaceable_group = nil
-empty_feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
-empty_feeder.localised_name = {"entity-name.squirrel-feeder"}
-empty_feeder.localised_description = {"entity-description.squirrel-feeder"}
-empty_feeder.minable.result = "squirrel-feeder"
-empty_feeder.picture = feeder_picture(
   "__squirrel_madness__/graphics/entities/structures/empty-wooden-feeder.png",
   "__squirrel_madness__/graphics/entities/structures/wooden-feeder-shadow.png",
   62,
@@ -442,32 +418,9 @@ steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png"
 steel_feeder.icon_size = 64
 steel_feeder.inventory_size = 2
 steel_feeder.fast_replaceable_group = nil
-steel_feeder.placeable_by = {item = "steel-squirrel-feeder", count = 1}
 steel_feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
 steel_feeder.localised_description = {"entity-description.steel-squirrel-feeder"}
 steel_feeder.picture = feeder_picture(
-  "__squirrel_madness__/graphics/entities/structures/steel-feeder.png",
-  "__squirrel_madness__/graphics/entities/structures/steel-feeder-shadow.png",
-  64,
-  80,
-  110,
-  46,
-  12,
-  7
-)
-
-local empty_steel_feeder = clone_container("steel-chest", "steel-squirrel-feeder-empty")
-empty_steel_feeder.radius_visualisation_specification = feeder_radius_visualisation()
-make_feeder_repairable(empty_steel_feeder, 400)
-empty_steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png"
-empty_steel_feeder.icon_size = 64
-empty_steel_feeder.inventory_size = 2
-empty_steel_feeder.fast_replaceable_group = nil
-empty_steel_feeder.icon_draw_specification = {scale = 0, scale_for_many = 0}
-empty_steel_feeder.localised_name = {"entity-name.steel-squirrel-feeder"}
-empty_steel_feeder.localised_description = {"entity-description.steel-squirrel-feeder"}
-empty_steel_feeder.minable.result = "steel-squirrel-feeder"
-empty_steel_feeder.picture = feeder_picture(
   "__squirrel_madness__/graphics/entities/structures/empty-steel-feeder.png",
   "__squirrel_madness__/graphics/entities/structures/steel-feeder-shadow.png",
   64,
@@ -478,7 +431,8 @@ empty_steel_feeder.picture = feeder_picture(
   7
 )
 
--- PROTOTYPE #164: the nuts alone, on the canvas of the feeder, so shift and scale are those of feeder_picture.
+-- The nuts that scripts/feeders/nut_overlay.lua draws on a feeder. They have the canvas of the feeder, so shift
+-- and scale are those of feeder_picture.
 ---@param tier string
 ---@param width integer
 ---@param height integer
@@ -666,7 +620,7 @@ nut_sapling.localised_description = {"entity-description.nut-sapling"}
 -- The condition that Space Age gives to the chests of the base game: no feeders on space platforms.
 -- Without Space Age, the game refuses to load a prototype with surface conditions.
 if mods["space-age"] then
-  for _, prototype in ipairs({feeder, empty_feeder, steel_feeder, empty_steel_feeder}) do
+  for _, prototype in ipairs({feeder, steel_feeder}) do
     prototype.surface_conditions = {{property = "gravity", min = 0.1}}
   end
 end
@@ -681,9 +635,7 @@ data:extend({
   harvested_nut_tree,
   nut_sapling,
   feeder,
-  empty_feeder,
   steel_feeder,
-  empty_steel_feeder,
   feeder_nuts("wooden", 62, 72),
   feeder_nuts("steel", 64, 80),
   survey,

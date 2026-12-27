@@ -59,7 +59,7 @@ describe("feeders.module tracking", function()
   ---@return LuaEntity
   local function new_feeder(name, position)
     local entity = surface().create_entity({
-      name = name or constants.names.feeder_empty,
+      name = name or constants.names.feeder,
       position = position or ORIGIN,
       force = "player"
     })
@@ -102,7 +102,7 @@ describe("feeders.module tracking", function()
     feeders.unregister(first)
     assert.is_nil(storage.feeders[first_unit])
 
-    local second = new_feeder(constants.names.feeder_empty, {x = ORIGIN.x + 4, y = ORIGIN.y})
+    local second = new_feeder(constants.names.feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})
     local second_unit = second.unit_number
     feeders.register(second)
     feeders.unregister(second_unit)
@@ -149,7 +149,7 @@ describe("feeders.module tracking", function()
   it("sync_registered re-keys a record when the variant swap changes the unit_number", function()
     -- start empty and registered, then stock it so sync replaces the entity with
     -- the full variant (a new unit_number) and re-homes the record.
-    local feeder = new_feeder(constants.names.feeder_empty)
+    local feeder = new_feeder(constants.names.feeder)
     local original_unit = feeder.unit_number
     feeders.register(feeder)
     feeder.get_inventory(defines.inventory.chest).insert({name = constants.names.nut, count = 1})
@@ -175,7 +175,7 @@ describe("feeders.module tracking", function()
     -- The base game has this quality besides "normal", so the test needs no other mod.
     local quality = "quality-unknown"
     local feeder = surface().create_entity({
-      name = constants.names.feeder_empty,
+      name = constants.names.feeder,
       position = ORIGIN,
       force = "player",
       quality = quality
@@ -195,7 +195,7 @@ describe("feeders.module tracking", function()
     local emptied = feeders.sync_entity(filled)
     assert.is_not_nil(emptied)
     ---@cast emptied -?
-    assert.equal(constants.names.feeder_empty, emptied.name)
+    assert.equal(constants.names.feeder, emptied.name)
     assert.equal(quality, emptied.quality.name)
   end)
 
@@ -306,8 +306,8 @@ describe("feeders.module change between empty and filled", function()
   end
 
   for _, case in ipairs({
-    {title = "gets its first nut", from = constants.names.steel_feeder_empty, to = constants.names.steel_feeder},
-    {title = "loses its last nut", from = constants.names.steel_feeder, to = constants.names.steel_feeder_empty}
+    {title = "gets its first nut", from = constants.names.steel_feeder, to = constants.names.steel_feeder},
+    {title = "loses its last nut", from = constants.names.steel_feeder, to = constants.names.steel_feeder}
   }) do
     local fills = case.to == constants.names.steel_feeder
 
@@ -582,7 +582,7 @@ describe("feeders.module change between empty and filled", function()
   for _, requested in ipairs({1, 7}) do
     it("gets exactly " .. requested .. " requested nuts when a robot brings the first one", function()
       async(4000)
-      local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+      local feeder = create(constants.names.steel_feeder, ORIGIN)
       local position = feeder.position
       feeders.register(feeder)
       local chest = add_robots()
@@ -602,7 +602,7 @@ describe("feeders.module change between empty and filled", function()
 
   it("still gets the requested nuts when it changes while robots carry them", function()
     async(4000)
-    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+    local feeder = create(constants.names.steel_feeder, ORIGIN)
     feeders.register(feeder)
     local chest = add_robots()
     request_items(feeder, 5)
@@ -627,7 +627,7 @@ describe("feeders.module change between empty and filled", function()
 
   it("still gets nuts from an inserter after its first nut", function()
     async(1800)
-    local feeder = create(constants.names.steel_feeder_empty, ORIGIN)
+    local feeder = create(constants.names.steel_feeder, ORIGIN)
     feeders.register(feeder)
     local position = feeder.position
     local inserter, chest = add_inserter(feeder, defines.direction.east)
@@ -658,7 +658,7 @@ describe("feeders.module change between empty and filled", function()
     on_tick(function()
       local current = feeder_at(position)
       -- An inserter looks for its new source only when its hand is back, so wait until it is idle.
-      if current.name ~= constants.names.steel_feeder_empty
+      if current.name ~= constants.names.steel_feeder
         or inserter.status ~= defines.entity_status.waiting_for_source_items then
         return
       end
@@ -676,8 +676,8 @@ describe("feeders.module change between empty and filled", function()
 
   it("keeps red and green wires when two connected feeders change one after the other", function()
     local GREEN = defines.wire_connector_id.circuit_green
-    local first = create(constants.names.steel_feeder_empty, ORIGIN)
-    local second = create(constants.names.steel_feeder_empty, {x = ORIGIN.x + 2, y = ORIGIN.y})
+    local first = create(constants.names.steel_feeder, ORIGIN)
+    local second = create(constants.names.steel_feeder, {x = ORIGIN.x + 2, y = ORIGIN.y})
     local chest = create("wooden-chest", {x = ORIGIN.x, y = ORIGIN.y + 2})
 
     ---@param entity LuaEntity

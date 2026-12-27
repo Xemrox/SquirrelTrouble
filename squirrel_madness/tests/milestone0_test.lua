@@ -57,9 +57,9 @@ describe("milestone 0 scaffold", function()
     assert.is_not_nil(prototypes.entity[constants.names.nut_tree_harvested])
     assert.is_not_nil(prototypes.entity[constants.names.nut_sapling])
     assert.is_not_nil(prototypes.entity[constants.names.feeder])
-    assert.is_not_nil(prototypes.entity[constants.names.feeder_empty])
+    assert.is_not_nil(prototypes.entity[constants.names.feeder])
     assert.is_not_nil(prototypes.entity[constants.names.steel_feeder])
-    assert.is_not_nil(prototypes.entity[constants.names.steel_feeder_empty])
+    assert.is_not_nil(prototypes.entity[constants.names.steel_feeder])
     assert.is_not_nil(prototypes.entity[constants.names.stash])
     assert.is_not_nil(prototypes.entity[constants.names.survey_station])
     assert.is_not_nil(prototypes.entity[constants.names.squirrel])
@@ -285,12 +285,12 @@ describe("milestone 0 scaffold", function()
 
   it("gives steel feeders double the nut capacity of the wooden feeder", function()
     local wooden = surface().create_entity({
-      name = constants.names.feeder_empty,
+      name = constants.names.feeder,
       position = {x = 8, y = 8},
       force = player_force()
     })
     local steel = surface().create_entity({
-      name = constants.names.steel_feeder_empty,
+      name = constants.names.steel_feeder,
       position = {x = 12, y = 8},
       force = player_force()
     })
@@ -316,7 +316,7 @@ describe("milestone 0 scaffold", function()
       force = player_force()
     })
     local wooden_feeder = surface().create_entity({
-      name = constants.names.feeder_empty,
+      name = constants.names.feeder,
       position = {x = 18, y = 8},
       force = player_force()
     })
@@ -326,7 +326,7 @@ describe("milestone 0 scaffold", function()
       force = player_force()
     })
     local steel_feeder = surface().create_entity({
-      name = constants.names.steel_feeder_empty,
+      name = constants.names.steel_feeder,
       position = {x = 22, y = 8},
       force = player_force()
     })
@@ -360,9 +360,9 @@ describe("milestone 0 scaffold", function()
   it("disables vanilla chest item overlays on feeder variants", function()
     for _, name in ipairs({
       constants.names.feeder,
-      constants.names.feeder_empty,
+      constants.names.feeder,
       constants.names.steel_feeder,
-      constants.names.steel_feeder_empty
+      constants.names.steel_feeder
     }) do
       local spec = prototypes.entity[name].icon_draw_specification
       assert.is_not_nil(spec)

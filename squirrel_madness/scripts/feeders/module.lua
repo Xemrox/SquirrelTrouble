@@ -57,127 +57,6 @@ local function upsert_record(entity, nut_count)
   return storage.feeders[entity.unit_number]
 end
 
----@param source LuaEntity
----@param target LuaEntity
-local function copy_wires(source, target)
-  for connector_id, connector in pairs(source.get_wire_connectors(false)) do
-    local target_connector = target.get_wire_connector(connector_id, true)
-    for _, connection in ipairs(connector.connections) do
-      target_connector.connect_to(connection.target, false, connection.origin)
-    end
-  end
-end
-
--- Both feeders have the same number of slots, because the variants of a tier differ only in their look.
----@param source LuaEntity
----@param target LuaEntity
-local function move_items(source, target)
-  local source_inventory = inventory_ops.get_inventory(source)
-  local target_inventory = inventory_ops.get_inventory(target)
-  if not (source_inventory and target_inventory) then
-    return
-  end
-
-  -- Swapping whole stacks keeps the damage of an item and the rounds left in a magazine.
-  for index = 1, #source_inventory do
-    target_inventory[index].swap_stack(source_inventory[index])
-  end
-end
-
----@param source LuaEntity
----@param target LuaEntity
-local function copy_orders(source, target)
-  local last_user = source.last_user
-  if last_user then
-    target.last_user = last_user
-  end
-  -- With the player, because undo could not cancel an order otherwise. This adds an entry to the undo list.
-  if source.to_be_deconstructed() then
-    target.order_deconstruction(source.force, last_user)
-  end
-  local upgrade, upgrade_quality = source.get_upgrade_target()
-  if upgrade then
-    -- The game upgrades a feeder only to another quality of the same variant.
-    target.order_upgrade({
-      target = {name = target.name, quality = upgrade_quality},
-      force = source.force,
-      player = last_user
-    })
-  end
-end
-
--- The target of a request is read-only, so the new feeder gets a new request with the same items.
----@param source LuaEntity
----@param target LuaEntity
-local function move_item_request(source, target)
-  local request = source.item_request_proxy
-  if not request then
-    return
-  end
-
-  target.surface.create_entity({
-    name = request.name,
-    position = target.position,
-    force = request.force,
-    target = target,
-    modules = request.insert_plan,
-    removal_plan = request.removal_plan
-  })
-  -- Without this, the old request stays for some ticks.
-  request.destroy()
-end
-
----@param source LuaEntity
----@param target LuaEntity
-local function move_open_windows(source, target)
-  for _, player in pairs(game.connected_players) do
-    if player.opened == source then
-      player.opened = target
-    end
-  end
-end
-
--- The new feeder exists before the old one is destroyed, so that everything can move over directly.
----@param entity LuaEntity
----@param target_name string
----@return LuaEntity?
--- PROTOTYPE #164: unused, kept to compare. Filling and emptying toggles a drawing instead.
----@diagnostic disable-next-line: unused
-local function replace_variant(entity, target_name)
-  local replacement = entity.surface.create_entity({
-    name = target_name,
-    position = entity.position,
-    force = entity.force,
-    direction = entity.direction,
-    quality = entity.quality,
-    -- A superforced blueprint puts a ghost on a feeder that robots still have to remove.
-    preserve_ghosts_and_corpses = true,
-    spill = false
-  })
-  if not (replacement and replacement.valid) then
-    return nil
-  end
-
-  if entity.health and replacement.health then
-    replacement.health = entity.health
-  end
-
-  move_items(entity, replacement)
-  -- The settings are the slot limit and the circuit settings.
-  replacement.copy_settings(entity)
-  copy_wires(entity, replacement)
-  copy_orders(entity, replacement)
-  move_item_request(entity, replacement)
-  move_open_windows(entity, replacement)
-
-  if entity.unit_number then
-    storage.feeders[entity.unit_number] = nil
-  end
-  entity.destroy()
-
-  return replacement
-end
-
 ---@param entity LuaEntity?
 ---@return boolean?
 ---@return_cast entity LuaEntity
@@ -258,12 +137,10 @@ function feeders.sync_entity(entity)
     stocked_before = record.stocked
   end
 
-  -- PROTOTYPE #164: the entity stays, only the drawing changes. An entity with the filled picture of today
-  -- gets no drawing and also stays, so that both looks can stand next to each other.
   local stocked_after = inventory_ops.is_stocked(nut_count)
   local current = upsert_record(entity, nut_count)
   local changed_visual = current ~= nil
-    and nut_overlay.sync(current, entity, inventory_ops.wants_full_variant(nut_count))
+    and nut_overlay.sync(current, entity, inventory_ops.shows_nuts(nut_count))
 
   if stocked_before ~= stocked_after then
     regions.mark_dirty(entity.surface.index, entity.position)
@@ -289,11 +166,12 @@ function feeders.sync_registered(surface_index)
       local entity = surface and find_feeder_at(surface, record.position) or nil
 
       if not (entity and entity.valid) then
-        storage.feeders[unit_number] = nil
+        feeders.unregister(unit_number)
       else
         if entity.unit_number and entity.unit_number ~= unit_number then
-          storage.feeders[unit_number] = nil
-          storage.feeders[entity.unit_number] = record
+          -- Another feeder stands there now. The old one can still exist elsewhere, with the drawing.
+          feeders.unregister(unit_number)
+          storage.feeders[entity.unit_number] = storage.feeders[entity.unit_number] or record
         end
 
         local _, changed_visual = feeders.sync_entity(entity)
@@ -309,9 +187,6 @@ end
 
 ---@class FeederDebugState
 ---@field name string
----@field item string?
----@field full_variant string?
----@field empty_variant string?
 ---@field nut_count integer
 ---@field stocked boolean
 ---@field inventory_size integer
@@ -330,15 +205,11 @@ function feeders.debug_state(surface_index, position)
     return nil
   end
 
-  local variant = constants.feeder_variant_by_name[entity.name]
   local nut_count = inventory_ops.get_nut_count(entity)
   local inventory = inventory_ops.get_inventory(entity)
 
   return {
     name = entity.name,
-    item = variant and variant.item or nil,
-    full_variant = variant and variant.full or nil,
-    empty_variant = variant and variant.empty or nil,
     nut_count = nut_count,
     stocked = inventory_ops.is_stocked(nut_count),
     inventory_size = inventory and #inventory or 0

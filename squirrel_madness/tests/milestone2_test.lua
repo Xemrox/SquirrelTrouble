@@ -180,9 +180,9 @@ describe("milestone 2 habitat recovery", function()
       constants.names.nut_tree_harvested,
       constants.names.nut_sapling,
       constants.names.feeder,
-      constants.names.feeder_empty,
+      constants.names.feeder,
       constants.names.steel_feeder,
-      constants.names.steel_feeder_empty
+      constants.names.steel_feeder
     }
 
     for _, entity in ipairs(surface().find_entities_filtered({
@@ -199,9 +199,9 @@ describe("milestone 2 habitat recovery", function()
       constants.names.nut_tree_harvested,
       constants.names.nut_sapling,
       constants.names.feeder,
-      constants.names.feeder_empty,
+      constants.names.feeder,
       constants.names.steel_feeder,
-      constants.names.steel_feeder_empty
+      constants.names.steel_feeder
     })
   end)
 
@@ -687,13 +687,13 @@ describe("milestone 2 habitat recovery", function()
   it("swaps wooden feeder art between empty and stocked variants", function()
     local position = {x = RECOVERY_ORIGIN.x + 20, y = RECOVERY_ORIGIN.y + 4}
     local feeder = track_entity(surface().create_entity({
-      name = constants.names.feeder_empty,
+      name = constants.names.feeder,
       position = position,
       force = game.forces.player
     }))
     local inventory = feeder.get_inventory(defines.inventory.chest)
 
-    assert.equal(constants.names.feeder_empty, remote.call(
+    assert.equal(constants.names.feeder, remote.call(
       constants.mod_name,
       "debug_get_feeder_state",
       surface().index,
@@ -735,14 +735,14 @@ describe("milestone 2 habitat recovery", function()
       position.y
     )
 
-    assert.equal(constants.names.feeder_empty, empty_state.name)
+    assert.equal(constants.names.feeder, empty_state.name)
     assert.equal(0, empty_state.nut_count)
   end)
 
   it("counts stocked steel feeders using the larger feeder tier", function()
     local position = {x = RECOVERY_ORIGIN.x + 28, y = RECOVERY_ORIGIN.y + 4}
     local steel_feeder = track_entity(surface().create_entity({
-      name = constants.names.steel_feeder_empty,
+      name = constants.names.steel_feeder,
       position = position,
       force = game.forces.player
     }))

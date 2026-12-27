@@ -5,7 +5,7 @@ local M = {}
 ---@param name string
 ---@return boolean
 function M.is_feeder_name(name)
-  return constants.feeder_variant_by_name[name] ~= nil
+  return constants.is_feeder_name[name] == true
 end
 
 ---@param entity LuaEntity
@@ -33,7 +33,7 @@ end
 
 ---@param nut_count integer
 ---@return boolean
-function M.wants_full_variant(nut_count)
+function M.shows_nuts(nut_count)
   return nut_count >= constants.feeder_visual_stock_threshold
 end
 

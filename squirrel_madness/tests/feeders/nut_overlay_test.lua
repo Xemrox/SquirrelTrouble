@@ -1,8 +1,7 @@
--- PROTOTYPE #164: filling and emptying keeps the entity and toggles a drawing.
+-- Behavioral tests for scripts/feeders/nut_overlay.lua: filling and emptying keeps the entity and toggles a drawing.
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
-local scene = require("scripts.debug.feeder_nut_scene")
 
 local ORIGIN = {x = 1200.5, y = 1200.5}
 
@@ -22,7 +21,7 @@ describe("feeder nut overlay", function()
     before = drawings()
   end)
 
-  for _, name in ipairs({constants.names.feeder_empty, constants.names.steel_feeder_empty}) do
+  for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     ---@return LuaEntity
     local function filled_feeder()
       local feeder = game.surfaces["nauvis"].create_entity({
@@ -48,6 +47,8 @@ describe("feeder nut overlay", function()
 
       assert.is_true(feeder.valid)
       assert.equal(name, feeder.name)
+      -- The number is from before, so the property is read again.
+      ---@diagnostic disable-next-line: preferred-local-alias
       assert.equal(unit_number, feeder.unit_number)
       assert.equal(before, drawings())
       feeder.destroy()
@@ -63,38 +64,30 @@ describe("feeder nut overlay", function()
       assert.equal(before, drawings())
       assert.is_nil(next(storage.feeders))
     end)
+
+    it("removes the drawing when it drops the record of a moved feeder: " .. name, function()
+      local feeder = filled_feeder()
+
+      assert.is_true(feeder.teleport({x = ORIGIN.x + 3, y = ORIGIN.y}))
+      feeders.sync_registered()
+
+      assert.equal(before, drawings())
+      assert.is_nil(storage.feeders[feeder.unit_number])
+      feeder.destroy()
+    end)
+
+    it("draws the nuts of the right feeder when another one takes the place of a moved one: " .. name, function()
+      local moved = filled_feeder()
+      assert.is_true(moved.teleport({x = ORIGIN.x + 3, y = ORIGIN.y}))
+      local feeder = filled_feeder()
+      feeders.sync_registered()
+
+      assert.equal(before + 1, drawings())
+      assert.equal(1, table_size(storage.feeders))
+      assert.equal(feeder, storage.feeders[feeder.unit_number].nuts_drawing.target.entity)
+      moved.destroy()
+      feeder.destroy()
+      assert.equal(before, drawings())
+    end)
   end
-end)
-
--- With a game window, this leaves the player in the scene. See feeder_nut_scene.lua.
-describe("nut comparison scene", function()
-  -- Hooks at the top of the milestone tests run after each test and empty storage.feeders. Without its record, a
-  -- feeder never loses its nuts, so the scene for the player is built after those hooks.
-  after_all(function()
-    scene.build()
-    scene.show(game.players[1])
-  end)
-
-  it("has a drawing on each feeder of the overlay rows only", function()
-    storage.feeders = {}
-    local before = drawings()
-    local surface, overlay_feeders = scene.build()
-    feeders.sync_registered(surface.index)
-
-    local drawn = 0
-    for _, record in pairs(storage.feeders) do
-      drawn = drawn + (record.nuts_drawing and 1 or 0)
-    end
-    assert.is_true(overlay_feeders > 0)
-    assert.equal(overlay_feeders, drawn)
-    assert.is_true(drawings() > before)
-
-    scene.show(game.players[1])
-    assert.equal(surface, game.players[1].surface)
-    assert.equal(0, surface.daytime)
-    scene.toggle(game.players[1])
-    assert.equal(0.5, surface.daytime)
-    scene.toggle(game.players[1])
-    assert.equal(0, surface.daytime)
-  end)
 end)
