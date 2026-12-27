@@ -5,31 +5,20 @@ local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
 local excursion = require("scripts.squirrels.excursion")
 local flee = require("scripts.squirrels.flee")
+local scene = require("tests.scene")
 local target_ops = require("scripts.squirrels.target")
 
 -- The squirrel stands in the middle of a tile. The tests give all other places in tiles from there.
 local START = {x = 5200.5, y = 5200.5}
-local FIELD_RADIUS = 8
+local surface = scene.surface
 
 local squirrel ---@type LuaEntity
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param dx number
 ---@param dy number
 ---@return MapPosition.struct
 local function at(dx, dy)
   return {x = START.x + dx, y = START.y + dy}
-end
-
-local function clear_field()
-  local corner, opposite = at(-FIELD_RADIUS, -FIELD_RADIUS), at(FIELD_RADIUS, FIELD_RADIUS)
-  for _, entity in ipairs(surface().find_entities({corner, opposite})) do
-    entity.destroy()
-  end
 end
 
 -- Fills the field with walls and leaves only the given tiles free.
@@ -50,18 +39,7 @@ local function wall_in(free_tiles)
 end
 
 local function set_up()
-  surface().request_to_generate_chunks(START, 1)
-  surface().force_generate_chunk_requests()
-
-  local tiles = {}
-  for dx = -FIELD_RADIUS, FIELD_RADIUS do
-    for dy = -FIELD_RADIUS, FIELD_RADIUS do
-      tiles[#tiles + 1] = {name = "grass-1", position = at(dx, dy)}
-    end
-  end
-  surface().set_tiles(tiles, true)
-  clear_field()
-
+  scene.set_up(START)
   squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
   assert.is_not_nil(squirrel)
 end
@@ -109,7 +87,7 @@ end
 
 describe("squirrels.flee fear", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   -- In remote view, position is the place on the map, and physical_position is the engineer.
   ---@return LuaPlayer
@@ -152,7 +130,6 @@ describe("squirrels.flee fear", function()
     local record = new_record()
     flee.set_squirrel_fear(record, engineer(), 1000)
 
-    -- Outside of the field, because clear_field would also destroy the engineer.
     player.teleport(at(20, 6), surface())
     record.feared_player_index = player.index
     local seen = flee.current_fear_position(record, 1100)
@@ -181,7 +158,7 @@ end)
 
 describe("squirrels.flee flight", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   it("runs toward home, one step at a time", function()
     local record = new_record(at(20, 0))
@@ -291,8 +268,7 @@ describe("squirrels.flee flight", function()
     -- The engineer stands on the other side, so that each tile is farther away from him.
     for _, tile in ipairs({{5, 3}, {4, 4}, {3, 5}, {-1, 4}}) do
       for _, side in ipairs({1, -1}) do
-        clear_field()
-        squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
+        set_up()
         wall_in({{tile[1], tile[2] * side}})
 
         local record = new_record(at(20, 0))
@@ -400,13 +376,12 @@ describe("squirrels.flee flight", function()
     assert_position(at(4, 0), record.destination)
     assert_walks_to(at(4, 0))
     assert_shows_loot(record, squirrel)
-    storage.squirrel_entity_index[squirrel.unit_number] = nil
   end)
 end)
 
 describe("squirrels.flee end of the flight", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   local tick
 
@@ -510,7 +485,7 @@ end)
 
 describe("squirrels.flee stuck squirrel", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   local function fleeing_record()
     local record = new_record(at(20, 0))
