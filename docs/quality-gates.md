@@ -111,7 +111,7 @@ This changes only the entry of that script. The command refuses results with unc
    gh workflow run mutation.yml --ref <branch> -f file=all
    ```
 
-2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Measure such a script on your own machine, on the same commit.
+2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Only as an exception, measure such a script on your own machine, on the same commit. Then write this into the `reason` of its entry by hand, because the entry does not show where the score comes from.
 3. Download all results into a new folder, and update the baseline:
 
    ```bash

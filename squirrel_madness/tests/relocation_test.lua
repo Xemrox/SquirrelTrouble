@@ -51,12 +51,12 @@ describe("choice of the relocation destination", function()
   local ORIGIN_REGION = regions.position_to_region_coord(ORIGIN)
   local RADIUS = constants.relocation_search_radius
 
-  -- A valid destination that is at no limit.
+  -- A valid destination. It has only as many trees as it needs, because the score counts no more than a certain number.
   local VALID = {
     forest_health = constants.relocation_min_forest_health + 10,
     squirrel_trust = constants.relocation_min_trust + 10,
     habitat_pressure = constants.relocation_max_habitat_pressure - 10,
-    tree_count = constants.relocation_min_tree_count + 5
+    tree_count = constants.relocation_min_tree_count
   }
 
   -- Makes a region a valid destination. dx and dy are its distance from the region of the squirrel,
@@ -166,6 +166,14 @@ describe("choice of the relocation destination", function()
     end)
   end
 
+  it("counts more trees as no advantage when both regions have a very dense forest", function()
+    set_valid_region(1, 0, {tree_count = 2000})
+    set_valid_region(-1, 0, {tree_count = 1000})
+
+    -- With equal scores, the western region comes first.
+    assert.same({{-1, 0}, {1, 0}}, ranking())
+  end)
+
   -- The farther region lies further west or north, so it would win if both had the same score.
   for name, case in pairs({
     ["from west to east"] = {near = {1, 0}, far = {-2, 0}},
@@ -182,28 +190,34 @@ describe("choice of the relocation destination", function()
 
   -- One region per distance, on alternating sides, so that neither side decides.
   ---@param health_per_step integer
+  ---@return integer[][] nearest_first
+  ---@return integer[][] farthest_first
   local function set_regions_healthier_with_distance(health_per_step)
-    for distance = 1, 5 do
+    local nearest_first, farthest_first = {}, {}
+    for distance = 1, RADIUS do
       local dx = distance % 2 == 0 and distance or -distance
       set_valid_region(dx, 0, {forest_health = distance * health_per_step})
+      nearest_first[distance] = {dx, 0}
+      farthest_first[RADIUS + 1 - distance] = {dx, 0}
     end
+    return nearest_first, farthest_first
   end
 
   it("prefers a nearer region when a farther one is only a little healthier", function()
-    set_regions_healthier_with_distance(2)
+    local nearest_first = set_regions_healthier_with_distance(2)
 
-    assert.same({{-1, 0}, {2, 0}, {-3, 0}, {4, 0}, {-5, 0}}, ranking())
+    assert.same(nearest_first, ranking())
   end)
 
   it("prefers a farther region when it is much healthier", function()
-    set_regions_healthier_with_distance(4)
+    local _, farthest_first = set_regions_healthier_with_distance(4)
 
-    assert.same({{-5, 0}, {4, 0}, {-3, 0}, {2, 0}, {-1, 0}}, ranking())
+    assert.same(farthest_first, ranking())
   end)
 
   it("prefers the healthier region when the scores are equal", function()
     -- One step of distance costs as much as three points of health bring.
-    set_regions_healthier_with_distance(3)
+    local _, farthest_first = set_regions_healthier_with_distance(3)
 
     local best, candidates = relocation.find_destination(surface(), ORIGIN, game.tick)
     assert.is_not_nil(best)
@@ -211,7 +225,7 @@ describe("choice of the relocation destination", function()
     for _, candidate in ipairs(candidates) do
       assert.equal(best.score, candidate.score)
     end
-    assert.same({{-5, 0}, {4, 0}, {-3, 0}, {2, 0}, {-1, 0}}, ranking())
+    assert.same(farthest_first, ranking())
   end)
 
   it("prefers the western and then the northern region when score and health are equal", function()

@@ -51,16 +51,24 @@ run_tests() (
   exit "$status"
 )
 
+# Stops a process and everything that it started.
+kill_tree() {
+  local child children
+  children="$(pgrep -P "$1" || true)"
+  kill "$1" 2>/dev/null || true
+  for child in $children; do kill_tree "$child"; done
+}
+
 # Runs all tests in parts: first the fast ones, then the slow parts at the same time. Stops at the first failure.
 # Runs in a subshell, so that `wait` and `jobs` see only the slow parts.
 run_parts() (
   run_tests --tag-blacklist "${slow_tags[@]}" || exit 1
-  # Each job gets its own process group, so that kill also reaches its Factorio.
-  set -m
+  # Without process groups of their own (set -m): after a timeout, lua-mutation-test kills only the group of this script.
+  # A Factorio that survives keeps its CPU, and later changes wait for it until their own timeout.
   for tag in "${slow_tags[@]}"; do run_tests --tag-whitelist "$tag" & done
   for tag in "${slow_tags[@]}"; do
     if ! wait -n; then
-      for job in $(jobs -p); do kill -- "-$job" 2>/dev/null || true; done
+      for job in $(jobs -p); do kill_tree "$job"; done
       wait
       exit 1
     fi
@@ -77,6 +85,10 @@ check_parts() {
   local parts=$!
   run_tests > "$RUN_DIR/full.txt" || { cat "$RUN_DIR/full.txt"; wait; return 1; }
   wait "$parts" || { cat "$RUN_DIR/parts.txt"; return 1; }
+  if [[ -z "$(passed_tests "$RUN_DIR/full.txt")" ]]; then
+    echo "Error: the output of the full suite names no passed test" >&2
+    return 1
+  fi
   if ! diff <(passed_tests "$RUN_DIR/full.txt") <(passed_tests "$RUN_DIR/parts.txt"); then
     echo "Error: the parts of the suite (>) do not contain the same tests as the full suite (<)" >&2
     return 1
@@ -103,8 +115,8 @@ if [[ "${1:-}" == "--run-tests" ]]; then
   exit
 fi
 
-if [[ $# -ne 1 || ! -f "$1" ]]; then
-  echo "Usage: test-mutation.sh <lua file, from the root of the repository>" >&2
+if [[ $# -ne 1 || "$1" != squirrel_madness/scripts/*.lua || ! -f "$1" ]]; then
+  echo "Usage: test-mutation.sh squirrel_madness/scripts/<path of the Lua file>" >&2
   exit 1
 fi
 if [[ -f .env.local ]]; then
@@ -139,9 +151,12 @@ export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
 
 RUN_DIR="$TMPDIR"
-commit="$(git describe --always --dirty --abbrev=40 --exclude='*')"
+inputs=(factorio-test.json scripts squirrel_madness tools)
+commit="$(git rev-parse HEAD)"
+# Also lists new files that git does not know yet, because they are copied too.
+if [[ -n "$(git status --porcelain --untracked-files=all -- "${inputs[@]}" package-lock.json)" ]]; then commit+="-dirty"; fi
 mkdir "$TMPDIR/repo"
-cp -r factorio-test.json scripts squirrel_madness tools "$TMPDIR/repo/"
+cp -r "${inputs[@]}" "$TMPDIR/repo/"
 cd "$TMPDIR/repo"
 check_parts
 
