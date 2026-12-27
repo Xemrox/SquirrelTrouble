@@ -5,7 +5,7 @@
 local state_ops = require("scripts.squirrels.state")
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 
 local SURFACE_INDEX = 1
 local REGION_X, REGION_Y = 41, 41
@@ -82,9 +82,11 @@ describe("squirrels.state submodule", function()
 end)
 
 describe("squirrels.state of a damaged forest", function()
-  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local BELT_ORIGIN = {x = 1360, y = 144}
 
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()

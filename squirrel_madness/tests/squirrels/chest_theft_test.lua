@@ -4,14 +4,14 @@ local constants = require("scripts.constants")
 local chest_theft = require("scripts.squirrels.chest_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local field = require("tests.squirrels.field")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local BELT_POSITION = theft_scene.BELT_POSITION
-local CHEST_ORIGIN = scene.CHEST_ORIGIN
+local CHEST_ORIGIN = theft_scene.CHEST_ORIGIN
 local TICK = theft_scene.TICK
 local assert_went_home_without_theft = theft_scene.assert_went_home_without_theft
 local fell_trees = theft_scene.fell_trees

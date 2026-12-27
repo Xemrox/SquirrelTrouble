@@ -3,15 +3,17 @@
 
 local constants = require("scripts.constants")
 local item_choice = require("scripts.squirrels.item_choice")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = {x = 1360, y = 144}
 local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 local track_entity = scene.track_entity
 
 describe("squirrels.item_choice", function()
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   it("lets calm squirrels choose nearby empty belts for passive sitting", function()
@@ -39,7 +41,9 @@ end)
 describe("squirrels.item_choice rules", function()
   local BELT_POSITION = {x = BELT_ORIGIN.x + 0.5, y = BELT_ORIGIN.y + 0.5}
 
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   ---@param name string
