@@ -68,6 +68,13 @@ end)
 
 -- With a game window, this leaves the player in the scene. See feeder_nut_scene.lua.
 describe("nut comparison scene", function()
+  -- Hooks at the top of the milestone tests run after each test and empty storage.feeders. Without its record, a
+  -- feeder never loses its nuts, so the scene for the player is built after those hooks.
+  after_all(function()
+    scene.build()
+    scene.show(game.players[1])
+  end)
+
   it("has a drawing on each feeder of the overlay rows only", function()
     storage.feeders = {}
     local before = drawings()
