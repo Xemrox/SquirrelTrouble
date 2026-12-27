@@ -15,7 +15,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 | runtime | `control.lua`, `scripts/`, `migrations/` | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
 
 - `prototypes/` also requires `scripts/constants.lua`. Such a shared file uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
-- `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. For cycles, see [Module packages](#module-packages).
+- `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. This also applies to temporary code: `scripts/test-factorio.js` does not start the game while a `require` stands in a function. For cycles, see [Module packages](#module-packages).
 
 ## Module packages
 
