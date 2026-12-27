@@ -188,4 +188,44 @@ describe("squirrels.record submodule", function()
       assert.same({[old_entity.unit_number] = record.squirrel_id}, storage.squirrel_entity_index)
     end)
   end)
+
+  describe("ensure_squirrel_force", function()
+    -- Forces of other mods, with names before and after those of the game in the alphabet.
+    local OTHER_MODS = {"bandits", "wildlife"}
+
+    before_each(function()
+      for _, name in ipairs(OTHER_MODS) do
+        game.create_force(name)
+      end
+    end)
+
+    after_each(function()
+      for _, name in ipairs(OTHER_MODS) do
+        game.merge_forces(name, "player")
+      end
+    end)
+
+    it("is at peace with the biters and the neutral force, but not with players or other mods", function()
+      local at_peace = {enemy = true, neutral = true, player = false, bandits = false, wildlife = false}
+      local squirrel_force = record_ops.ensure_squirrel_force()
+      -- The force stays in the game after a test, so start from the opposite of every relation.
+      for name, peace in pairs(at_peace) do
+        local other = game.forces[name]
+        for _, pair in ipairs({{squirrel_force, other}, {other, squirrel_force}}) do
+          pair[1].set_friend(pair[2], not peace)
+          pair[1].set_cease_fire(pair[2], not peace)
+        end
+      end
+
+      assert.equal(squirrel_force, record_ops.ensure_squirrel_force())
+
+      for name, peace in pairs(at_peace) do
+        local other = game.forces[name]
+        assert.equal(peace, squirrel_force.get_friend(other), name)
+        assert.equal(peace, other.get_friend(squirrel_force), name)
+        assert.equal(peace, squirrel_force.get_cease_fire(other), name)
+        assert.equal(peace, other.get_cease_fire(squirrel_force), name)
+      end
+    end)
+  end)
 end)
