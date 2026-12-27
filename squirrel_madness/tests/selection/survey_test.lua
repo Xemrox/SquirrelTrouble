@@ -112,16 +112,105 @@ describe("selection survey mode and station overlay", function()
     scene.tear_down()
   end)
 
+  ---@param x_offset number?
+  ---@param y_offset number?
+  ---@param name string? the survey station by default
   ---@return LuaEntity
-  local function build_station()
-    local station = surface().create_entity({
-      name = constants.names.survey_station,
-      position = CORNER,
+  local function build(x_offset, y_offset, name)
+    local entity = surface().create_entity({
+      name = name or constants.names.survey_station,
+      position = {x = CORNER.x + (x_offset or 0), y = CORNER.y + (y_offset or 0)},
       force = "player"
     })
-    assert.is_not_nil(station)
-    ---@cast station -?
-    return station
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return entity
+  end
+
+  ---@param player LuaPlayer
+  ---@param entity LuaEntity?
+  local function select_entity(player, entity)
+    player.selected = entity
+  end
+
+  -- An engineer at the corner who presses the survey key. Returns the messages in their order.
+  ---@return LocalisedString[]
+  local function survey_at_corner()
+    local messages = {}
+    selection.survey.run_for_player(({
+      valid = true,
+      surface = surface(),
+      position = CORNER,
+      force = game.forces["player"],
+      print = function(message)
+        messages[#messages + 1] = message
+      end
+    }) --[[@as LuaPlayer]])
+    return messages
+  end
+
+  ---@param messages LocalisedString[]
+  ---@return string[]
+  local function keys_of(messages)
+    local keys = {}
+    for index, message in ipairs(messages) do
+      keys[index] = message[1]
+    end
+    return keys
+  end
+
+  -- The locale keys and the text between them, as the player reads them.
+  ---@param text LocalisedString
+  ---@return string
+  local function flatten(text)
+    if type(text) ~= "table" then
+      return tostring(text)
+    end
+    if text[1] ~= "" then
+      return text[1] --[[@as string]]
+    end
+
+    local parts = {}
+    for index = 2, #text do
+      parts[#parts + 1] = flatten(text[index] --[[@as LocalisedString]])
+    end
+    return table.concat(parts)
+  end
+
+  -- Sets the drivers of the region west and east of the corner, south of it. The corner lies in the eastern one.
+  ---@param west string[]
+  ---@param east string[]
+  local function set_drivers(west, east)
+    local region = regions.position_to_region_coord(CORNER)
+    local trees = constants.survey_cluster_min_tree_count
+    scene.set_region_values(region.x - 1, region.y, {tree_count = trees, drivers = west})
+    scene.set_region_values(region.x, region.y, {tree_count = trees, drivers = east})
+  end
+
+  -- What the station panel shows for a key, for example "forces".
+  ---@param station LuaEntity
+  ---@param key string
+  ---@return table? caption
+  local function panel_line(station, key)
+    local player = game.players[1]
+    selection.survey.show(player, station, game.tick)
+    local labels = player.gui.left["squirrel_madness_survey_station_panel"].children[1].children
+    local found
+    for _, label in ipairs(labels) do
+      if type(label.caption) == "table" and label.caption[1] == "gui.squirrel-madness-survey-panel-" .. key then
+        found = label.caption
+      end
+    end
+    selection.survey.clear(player.index)
+    return found
+  end
+
+  ---@return string
+  local function drivers_on_panel()
+    local line = panel_line(build(), "forces")
+    assert.is_table(line)
+    ---@cast line -?
+    return flatten(line[2] --[[@as LocalisedString]])
   end
 
   it("uses broad survey mode before any station is available", function()
@@ -135,7 +224,7 @@ describe("selection survey mode and station overlay", function()
   end)
 
   it("requires power before a nearby survey station grants exact values", function()
-    local station = build_station()
+    local station = build()
 
     local before_power = remote.call(constants.mod_name, "debug_resolve_survey", surface().index, CORNER.x + 2, CORNER.y + 2)
     assert.equal("power-required", before_power.mode)
@@ -153,7 +242,7 @@ describe("selection survey mode and station overlay", function()
   end)
 
   it("anchors exact survey mode to the selected powered station", function()
-    local station = build_station()
+    local station = build()
     station.energy = 60000
 
     local result = remote.call(
@@ -173,7 +262,7 @@ describe("selection survey mode and station overlay", function()
   end)
 
   it("shows and clears a station footprint overlay for the selecting player", function()
-    local station = build_station()
+    local station = build()
     station.energy = 60000
     scene.spawn_forest(constants.survey_cluster_min_tree_count, {x = CORNER.x + 4, y = CORNER.y + 4})
 
@@ -237,5 +326,128 @@ describe("selection survey mode and station overlay", function()
 
     assert.is_true(remote.call(constants.mod_name, "debug_clear_survey_overlay", game.players[1].index))
     assert.is_nil(remote.call(constants.mod_name, "debug_get_survey_overlay_state", game.players[1].index))
+  end)
+
+  it("names each driver of the surveyed regions once on the panel, separated by commas", function()
+    set_drivers({"dense-canopy", "rough-handling"}, {"dense-canopy", "empty-feeders"})
+
+    assert.equal(
+      "message.squirrel-madness-driver-dense-canopy"
+        .. ", message.squirrel-madness-driver-empty-feeders"
+        .. ", message.squirrel-madness-driver-rough-handling",
+      drivers_on_panel()
+    )
+  end)
+
+  it("says on the panel that no driver stands out", function()
+    set_drivers({}, {})
+
+    assert.equal("message.squirrel-madness-no-dominant-forces", drivers_on_panel())
+  end)
+
+  it("names the drivers of the region in the rough report, separated by commas", function()
+    set_drivers({}, {"dense-canopy", "empty-feeders", "rough-handling"})
+
+    assert.equal(
+      "message.squirrel-madness-driver-dense-canopy"
+        .. ", message.squirrel-madness-driver-empty-feeders"
+        .. ", message.squirrel-madness-driver-rough-handling",
+      flatten(survey_at_corner()[2][2] --[[@as LocalisedString]])
+    )
+  end)
+
+  it("shows on the panel whether the station has power", function()
+    local station = build()
+    assert.is_nil(panel_line(station, "status-working"))
+    assert.is_not_nil(panel_line(station, "status-unpowered"))
+
+    station.energy = 60000
+
+    assert.is_not_nil(panel_line(station, "status-working"))
+    assert.is_nil(panel_line(station, "status-unpowered"))
+  end)
+
+  it("gives a rough report and names the station as the way to exact values", function()
+    assert.same({
+      "message.squirrel-madness-region-broad-report",
+      "message.squirrel-madness-region-broad-forces",
+      "message.squirrel-madness-survey-exact-hint"
+    }, keys_of(survey_at_corner()))
+  end)
+
+  it("gives a rough report and asks for power when the station has none", function()
+    build()
+
+    assert.same({
+      "message.squirrel-madness-region-broad-report",
+      "message.squirrel-madness-region-broad-forces",
+      "message.squirrel-madness-survey-power-required"
+    }, keys_of(survey_at_corner()))
+  end)
+
+  it("gives only the exact report when the station has power", function()
+    build().energy = 60000
+
+    assert.same({
+      "message.squirrel-madness-cluster-report",
+      "message.squirrel-madness-region-factors",
+      "message.squirrel-madness-region-forces"
+    }, keys_of(survey_at_corner()))
+  end)
+
+  it("uses the nearest of several stations", function()
+    build(-15, 0)
+    local nearest = build(4, 0)
+    build(15, 0)
+
+    local request = selection.survey.resolve_request(game.forces["player"], surface(), CORNER, nil)
+
+    assert.equal(nearest, request.station)
+  end)
+
+  it("ignores stations beyond its range on every side", function()
+    local beyond = constants.survey_station_exact_radius + 4
+    for _, offset in ipairs({{-beyond, 0}, {beyond, 0}, {0, -beyond}, {0, beyond}}) do
+      local station = build(offset[1], offset[2])
+      assert.equal("broad", selection.survey.resolve_request(game.forces["player"], surface(), CORNER, nil).mode)
+      station.destroy()
+    end
+  end)
+
+  it("does not take another machine with power for a station", function()
+    -- One name before and one after the name of the station in the alphabet.
+    for index, name in ipairs({"accumulator", "radar"}) do
+      local machine = build(index * 6, 0, name)
+      machine.energy = 1000
+      assert.is_true(machine.energy > 0)
+
+      assert.is_false(selection.survey.is_powered_station(machine))
+      assert.equal("broad", selection.survey.resolve_request(game.forces["player"], surface(), CORNER, machine).mode)
+    end
+  end)
+
+  it("shows no station panel for another selected machine", function()
+    local player = game.players[1]
+    local machine = build(0, 0, "accumulator")
+    select_entity(player, machine)
+    assert.equal(machine, player.selected)
+
+    local current = selection.survey.current(player)
+    select_entity(player, nil)
+
+    assert.is_nil(current)
+  end)
+
+  it("does nothing without a player", function()
+    selection.survey.run_for_player(nil)
+    selection.survey.run_for_player(({
+      valid = false,
+      surface = surface(),
+      position = CORNER,
+      force = game.forces["player"],
+      print = function()
+        error("a player who left the game gets no report")
+      end
+    }) --[[@as LuaPlayer]])
   end)
 end)
