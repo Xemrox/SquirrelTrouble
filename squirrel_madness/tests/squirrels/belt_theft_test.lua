@@ -11,14 +11,14 @@ local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 local theft_scene = require("tests.squirrels.theft_scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = theft_scene.BELT_ORIGIN
 local BELT_POSITION = theft_scene.BELT_POSITION
 local TICK = theft_scene.TICK
 local assert_went_home_without_theft = theft_scene.assert_went_home_without_theft

@@ -4,7 +4,7 @@
 local constants = require("scripts.constants")
 local record_ops = require("scripts.squirrels.record")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local storage_ops = require("scripts.squirrels.storage")
 
 local M = {}
@@ -12,7 +12,6 @@ local M = {}
 M.CENTER = {x = 5400.5, y = 5200.5}
 M.TICK = 100000
 
-local RADIUS = 10
 local surface = scene.surface
 
 ---@param dx number
@@ -22,30 +21,8 @@ local function at(dx, dy)
   return {x = M.CENTER.x + dx, y = M.CENTER.y + dy}
 end
 
-local function clear_field()
-  for _, entity in ipairs(surface().find_entities({at(-RADIUS, -RADIUS), at(RADIUS, RADIUS)})) do
-    entity.destroy()
-  end
-end
-
 function M.set_up()
-  scene.reset_storage()
-  surface().request_to_generate_chunks(M.CENTER, 1)
-  surface().force_generate_chunk_requests()
-
-  local tiles = {}
-  for dx = -RADIUS, RADIUS do
-    for dy = -RADIUS, RADIUS do
-      tiles[#tiles + 1] = {name = "grass-1", position = at(dx, dy)}
-    end
-  end
-  surface().set_tiles(tiles, true)
-  clear_field()
-end
-
-function M.tear_down()
-  clear_field()
-  scene.reset_storage()
+  scene.set_up(M.CENTER)
 end
 
 ---@param pressure number
@@ -96,6 +73,7 @@ function M.spawn_squirrel(position, home_position)
   return record_ops.create_record(squirrel, home_position, coord.x, coord.y, M.TICK - 1000) --[[@as SquirrelRecord]]
 end
 
+M.tear_down = scene.tear_down
 M.surface = surface
 M.at = at
 

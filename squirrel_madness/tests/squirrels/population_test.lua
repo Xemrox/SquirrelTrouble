@@ -9,7 +9,7 @@ local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
 local population_module = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local AREA = {x = 300, y = 300}
@@ -228,8 +228,8 @@ describe("squirrels.population submodule", function()
 end)
 
 describe("squirrels.population in the game", function()
-  local BELT_ORIGIN = scene.BELT_ORIGIN
-  local CHEST_ORIGIN = scene.CHEST_ORIGIN
+  local BELT_ORIGIN = theft_scene.BELT_ORIGIN
+  local CHEST_ORIGIN = theft_scene.CHEST_ORIGIN
   local fill_region_with_forest = scene.fill_region_with_forest
   local spawn_forest = scene.spawn_forest
   local track_entity = scene.track_entity
@@ -239,13 +239,6 @@ describe("squirrels.population in the game", function()
 
   local function player()
     return game.players[1]
-  end
-
-  -- The scene clears only the middle of the region, and natural trees count too.
-  ---@param position MapPosition
-  local function clear_region_trees(position)
-    local coord = regions.position_to_region_coord(position)
-    clear_trees(regions.region_area(coord.x, coord.y))
   end
 
   it("seeds initial squirrel presence during chunk generation for forested chunks", function()
@@ -269,7 +262,6 @@ describe("squirrels.population in the game", function()
   end)
 
   it("spawns visible squirrels only in eligible forest-edge regions", function()
-    clear_region_trees(CHEST_ORIGIN)
     local barren = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
 
     spawn_forest(18, BELT_ORIGIN)
@@ -282,7 +274,6 @@ describe("squirrels.population in the game", function()
   end)
 
   it("scales regional squirrel population with forest density", function()
-    clear_region_trees(CHEST_ORIGIN)
     spawn_forest(12, CHEST_ORIGIN)
 
     local dense_coord = regions.position_to_region_coord(BELT_ORIGIN)
