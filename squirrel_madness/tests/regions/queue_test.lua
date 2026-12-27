@@ -6,7 +6,9 @@
 
 local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local SPAN = constants.region_tile_span
 local REGION_X, REGION_Y = 30, 30
 local POSITION = {
@@ -19,32 +21,18 @@ local FAR_POSITION = {
   y = (REGION_Y * SPAN) + 8
 }
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
 local function player()
   return game.players[1]
 end
 
-local function reset_queue_storage()
-  storage.regions = {}
-  storage.region_refresh_queue = {}
-  storage.region_refresh_enqueued = {}
-  storage.player_region_centers = {}
-end
-
 describe("regions refresh queue", function()
   before_each(function()
-    reset_queue_storage()
-    surface().request_to_generate_chunks(POSITION, 2)
-    surface().request_to_generate_chunks(FAR_POSITION, 2)
-    surface().force_generate_chunk_requests()
+    scene.set_up(POSITION, FAR_POSITION)
     player().teleport(POSITION, surface())
   end)
 
   after_each(function()
-    reset_queue_storage()
+    scene.tear_down()
     player().teleport({x = 0, y = 0}, surface())
   end)
 

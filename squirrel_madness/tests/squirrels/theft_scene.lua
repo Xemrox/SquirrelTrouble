@@ -1,26 +1,28 @@
--- The place of tests/squirrels/scene.lua for the tests of theft and feeder visits. Some tests put a
+-- Two places of tests/scene.lua for the tests of theft and feeder visits. Some tests put a
 -- squirrel at its target and run one step. Others run real game ticks and count what was stolen.
 
 local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 
 local M = {}
 
+M.BELT_ORIGIN = {x = 1360, y = 144}
+M.CHEST_ORIGIN = {x = 1424, y = 144}
 M.TICK = constants.squirrel_update_interval * 10000
-M.BELT_POSITION = {x = scene.BELT_ORIGIN.x + 8.5, y = scene.BELT_ORIGIN.y + 0.5}
+M.BELT_POSITION = {x = M.BELT_ORIGIN.x + 8.5, y = M.BELT_ORIGIN.y + 0.5}
 
 local TICK = M.TICK
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = M.BELT_ORIGIN
 local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 local track_entity = scene.track_entity
 
 local player_position ---@type MapPosition
-local last_cleanup_tick
 
+---@return LuaPlayer
 local function player()
   return game.players[1]
 end
@@ -35,32 +37,14 @@ function M.square_area(origin, radius)
   }
 end
 
--- The game loop spawns more squirrels, and they walk out of the area that scene.tear_down clears.
----@param origin MapPosition.struct
-local function remove_squirrels_and_stashes(origin)
-  local names = {constants.names.stash}
-  for name in pairs(constants.squirrel_entity_names) do
-    names[#names + 1] = name
-  end
-  for _, entity in ipairs(surface().find_entities_filtered({area = M.square_area(origin, 64), name = names})) do
-    entity.destroy()
-  end
-end
-
 function M.set_up()
-  scene.set_up()
-  -- Otherwise a player who comes back to the same region does not make it active again.
-  storage.player_region_centers = {}
+  scene.set_up(BELT_ORIGIN, M.CHEST_ORIGIN)
   player_position = player().position
-  last_cleanup_tick = storage.squirrel_last_cleanup_tick
 end
 
 function M.tear_down()
-  remove_squirrels_and_stashes(BELT_ORIGIN)
-  remove_squirrels_and_stashes(scene.CHEST_ORIGIN)
   scene.tear_down()
   player().teleport(player_position, surface())
-  storage.squirrel_last_cleanup_tick = last_cleanup_tick
 end
 
 -- The player comes near, so that the game loop does not remove the squirrel.

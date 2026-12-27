@@ -3,14 +3,10 @@
 
 local feeders = require("scripts.feeders.module")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 1500, y = 1500}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param name string
 ---@param position MapPosition
@@ -24,7 +20,6 @@ local function spawn_feeder(name, position, nuts)
   })
   assert.is_not_nil(feeder)
   ---@cast feeder -?
-  spawned[#spawned + 1] = feeder
 
   if nuts > 0 then
     assert.equal(nuts, feeder.get_inventory(defines.inventory.chest).insert({
@@ -38,27 +33,10 @@ end
 
 describe("feeders coverage", function()
   before_each(function()
-    storage.feeders = {}
-    spawned = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-
-    for _, existing in ipairs(surface().find_entities_filtered({
-      position = ORIGIN,
-      radius = 40,
-      name = constants.feeder_entity_names
-    })) do
-      existing.destroy()
-    end
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-  end)
+  after_each(scene.tear_down)
 
   it("gives region credit by tier for stocked feeders and ignores feeders below the stock threshold", function()
     spawn_feeder(constants.names.feeder, {x = ORIGIN.x, y = ORIGIN.y}, 20)

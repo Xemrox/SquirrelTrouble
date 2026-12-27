@@ -3,12 +3,12 @@
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local stash = require("scripts.squirrels.stash")
 local theft_scene = require("tests.squirrels.theft_scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = theft_scene.BELT_ORIGIN
 local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 

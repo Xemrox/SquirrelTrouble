@@ -5,17 +5,19 @@ local constants = require("scripts.constants")
 local field = require("tests.squirrels.field")
 local intent = require("scripts.squirrels.intent")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
-local CHEST_ORIGIN = scene.CHEST_ORIGIN
+local BELT_ORIGIN = {x = 1360, y = 144}
+local CHEST_ORIGIN = {x = 1424, y = 144}
 local fill_region_with_forest = scene.fill_region_with_forest
 local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 local track_entity = scene.track_entity
 
 describe("squirrels.intent", function()
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN, CHEST_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   it("lets calm squirrels inspect nearby belts in healthy forest-edge areas", function()

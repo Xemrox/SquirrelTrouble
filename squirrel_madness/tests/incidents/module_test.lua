@@ -5,81 +5,16 @@
 local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
+local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 2600, y = 2400}
-local spawned_entities ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
+local track_entity = scene.track_entity
 
 local function player()
   return game.players[1]
-end
-
----@param entity LuaEntity?
----@return LuaEntity?
-local function track_entity(entity)
-  if entity then
-    spawned_entities[#spawned_entities + 1] = entity
-  end
-
-  return entity
-end
-
----@param origin MapPosition
----@param radius number
----@return Area
-local function square_area(origin, radius)
-  return {
-    left_top = {x = origin.x - radius, y = origin.y - radius},
-    right_bottom = {x = origin.x + radius, y = origin.y + radius}
-  }
-end
-
-local function prepare_origin()
-  surface().request_to_generate_chunks(ORIGIN, 3)
-  surface().force_generate_chunk_requests()
-
-  local tiles = {}
-  for x = ORIGIN.x - 32, ORIGIN.x + 32 do
-    for y = ORIGIN.y - 32, ORIGIN.y + 32 do
-      tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
-    end
-  end
-  surface().set_tiles(tiles, true)
-
-  for _, entity in ipairs(surface().find_entities_filtered({area = square_area(ORIGIN, 32)})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-end
-
-local function spawn_forest()
-  local trees = {}
-  for index = 1, 18 do
-    trees[index] = track_entity(surface().create_entity({
-      name = "tree-01",
-      position = {
-        x = ORIGIN.x + (((index - 1) % 6) * 4),
-        y = ORIGIN.y + (math.floor((index - 1) / 6) * 4)
-      }
-    }))
-  end
-
-  return trees
-end
-
-local function reset_incident_storage()
-  storage.regions = {}
-  storage.squirrel_incidents = {}
-  storage.next_squirrel_incident_id = 1
-  storage.squirrel_damage_attribution = {}
-  storage.squirrel_retaliation = {}
-  storage.squirrel_retaliation_feedback = {}
 end
 
 local function clear_chart_tags()
@@ -91,7 +26,7 @@ local function clear_chart_tags()
 end
 
 local function spawn_squirrel()
-  spawn_forest()
+  scene.spawn_forest(18, ORIGIN)
   local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(squirrel_entity)
@@ -100,31 +35,14 @@ local function spawn_squirrel()
   return squirrel_id, squirrel_entity
 end
 
----@param region_x integer
----@param region_y integer
-local function fill_region_with_forest(region_x, region_y)
-  local area = regions.region_area(region_x, region_y)
-  surface().request_to_generate_chunks({
-    x = (area.left_top.x + area.right_bottom.x) / 2,
-    y = (area.left_top.y + area.right_bottom.y) / 2
-  }, 2)
-  surface().force_generate_chunk_requests()
-
-  for x = area.left_top.x + 4, area.right_bottom.x - 4, 5 do
-    for y = area.left_top.y + 4, area.right_bottom.y - 4, 5 do
-      track_entity(surface().create_entity({name = "tree-01", position = {x = x, y = y}}))
-    end
-  end
-end
-
 -- Spawns a squirrel in a damaged origin forest with a healthy forest two
 -- regions east, so a relocation has a destination and raises origin trust.
 ---@return integer
 ---@return LuaEntity
 local function spawn_squirrel_for_relocation()
-  local origin_trees = spawn_forest()
+  local origin_trees = scene.spawn_forest(18, ORIGIN)
   local origin_coord = regions.position_to_region_coord(ORIGIN)
-  fill_region_with_forest(origin_coord.x + 2, origin_coord.y)
+  scene.fill_region_with_forest(origin_coord.x + 2, origin_coord.y, 5)
 
   for index = 1, 4 do
     regions.note_tree_loss(surface().index, origin_trees[index].position, 1, game.tick)
@@ -160,27 +78,13 @@ describe("incidents", function()
 
   before_each(function()
     relocation_researched = player().force.technologies[constants.technologies.wildlife_relocation].researched
-    spawned_entities = {}
-    reset_incident_storage()
-    prepare_origin()
+    scene.set_up(ORIGIN)
   end)
 
   after_each(function()
-    for _, entity in ipairs(spawned_entities) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-
-    for _, entity in ipairs(surface().find_entities_filtered({area = square_area(ORIGIN, 64)})) do
-      if entity.valid and entity.type ~= "character" then
-        entity.destroy()
-      end
-    end
-
-    clear_chart_tags()
-    reset_incident_storage()
     player().selected = nil
+    clear_chart_tags()
+    scene.tear_down()
     player().force.technologies[constants.technologies.wildlife_relocation].researched = relocation_researched
   end)
 
@@ -361,24 +265,43 @@ describe("incidents", function()
     }))
   end)
 
-  it("records rough handling when the engineer steps on a squirrel", function()
+  it("lets a squirrel flee from a step of the engineer without an incident or a loss of trust", function()
     async(120)
-    local _, squirrel_entity = spawn_squirrel()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local position = squirrel_entity.position
     local start_position = player().physical_position
-    player().teleport(squirrel_entity.position)
+    local before = fresh_region_report(position)
+    player().selected = squirrel_entity
+    selection.update_for_player(player(), game.tick)
+    assert.equal(squirrel_entity, player().selected)
+    assert.is_not_nil(selection.squirrel.lock_state(player().index))
+    player().teleport(position)
 
     after_ticks(3, function()
-      local incident_count = table_size(storage.squirrel_incidents)
+      local snapshot = squirrels.snapshot(squirrel_id)
+      local after = fresh_region_report(position)
+      local selected = player().selected
+      local lock = selection.squirrel.lock_state(player().index)
       player().teleport(start_position)
 
-      assert.equal(1, incident_count)
+      assert.is_not_nil(snapshot)
+      ---@cast snapshot -?
+      assert.equal("flee", snapshot.mode)
+      assert.equal(player().index, snapshot.feared_player_index)
+      assert.is_nil(selected)
+      assert.is_nil(lock)
+      assert.same({}, recorded_incidents())
+      assert.equal(0, after.recent_rough_handling)
+      assert.equal(0, after.rough_handling_penalty)
+      assert.equal(before.squirrel_trust, after.squirrel_trust)
+      assert.equal(before.squirrel_unrest, after.squirrel_unrest)
       done()
     end)
   end)
 
-  it("records no rough handling when only the map view moves over a squirrel", function()
+  it("lets no squirrel flee when only the map view moves over it", function()
     async(120)
-    local _, squirrel_entity = spawn_squirrel()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
     local map_player = player()
     local engineer = map_player.character
     local engineer_position = map_player.physical_position
@@ -396,12 +319,16 @@ describe("incidents", function()
       after_ticks(3, function()
         local view_position = map_player.position
         local physical_position = map_player.physical_position
-        local incident_count = table_size(storage.squirrel_incidents)
+        local snapshot = squirrels.snapshot(squirrel_id)
         map_player.set_controller({type = defines.controllers.character, character = engineer})
 
         assert.are_not.same(engineer_position, view_position)
         assert.are.same(engineer_position, physical_position)
-        assert.equal(0, incident_count)
+        assert.is_not_nil(snapshot)
+        ---@cast snapshot -?
+        assert.are_not.equal("flee", snapshot.mode)
+        assert.is_nil(snapshot.feared_player_index)
+        assert.same({}, recorded_incidents())
         done()
       end)
     end)

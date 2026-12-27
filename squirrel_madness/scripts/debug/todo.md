@@ -14,10 +14,10 @@
 - **Action:** Define `local function with_surface(surface_index, fn) storage_lib.ensure(); local surface = game.surfaces[surface_index]; if not surface then return nil end; return fn(surface) end` at the top of `module.lua` and replace every repeated guard with a call to it.
 - **Why:** The `storage_lib.ensure()` / `game.surfaces[surface_index]` / `if not surface then return nil end` triple appears ~15 times; a single helper eliminates ~30 lines of noise and ensures the guard is applied consistently.
 
-### 3. Move `find_squirrel_at_position` into `scripts/squirrels/module.lua`
+### 3. Move `step_on_squirrel` out of `scripts/runtime.lua`
 - **Where:** Injected dep used by `debug_handle_player_step` in `scripts/debug/module.lua`; local function in `scripts/runtime.lua`
-- **Action:** Expose `find_squirrel_at_position` as a public function from `scripts/squirrels/module.lua`, then remove the `deps` parameter from `module.install` and replace `deps.find_squirrel_at_position(...)` with a direct call.
-- **Why:** The dep-injection seam exists only because the function was private in `runtime.lua`; making it public on `squirrels` (which already owns squirrel entity queries) removes a one-off injection pattern that has no other callers.
+- **Action:** Move `step_on_squirrel` and `find_squirrel_at_position` into a module that both files can require, then remove the `deps` parameter from `module.install` and replace `deps.step_on_squirrel(...)` with a direct call. The module cannot be `scripts/squirrels/module.lua`, because `step_on_squirrel` also needs `scripts/selection/module.lua`, which requires it.
+- **Why:** The dep-injection seam exists only because the function is private in `runtime.lua`; moving it removes a one-off injection pattern that has no other callers.
 
 ### 4. Split into domain sub-modules
 - **Where:** `scripts/debug/module.lua`

@@ -229,8 +229,8 @@ local function flee_from_player(entity, tick, player)
   return target_ops.resolve_entity_reference(record.entity)
 end
 
--- The squirrel's reaction to rough handling by player: it flees (or retreats
--- or goes home) and squeaks. Returns the squirrel's current entity, which can
+-- The squirrel's reaction to rough handling or a step by player: it flees (or
+-- retreats or goes home) and squeaks. Returns the squirrel's current entity, which can
 -- differ from entity after a variant swap.
 ---@param entity LuaEntity
 ---@param tick integer?
@@ -248,6 +248,23 @@ function squirrels.on_hurt(entity, tick, player)
     volume_modifier = 0.65
   })
   return active_entity
+end
+
+-- The squirrel reacts to a step of player on it. The player moves onto it again
+-- with each tile, so a squirrel that player has just scared does not react.
+---@param entity LuaEntity
+---@param tick integer
+---@param player LuaPlayer
+function squirrels.on_step(entity, tick, player)
+  local record = storage_ops.get_squirrel_store()[squirrels.squirrel_id_for_entity(entity)]
+  if record and record.feared_player_index == player.index then
+    local scared_tick = record.fear_until_tick - constants.squirrel_fear_duration
+    if tick < scared_tick + constants.squirrel_step_reaction_cooldown then
+      return
+    end
+  end
+
+  squirrels.on_hurt(entity, tick, player)
 end
 
 ---@param squirrel_id integer

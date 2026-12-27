@@ -8,12 +8,12 @@ local field = require("tests.squirrels.field")
 local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
 local roam_ops = require("scripts.squirrels.roam")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
 local variant_ops = require("scripts.squirrels.variant")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = {x = 1360, y = 144}
 local STASH_ID = 7
 local TICK = field.TICK
 local at = field.at
@@ -286,18 +286,15 @@ end)
 
 describe("squirrels.modes in the game loop", function()
   local player_position ---@type MapPosition
-  local last_cleanup_tick
 
   before_each(function()
-    scene.set_up()
+    scene.set_up(BELT_ORIGIN)
     player_position = game.players[1].position
-    last_cleanup_tick = storage.squirrel_last_cleanup_tick
   end)
 
   after_each(function()
     scene.tear_down()
     game.players[1].teleport(player_position, surface())
-    storage.squirrel_last_cleanup_tick = last_cleanup_tick
   end)
 
   it("lets calm squirrels linger in idle mode for longer stretches", function()

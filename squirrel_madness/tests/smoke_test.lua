@@ -1,54 +1,17 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
 
 local POS = {x = 128, y = 128}
-local TREE_NAME = "tree-01"
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local FOREST_ORIGIN = {x = 0, y = 0}
+local surface = scene.surface
 
 local function player()
   return game.players[1]
 end
 
-local function reset_region_storage()
-  storage.regions = {}
-  storage.last_refresh_tick = 0
-  storage.region_refresh_queue = {}
-  storage.region_refresh_enqueued = {}
-  storage.player_region_centers = {}
-  storage.seeded_chunks = {}
-  storage.saplings = {}
-  storage.next_sapling_id = 1
-  storage.harvested_nut_trees = {}
-  storage.next_harvested_nut_tree_id = 1
-  storage.pending_entity_replacements = {}
-  storage.force_tutorials = {}
-  storage.feeders = {}
-end
-
----@param count integer
----@param origin MapPosition
----@return LuaEntity[]
-local function spawn_forest(count, origin)
-  local trees = {}
-
-  for index = 1, count do
-    local x = origin.x + ((index - 1) % 6) * 5
-    local y = origin.y + math.floor((index - 1) / 6) * 5
-    trees[#trees + 1] = surface().create_entity({
-      name = TREE_NAME,
-      position = {x = x, y = y}
-    })
-  end
-
-  return trees
-end
-
 before_each(function()
-  surface().clear_pollution()
-  reset_region_storage()
+  scene.set_up(FOREST_ORIGIN, POS)
   player().teleport({x = 0, y = 0}, surface())
   local inventory = player().get_main_inventory()
   if inventory then
@@ -57,8 +20,7 @@ before_each(function()
 end)
 
 after_each(function()
-  surface().clear_pollution()
-  reset_region_storage()
+  scene.tear_down()
   local inventory = player().get_main_inventory()
   if inventory then
     inventory.clear()
@@ -90,12 +52,6 @@ describe("squirrel_madness remote interface", function()
     inventory.insert({name = constants.names.nut, count = constants.stocked_feeder_threshold})
   end)
 
-  after_each(function()
-    if feeder and feeder.valid then
-      feeder.destroy()
-    end
-  end)
-
   it("reports stocked feeders after recomputing a region", function()
     local report = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, POS.x, POS.y)
 
@@ -109,22 +65,13 @@ end)
 
 describe("region ecology metrics", function()
   local trees ---@type LuaEntity[]
-  local forest_origin = {x = 0, y = 0}
 
   before_each(function()
-    trees = spawn_forest(18, forest_origin)
-  end)
-
-  after_each(function()
-    for _, tree in ipairs(trees or {}) do
-      if tree and tree.valid then
-        tree.destroy()
-      end
-    end
+    trees = scene.spawn_forest(18, FOREST_ORIGIN)
   end)
 
   it("raises unrest and pressure after recent deforestation", function()
-    local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, forest_origin.x, forest_origin.y)
+    local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
 
     for index = 1, 4 do
       local tree = trees[index]
@@ -132,7 +79,7 @@ describe("region ecology metrics", function()
       tree.destroy()
     end
 
-    local after = remote.call(constants.mod_name, "get_region_at_position", surface().index, forest_origin.x, forest_origin.y)
+    local after = remote.call(constants.mod_name, "get_region_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
 
     assert.equal(4, after.recent_tree_loss)
     assert.is_true(after.tree_count < before.tree_count)
@@ -150,7 +97,7 @@ describe("region ecology metrics", function()
 
     assert.is_true(player().mine_entity(tree, true))
 
-    local after = remote.call(constants.mod_name, "get_region_at_position", surface().index, forest_origin.x, forest_origin.y)
+    local after = remote.call(constants.mod_name, "get_region_at_position", surface().index, FOREST_ORIGIN.x, FOREST_ORIGIN.y)
 
     assert.equal(1, after.recent_tree_loss)
     assert.is_true(after.recent_tree_loss_penalty > 0)
@@ -194,11 +141,11 @@ describe("region ecology metrics", function()
     local tick = game.tick
     local function report_after_interval()
       tick = tick + constants.region_update_interval
-      return regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = tick})
+      return regions.get_region_report_at_position(surface(), FOREST_ORIGIN, {fresh = true, tick = tick})
     end
 
     local baseline = report_after_interval()
-    surface().pollute(forest_origin, 30)
+    surface().pollute(FOREST_ORIGIN, 30)
     local polluted = report_after_interval()
     surface().clear_pollution()
     local retained = report_after_interval()
@@ -212,31 +159,31 @@ describe("region ecology metrics", function()
   end)
 
   it("reuses clean region reports without recomputing every read", function()
-    local first = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 100})
-    local second = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 101})
+    local first = regions.get_region_report_at_position(surface(), FOREST_ORIGIN, {fresh = true, tick = 100})
+    local second = regions.get_region_report_at_position(surface(), FOREST_ORIGIN, {fresh = true, tick = 101})
 
     assert.equal(100, first.last_updated_tick)
     assert.equal(100, second.last_updated_tick)
   end)
 
   it("recomputes a region again after it is marked dirty", function()
-    local first = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 100})
+    local first = regions.get_region_report_at_position(surface(), FOREST_ORIGIN, {fresh = true, tick = 100})
 
-    regions.mark_dirty(surface().index, forest_origin)
+    regions.mark_dirty(surface().index, FOREST_ORIGIN)
 
-    local second = regions.get_region_report_at_position(surface(), forest_origin, {fresh = true, tick = 101})
+    local second = regions.get_region_report_at_position(surface(), FOREST_ORIGIN, {fresh = true, tick = 101})
 
     assert.equal(100, first.last_updated_tick)
     assert.equal(101, second.last_updated_tick)
   end)
 
   it("batches active region refreshes instead of recomputing the full player area at once", function()
-    player().teleport(forest_origin, surface())
+    player().teleport(FOREST_ORIGIN, surface())
 
-    local before = regions.get_region_report_at_position(surface(), forest_origin)
+    local before = regions.get_region_report_at_position(surface(), FOREST_ORIGIN)
     local enqueued = remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
     local processed = remote.call(constants.mod_name, "debug_process_region_refresh_queue", 1)
-    local after = regions.get_region_report_at_position(surface(), forest_origin)
+    local after = regions.get_region_report_at_position(surface(), FOREST_ORIGIN)
 
     assert.equal(0, before.tree_count)
     assert.is_true(enqueued > 1)
@@ -246,22 +193,22 @@ describe("region ecology metrics", function()
   end)
 
   it("queues a dirty active region by itself without forcing all active regions immediately", function()
-    player().teleport(forest_origin, surface())
+    player().teleport(FOREST_ORIGIN, surface())
     remote.call(constants.mod_name, "debug_enqueue_active_regions", true)
     remote.call(constants.mod_name, "debug_process_region_refresh_queue", 25)
 
-    local baseline = regions.get_region_report_at_position(surface(), forest_origin)
+    local baseline = regions.get_region_report_at_position(surface(), FOREST_ORIGIN)
     local tree = trees[1]
 
     assert.is_true(baseline.tree_count > 0)
     assert.is_not_nil(tree)
 
     tree.destroy()
-    regions.mark_dirty(surface().index, forest_origin)
+    regions.mark_dirty(surface().index, FOREST_ORIGIN)
 
-    local stale = regions.get_region_report_at_position(surface(), forest_origin)
+    local stale = regions.get_region_report_at_position(surface(), FOREST_ORIGIN)
     local processed = remote.call(constants.mod_name, "debug_process_region_refresh_queue", 1)
-    local refreshed = regions.get_region_report_at_position(surface(), forest_origin)
+    local refreshed = regions.get_region_report_at_position(surface(), FOREST_ORIGIN)
 
     assert.equal(baseline.tree_count, stale.tree_count)
     assert.equal(1, processed.processed)
