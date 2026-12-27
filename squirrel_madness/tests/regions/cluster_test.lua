@@ -8,9 +8,10 @@ local cluster = require("scripts.regions.cluster")
 local factors = require("scripts.regions.factors")
 local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local SPAN = constants.region_tile_span
-local TREE_NAME = "tree-01"
 -- Region 20,20 anchored well clear of milestone2 (384+) and the other tests.
 -- The anchor sits one tile inside the +x edge of region 20 so the survey
 -- station's exact radius spills into region 21, letting the flood-fill reach it;
@@ -20,59 +21,28 @@ local ANCHOR_POSITION = {
   x = ((ANCHOR_REGION_X + 1) * SPAN) - 1,
   y = (ANCHOR_REGION_Y * SPAN) + (SPAN / 2)
 }
-local spawned ---@type LuaEntity[]
+-- The border between the anchor region and its neighbour, so that the place covers both.
+local CLUSTER_PLACE = {x = (ANCHOR_REGION_X + 1) * SPAN, y = ANCHOR_POSITION.y}
+local FAR_REGION_X = ANCHOR_REGION_X + 3
+local FAR_PLACE = {x = (FAR_REGION_X * SPAN) + (SPAN / 2), y = ANCHOR_POSITION.y}
 
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
--- Pack `count` trees tightly near the center of the given region so they all
--- fall inside the survey station's exact radius around the anchor.
 ---@param region_x integer
 ---@param region_y integer
 ---@param count integer
-local function fill_region_with_trees(region_x, region_y, count)
-  local base_x = (region_x * SPAN) + (SPAN / 2)
-  local base_y = (region_y * SPAN) + (SPAN / 2)
-
-  for index = 1, count do
-    local entity = surface().create_entity({
-      name = TREE_NAME,
-      position = {
-        x = base_x + ((index % 4) * 1.2) - 2,
-        y = base_y + (math.floor(index / 4) * 1.2) - 2
-      }
-    })
-    if entity then
-      spawned[#spawned + 1] = entity
-    end
-  end
+local function plant_in_region(region_x, region_y, count)
+  scene.spawn_forest(count, {x = (region_x * SPAN) + (SPAN / 2), y = (region_y * SPAN) + (SPAN / 2)})
 end
 
 describe("regions.cluster submodule", function()
   before_each(function()
-    spawned = {}
-    storage.regions = {}
-    surface().request_to_generate_chunks(ANCHOR_POSITION, 3)
-    surface().force_generate_chunk_requests()
-    surface().clear_pollution()
+    scene.set_up(CLUSTER_PLACE, FAR_PLACE)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    spawned = {}
-    storage.regions = {}
-    surface().clear_pollution()
-  end)
+  after_each(scene.tear_down)
 
   it("returns a single-region report when no region qualifies as a candidate", function()
     -- a couple of trees, below survey_cluster_min_tree_count
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, 2)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, 2)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
@@ -85,7 +55,7 @@ describe("regions.cluster submodule", function()
 
   it("aggregates a single dense candidate region into the cluster report", function()
     local tree_count = constants.survey_cluster_min_tree_count + 4
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, tree_count)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, tree_count)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
@@ -101,7 +71,7 @@ describe("regions.cluster submodule", function()
   end)
 
   it("reports every factor of a region for the cluster too", function()
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count + 4)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count + 4)
     regions.note_squirrel_death(surface().index, ANCHOR_POSITION, 1, 1000)
 
     local cluster_report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
@@ -117,8 +87,8 @@ describe("regions.cluster submodule", function()
   end)
 
   it("weights the averages by the forest mass of each region", function()
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, 8)
-    fill_region_with_trees(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, 16)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, 8)
+    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, 16)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
@@ -130,8 +100,8 @@ describe("regions.cluster submodule", function()
 
   it("flood-fills across adjacent candidate regions and sums their trees", function()
     local per_region = constants.survey_cluster_min_tree_count + 2
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
-    fill_region_with_trees(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, per_region)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
+    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, per_region)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
@@ -152,17 +122,17 @@ describe("regions.cluster submodule", function()
 
   it("does not pull in dense regions outside the survey station radius", function()
     local per_region = constants.survey_cluster_min_tree_count + 2
-    fill_region_with_trees(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
     -- a dense region three regions away can never intersect the station circle:
     -- the radius reach (2 * survey_station_exact_radius) is less than one region span.
-    fill_region_with_trees(ANCHOR_REGION_X + 3, ANCHOR_REGION_Y, per_region)
+    plant_in_region(FAR_REGION_X, ANCHOR_REGION_Y, per_region)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
     -- the distant grove is excluded; the cluster never reaches region X+3
-    assert.is_true(report.bounds.max_region_x < ANCHOR_REGION_X + 3)
+    assert.is_true(report.bounds.max_region_x < FAR_REGION_X)
     for _, member in ipairs(report.member_regions) do
-      assert.is_true(member.region_x < ANCHOR_REGION_X + 3)
+      assert.is_true(member.region_x < FAR_REGION_X)
     end
   end)
 end)

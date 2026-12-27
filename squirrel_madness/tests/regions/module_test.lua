@@ -10,7 +10,9 @@ local regions = require("scripts.regions.module")
 local regions_debug = require("scripts.regions.debug")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local SPAN = constants.region_tile_span
 local REGION_X, REGION_Y = 30, 30
 local POSITION = {
@@ -18,26 +20,16 @@ local POSITION = {
   y = (REGION_Y * SPAN) + 8
 }
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
 local function surface_index()
   return surface().index
 end
 
 describe("regions.module public API", function()
   before_each(function()
-    storage.regions = {}
-    surface().request_to_generate_chunks(POSITION, 2)
-    surface().force_generate_chunk_requests()
-    surface().clear_pollution()
+    scene.set_up(POSITION)
   end)
 
-  after_each(function()
-    storage.regions = {}
-    surface().clear_pollution()
-  end)
+  after_each(scene.tear_down)
 
   it("maps a position to a region coordinate", function()
     assert.same({x = REGION_X, y = REGION_Y}, regions.position_to_region_coord(POSITION))

@@ -5,6 +5,7 @@
 -- no-op that never sets a flag.
 
 local tutorials = require("scripts.habitat.tutorials")
+local scene = require("tests.scene")
 
 local function player()
   return game.players[1]
@@ -12,12 +13,10 @@ end
 
 describe("habitat.tutorials submodule", function()
   before_each(function()
-    storage.force_tutorials = {}
+    scene.set_up()
   end)
 
-  after_each(function()
-    storage.force_tutorials = {}
-  end)
+  after_each(scene.tear_down)
 
   local function force_flags()
     return storage.force_tutorials[player().force.index]

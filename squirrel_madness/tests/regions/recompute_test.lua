@@ -8,7 +8,9 @@
 local recompute = require("scripts.regions.recompute")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local SURFACE_INDEX = 1
 local REGION_X, REGION_Y = 40, 40
 local ORIGIN = {
@@ -16,22 +18,12 @@ local ORIGIN = {
   y = (REGION_Y * constants.region_tile_span) + 4
 }
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
 describe("regions.recompute submodule", function()
   before_each(function()
-    storage.regions = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    surface().clear_pollution()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    storage.regions = {}
-    surface().clear_pollution()
-  end)
+  after_each(scene.tear_down)
 
   it("requires recompute for a freshly created dirty region", function()
     local region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y)
@@ -111,14 +103,6 @@ describe("regions.recompute submodule", function()
     local function bonus_for(feeder_name)
       storage.regions = {}
 
-      for _, existing in ipairs(surface().find_entities_filtered({
-        name = constants.feeder_entity_names,
-        position = ORIGIN,
-        radius = 16
-      })) do
-        existing.destroy()
-      end
-
       local feeder = surface().create_entity({
         name = feeder_name,
         position = ORIGIN,
@@ -149,14 +133,6 @@ describe("regions.recompute submodule", function()
   end)
 
   it("keeps a stocked feeder out of forest health while still calming squirrels", function()
-    for _, existing in ipairs(surface().find_entities_filtered({
-      name = constants.feeder_entity_names,
-      position = ORIGIN,
-      radius = 16
-    })) do
-      existing.destroy()
-    end
-
     local without_feeder = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
     local baseline_health = without_feeder.forest_health
     local baseline_unrest = without_feeder.squirrel_unrest
@@ -187,19 +163,9 @@ describe("regions.recompute submodule", function()
     assert.is_true(with_feeder.squirrel_unrest < baseline_unrest)
     assert.is_true(with_feeder.squirrel_trust > baseline_trust)
     assert.is_true(with_feeder.habitat_pressure < baseline_pressure)
-
-    feeder.destroy()
   end)
 
   it("leaves an understocked steel feeder without any tier credit", function()
-    for _, existing in ipairs(surface().find_entities_filtered({
-      name = constants.feeder_entity_names,
-      position = ORIGIN,
-      radius = 16
-    })) do
-      existing.destroy()
-    end
-
     local feeder = surface().create_entity({
       name = constants.names.steel_feeder,
       position = ORIGIN,
@@ -216,8 +182,6 @@ describe("regions.recompute submodule", function()
     local region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 6000)
 
     assert.equal(0, region.stocked_feeder_bonus)
-
-    feeder.destroy()
   end)
 
   it("names squirrel deaths, rough handling and relocations as main factors", function()
@@ -240,19 +204,7 @@ describe("regions.recompute submodule", function()
   end)
 
   it("ties squirrel trust to standing canopy rather than only to felling events", function()
-    local planted = {}
-
-    for index = 1, 16 do
-      local tree = surface().create_entity({
-        name = "tree-05",
-        position = {x = ORIGIN.x + (index * 2), y = ORIGIN.y + 6},
-        force = "neutral"
-      })
-
-      if tree then
-        planted[#planted + 1] = tree
-      end
-    end
+    local planted = scene.spawn_forest(16, ORIGIN)
 
     assert.is_true(#planted > 0)
 
@@ -297,7 +249,6 @@ describe("regions.recompute submodule", function()
   end)
 
   it("keeps the pollution history when a region changes often in a short time", function()
-    surface().clear_pollution()
     surface().pollute(ORIGIN, 3000)
     local polluted = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000)
     local pollution = polluted.pollution

@@ -3,6 +3,7 @@
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
+local scene = require("tests.scene")
 
 local ORIGIN = {x = 3800.5, y = -3800.5}
 local describe_with_space_age = script.active_mods["space-age"] and describe or describe.skip
@@ -21,7 +22,7 @@ describe_with_space_age("feeders on space platforms", function()
   end
 
   before_each(function()
-    storage.feeders = {}
+    scene.set_up(ORIGIN)
     local platform = game.forces.player.create_space_platform({
       name = "feeder-test",
       planet = "nauvis",
@@ -43,24 +44,14 @@ describe_with_space_age("feeders on space platforms", function()
 
   after_each(function()
     game.delete_surface(platform_surface)
-    storage.feeders = {}
+    scene.tear_down()
   end)
 
   for _, name in ipairs(constants.feeder_entity_names) do
     it("cannot be built there, only on a planet: " .. name, function()
-      local nauvis = game.surfaces["nauvis"]
-      nauvis.request_to_generate_chunks(ORIGIN, 1)
-      nauvis.force_generate_chunk_requests()
-      local tiles = {}
-      tiles[#tiles + 1] = {name = "grass-1", position = {x = ORIGIN.x - 0.5, y = ORIGIN.y - 0.5}}
-      nauvis.set_tiles(tiles, true)
-      for _, entity in ipairs(nauvis.find_entities_filtered({position = ORIGIN, radius = 4})) do
-        entity.destroy()
-      end
-
       for _, check in ipairs({defines.build_check_type.manual, defines.build_check_type.blueprint_ghost}) do
         assert.is_false(can_place(platform_surface, name, free_position, check))
-        assert.is_true(can_place(nauvis, name, ORIGIN, check))
+        assert.is_true(can_place(scene.surface(), name, ORIGIN, check))
       end
     end)
 

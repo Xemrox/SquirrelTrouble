@@ -6,10 +6,9 @@
 
 local world = require("scripts.habitat.world")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("habitat.world submodule", function()
   it("clones a position into a detached copy", function()

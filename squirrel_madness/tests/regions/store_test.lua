@@ -6,18 +6,17 @@
 
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
 local SURFACE_INDEX = 1
 local SPAN = constants.region_tile_span
 
 describe("regions.store submodule", function()
   before_each(function()
-    storage.regions = {}
+    scene.set_up()
   end)
 
-  after_each(function()
-    storage.regions = {}
-  end)
+  after_each(scene.tear_down)
 
   it("maps tile positions to region coordinates with floor on negatives", function()
     assert.same({x = 0, y = 0}, store.position_to_region_coord({x = 0, y = 0}))

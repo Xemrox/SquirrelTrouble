@@ -3,17 +3,14 @@
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 3600.5, y = -3600.5}
 local NUT = constants.names.nut
 local RED = defines.wire_connector_id.circuit_red
 -- Longer than robots need to build or upgrade a feeder.
 local ROBOT_TICKS = 1500
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"]
-end
 
 ---@return LuaPlayer
 local function player()
@@ -44,15 +41,6 @@ end
 ---@return LuaInventory
 local function player_items()
   return player().get_main_inventory() --[[@as LuaInventory]]
-end
-
-local function clean()
-  for _, entity in ipairs(surface().find_entities_filtered({position = ORIGIN, radius = 24})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-  storage.feeders = {}
 end
 
 ---@param item string
@@ -88,16 +76,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     before_each(function()
       old_position = player().physical_position
       old_ghost_setting = player().force.create_ghost_on_entity_death
-      surface().request_to_generate_chunks(ORIGIN, 2)
-      surface().force_generate_chunk_requests()
-      local tiles = {}
-      for dx = -16, 16 do
-        for dy = -16, 16 do
-          tiles[#tiles + 1] = {name = "grass-1", position = {x = ORIGIN.x + dx, y = ORIGIN.y + dy}}
-        end
-      end
-      surface().set_tiles(tiles, true)
-      clean()
+      scene.set_up(ORIGIN)
       player().teleport({x = ORIGIN.x + 4, y = ORIGIN.y}, surface())
       saved_items = game.create_inventory(#player_items())
       for index = 1, #player_items() do
@@ -106,7 +85,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     end)
 
     after_each(function()
-      clean()
+      scene.tear_down()
       player().clear_cursor()
       for index = 1, #player_items() do
         player_items()[index].set_stack(saved_items[index])
@@ -135,7 +114,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
         force = "player",
         area = {{ORIGIN.x - 1, ORIGIN.y - 1}, {ORIGIN.x + 1, ORIGIN.y + 1}}
       })
-      clean()
+      scene.set_up(ORIGIN)
       if prepare then
         prepare()
       end
