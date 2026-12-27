@@ -5,15 +5,10 @@
 
 local seeding = require("scripts.habitat.seeding")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 1500, y = 1500}
-local TREE_NAME = "tree-01"
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param center MapPosition
 ---@param radius number
@@ -27,48 +22,10 @@ end
 
 describe("habitat.seeding submodule", function()
   before_each(function()
-    spawned = {}
-    storage.seeded_chunks = {}
-    storage.regions = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    for _, entity in ipairs(surface().find_entities_filtered({
-      area = area_around(ORIGIN, 80),
-      name = {constants.names.nut_tree}
-    })) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-    spawned = {}
-    storage.seeded_chunks = {}
-    storage.regions = {}
-  end)
-
-  ---@param count integer
-  ---@param origin MapPosition
-  local function spawn_trees(count, origin)
-    for index = 1, count do
-      local entity = surface().create_entity({
-        name = TREE_NAME,
-        position = {
-          x = origin.x + (((index - 1) % 6) * 3),
-          y = origin.y + (math.floor((index - 1) / 6) * 3)
-        }
-      })
-      if entity then
-        spawned[#spawned + 1] = entity
-      end
-    end
-  end
+  after_each(scene.tear_down)
 
   it("refuses to seed on an unsupported surface", function()
     local fake_surface = ({valid = true, name = "elsewhere"}) --[[@as LuaSurface]]
@@ -81,7 +38,7 @@ describe("habitat.seeding submodule", function()
   end)
 
   it("converts an explicit count of regular trees into nut trees", function()
-    spawn_trees(6, ORIGIN)
+    scene.spawn_forest(6, ORIGIN)
     local seeded = seeding.seed_nut_trees_in_area(surface(), area_around(ORIGIN, 32), 2, true)
 
     assert.equal(2, seeded)
@@ -93,20 +50,18 @@ describe("habitat.seeding submodule", function()
 
   it("does not turn dead trunks into nut trees", function()
     local area = area_around(ORIGIN, 32)
-    for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
-      tree.destroy()
-    end
+    local trunks = {}
     for column, name in ipairs(constants.dead_tree_entity_names) do
       local trunk = surface().create_entity({
         name = name,
         position = {x = ORIGIN.x + (column * 4), y = ORIGIN.y}
       })
       assert.is_not_nil(trunk)
-      spawned[#spawned + 1] = trunk
+      trunks[#trunks + 1] = trunk
     end
 
     assert.equal(0, seeding.seed_nut_trees_in_area(surface(), area, 2, true))
-    for _, trunk in ipairs(spawned) do
+    for _, trunk in ipairs(trunks) do
       assert.is_true(trunk.valid)
     end
   end)
@@ -121,7 +76,7 @@ describe("habitat.seeding submodule", function()
       }
     }
     -- below nut_tree_seed_min_regular_trees and not allow_sparse_patch
-    spawn_trees(4, {x = area.left_top.x + 2, y = area.left_top.y + 2})
+    scene.spawn_forest(4, {x = area.left_top.x + 2, y = area.left_top.y + 2})
 
     local seeded = seeding.seed_chunk(surface(), chunk_position, area)
 
