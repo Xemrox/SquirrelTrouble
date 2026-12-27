@@ -373,13 +373,26 @@ describe("squirrels.stash submodule", function()
     assert.same(ORIGIN, stash.find_stash_position(surface(), ORIGIN))
   end)
 
-  -- Plants a forest that covers every place in reach, except for the one north of a missing tree.
-  -- The origin is free, but covered.
-  ---@param missing {x: number, y: number}?
-  local function grow_forest(missing)
-    for x = -15, 15, 3 do
-      for y = -13.5, 16.5, 3 do
-        if not (missing and missing.x == x and missing.y == y) then
+  -- Plants a forest that covers every place in reach. With visible, it leaves out the trees that cover
+  -- this place or stand on it. The origin is free, but covered.
+  ---@param visible {x: number, y: number}? seen from the origin
+  local function grow_forest(visible)
+    local width, reach = constants.squirrel_stash_occlusion_width, constants.squirrel_stash_occlusion_reach
+    -- With this spacing, each place has a tree at most width to its side and at most reach to its south.
+    local column_spacing, row_spacing = 2 * width, reach
+    local columns = math.ceil(constants.squirrel_stash_search_radius / column_spacing) + 1
+    local rows = math.ceil(constants.squirrel_stash_search_radius / row_spacing) + 1
+    -- More than half of a tree, so that the search does not have to find the exact place.
+    local margin = 1
+
+    for column = -columns, columns do
+      for row = -rows, rows do
+        local x, y = column * column_spacing, (row + 0.5) * row_spacing
+        local covers_visible = visible
+          and math.abs(x - visible.x) <= width + margin
+          and y >= visible.y - margin
+          and y <= visible.y + reach + margin
+        if not covers_visible then
           assert.is_not_nil(surface().create_entity({
             name = "tree-01",
             position = {x = ORIGIN.x + x, y = ORIGIN.y + y},
@@ -397,15 +410,16 @@ describe("squirrels.stash submodule", function()
     assert.same(ORIGIN, stash.find_stash_position(surface(), ORIGIN))
   end)
 
-  for direction, missing in pairs({
-    north = {x = 0, y = -7.5},
-    ["east-northeast"] = {x = 9, y = -1.5},
-    east = {x = 9, y = 1.5},
-    south = {x = 0, y = 10.5},
-    west = {x = -9, y = 1.5}
+  local far = constants.squirrel_stash_search_radius - 1
+  for direction, visible in pairs({
+    north = {x = 0, y = -far},
+    ["east-northeast"] = {x = far * math.cos(math.pi / 8), y = -far * math.sin(math.pi / 8)},
+    east = {x = far, y = 0},
+    south = {x = 0, y = far},
+    west = {x = -far, y = 0}
   }) do
     it("finds the only visible place of a forest in the " .. direction, function()
-      grow_forest(missing)
+      grow_forest(visible)
 
       local chosen = stash.find_stash_position(surface(), ORIGIN)
 
@@ -444,12 +458,7 @@ describe("squirrels.stash submodule", function()
     local other_surface ---@type LuaSurface
 
     before_each(function()
-      other_surface = game.create_surface("stash-test")
-      other_surface.request_to_generate_chunks({0, 0}, 1)
-      other_surface.force_generate_chunk_requests()
-    end)
-    after_each(function()
-      game.delete_surface(other_surface)
+      other_surface = scene.create_second_surface({x = 0, y = 0})
     end)
 
     ---@return LuaEntity

@@ -120,6 +120,22 @@ describe("test scene", function()
     assert.equal(0, scene.surface().get_pollution(FIRST_PLACE))
   end)
 
+  it("creates a second surface with the wanted chunks, and removes it on tear down", function()
+    async(5)
+    local second = scene.create_second_surface(FIRST_PLACE)
+    assert.is_true(second.index > scene.surface().index)
+    assert.is_true(second.is_chunk_generated({x = math.floor(FIRST_PLACE.x / 32), y = math.floor(FIRST_PLACE.y / 32)}))
+
+    scene.tear_down()
+
+    -- The game deletes a surface at the end of the tick.
+    after_ticks(1, function()
+      assert.is_false(second.valid)
+      assert.is_true(scene.surface().valid)
+      done()
+    end)
+  end)
+
   it("plants the number of trees that the test asks for", function()
     local trees = scene.spawn_forest(8, FIRST_PLACE)
 

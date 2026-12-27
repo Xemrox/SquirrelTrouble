@@ -46,7 +46,7 @@ describe("selection refresh", function()
     assert.is_true(powered_after_refresh(3 * interval))
   end)
 
-  it("does nothing without a player", function()
+  it("does not fail without a player", function()
     selection.update_for_player(nil, game.tick)
   end)
 end)

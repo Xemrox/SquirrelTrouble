@@ -1,6 +1,7 @@
 -- Prepares places for a test and cleans up after it. A place is an area of grass around a position
 -- that the test chooses, with no entities within CLEAR_RADIUS and no pollution.
--- set_up and tear_down also reset the storage of the mod.
+-- set_up and tear_down also reset the storage of the mod. For tests with two surfaces, create_second_surface
+-- adds one.
 
 local region_math = require("scripts.regions.math")
 local region_store = require("scripts.regions.store")
@@ -18,6 +19,7 @@ local FACTORIO_TEST_KEY = "__factorio_test"
 
 local places = {} ---@type MapPosition.struct[]
 local tracked_entities = {} ---@type LuaEntity[]
+local second_surface ---@type LuaSurface?
 
 ---@return LuaSurface
 function M.surface()
@@ -88,7 +90,24 @@ function M.tear_down()
       entity.destroy()
     end
   end
+  if second_surface then
+    game.delete_surface(second_surface)
+    second_surface = nil
+  end
   clear()
+end
+
+-- Creates a surface that tear_down deletes. Its index is higher than the index of the surface of the scene.
+---@param position MapPosition? generates the chunks around this position
+---@return LuaSurface
+function M.create_second_surface(position)
+  assert(not second_surface, "the test has a second surface already")
+  second_surface = game.create_surface("second-test-surface-" .. game.tick)
+  if position then
+    second_surface.request_to_generate_chunks(position, 1)
+    second_surface.force_generate_chunk_requests()
+  end
+  return second_surface
 end
 
 -- Lets tear_down remove an entity that can be outside of the places, and returns it.

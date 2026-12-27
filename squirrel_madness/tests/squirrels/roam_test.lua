@@ -19,14 +19,15 @@ local function squirrel(squirrel_id, roam_step, state)
   return ({squirrel_id = squirrel_id, roam_step = roam_step, state = state, home_position = HOME}) --[[@as SquirrelRecord]]
 end
 
--- Calls check with the lowest and the highest value of each group: first of 20 steps in a row of one
--- squirrel, for many squirrels, then of 20 squirrels with neighbouring numbers that do the same step.
+-- Calls check with the lowest and the highest value of each group: first of some steps in a row of one
+-- squirrel, for many squirrels, then of some squirrels with neighbouring numbers that do the same step.
 ---@param value_of fun(squirrel_id: integer, roam_step: integer): number
 ---@param check fun(lowest: number, highest: number, group: string)
-local function check_groups(value_of, check)
+---@param group_size integer? 20 when it is missing
+local function check_groups(value_of, check, group_size)
   for fixed = 1, 200 do
     local steps, squirrels = {}, {}
-    for i = 1, 20 do
+    for i = 1, group_size or 20 do
       steps[i] = value_of(fixed, i)
       squirrels[i] = value_of(i, fixed)
     end
@@ -155,7 +156,7 @@ describe("squirrels.roam submodule", function()
       assert.is_true(shortest >= constants.squirrel_idle_pause_min, group .. ": pause too short")
       assert.is_true(longest / shortest <= limit_ratio, group .. ": pauses too different")
       assert.is_true(longest / shortest > (1 + limit_ratio) / 2, group .. ": pauses too similar")
-    end)
+    end, 100)
   end)
 
   it("lets only an upset squirrel leave before the shortest normal pause ends", function()

@@ -295,9 +295,7 @@ describe("habitat.lifecycle submodule", function()
     local other_surface ---@type LuaSurface
 
     before_each(function()
-      other_surface = game.create_surface("lifecycle-test-" .. game.tick)
-      other_surface.request_to_generate_chunks(ORIGIN, 0)
-      other_surface.force_generate_chunk_requests()
+      other_surface = scene.create_second_surface(ORIGIN)
       world.is_supported_surface = function()
         return true
       end
@@ -305,7 +303,6 @@ describe("habitat.lifecycle submodule", function()
 
     after_each(function()
       world.is_supported_surface = is_supported_surface
-      game.delete_surface(other_surface)
     end)
 
     -- Puts the entity on both surfaces and registers it there. Then runs check with the surface that gets

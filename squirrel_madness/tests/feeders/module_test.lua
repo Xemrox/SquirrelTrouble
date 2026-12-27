@@ -284,16 +284,10 @@ describe("feeders.module on two surfaces", function()
 
   before_each(function()
     scene.set_up(ORIGIN)
-    -- A new surface has a higher index than the surface of the scene.
-    other_surface = game.create_surface("feeder-test-" .. game.tick, {width = 64, height = 64} --[[@as MapGenSettings]])
-    other_surface.request_to_generate_chunks({0, 0}, 1)
-    other_surface.force_generate_chunk_requests()
+    other_surface = scene.create_second_surface({x = 0, y = 0})
   end)
 
-  after_each(function()
-    game.delete_surface(other_surface)
-    scene.tear_down()
-  end)
+  after_each(scene.tear_down)
 
   ---@param on_surface LuaSurface
   ---@param position MapPosition

@@ -7,6 +7,7 @@ local constants = require("scripts.constants")
 local habitat = require("scripts.habitat.module")
 local regions = require("scripts.regions.module")
 local tutorials = require("scripts.habitat.tutorials")
+local player_messages = require("tests.player_messages")
 local scene = require("tests.scene")
 
 local surface = scene.surface
@@ -15,47 +16,6 @@ local MISSING_PLAYER_INDEX = 9999
 
 local function player()
   return game.players[1]
-end
-
--- A script cannot read what LuaPlayer.print and LuaForce.print show. This returns a stand-in that notes
--- the key of each message in shown, and has all other values of the original.
----@param original LuaPlayer|LuaForce
----@param shown string[]
----@param values table?
----@return table
-local function noting_messages(original, shown, values)
-  local stand_in = values or {}
-  stand_in.print = function(message)
-    shown[#shown + 1] = message[1]
-  end
-  return setmetatable(stand_in, {
-    __index = function(_, key)
-      return original[key]
-    end
-  })
-end
-
--- Runs action while game.get_player returns a player whose messages are noted.
----@param action fun()
----@return string[]
-local function messages_during(action)
-  local shown = {}
-  local force = noting_messages(player().force --[[@as LuaForce]], shown)
-  local reader = noting_messages(player(), shown, {force = force}) --[[@as LuaPlayer]]
-  local real_game = game
-  local stand_in = setmetatable({
-    ---@param index integer
-    ---@return LuaPlayer?
-    get_player = function(index)
-      return index == real_game.players[1].index and reader or real_game.get_player(index)
-    end
-  }, {__index = real_game})
-
-  rawset(_G, "game", stand_in)
-  local ok, message = pcall(action)
-  rawset(_G, "game", real_game)
-  assert(ok, message --[[@as string?]])
-  return shown
 end
 
 describe("habitat.tutorials submodule", function()
@@ -141,7 +101,7 @@ describe("habitat.tutorials submodule", function()
   describe("for a player who does not exist", function()
     ---@param show_hint fun(player_index: integer)
     local function assert_no_hint(show_hint)
-      assert.same({}, messages_during(function()
+      assert.same({}, player_messages.during(function()
         show_hint(MISSING_PLAYER_INDEX)
       end))
       assert.is_nil(force_flags())
@@ -169,7 +129,7 @@ describe("habitat.tutorials submodule", function()
   end)
 
   it("shows the harvest hint only once", function()
-    assert.same({"message.squirrel-madness-nut-tree-harvested"}, messages_during(function()
+    assert.same({"message.squirrel-madness-nut-tree-harvested"}, player_messages.during(function()
       tutorials.maybe_show_harvest_hint(player().index)
       tutorials.maybe_show_harvest_hint(player().index)
     end))
@@ -178,7 +138,7 @@ describe("habitat.tutorials submodule", function()
   it("shows the deforestation hint once when more trees are lost than the limit", function()
     regions.note_tree_loss(surface().index, FOREST_ORIGIN, constants.tutorial_tree_loss_threshold + 1, game.tick)
 
-    assert.same({"message.squirrel-madness-deforestation-hint"}, messages_during(function()
+    assert.same({"message.squirrel-madness-deforestation-hint"}, player_messages.during(function()
       tutorials.maybe_show_deforestation_hint(player().index, surface(), FOREST_ORIGIN, game.tick)
       tutorials.maybe_show_deforestation_hint(player().index, surface(), FOREST_ORIGIN, game.tick)
     end))
@@ -188,17 +148,13 @@ describe("habitat.tutorials submodule", function()
     local other_surface ---@type LuaSurface
 
     before_each(function()
-      other_surface = game.create_surface("tutorials-test-" .. game.tick)
-    end)
-
-    after_each(function()
-      game.delete_surface(other_surface)
+      other_surface = scene.create_second_surface()
     end)
 
     it("shows no deforestation hint", function()
       regions.note_tree_loss(other_surface.index, FOREST_ORIGIN, constants.tutorial_tree_loss_threshold, game.tick)
 
-      assert.same({}, messages_during(function()
+      assert.same({}, player_messages.during(function()
         tutorials.maybe_show_deforestation_hint(player().index, other_surface, FOREST_ORIGIN, game.tick)
       end))
     end)
@@ -210,7 +166,7 @@ describe("habitat.tutorials submodule", function()
     local function messages_after(name)
       assert.is_not_nil(prototypes.technology[name])
       local shown = {}
-      local force = noting_messages(player().force --[[@as LuaForce]], shown)
+      local force = player_messages.noting(player().force --[[@as LuaForce]], shown)
       tutorials.on_research_finished(({name = name, force = force, valid = true}) --[[@as LuaTechnology]])
       return shown
     end
