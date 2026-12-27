@@ -3,17 +3,13 @@
 -- the selected entity.
 
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3000}
 local SURVEY_PANEL = "squirrel_madness_survey_station_panel"
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 local function player()
   return game.players[1]
@@ -30,7 +26,6 @@ local function spawn(name, x_offset)
   })
   assert.is_not_nil(entity)
   ---@cast entity -?
-  spawned[#spawned + 1] = entity
   return entity
 end
 
@@ -67,34 +62,14 @@ end
 
 describe("selection lifecycle", function()
   before_each(function()
-    spawned = {}
-    storage.regions = {}
     selection.reset()
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    for _, entity in ipairs(surface().find_entities_filtered({position = ORIGIN, radius = 20})) do
-      if entity.valid and entity.type ~= "character" then
-        entity.destroy()
-      end
-    end
-    local tiles = {}
-    for x = -12, 12 do
-      for y = -4, 4 do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = ORIGIN.x + x, y = ORIGIN.y + y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
+    scene.set_up(ORIGIN)
   end)
 
   after_each(function()
     player().selected = nil
     selection.reset()
-    for _, entity in ipairs(spawned) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-    storage.regions = {}
+    scene.tear_down()
   end)
 
   it("replaces what the player sees when another kind of entity is selected", function()
@@ -120,7 +95,6 @@ describe("selection lifecycle", function()
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
     local squirrel = squirrels.entity_for_squirrel_id(squirrel_id)
     assert.is_not_nil(squirrel)
-    spawned[#spawned + 1] = squirrel
     select(squirrel)
 
     assert.is_nil(player().gui.left[SURVEY_PANEL])

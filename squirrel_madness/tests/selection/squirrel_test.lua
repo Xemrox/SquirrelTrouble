@@ -7,60 +7,20 @@ local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
 local relocation = require("scripts.relocation")
+local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
-local spawned_entities ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 local function player()
   return game.players[1]
 end
 
----@param origin MapPosition
----@param radius number
----@return Area
-local function square_area(origin, radius)
-  return {
-    left_top = {x = origin.x - radius, y = origin.y - radius},
-    right_bottom = {x = origin.x + radius, y = origin.y + radius}
-  }
-end
-
-local function clear_origin()
-  for _, entity in ipairs(surface().find_entities_filtered({area = square_area(ORIGIN, 48)})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-end
-
-local function reset_storage()
-  storage.regions = {}
-  storage.squirrels = {}
-  storage.next_squirrel_id = 1
-  storage.squirrel_region_index = {}
-  storage.squirrel_entity_index = {}
-  storage.squirrel_region_activity = {}
-end
-
 local function spawn_squirrel_in_forest()
-  for index = 1, 18 do
-    spawned_entities[#spawned_entities + 1] = surface().create_entity({
-      name = "tree-01",
-      position = {
-        x = ORIGIN.x + (((index - 1) % 6) * 4),
-        y = ORIGIN.y + (math.floor((index - 1) / 6) * 4)
-      }
-    })
-  end
-
+  scene.spawn_forest(18, ORIGIN)
   local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(entity)
@@ -74,27 +34,15 @@ describe("selection squirrel panel and overlays", function()
   before_each(function()
     relocation_researched = player().force.technologies[constants.technologies.wildlife_relocation].researched
     player().force.technologies[constants.technologies.wildlife_relocation].researched = false
-    spawned_entities = {}
-    reset_storage()
     selection.squirrel.reset()
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    clear_origin()
+    scene.set_up(ORIGIN)
   end)
 
   after_each(function()
     player().selected = nil
     selection.squirrel.reset()
     player().teleport({x = 0, y = 0}, surface())
-
-    for _, entity in ipairs(spawned_entities) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-
-    clear_origin()
-    reset_storage()
+    scene.tear_down()
     player().force.technologies[constants.technologies.wildlife_relocation].researched = relocation_researched
   end)
 
@@ -324,11 +272,7 @@ describe("selection squirrel with an open window", function()
 
   before_each(function()
     selection.squirrel.reset()
-    reset_storage()
-    storage.squirrel_damage_attribution = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    clear_origin()
+    scene.set_up(ORIGIN)
     inventory().clear()
     player_position = player().physical_position
     -- Near enough to open the chest.
@@ -344,14 +288,8 @@ describe("selection squirrel with an open window", function()
     selection.squirrel.reset()
     player().selected = nil
     inventory().clear()
-    squirrels.debug_clear_surface(surface().index)
-    clear_origin()
     player().teleport(player_position, surface())
-    reset_storage()
-    storage.squirrel_incidents = {}
-    storage.squirrel_damage_attribution = {}
-    storage.squirrel_retaliation = {}
-    storage.squirrel_retaliation_feedback = {}
+    scene.tear_down()
   end)
 
   ---@type {name: string, object_name: string, open: fun()}[]
