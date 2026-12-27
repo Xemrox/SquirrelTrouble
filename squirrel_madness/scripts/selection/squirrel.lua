@@ -322,10 +322,6 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
     return nil
   end
 
-  if selected and selected.valid and selected.unit_number == locked.unit_number then
-    return selected
-  end
-
   lock.skip_extend_until_tick = tick + 1
   player.update_selected_entity(locked.position)
 
