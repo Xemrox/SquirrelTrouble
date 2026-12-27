@@ -438,7 +438,7 @@ describe("selection survey mode and station overlay", function()
     assert.is_nil(current)
   end)
 
-  it("does nothing without a player", function()
+  it("does not fail without a player", function()
     selection.survey.run_for_player(nil)
     selection.survey.run_for_player(({
       valid = false,
