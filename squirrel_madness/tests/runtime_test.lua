@@ -7,6 +7,7 @@ local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
 local regions = require("scripts.regions.module")
 local runtime = require("scripts.runtime")
+local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 local squirrel_storage = require("scripts.squirrels.storage")
@@ -15,17 +16,21 @@ local variant = require("scripts.squirrels.variant")
 local storage_lib = require("scripts.storage")
 
 local ORIGIN = {x = 5200, y = -5200}
-local FREE_RADIUS = 40
+-- The starting grove and the relocation reach further than one place. With the corners, the scene clears
+-- 128 tiles around ORIGIN.
+local PLACES = {
+  ORIGIN,
+  {x = ORIGIN.x - 64, y = ORIGIN.y - 64},
+  {x = ORIGIN.x + 64, y = ORIGIN.y - 64},
+  {x = ORIGIN.x - 64, y = ORIGIN.y + 64},
+  {x = ORIGIN.x + 64, y = ORIGIN.y + 64}
+}
+local surface = scene.surface
 
-local saved_storage ---@type table<string, any>
 local saved_position ---@type MapPosition
 local saved_spawn_position ---@type MapPosition
 
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"]
-end
-
+---@return LuaPlayer
 local function player()
   return game.players[1]
 end
@@ -45,29 +50,6 @@ local function area_around(position, radius)
     left_top = {x = position.x - radius, y = position.y - radius},
     right_bottom = {x = position.x + radius, y = position.y + radius}
   }
-end
-
----@param radius number
-local function clear_entities(radius)
-  for _, entity in ipairs(surface().find_entities_filtered({area = area_around(ORIGIN, radius)})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-end
-
-local function prepare_ground()
-  surface().request_to_generate_chunks(ORIGIN, 4)
-  surface().force_generate_chunk_requests()
-
-  local tiles = {}
-  for dx = -FREE_RADIUS, FREE_RADIUS do
-    for dy = -FREE_RADIUS, FREE_RADIUS do
-      tiles[#tiles + 1] = {name = "grass-1", position = at(dx, dy)}
-    end
-  end
-  surface().set_tiles(tiles, true)
-  clear_entities(128)
 end
 
 ---@param name string
@@ -253,20 +235,9 @@ local function finish_when(condition, check)
 end
 
 local function prepare()
-  saved_storage = {}
-  for key, value in pairs(storage) do
-    if key ~= "__factorio_test" then
-      saved_storage[key] = value
-    end
-  end
-  for key in pairs(saved_storage) do
-    storage[key] = nil
-  end
-  storage_lib.ensure()
-
   saved_position = player().physical_position
   saved_spawn_position = player().force.get_spawn_position(surface())
-  prepare_ground()
+  scene.set_up(table.unpack(PLACES))
   player().teleport(ORIGIN, surface())
   player().get_main_inventory().clear()
 end
@@ -280,19 +251,10 @@ local function restore()
   storage_lib.ensure()
   selection.reset()
   squirrels.debug_clear_surface(surface().index)
-  clear_entities(128)
   for _, tag in ipairs(player().force.find_chart_tags(surface())) do
     tag.destroy()
   end
-
-  for key in pairs(storage) do
-    if key ~= "__factorio_test" then
-      storage[key] = nil
-    end
-  end
-  for key, value in pairs(saved_storage) do
-    storage[key] = value
-  end
+  scene.tear_down()
 end
 
 describe("runtime entity creation", function()
@@ -728,18 +690,7 @@ describe("runtime player events", function()
 
   it("lets a squirrel flee from a step in the opposite quarter of the map", function()
     local position = {x = -ORIGIN.x, y = -ORIGIN.y}
-    surface().request_to_generate_chunks(position, 1)
-    surface().force_generate_chunk_requests()
-    local tiles = {}
-    for x = position.x - 2, position.x + 2 do
-      for y = position.y - 2, position.y + 2 do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
-    for _, entity in ipairs(surface().find_entities_filtered({area = area_around(position, 3)})) do
-      entity.destroy()
-    end
+    scene.set_up(position)
     local _, squirrel_id = spawn_squirrel(position)
 
     step_to(position)
@@ -1218,17 +1169,6 @@ describe("runtime load of a save without squirrel indexes", function()
     return stash
   end
 
-  ---@param region_x integer
-  ---@param region_y integer
-  local function plant_forest(region_x, region_y)
-    local area = regions.region_area(region_x, region_y)
-    for x = area.left_top.x + 4, area.right_bottom.x - 4, 6 do
-      for y = area.left_top.y + 4, area.right_bottom.y - 4, 6 do
-        spawn("tree-01", {x = x, y = y}, {force = "neutral"})
-      end
-    end
-  end
-
   ---@return integer
   local function counted_squirrels()
     local coord = regions.position_to_region_coord(ORIGIN)
@@ -1265,7 +1205,7 @@ describe("runtime load of a save without squirrel indexes", function()
   it("relocates an old squirrel that the player selected", function()
     local record = add_old_squirrel(at(5, 0))
     local coord = regions.position_to_region_coord(ORIGIN)
-    plant_forest(coord.x + 1, coord.y)
+    scene.fill_region_with_forest(coord.x + 1, coord.y, 6)
     local technology = player().force.technologies[constants.technologies.wildlife_relocation]
     technology.researched = true
     load_save()
@@ -1377,7 +1317,7 @@ describe("runtime load of a save without squirrel indexes", function()
 
   it("keeps squirrels above the limit of a region until every player is far away", function()
     local coord = regions.position_to_region_coord(ORIGIN)
-    plant_forest(coord.x, coord.y)
+    scene.fill_region_with_forest(coord.x, coord.y, 6)
     for index = 1, 2 * constants.max_visible_squirrels_per_region do
       add_old_squirrel(at(index - 8, 10))
     end
