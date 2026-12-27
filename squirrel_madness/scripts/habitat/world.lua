@@ -21,21 +21,6 @@ function M.chunk_key(chunk_position)
   return chunk_position.x .. "," .. chunk_position.y
 end
 
----@param chunk_position ChunkPosition
----@return Area
-function M.chunk_area(chunk_position)
-  local left = chunk_position.x * constants.chunk_size
-  local top = chunk_position.y * constants.chunk_size
-
-  return {
-    left_top = {x = left, y = top},
-    right_bottom = {
-      x = left + constants.chunk_size,
-      y = top + constants.chunk_size
-    }
-  }
-end
-
 ---@param surface LuaSurface?
 ---@return boolean?
 ---@return_cast surface LuaSurface

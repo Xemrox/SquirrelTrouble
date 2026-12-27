@@ -4,19 +4,15 @@ local decisions = require("scripts.squirrels.decisions")
 local flee = require("scripts.squirrels.flee")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
-local intent_ops = require("scripts.squirrels.intent")
-local item_choice = require("scripts.squirrels.item_choice")
-local targeting = require("scripts.squirrels.targeting")
 local carrying_ops = require("scripts.squirrels.carrying")
 local stash_ops = require("scripts.squirrels.stash")
 local belt_ops = require("scripts.squirrels.belt")
-local debug_module = require("scripts.squirrels.debug")
-local view_module = require("scripts.squirrels.view")
-local population_module = require("scripts.squirrels.population")
+local debug_ops = require("scripts.squirrels.debug")
+local view_ops = require("scripts.squirrels.view")
+local population_ops = require("scripts.squirrels.population")
 local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 local modes = require("scripts.squirrels.modes")
-local belt_theft = require("scripts.squirrels.belt_theft")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local movement_ops = require("scripts.squirrels.movement")
 local record_ops = require("scripts.squirrels.record")
@@ -25,38 +21,9 @@ local variant_ops = require("scripts.squirrels.variant")
 local squirrels = {}
 local HURT_SOUND = "squirrel-madness-angry-squeak"
 
----@param name string
----@return boolean
-local function is_squirrel_entity_name(name)
-  return constants.squirrel_entity_names[name] == true
-end
+squirrels.is_squirrel_entity = record_ops.is_squirrel_entity
 
----@param entity LuaEntity?
----@return boolean?
----@return_cast entity LuaEntity
-local function is_squirrel_entity(entity)
-  return entity and entity.valid and is_squirrel_entity_name(entity.name)
-end
-
----@return LuaForce
-local function ensure_squirrel_force()
-  local force = game.forces[constants.squirrel_force_name]
-  if not force then
-    force = game.create_force(constants.squirrel_force_name)
-  end
-
-  for _, other_force in pairs(game.forces) do
-    if other_force.valid and other_force.name ~= force.name then
-      local allied = other_force.name == "enemy" or other_force.name == "neutral"
-      force.set_friend(other_force, allied)
-      other_force.set_friend(force, allied)
-      force.set_cease_fire(other_force, allied)
-      other_force.set_cease_fire(force, allied)
-    end
-  end
-
-  return force
-end
+squirrels.squirrel_id_for_entity = record_ops.id_for_entity
 
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
@@ -71,30 +38,6 @@ function squirrels.rebuild_indexes()
   stash_ops.index_all_stashes()
   stash_ops.recount_stash_targets()
 end
-
----@param chunk_position ChunkPosition
----@return Area
-local function chunk_area(chunk_position)
-  local left = chunk_position.x * constants.chunk_size
-  local top = chunk_position.y * constants.chunk_size
-
-  return {
-    left_top = {x = left, y = top},
-    right_bottom = {
-      x = left + constants.chunk_size,
-      y = top + constants.chunk_size
-    }
-  }
-end
-
-local population_ops = population_module.install({
-  create_record = record_ops.create_record,
-  process_idle_decision = decisions.process_idle_decision,
-  ensure_squirrel_force = ensure_squirrel_force,
-  chunk_area = chunk_area,
-  remove_record = record_ops.remove_record,
-  deposit_or_spill = carrying_ops.deposit_or_spill
-})
 
 squirrels.ensure_population_in_region = population_ops.ensure_population_in_region
 squirrels.seed_chunk_population = population_ops.seed_chunk_population
@@ -184,7 +127,7 @@ end
 ---@param entity LuaEntity?
 ---@param tick integer?
 function squirrels.on_squirrel_removed(entity, tick)
-  if not is_squirrel_entity(entity) then
+  if not record_ops.is_squirrel_entity(entity) then
     return
   end
 
@@ -280,7 +223,7 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   end
 
   local surface = entity.surface
-  local squirrel_force = ensure_squirrel_force()
+  local squirrel_force = record_ops.ensure_squirrel_force()
   local destination = population_ops.eligible_spawn_position(surface, region_x, region_y, population_ops.count_region_squirrels(surface.index, region_x, region_y), squirrel_force)
   if not destination then
     return nil
@@ -316,23 +259,6 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   }
 end
 
----@param entity LuaEntity?
----@return integer?
-function squirrels.squirrel_id_for_entity(entity)
-  if not (is_squirrel_entity(entity) and entity.unit_number) then
-    return nil
-  end
-
-  return storage_ops.get_entity_squirrel_index()[entity.unit_number]
-end
-
----@param entity LuaEntity?
----@return boolean?
----@return_cast entity LuaEntity
-function squirrels.is_squirrel_entity(entity)
-  return is_squirrel_entity(entity)
-end
-
 ---@param squirrel_id integer?
 ---@return LuaEntity?
 function squirrels.entity_for_squirrel_id(squirrel_id)
@@ -345,37 +271,27 @@ function squirrels.entity_for_squirrel_id(squirrel_id)
   return entity
 end
 
-local view_ops = view_module.install({
-  is_squirrel_entity = is_squirrel_entity,
-  state_local_target_radius = intent_ops.state_local_target_radius,
-  state_wander_distance = intent_ops.state_wander_distance
-})
-
 squirrels.snapshot = view_ops.snapshot
 squirrels.selection_overlay_state = view_ops.selection_overlay_state
 
-local debug_ops = debug_module.install({
-  create_record = record_ops.create_record,
-  ensure_squirrel_force = ensure_squirrel_force,
-  spawn_position_near_anchor = population_ops.spawn_position_near_anchor,
-  remove_record = record_ops.remove_record,
-  choose_belt_item = item_choice.choose_belt_item,
-  start_belt_block = belt_theft.start_belt_block,
-  advance_belt_ride = belt_ops.advance_belt_ride,
-  perform_belt_theft = belt_theft.perform_belt_theft,
-  find_local_target = targeting.find_local_target,
-  find_excursion_target = targeting.find_excursion_target,
-  inventory_total_count = stash_ops.inventory_total_count,
-  item_desirability = item_choice.item_desirability,
-  on_tick = squirrels.on_tick,
-  snapshot = view_ops.snapshot
-})
+---@param duration integer
+---@param start_tick integer?
+---@return SquirrelDebugReport
+function squirrels.debug_advance_runtime(duration, start_tick)
+  local final_tick = start_tick or game.tick
+
+  for _ = 1, duration do
+    final_tick = final_tick + 1
+    squirrels.on_tick(final_tick)
+  end
+
+  return debug_ops.debug_report(nil, final_tick)
+end
 
 squirrels.debug_spawn_squirrel = debug_ops.debug_spawn_squirrel
 squirrels.debug_clear_surface = debug_ops.debug_clear_surface
 squirrels.debug_force_belt_sit = debug_ops.debug_force_belt_sit
 squirrels.debug_force_single_belt_grab = debug_ops.debug_force_single_belt_grab
-squirrels.debug_advance_runtime = debug_ops.debug_advance_runtime
 squirrels.debug_target_for_squirrel = debug_ops.debug_target_for_squirrel
 squirrels.debug_report = debug_ops.debug_report
 squirrels.debug_state_for_position = debug_ops.debug_state_for_position

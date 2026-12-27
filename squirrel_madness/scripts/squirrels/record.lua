@@ -1,3 +1,4 @@
+local constants = require("scripts.constants")
 local belt_ops = require("scripts.squirrels.belt")
 local movement_ops = require("scripts.squirrels.movement")
 local position_ops = require("scripts.squirrels.position")
@@ -49,6 +50,43 @@ local target_ops = require("scripts.squirrels.target")
 ---@field flee_goal_min_distance_squared number? how near the engineer can come to the goal; nil means the default distance
 ---@field flee_last_progress_tick integer?
 ---@field flee_last_progress_position MapPosition.struct?
+
+---@param entity LuaEntity?
+---@return boolean?
+---@return_cast entity LuaEntity
+local function is_squirrel_entity(entity)
+  return entity and entity.valid and constants.squirrel_entity_names[entity.name] == true
+end
+
+---@param entity LuaEntity?
+---@return integer?
+local function id_for_entity(entity)
+  if not (is_squirrel_entity(entity) and entity.unit_number) then
+    return nil
+  end
+
+  return storage_ops.get_entity_squirrel_index()[entity.unit_number]
+end
+
+---@return LuaForce
+local function ensure_squirrel_force()
+  local force = game.forces[constants.squirrel_force_name]
+  if not force then
+    force = game.create_force(constants.squirrel_force_name)
+  end
+
+  for _, other_force in pairs(game.forces) do
+    if other_force.valid and other_force.name ~= force.name then
+      local allied = other_force.name == "enemy" or other_force.name == "neutral"
+      force.set_friend(other_force, allied)
+      other_force.set_friend(force, allied)
+      force.set_cease_fire(other_force, allied)
+      other_force.set_cease_fire(force, allied)
+    end
+  end
+
+  return force
+end
 
 ---@param record SquirrelRecord?
 ---@param replacement LuaEntity?
@@ -194,6 +232,9 @@ end
 
 local M = {}
 
+M.is_squirrel_entity = is_squirrel_entity
+M.id_for_entity = id_for_entity
+M.ensure_squirrel_force = ensure_squirrel_force
 M.create_record = create_record
 M.remove_record = remove_record
 M.replace_record_entity = replace_record_entity
