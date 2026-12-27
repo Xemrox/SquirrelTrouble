@@ -171,6 +171,7 @@ describe("squirrels.feeder_visit", function()
   end)
 end)
 
+tags("slow_other")
 describe("squirrels.feeder_visit in the game loop", function()
   before_each(theft_scene.set_up)
   after_each(theft_scene.tear_down)

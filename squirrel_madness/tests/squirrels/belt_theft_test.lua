@@ -525,6 +525,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", function()
   end)
 end)
 
+tags("slow_belts")
 describe("squirrels.belt_theft in the game loop", function()
   before_each(theft_scene.set_up)
   after_each(theft_scene.tear_down)

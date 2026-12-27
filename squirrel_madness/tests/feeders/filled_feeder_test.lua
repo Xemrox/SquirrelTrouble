@@ -67,6 +67,7 @@ local function ghost_of_feeder()
 end
 
 for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
+  tags("slow_other")
   describe("filled " .. name, function()
     local old_position ---@type MapPosition
     local old_ghost_setting ---@type boolean?
