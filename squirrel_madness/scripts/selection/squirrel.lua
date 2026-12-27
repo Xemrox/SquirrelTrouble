@@ -71,6 +71,40 @@ local function find_relocation(player, squirrel, tick)
   return {destination = destination, candidate_count = #candidates}
 end
 
+---@param labels LocalisedString[]
+---@param found FoundRelocation?
+local function add_relocation_labels(labels, found)
+  local destination = found and found.destination
+
+  if not found then
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-locked"}
+  elseif not destination then
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-none"}
+  else
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-ready", destination.region_x, destination.region_y}
+    labels[#labels + 1] = {
+      "gui.squirrel-madness-squirrel-panel-relocation-destination",
+      destination.forest_health,
+      destination.squirrel_trust,
+      destination.habitat_pressure,
+      destination.tree_mass
+    }
+    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", found.candidate_count}
+  end
+end
+
+---@param state SquirrelPanelState
+---@param destination RelocationCandidate
+local function add_relocation_state(state, destination)
+  state.relocation_available = true
+  state.relocation_region_x = destination.region_x
+  state.relocation_region_y = destination.region_y
+  state.relocation_forest_health = destination.forest_health
+  state.relocation_squirrel_trust = destination.squirrel_trust
+  state.relocation_habitat_pressure = destination.habitat_pressure
+  state.relocation_tree_mass = destination.tree_mass
+end
+
 ---@param squirrel LuaEntity
 ---@param view_state SquirrelOverlayState
 ---@param found FoundRelocation?
@@ -94,44 +128,28 @@ local function describe_panel(squirrel, view_state, found, tick)
       {"message.squirrel-madness-band-" .. report.habitat_pressure_band}
     }
   }
-  local destination = found and found.destination
+  add_relocation_labels(labels, found)
 
-  if not found then
-    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-locked"}
-  elseif not destination then
-    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-none"}
-  else
-    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-ready", destination.region_x, destination.region_y}
-    labels[#labels + 1] = {
-      "gui.squirrel-madness-squirrel-panel-relocation-destination",
-      destination.forest_health,
-      destination.squirrel_trust,
-      destination.habitat_pressure,
-      destination.tree_mass
-    }
-    labels[#labels + 1] = {"gui.squirrel-madness-squirrel-panel-relocation-candidates", found.candidate_count}
+  ---@type SquirrelPanelState
+  local state = {
+    region_x = view_state.region_x,
+    region_y = view_state.region_y,
+    state = view_state.state,
+    habitat_pressure = report.habitat_pressure,
+    habitat_pressure_band = report.habitat_pressure_band,
+    relocation_available = false,
+    relocation_locked = found == nil,
+    relocation_candidate_count = found and found.candidate_count or 0
+  }
+  if found and found.destination then
+    add_relocation_state(state, found.destination)
   end
 
   return {
     caption = {"entity-name.squirrel"},
     width = 300,
     labels = labels
-  }, {
-    region_x = view_state.region_x,
-    region_y = view_state.region_y,
-    state = view_state.state,
-    habitat_pressure = report.habitat_pressure,
-    habitat_pressure_band = report.habitat_pressure_band,
-    relocation_available = destination ~= nil,
-    relocation_locked = found == nil,
-    relocation_region_x = destination and destination.region_x or nil,
-    relocation_region_y = destination and destination.region_y or nil,
-    relocation_forest_health = destination and destination.forest_health or nil,
-    relocation_squirrel_trust = destination and destination.squirrel_trust or nil,
-    relocation_habitat_pressure = destination and destination.habitat_pressure or nil,
-    relocation_tree_mass = destination and destination.tree_mass or nil,
-    relocation_candidate_count = found and found.candidate_count or 0
-  }
+  }, state
 end
 
 ---@param squirrel LuaEntity
@@ -234,6 +252,85 @@ function squirrel_selection.clear_player(player)
   end
 end
 
+-- Starts the hold time again, except when this module selected the squirrel and not the player.
+---@param player LuaPlayer
+---@param squirrel LuaEntity
+---@param tick integer
+---@param from_lock_refresh boolean?
+local function hold_selected(player, squirrel, tick, from_lock_refresh)
+  local lock = get_locks()[player.index]
+  local squirrel_id = squirrels.squirrel_id_for_entity(squirrel)
+
+  if
+    lock
+    and (
+      from_lock_refresh
+      or (lock.skip_extend_until_tick and tick <= lock.skip_extend_until_tick)
+    )
+    and lock.squirrel_id == squirrel_id
+    and lock.squirrel_unit_number == squirrel.unit_number
+    and lock.surface_index == squirrel.surface.index
+  then
+    lock.clear_candidate_tick = nil
+    return
+  end
+
+  get_locks()[player.index] = {
+    squirrel_id = squirrel_id,
+    squirrel_unit_number = squirrel.unit_number,
+    surface_index = squirrel.surface.index,
+    expires_tick = tick + constants.squirrel_selection_hold_ticks,
+    next_refresh_tick = lock and lock.next_refresh_tick or tick,
+    clear_candidate_tick = nil
+  }
+end
+
+-- The lock ends with the hold time, or when the player points at the entity that they have opened.
+---@param player LuaPlayer
+---@param lock SquirrelSelectionLock
+---@param tick integer
+---@return boolean
+local function lock_goes_on(player, lock, tick)
+  if tick > lock.expires_tick then
+    return false
+  end
+
+  local selected = player.selected
+  local opened = opened_entity(player)
+  return not (
+    selected
+    and selected.valid
+    and opened
+    and opened.valid
+    and opened.unit_number
+    and opened.unit_number == selected.unit_number
+  )
+end
+
+---@param lock SquirrelSelectionLock
+---@return LuaEntity?
+local function locked_squirrel(lock)
+  local locked = squirrels.entity_for_squirrel_id(lock.squirrel_id)
+  if locked and locked.valid and squirrels.is_squirrel_entity(locked) and locked.surface.index == lock.surface_index then
+    return locked
+  end
+
+  return nil
+end
+
+---@param player LuaPlayer
+---@param lock SquirrelSelectionLock
+---@param locked LuaEntity
+---@param tick integer
+---@return LuaEntity?
+local function select_again(player, lock, locked, tick)
+  lock.skip_extend_until_tick = tick + 1
+  player.update_selected_entity(locked.position)
+
+  local refreshed = squirrel_selection.current(player)
+  return refreshed and refreshed.unit_number == locked.unit_number and refreshed or nil
+end
+
 ---@param player LuaPlayer?
 ---@param tick integer
 ---@param from_lock_refresh boolean?
@@ -243,42 +340,21 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
     return nil
   end
 
-  local selected = player.selected
   local squirrel = squirrel_selection.current(player)
-
   if squirrel then
-    local lock = get_locks()[player.index]
-    local squirrel_id = squirrels.squirrel_id_for_entity(squirrel)
-    local expires_tick = tick + constants.squirrel_selection_hold_ticks
-
-    if
-      lock
-      and (
-        from_lock_refresh
-        or (lock.skip_extend_until_tick and tick <= lock.skip_extend_until_tick)
-      )
-      and lock.squirrel_id == squirrel_id
-      and lock.squirrel_unit_number == squirrel.unit_number
-      and lock.surface_index == squirrel.surface.index
-    then
-      lock.clear_candidate_tick = nil
-      return squirrel
-    end
-
-    local next_refresh_tick = lock and lock.next_refresh_tick or tick
-    get_locks()[player.index] = {
-      squirrel_id = squirrel_id,
-      squirrel_unit_number = squirrel.unit_number,
-      surface_index = squirrel.surface.index,
-      expires_tick = expires_tick,
-      next_refresh_tick = next_refresh_tick,
-      clear_candidate_tick = nil
-    }
+    hold_selected(player, squirrel, tick, from_lock_refresh)
     return squirrel
   end
 
   local lock = get_locks()[player.index]
-  if lock and (not selected or not selected.valid) and not squirrels.is_squirrel_entity(opened_entity(player)) then
+  if not lock then
+    return nil
+  end
+
+  local selected = player.selected
+  if selected and selected.valid then
+    lock.clear_candidate_tick = nil
+  elseif not squirrels.is_squirrel_entity(opened_entity(player)) then
     lock.clear_candidate_tick = lock.clear_candidate_tick or tick
     if tick >= (lock.clear_candidate_tick + LOCK_CLEAR_GRACE_TICKS) then
       squirrel_selection.clear_lock(player.index)
@@ -286,51 +362,13 @@ function squirrel_selection.refresh(player, tick, from_lock_refresh)
     return nil
   end
 
-  if lock and selected and selected.valid then
-    lock.clear_candidate_tick = nil
-  end
-
-  if selected and selected.valid then
-    local opened = opened_entity(player)
-    if
-      lock
-      and opened
-      and opened.valid
-      and opened.unit_number
-      and selected.unit_number
-      and opened.unit_number == selected.unit_number
-    then
-      squirrel_selection.clear_lock(player.index)
-      return nil
-    end
-  end
-
-  if not lock or tick > lock.expires_tick then
+  local locked = lock_goes_on(player, lock, tick) and locked_squirrel(lock)
+  if not locked then
     squirrel_selection.clear_lock(player.index)
     return nil
   end
 
-  local locked = squirrels.entity_for_squirrel_id(lock.squirrel_id)
-  if not (locked and locked.valid and squirrels.is_squirrel_entity(locked)) then
-    squirrel_selection.clear_lock(player.index)
-    return nil
-  end
-
-  local locked_surface = locked.surface
-  if not (locked_surface and locked_surface.index == lock.surface_index) then
-    squirrel_selection.clear_lock(player.index)
-    return nil
-  end
-
-  lock.skip_extend_until_tick = tick + 1
-  player.update_selected_entity(locked.position)
-
-  local refreshed = squirrel_selection.current(player)
-  if not (refreshed and refreshed.valid and refreshed.unit_number == locked.unit_number) then
-    return nil
-  end
-
-  return refreshed
+  return select_again(player, lock, locked, tick)
 end
 
 ---@param tick integer

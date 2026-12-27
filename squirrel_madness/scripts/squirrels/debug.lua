@@ -194,19 +194,15 @@ function M.debug_target_for_squirrel(squirrel_id, tick)
 end
 
 ---@param surface_index integer?
----@param tick integer?
----@return SquirrelDebugReport
-function M.debug_report(surface_index, tick)
-  local report = {
-    squirrels = {},
-    stashes = {}
-  }
+---@return SquirrelReportEntry[]
+local function report_squirrels(surface_index)
+  local entries = {} ---@type SquirrelReportEntry[]
 
   for squirrel_id, record in pairs(storage_ops.get_squirrel_store()) do
     if not surface_index or record.surface_index == surface_index then
       local entity = target_ops.resolve_entity_reference(record.entity)
       if entity and entity.valid then
-        report.squirrels[#report.squirrels + 1] = {
+        entries[#entries + 1] = {
           squirrel_id = squirrel_id,
           entity_name = entity.name,
           state = record.state,
@@ -225,13 +221,25 @@ function M.debug_report(surface_index, tick)
     end
   end
 
+  table.sort(entries, function(left, right)
+    return left.squirrel_id < right.squirrel_id
+  end)
+
+  return entries
+end
+
+---@param surface_index integer?
+---@return StashReportEntry[]
+local function report_stashes(surface_index)
+  local entries = {} ---@type StashReportEntry[]
+
   for current_surface_index, stashes in pairs(storage.squirrel_stashes or {}) do
     if not surface_index or current_surface_index == surface_index then
       for stash_id, stash in pairs(stashes) do
         local entity = target_ops.resolve_entity_reference(stash.entity)
         if entity and entity.valid then
           local inventory = entity.get_inventory(defines.inventory.chest)
-          report.stashes[#report.stashes + 1] = {
+          entries[#entries + 1] = {
             stash_id = stash_id,
             region_x = stash.region_x,
             region_y = stash.region_y,
@@ -243,15 +251,22 @@ function M.debug_report(surface_index, tick)
     end
   end
 
-  table.sort(report.squirrels, function(left, right)
-    return left.squirrel_id < right.squirrel_id
-  end)
-  table.sort(report.stashes, function(left, right)
+  table.sort(entries, function(left, right)
     return left.stash_id < right.stash_id
   end)
 
-  report.tick = tick or game.tick
-  return report
+  return entries
+end
+
+---@param surface_index integer?
+---@param tick integer?
+---@return SquirrelDebugReport
+function M.debug_report(surface_index, tick)
+  return {
+    squirrels = report_squirrels(surface_index),
+    stashes = report_stashes(surface_index),
+    tick = tick or game.tick
+  }
 end
 
 ---@param surface_index integer
