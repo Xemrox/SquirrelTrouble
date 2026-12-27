@@ -11,7 +11,6 @@ local target_ops = require("scripts.squirrels.target")
 ---@field state SquirrelState
 ---@field report RegionReport?
 ---@field tick integer
----@field theft_available boolean
 ---@field origin_position MapPosition
 ---@field radius number
 ---@field max_distance_from_origin number?
@@ -28,7 +27,34 @@ local function target_area(origin, radius)
   }
 end
 
--- The caller checks first that the target is neither protected nor on cooldown.
+-- Squirrels come back to a target only after a while, and a stocked feeder keeps them off a belt.
+---@param entity LuaEntity
+---@param target_type SquirrelTargetType
+---@param tick integer
+---@return boolean?
+local function is_left_alone(entity, target_type, tick)
+  return cooldowns.target_is_on_cooldown(entity, tick)
+    or target_type == "belt" and feeders.find_protecting_feeder(entity.surface.index, entity.position) ~= nil
+end
+
+-- What the squirrel does at the entity if it acts now, or nil when it leaves the entity alone. It does not
+-- look at the items there.
+---@param record SquirrelRecord
+---@param state SquirrelState
+---@param report RegionReport?
+---@param entity LuaEntity
+---@param target_type SquirrelTargetType
+---@param tick integer
+---@return SquirrelIntent?
+local function intent_at(record, state, report, entity, target_type, tick)
+  if is_left_alone(entity, target_type, tick) then
+    return nil
+  end
+
+  return intent_ops.local_target_intent(state, report, target_type, cooldowns.theft_is_available(record, tick))
+end
+
+-- The caller checks first that squirrels do not leave the target alone.
 ---@param record SquirrelRecord
 ---@param opportunity SquirrelTarget
 ---@param origin_position MapPosition
@@ -69,13 +95,6 @@ local function build_squirrel_target(record, opportunity, origin_position, max_d
   return candidate
 end
 
----@param surface_index integer
----@param position MapPosition
----@return boolean
-local function belt_is_protected(surface_index, position)
-  return feeders.find_protecting_feeder(surface_index, position) ~= nil
-end
-
 -- How much a squirrel likes what it finds at a target. The bonus for the item that it stole last is not
 -- part of it, because build_squirrel_target adds that bonus.
 ---@param target_type SquirrelTargetType
@@ -105,15 +124,7 @@ end
 local function consider_scanned_target(search, entity, target_type)
   local record = search.record
 
-  if target_type == "belt" and belt_is_protected(record.surface_index, entity.position) then
-    return nil, nil
-  end
-
-  if cooldowns.target_is_on_cooldown(entity, search.tick) then
-    return nil, nil
-  end
-
-  local intent = intent_ops.local_target_intent(search.state, search.report, target_type, search.theft_available)
+  local intent = intent_at(record, search.state, search.report, entity, target_type, search.tick)
   if not intent then
     return nil, nil
   end
@@ -185,7 +196,6 @@ local function find_local_target(record, state, report, tick, origin_position)
     state = state,
     report = report,
     tick = tick,
-    theft_available = cooldowns.theft_is_available(record, tick),
     origin_position = origin_position,
     radius = radius,
     max_distance_from_origin = radius,
@@ -209,7 +219,6 @@ local function find_excursion_target(record, state, report, tick, origin_positio
     state = state,
     report = report,
     tick = tick,
-    theft_available = cooldowns.theft_is_available(record, tick),
     origin_position = origin_position,
     radius = home_limit,
     max_distance_from_home = home_limit,
@@ -235,10 +244,7 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
   local best
 
   for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = {"transport-belt", "underground-belt", "splitter"}})) do
-    if entity.valid
-      and not cooldowns.target_is_on_cooldown(entity, tick)
-      and not belt_is_protected(record.surface_index, entity.position)
-    then
+    if entity.valid and not is_left_alone(entity, "belt", tick) then
       local opportunity = item_choice.choose_belt_item(entity, item_name, false, quality)
       if opportunity and opportunity.item_name == item_name then
         local candidate = build_squirrel_target(record, opportunity, origin_position, constants.squirrel_belt_handoff_radius, home_limit)
@@ -252,23 +258,9 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
   return best
 end
 
--- The same entity as a target again, with the item that is there now, or nil when nothing is there for
--- the squirrel. The caller checks validity, cooldown, and distance.
----@param target_entity LuaEntity
----@param target_type SquirrelTargetType
----@param preferred_item_name string?
----@return SquirrelTarget?
-local function refresh_target_from_entity(target_entity, target_type, preferred_item_name)
-  if target_type == "belt" and belt_is_protected(target_entity.surface.index, target_entity.position) then
-    return nil
-  end
-
-  return item_choice.choose_item(target_entity, target_type, preferred_item_name)
-end
-
 return {
   find_local_target = find_local_target,
   find_excursion_target = find_excursion_target,
   find_nearby_belt_target = find_nearby_belt_target,
-  refresh_target_from_entity = refresh_target_from_entity
+  intent_at = intent_at
 }
