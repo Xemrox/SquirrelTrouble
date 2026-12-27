@@ -113,7 +113,6 @@ local function on_entity_removed(event)
 
   if entity.name == constants.names.nut_sapling then
     habitat.unregister_sapling(entity.surface.index, entity.position)
-    regions.mark_dirty(entity.surface.index, entity.position)
     return
   end
 
@@ -153,7 +152,6 @@ local function on_entity_removed(event)
 
   if feeders.is_feeder_entity(entity) then
     feeders.unregister(entity)
-    regions.mark_dirty(entity.surface.index, entity.position)
     return
   end
 
@@ -172,14 +170,12 @@ local function on_entity_created(event)
 
   if entity.name == constants.names.nut_sapling then
     habitat.register_sapling(entity, game.tick)
-    regions.mark_dirty(entity.surface.index, entity.position)
 
     if event.player_index then
       habitat.maybe_show_sapling_hint(event.player_index)
     end
   elseif feeders.is_feeder_entity(entity) then
     feeders.register(entity)
-    regions.mark_dirty(entity.surface.index, entity.position)
 
     if event.player_index then
       local player = game.get_player(event.player_index)

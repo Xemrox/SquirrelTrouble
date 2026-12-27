@@ -7,6 +7,7 @@
 local habitat = require("scripts.habitat.module")
 local lifecycle = require("scripts.habitat.lifecycle")
 local constants = require("scripts.constants")
+local regions = require("scripts.regions.module")
 local scene = require("tests.scene")
 
 local surface = scene.surface
@@ -132,6 +133,19 @@ describe("habitat.lifecycle submodule", function()
     assert.is_not_nil(record)
     assert.equal(1000 + constants.nut_sapling_growth_time, record.mature_tick)
     assert.equal(1, count(storage.saplings))
+  end)
+
+  it("tells the region about a new sapling and a removed one", function()
+    local region = regions.mark_dirty(surface().index, ORIGIN)
+    local sapling = new_entity(constants.names.nut_sapling, ORIGIN)
+
+    region.dirty = false
+    lifecycle.register_sapling(sapling, 1000)
+    assert.is_true(region.dirty)
+
+    region.dirty = false
+    lifecycle.unregister_sapling(surface().index, ORIGIN)
+    assert.is_true(region.dirty)
   end)
 
   it("only matures saplings that are due", function()
