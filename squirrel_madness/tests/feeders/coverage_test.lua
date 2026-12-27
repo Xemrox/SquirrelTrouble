@@ -2,6 +2,7 @@
 -- interface: region credit for an area and the protection check for a position.
 
 local feeders = require("scripts.feeders.module")
+local coverage = require("scripts.feeders.coverage")
 local constants = require("scripts.constants")
 local scene = require("tests.scene")
 
@@ -69,5 +70,46 @@ describe("feeders coverage", function()
     spawn_feeder(constants.names.feeder, ORIGIN, 19)
 
     assert.is_nil(feeders.find_protecting_feeder(surface().index, {x = ORIGIN.x + 2, y = ORIGIN.y}))
+  end)
+
+  it("protects nothing on a surface that does not exist", function()
+    assert.is_nil(feeders.find_protecting_feeder(surface().index + 1000, ORIGIN))
+  end)
+
+  -- Today all feeders have the same radius, so the search never finds a feeder that is too far away.
+  describe("with a larger radius for the steel feeder", function()
+    local RADIUS = constants.squirrel_feeder_protection_radius
+    local real_protection_radius = coverage.protection_radius
+
+    before_each(function()
+      ---@param name string
+      ---@return number
+      coverage.protection_radius = function(name)
+        return name == constants.names.steel_feeder and 2 * RADIUS or RADIUS
+      end
+    end)
+
+    after_each(function()
+      coverage.protection_radius = real_protection_radius
+    end)
+
+    -- The position that is this far away from the edge of the feeder.
+    ---@type table<string, fun(box: BoundingBox, distance: number): MapPosition.struct>
+    local POSITIONS = {
+      west = function(box, distance) return {x = box.left_top.x - distance, y = ORIGIN.y} end,
+      east = function(box, distance) return {x = box.right_bottom.x + distance, y = ORIGIN.y} end,
+      north = function(box, distance) return {x = ORIGIN.x, y = box.left_top.y - distance} end,
+      south = function(box, distance) return {x = ORIGIN.x, y = box.right_bottom.y + distance} end
+    }
+
+    for side, position_at in pairs(POSITIONS) do
+      it("protects up to the radius of the feeder itself, to the " .. side, function()
+        local feeder = spawn_feeder(constants.names.feeder, ORIGIN, constants.stocked_feeder_threshold)
+        local box = feeder.bounding_box
+
+        assert.equal(feeder, feeders.find_protecting_feeder(surface().index, position_at(box, RADIUS)))
+        assert.is_nil(feeders.find_protecting_feeder(surface().index, position_at(box, RADIUS + 0.5)))
+      end)
+    end
   end)
 end)
