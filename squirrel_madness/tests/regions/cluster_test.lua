@@ -12,7 +12,7 @@ local scene = require("tests.scene")
 
 local surface = scene.surface
 local SPAN = constants.region_tile_span
--- Region 20,20 anchored well clear of milestone2 (384+) and the other tests.
+-- Region 20,20 anchored well clear of the other tests.
 -- The anchor sits one tile inside the +x edge of region 20 so the survey
 -- station's exact radius spills into region 21, letting the flood-fill reach it;
 -- floor((21*SPAN - 1) / SPAN) is still 20, so the anchor resolves to region 20.
@@ -134,5 +134,62 @@ describe("regions.cluster submodule", function()
     for _, member in ipairs(report.member_regions) do
       assert.is_true(member.region_x < FAR_REGION_X)
     end
+  end)
+
+  it("aggregates adjacent forest regions into a single exact survey cluster", function()
+    local station_position = {
+      x = ((ANCHOR_REGION_X + 1) * SPAN) - 12,
+      y = (ANCHOR_REGION_Y * SPAN) + 32
+    }
+    local station = surface().create_entity({
+      name = constants.names.survey_station,
+      position = station_position,
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(station)
+    station.energy = 60000
+
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
+    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
+
+    local report = remote.call(constants.mod_name, "debug_get_survey_cluster", surface().index, station_position.x, station_position.y)
+
+    assert.is_table(report)
+    assert.equal("cluster", report.scope)
+    assert.equal(2, report.region_count)
+    assert.equal(constants.survey_cluster_min_tree_count * 2, report.tree_count)
+    assert.same({
+      {region_x = ANCHOR_REGION_X, region_y = ANCHOR_REGION_Y},
+      {region_x = ANCHOR_REGION_X + 1, region_y = ANCHOR_REGION_Y}
+    }, report.member_regions)
+  end)
+
+  it("keeps exact survey clusters local to the selected station", function()
+    local station_position = {
+      x = ((ANCHOR_REGION_X + 1) * SPAN) - 12,
+      y = (ANCHOR_REGION_Y * SPAN) + 32
+    }
+    local station = surface().create_entity({
+      name = constants.names.survey_station,
+      position = station_position,
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(station)
+    station.energy = 60000
+
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
+    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
+    plant_in_region(ANCHOR_REGION_X + 2, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
+
+    local report = remote.call(constants.mod_name, "debug_get_survey_cluster", surface().index, station_position.x, station_position.y)
+
+    assert.is_table(report)
+    assert.equal(2, report.region_count)
+    assert.same({
+      {region_x = ANCHOR_REGION_X, region_y = ANCHOR_REGION_Y},
+      {region_x = ANCHOR_REGION_X + 1, region_y = ANCHOR_REGION_Y}
+    }, report.member_regions)
   end)
 end)

@@ -1,16 +1,22 @@
--- Behavioral tests for scripts/habitat/lifecycle.lua, targeting edges milestone 2
--- does not isolate: harvest_nut_tree scheduling, resolve_pending_replacements
+-- Behavioral tests for scripts/habitat/lifecycle.lua: how saplings mature, and how
+-- nut trees are picked, recover, and are felled, with the effect on the region.
+-- Also the edges: harvest_nut_tree scheduling, resolve_pending_replacements
 -- with mixed due/not-due entries and its empty-list fast path, surface-scoped
 -- maturation, and the per-surface filtering of force_mature_all_saplings.
 
+local habitat = require("scripts.habitat.module")
 local lifecycle = require("scripts.habitat.lifecycle")
 local constants = require("scripts.constants")
 local scene = require("tests.scene")
 
 local surface = scene.surface
 
--- Origin placed well clear of milestone tests and the other package tests.
+-- Origin placed well clear of the other tests.
 local ORIGIN = {x = 1400, y = 1400}
+
+local function player()
+  return game.players[1]
+end
 
 ---@param entries table?
 ---@return integer
@@ -156,5 +162,223 @@ describe("habitat.lifecycle submodule", function()
     local other_surface = surface().index + 99
     assert.equal(0, lifecycle.force_mature_all_saplings(99999, other_surface))
     assert.equal(1, count(storage.saplings))
+  end)
+
+  -- Raises the event of a built sapling, so that the mod registers it.
+  ---@return LuaEntity
+  local function plant_sapling()
+    local sapling = surface().create_entity({
+      name = constants.names.nut_sapling,
+      position = ORIGIN,
+      force = "neutral",
+      raise_built = true
+    })
+    assert.is_not_nil(sapling)
+    ---@cast sapling -?
+    return sapling
+  end
+
+  it("matures planted saplings into nut trees and improves local habitat", function()
+    local before = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+    plant_sapling()
+
+    assert.equal(1, remote.call(constants.mod_name, "force_mature_all_saplings", surface().index))
+
+    local after = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+
+    assert.equal(0, before.nut_tree_count)
+    assert.equal(1, after.nut_tree_count)
+    assert.equal(0, after.sapling_count)
+    assert.is_true(after.forest_health > before.forest_health)
+    assert.is_true(after.squirrel_trust > before.squirrel_trust)
+  end)
+
+  it("clears stale sapling records when the entity disappears before maturation", function()
+    local sapling = plant_sapling()
+
+    assert.equal(1, count(storage.saplings))
+
+    sapling.destroy()
+
+    assert.equal(1, count(storage.saplings))
+    assert.equal(0, remote.call(constants.mod_name, "force_mature_all_saplings", surface().index))
+    assert.equal(0, count(storage.saplings))
+  end)
+
+  it("unregisters sapling records when removal bookkeeping runs", function()
+    plant_sapling()
+
+    assert.equal(1, count(storage.saplings))
+
+    habitat.unregister_sapling(surface().index, ORIGIN)
+
+    assert.equal(0, count(storage.saplings))
+  end)
+
+  describe("when the engineer mines nut trees", function()
+    local old_position ---@type MapPosition
+
+    before_each(function()
+      old_position = player().physical_position
+      player().get_main_inventory().clear()
+    end)
+
+    after_each(function()
+      player().get_main_inventory().clear()
+      player().teleport(old_position, surface())
+    end)
+
+    it("harvests nut trees without counting as deforestation", function()
+      local position = {x = ORIGIN.x + 12, y = ORIGIN.y}
+      local nut_tree = surface().create_entity({
+        name = constants.names.nut_tree,
+        position = position,
+        force = "neutral"
+      })
+      local before = remote.call(
+        constants.mod_name,
+        "force_recompute_at_position",
+        surface().index,
+        position.x,
+        position.y
+      )
+
+      player().teleport({x = position.x + 1, y = position.y}, surface())
+
+      assert.is_not_nil(nut_tree)
+      ---@cast nut_tree -?
+      assert.is_true(player().mine_entity(nut_tree, true))
+      assert.equal(1, habitat.resolve_pending_replacements(game.tick + 1, surface().index))
+
+      local after = remote.call(
+        constants.mod_name,
+        "force_recompute_at_position",
+        surface().index,
+        position.x,
+        position.y
+      )
+      local harvested = surface().find_entities_filtered({
+        position = position,
+        name = constants.names.nut_tree_harvested,
+        limit = 1
+      })[1]
+
+      local expected_nuts = 0
+      for _, product in ipairs(prototypes.entity[constants.names.nut_tree].mineable_properties.products or {}) do
+        if product.name == constants.names.nut then
+          expected_nuts = product.amount or product.amount_max
+        end
+      end
+
+      assert.is_not_nil(harvested)
+      assert.is_true(expected_nuts > 0)
+      assert.equal(expected_nuts, player().get_main_inventory().get_item_count(constants.names.nut))
+      -- two harvests must stock a feeder past the threshold, or the mitigation loop stays tedious
+      assert.is_true((expected_nuts * 2) >= constants.stocked_feeder_threshold)
+      assert.equal(0, after.recent_tree_loss)
+      assert.equal(0, after.recent_tree_loss_penalty)
+      assert.equal(before.tree_count, after.tree_count)
+      assert.equal(0, after.nut_tree_count)
+      assert.equal(1, after.harvested_nut_tree_count)
+      -- harvesting is the primary way to stock feeders, so it must not cost standing
+      assert.equal(before.nut_tree_bonus, after.nut_tree_bonus)
+      assert.equal(before.forest_health, after.forest_health)
+      assert.equal(before.squirrel_trust, after.squirrel_trust)
+      assert.is_true(storage.force_tutorials[player().force.index].harvest_hint)
+    end)
+
+    it("yields vanilla tree wood when a picked nut tree is felled", function()
+      ---@param prototype_name string
+      ---@return integer
+      local function wood_yield(prototype_name)
+        local products = prototypes.entity[prototype_name].mineable_properties.products
+
+        for _, product in ipairs(products or {}) do
+          if product.name == "wood" then
+            return product.amount or product.amount_max
+          end
+        end
+
+        return 0
+      end
+
+      local vanilla_wood = wood_yield("tree-05")
+      local picked_wood = wood_yield(constants.names.nut_tree_harvested)
+
+      assert.is_true(vanilla_wood > 0)
+      assert.equal(vanilla_wood, picked_wood)
+
+      local position = {x = ORIGIN.x + 28, y = ORIGIN.y + 12}
+      local picked = surface().create_entity({
+        name = constants.names.nut_tree_harvested,
+        position = position,
+        force = "neutral"
+      })
+
+      assert.is_not_nil(picked)
+      ---@cast picked -?
+
+      player().teleport({x = position.x + 1, y = position.y}, surface())
+
+      assert.is_true(player().mine_entity(picked, true))
+
+      local after = remote.call(
+        constants.mod_name,
+        "force_recompute_at_position",
+        surface().index,
+        position.x,
+        position.y
+      )
+
+      assert.equal(vanilla_wood, player().get_main_inventory().get_item_count("wood"))
+      -- felling is the permanent choice, so unlike harvesting it does cost standing
+      assert.is_true(after.recent_tree_loss > 0)
+      assert.equal(0, after.harvested_nut_tree_count)
+    end)
+
+    it("lets picked nut trees recover into mature nut trees", function()
+      local position = {x = ORIGIN.x + 20, y = ORIGIN.y}
+      local nut_tree = surface().create_entity({
+        name = constants.names.nut_tree,
+        position = position,
+        force = "neutral"
+      })
+
+      player().teleport({x = position.x + 1, y = position.y}, surface())
+
+      assert.is_not_nil(nut_tree)
+      ---@cast nut_tree -?
+      assert.is_true(player().mine_entity(nut_tree, true))
+      assert.equal(1, habitat.resolve_pending_replacements(game.tick + 1, surface().index))
+      assert.equal(1, count(storage.harvested_nut_trees))
+      assert.equal(
+        1,
+        habitat.force_recover_all_harvested_nut_trees(
+          game.tick + constants.nut_tree_harvest_regrowth_time,
+          surface().index
+        )
+      )
+
+      local recovered = surface().find_entities_filtered({
+        position = position,
+        name = constants.names.nut_tree,
+        limit = 1
+      })[1]
+
+      assert.is_not_nil(recovered)
+      assert.equal(0, count(storage.harvested_nut_trees))
+    end)
   end)
 end)
