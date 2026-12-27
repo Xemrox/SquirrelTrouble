@@ -516,6 +516,24 @@ describe("squirrels.decisions of a squirrel that retreats", function()
     assert.same(other_stash.position, record.destination)
   end)
 
+  it("lets it bring the rest to another stash when its stash has room for only a part", function()
+    local record = retreat()
+    local stash = record.target.entity
+    local inventory = stash.get_inventory(defines.inventory.chest)
+    inventory.insert({name = "iron-plate", count = 10000})
+    assert.equal(1, inventory.remove({name = "iron-plate", count = 1}))
+    local other_stash = field.place(constants.names.stash, at(8, 0))
+    stash_ops.register_stash(other_stash, record.region_x, record.region_y)
+    assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
+
+    update(record)
+    assert.equal(2, record.carrying.count)
+    decisions.process_idle_decision(record, record.entity, record.next_decision_tick)
+
+    assert.equal("retreat", record.mode)
+    assert.same(other_stash.position, record.destination)
+  end)
+
   it("lets it rest with its loot when no stash can take it", function()
     local record = retreat()
     assert.is_true(record.entity.teleport(record.destination --[[@as MapPosition.struct]]))
