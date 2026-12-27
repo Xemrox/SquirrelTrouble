@@ -173,6 +173,13 @@ describe("choice of the regions in a survey cluster", function()
     end
   end
 
+  -- A station in the north-west corner of its region is farther away from these neighbours than from any other.
+  local function set_forests_in_the_south_east()
+    set_forest(1, 0, ENOUGH)
+    set_forest(0, 1, ENOUGH)
+    set_forest(1, 1, ENOUGH)
+  end
+
   ---@param station_position MapPosition
   ---@return ClusterReport
   local function survey(station_position)
@@ -242,10 +249,10 @@ describe("choice of the regions in a survey cluster", function()
   end)
 
   it("does not start at a forest beyond the range of the station", function()
-    set_all_forests(ENOUGH)
     set_forest(0, 0, ENOUGH - 1)
+    set_forests_in_the_south_east()
 
-    local report = survey(CENTER)
+    local report = survey(NORTH_WEST)
 
     assert.same({0, 0}, start_of(report))
     assert.same({{0, 0}}, members_of(report))
@@ -262,33 +269,35 @@ describe("choice of the regions in a survey cluster", function()
   end)
 
   it("contains no neighbour when none is within the range of the station", function()
-    set_all_forests(ENOUGH)
+    set_forest(0, 0, ENOUGH)
+    set_forests_in_the_south_east()
 
-    assert.same({{0, 0}}, members_of(survey(CENTER)))
+    assert.same({{0, 0}}, members_of(survey(NORTH_WEST)))
   end)
 
   -- at is the station position when the border to the neighbour is as far away as the range,
   -- and away is one step away from this border.
   for name, case in pairs({
     west = {
-      at = {x = AREA.left_top.x + RANGE, y = CENTER.y}, away = {1, 0},
+      at = {x = AREA.left_top.x + RANGE, y = CENTER.y}, away = {1, 0}, neighbour = {-1, 0},
       members = {{-1, 0}, {0, 0}}
     },
     east = {
-      at = {x = AREA.right_bottom.x - RANGE, y = CENTER.y}, away = {-1, 0},
+      at = {x = AREA.right_bottom.x - RANGE, y = CENTER.y}, away = {-1, 0}, neighbour = {1, 0},
       members = {{0, 0}, {1, 0}}
     },
     north = {
-      at = {x = CENTER.x, y = AREA.left_top.y + RANGE}, away = {0, 1},
+      at = {x = CENTER.x, y = AREA.left_top.y + RANGE}, away = {0, 1}, neighbour = {0, -1},
       members = {{0, -1}, {0, 0}}
     },
     south = {
-      at = {x = CENTER.x, y = AREA.right_bottom.y - RANGE}, away = {0, -1},
+      at = {x = CENTER.x, y = AREA.right_bottom.y - RANGE}, away = {0, -1}, neighbour = {0, 1},
       members = {{0, 0}, {0, 1}}
     }
   }) do
     it("contains the neighbour in the " .. name .. " up to the range of the station", function()
-      set_all_forests(ENOUGH)
+      set_forest(0, 0, ENOUGH)
+      set_forest(case.neighbour[1], case.neighbour[2], ENOUGH)
 
       assert.same(case.members, members_of(survey(case.at)))
       assert.same({{0, 0}}, members_of(survey({x = case.at.x + case.away[1], y = case.at.y + case.away[2]})))

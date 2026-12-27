@@ -5,6 +5,7 @@ local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
 local excursion = require("scripts.squirrels.excursion")
 local flee = require("scripts.squirrels.flee")
+local regions = require("scripts.regions.module")
 local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
@@ -653,5 +654,58 @@ describe("squirrels.flee after a step or rough handling", function()
 
     assert.equal("flee", almost_expired.mode)
     assert.equal(fleeing.fear_until_tick, almost_expired.fear_until_tick)
+  end)
+
+  describe("when the player hurts the squirrel and then leaves the surface", function()
+    local other_surface ---@type LuaSurface
+    local squirrel_id ---@type integer
+    local record ---@type SquirrelRecord
+
+    -- Only a relocated squirrel stays in the game when no player is near.
+    before_each(function()
+      player().teleport({x = START.x - 12, y = START.y}, surface())
+      squirrel_id = squirrels.debug_spawn_squirrel(surface().index, START, game.tick) --[[@as integer]]
+      record = storage.squirrels[squirrel_id]
+      local coord = regions.position_to_region_coord(START)
+      assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick))
+      other_surface = game.create_surface("squirrel-test-other", {width = 64, height = 64} --[[@as MapGenSettings]])
+    end)
+
+    after_each(function()
+      player().teleport(START, surface())
+      game.delete_surface(other_surface)
+    end)
+
+    -- Runs until the last tick of the fear, and then one tick more.
+    local function hurt_and_leave_until_calm()
+      local last_seen = player().physical_position
+      squirrels.on_hurt(record.entity, game.tick, player())
+      assert.is_true(player().teleport({x = 0, y = 0}, other_surface))
+
+      squirrels.debug_advance_runtime(constants.squirrel_fear_duration - 1)
+      assert.equal("flee", record.mode)
+      assert.same(last_seen, record.fear_position)
+
+      squirrels.debug_advance_runtime(1, game.tick + constants.squirrel_fear_duration - 1)
+    end
+
+    it("lets the squirrel flee from the place where it last saw the player, and then roam", function()
+      hurt_and_leave_until_calm()
+
+      assert.equal("roam", record.mode)
+      assert.is_nil(record.fear_position)
+    end)
+
+    it("lets the squirrel flee from that place with its loot, and then bring it to its stash", function()
+      record.carrying = {name = "iron-plate", count = 4}
+      hurt_and_leave_until_calm()
+
+      assert.equal("retreat", record.mode)
+      local stash_entity = record.target.entity
+
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval, game.tick + constants.squirrel_fear_duration)
+      assert.is_nil(record.carrying)
+      assert.equal(4, stash_entity.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+    end)
   end)
 end)
