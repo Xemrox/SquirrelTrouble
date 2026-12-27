@@ -1,8 +1,8 @@
--- Behavioral tests for scripts/feeders/module.lua, targeting the tracking
--- bookkeeping edges that milestone 2 (which covers the visual variant swap and
--- region scoring) does not: register/unregister contracts, rebuild_tracking
--- stale-record pruning, and sync_registered's stale-record removal plus its
--- unit_number re-keying when an entity is replaced underneath a record.
+-- Behavioral tests for scripts/feeders/module.lua: the change between the empty
+-- and the filled variant, and the tracking bookkeeping: register/unregister
+-- contracts, rebuild_tracking stale-record pruning, and sync_registered's
+-- stale-record removal plus its unit_number re-keying when an entity is replaced
+-- underneath a record.
 
 local feeders = require("scripts.feeders.module")
 local regions = require("scripts.regions.module")
@@ -669,5 +669,60 @@ describe("feeders.module change between empty and filled", function()
       assert.is_true(connector(new_first, id).is_connected_to(connector(new_second, id)))
       assert.is_true(connector(new_first, id).is_connected_to(connector(chest, id)))
     end
+  end)
+
+  it("changes a wooden feeder between its empty and filled variants", function()
+    local position = {x = ORIGIN.x + 20, y = ORIGIN.y + 4}
+    local feeder = surface().create_entity({
+      name = constants.names.feeder_empty,
+      position = position,
+      force = game.forces.player
+    })
+    local inventory = feeder.get_inventory(defines.inventory.chest)
+
+    assert.equal(constants.names.feeder_empty, remote.call(
+      constants.mod_name,
+      "debug_get_feeder_state",
+      surface().index,
+      position.x,
+      position.y
+    ).name)
+
+    inventory.insert({name = NUT, count = 1})
+    remote.call(constants.mod_name, "debug_sync_feeders", surface().index)
+
+    local stocked_state = remote.call(
+      constants.mod_name,
+      "debug_get_feeder_state",
+      surface().index,
+      position.x,
+      position.y
+    )
+
+    assert.equal(constants.names.feeder, stocked_state.name)
+    assert.equal(1, stocked_state.nut_count)
+
+    local stocked_entity = surface().find_entities_filtered({
+      area = {
+        {position.x - 0.2, position.y - 0.2},
+        {position.x + 0.2, position.y + 0.2}
+      },
+      name = constants.feeder_entity_names,
+      limit = 1
+    })[1]
+    local stocked_inventory = stocked_entity.get_inventory(defines.inventory.chest)
+    stocked_inventory.remove({name = NUT, count = 1})
+    remote.call(constants.mod_name, "debug_sync_feeders", surface().index)
+
+    local empty_state = remote.call(
+      constants.mod_name,
+      "debug_get_feeder_state",
+      surface().index,
+      position.x,
+      position.y
+    )
+
+    assert.equal(constants.names.feeder_empty, empty_state.name)
+    assert.equal(0, empty_state.nut_count)
   end)
 end)
