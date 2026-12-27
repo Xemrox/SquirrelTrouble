@@ -7,7 +7,6 @@ local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
-local variant_ops = require("scripts.squirrels.variant")
 
 ---@param report RegionReport?
 ---@return integer
@@ -22,16 +21,11 @@ end
 ---@param feeder_entity LuaEntity
 ---@param tick integer
 local function start_feeder_visit(record, entity, feeder_entity, tick)
-  entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
   local report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick)
 
-  modes.stop_activity(record)
-  record.mode = "blocking"
-  record.intent = "feed"
-  record.target = target_ops.serialize_target(feeder_entity, "feeder", constants.names.nut, 1)
+  local target = target_ops.serialize_target(feeder_entity, "feeder", constants.names.nut, 1)
+  entity = modes.begin(record, entity, "blocking", "feed", target)
   record.feeder_nibbles_remaining = feeder_nibble_target(report)
-  record.destination = nil
-  record.arrival_distance = nil
   record.blocking_until_tick = tick + constants.squirrel_feeder_visit_duration
   record.action_due_tick = tick
   record.next_decision_tick = tick + constants.squirrel_decision_interval

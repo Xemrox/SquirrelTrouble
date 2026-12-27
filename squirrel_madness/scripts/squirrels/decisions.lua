@@ -9,7 +9,6 @@ local excursion = require("scripts.squirrels.excursion")
 local feeder_visit = require("scripts.squirrels.feeder_visit")
 local flee = require("scripts.squirrels.flee")
 local modes = require("scripts.squirrels.modes")
-local movement_ops = require("scripts.squirrels.movement")
 local position_ops = require("scripts.squirrels.position")
 local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
@@ -69,17 +68,6 @@ local function is_due(record, entity, tick)
     or (record.destination and position_ops.reached_position(entity, record.destination, record.arrival_distance))
 end
 
----@param record SquirrelRecord
----@param entity LuaEntity
----@param tick integer
-local function inspect_chest(record, entity, tick)
-  record.mode = "inspect"
-  record.destination = nil
-  record.arrival_distance = nil
-  record.action_due_tick = tick + constants.squirrel_curious_pause_duration
-  movement_ops.stop_entity(entity)
-end
-
 -- Also runs when the time for the walk is over, so the squirrel can still be away from its target.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
@@ -97,7 +85,7 @@ local function arrive_at_target(record, entity, tick)
   elseif target_type == "chest" and record.intent == "steal" then
     chest_theft.perform_chest_theft(record, entity, tick)
   elseif target_type == "chest" then
-    inspect_chest(record, entity, tick)
+    modes.start_inspection(record, entity, tick)
   else
     modes.send_home(record, entity, tick)
   end

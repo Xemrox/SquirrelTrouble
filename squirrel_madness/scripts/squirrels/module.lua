@@ -288,7 +288,6 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
 
   carrying_ops.spill(record, surface, entity.position)
 
-  belt_ops.clear_belt_ride(record)
   record_ops.unindex_record(record)
 
   if not entity.teleport(destination) then
@@ -303,19 +302,10 @@ function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
   record.relocated = true
   flee.clear_squirrel_fear(record)
   record.state = "calm"
-  record.mode = "idle"
-  record.intent = nil
-  record.target = nil
-  record.destination = nil
-  record.excursion_target = nil
-  record.excursion_intent = nil
-  record.arrival_distance = nil
-  record.blocking_until_tick = nil
-  record.belt_ride = nil
+  entity = modes.begin(record, entity, "idle")
   record.action_due_tick = tick or game.tick
   record.next_decision_tick = (tick or game.tick) + constants.squirrel_decision_interval
   record.last_action_tick = tick or game.tick
-  stash_ops.set_record_stash(record, nil)
   record_ops.index_record(record)
   movement_ops.stop_entity(entity)
 
