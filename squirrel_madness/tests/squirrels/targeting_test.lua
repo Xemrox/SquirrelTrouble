@@ -7,7 +7,7 @@ local constants = require("scripts.constants")
 local cooldowns = require("scripts.squirrels.cooldowns")
 local field = require("tests.squirrels.field")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local targeting = require("scripts.squirrels.targeting")
 local theft_scene = require("tests.squirrels.theft_scene")
 
@@ -18,11 +18,13 @@ local place_filled = field.place_filled
 local surface = field.surface
 
 describe("squirrels.targeting search", function()
-  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local BELT_ORIGIN = theft_scene.BELT_ORIGIN
   local spawn_forest = scene.spawn_forest
   local track_entity = scene.track_entity
 
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   it("makes stocked feeders outrank nearby calm belt sitting", function()
@@ -105,7 +107,7 @@ describe("squirrels.targeting in the game loop", function()
   end
 
   it("sends a squirrel to science packs, not to stone bricks that are one tile closer", function()
-    scene.spawn_forest(18, scene.BELT_ORIGIN)
+    scene.spawn_forest(18, theft_scene.BELT_ORIGIN)
     local _, record = theft_scene.spawn_squirrel()
     -- It decides at the next update, before other squirrels come and use the belts.
     record.next_decision_tick = game.tick

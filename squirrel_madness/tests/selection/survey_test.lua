@@ -1,26 +1,21 @@
--- Behavioral tests for scripts/selection/survey.lua: the exact report that an
--- engineer gets near a powered survey station.
+-- Behavioral tests for scripts/selection/survey.lua: which survey mode applies, the
+-- overlay of a survey station, and the exact report that an engineer gets near a
+-- powered one.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 
 local POSITION = {x = 3600, y = 3000}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("selection survey report", function()
   before_each(function()
-    storage.regions = {}
-    surface().request_to_generate_chunks(POSITION, 3)
-    surface().force_generate_chunk_requests()
+    scene.set_up(POSITION)
   end)
 
-  after_each(function()
-    storage.regions = {}
-  end)
+  after_each(scene.tear_down)
 
   it("lists squirrel deaths, rough handling and relocations in the exact report", function()
     regions.note_squirrel_death(surface().index, POSITION, 1, game.tick)
@@ -44,16 +39,7 @@ describe("selection survey report", function()
   end)
 
   it("shows the values of the cluster report on the station panel", function()
-    local tiles = {}
-    for x = -12, 12 do
-      for y = -12, 12 do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = POSITION.x + x, y = POSITION.y + y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
-
     local player = game.players[1]
-    local spawned = {}
     ---@param name string
     ---@param x_offset number
     ---@return LuaEntity
@@ -65,7 +51,6 @@ describe("selection survey report", function()
       })
       assert.is_not_nil(entity)
       ---@cast entity -?
-      spawned[#spawned + 1] = entity
       return entity
     end
 
@@ -87,9 +72,6 @@ describe("selection survey report", function()
     end
 
     selection.survey.clear(player.index)
-    for _, entity in ipairs(spawned) do
-      entity.destroy()
-    end
 
     ---@param key string
     ---@param index integer
@@ -109,5 +91,151 @@ describe("selection survey report", function()
     assert.equal(tostring(cluster.stocked_feeders), shown("feeders", 2))
     assert.equal(tostring(cluster.feeder_count), shown("feeders", 3))
     assert.is_not_nil(captions["gui.squirrel-madness-survey-panel-forces"])
+  end)
+end)
+
+describe("selection survey mode and station overlay", function()
+  -- The corner of four regions, so that the place covers them completely.
+  local CORNER = {x = 56 * constants.region_tile_span, y = 47 * constants.region_tile_span}
+  local technology ---@type LuaTechnology
+  local was_researched ---@type boolean
+
+  before_each(function()
+    scene.set_up(CORNER)
+    technology = game.forces["player"].technologies[constants.technologies.forest_surveying]
+    was_researched = technology.researched
+    technology.researched = true
+  end)
+
+  after_each(function()
+    technology.researched = was_researched
+    scene.tear_down()
+  end)
+
+  ---@return LuaEntity
+  local function build_station()
+    local station = surface().create_entity({
+      name = constants.names.survey_station,
+      position = CORNER,
+      force = "player"
+    })
+    assert.is_not_nil(station)
+    ---@cast station -?
+    return station
+  end
+
+  it("uses broad survey mode before any station is available", function()
+    local result = remote.call(constants.mod_name, "debug_resolve_survey", surface().index, CORNER.x, CORNER.y)
+
+    assert.is_table(result)
+    assert.equal("broad", result.mode)
+    assert.is_nil(result.source)
+    assert.same(CORNER, result.anchor_position)
+    assert.is_false(result.station_powered)
+  end)
+
+  it("requires power before a nearby survey station grants exact values", function()
+    local station = build_station()
+
+    local before_power = remote.call(constants.mod_name, "debug_resolve_survey", surface().index, CORNER.x + 2, CORNER.y + 2)
+    assert.equal("power-required", before_power.mode)
+    assert.equal("nearby", before_power.source)
+    assert.same(station.position, before_power.anchor_position)
+    assert.is_false(before_power.station_powered)
+
+    station.energy = 60000
+
+    local after_power = remote.call(constants.mod_name, "debug_resolve_survey", surface().index, CORNER.x + 2, CORNER.y + 2)
+    assert.equal("exact", after_power.mode)
+    assert.equal("nearby", after_power.source)
+    assert.same(station.position, after_power.anchor_position)
+    assert.is_true(after_power.station_powered)
+  end)
+
+  it("anchors exact survey mode to the selected powered station", function()
+    local station = build_station()
+    station.energy = 60000
+
+    local result = remote.call(
+      constants.mod_name,
+      "debug_resolve_survey",
+      surface().index,
+      CORNER.x + 24,
+      CORNER.y + 16,
+      station.position.x,
+      station.position.y
+    )
+
+    assert.equal("exact", result.mode)
+    assert.equal("selected", result.source)
+    assert.same(station.position, result.anchor_position)
+    assert.is_true(result.station_powered)
+  end)
+
+  it("shows and clears a station footprint overlay for the selecting player", function()
+    local station = build_station()
+    station.energy = 60000
+    scene.spawn_forest(constants.survey_cluster_min_tree_count, {x = CORNER.x + 4, y = CORNER.y + 4})
+
+    local shown = remote.call(
+      constants.mod_name,
+      "debug_show_survey_overlay",
+      game.players[1].index,
+      surface().index,
+      CORNER.x,
+      CORNER.y
+    )
+    local overlay = remote.call(constants.mod_name, "debug_get_survey_overlay_state", game.players[1].index)
+    local panel = remote.call(constants.mod_name, "debug_get_survey_panel_state", game.players[1].index)
+
+    assert.is_table(shown)
+    assert.is_table(overlay)
+    assert.is_table(panel)
+    assert.equal(shown.region_count, overlay.region_count)
+    assert.equal(constants.survey_station_exact_radius, overlay.exact_radius)
+    assert.equal(1, overlay.region_count)
+    -- one fill plus one outline per surveyed region, plus the station marker
+    assert.equal((overlay.region_count * 2) + 1, overlay.render_count)
+    assert.is_true(panel.powered)
+    assert.equal(1, panel.region_count)
+    assert.equal(constants.survey_cluster_min_tree_count, panel.tree_count)
+
+    -- the overlay must trace the regions the numbers describe, not a station-centred circle
+    local rectangles = 0
+
+    for _, render_id in ipairs(overlay.render_ids) do
+      local object = rendering.get_object_by_id(render_id)
+
+      assert.is_not_nil(object)
+
+      if object.type == "rectangle" then
+        rectangles = rectangles + 1
+
+        local matched_region = false
+
+        for _, member in ipairs(overlay.member_regions) do
+          local area = regions.region_area(member.region_x, member.region_y)
+
+          if object.left_top.position.x == area.left_top.x
+            and object.left_top.position.y == area.left_top.y
+            and object.right_bottom.position.x == area.right_bottom.x
+            and object.right_bottom.position.y == area.right_bottom.y
+          then
+            matched_region = true
+          end
+        end
+
+        assert.is_true(matched_region)
+      else
+        -- the only non-rectangle left is the small station marker, never a survey-radius circle
+        assert.equal("circle", object.type)
+        assert.is_true(object.radius < constants.survey_station_exact_radius)
+      end
+    end
+
+    assert.equal(overlay.region_count * 2, rectangles)
+
+    assert.is_true(remote.call(constants.mod_name, "debug_clear_survey_overlay", game.players[1].index))
+    assert.is_nil(remote.call(constants.mod_name, "debug_get_survey_overlay_state", game.players[1].index))
   end)
 end)

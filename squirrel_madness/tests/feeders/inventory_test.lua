@@ -7,30 +7,17 @@
 
 local inventory_ops = require("scripts.feeders.inventory")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 1100, y = 1100}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 describe("feeders.inventory submodule", function()
   before_each(function()
-    spawned = {}
-    surface().request_to_generate_chunks(ORIGIN, 1)
-    surface().force_generate_chunk_requests()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    spawned = {}
-  end)
+  after_each(scene.tear_down)
 
   ---@param name string?
   ---@param position MapPosition?
@@ -43,7 +30,6 @@ describe("feeders.inventory submodule", function()
     })
     assert.is_not_nil(entity)
     ---@cast entity -?
-    spawned[#spawned + 1] = entity
     return entity
   end
 
@@ -74,5 +60,15 @@ describe("feeders.inventory submodule", function()
     local inventory = inventory_ops.get_inventory(feeder)
     inventory.insert({name = constants.names.nut, count = 13})
     assert.equal(13, inventory_ops.get_nut_count(feeder))
+  end)
+
+  it("gives steel feeders double the nut capacity of the wooden feeder", function()
+    local wooden = new_feeder(constants.names.feeder)
+    local steel = new_feeder(constants.names.steel_feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})
+    local wooden_inventory = wooden.get_inventory(defines.inventory.chest)
+    local steel_inventory = steel.get_inventory(defines.inventory.chest)
+
+    assert.equal(100, wooden_inventory.insert({name = constants.names.nut, count = 200}))
+    assert.equal(200, steel_inventory.insert({name = constants.names.nut, count = 200}))
   end)
 end)

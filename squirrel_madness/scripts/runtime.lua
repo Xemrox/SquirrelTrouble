@@ -246,6 +246,19 @@ local function find_squirrel_at_position(surface, position)
   return nearest
 end
 
+-- A step of player at position scares the squirrel there, if there is one. It is not rough handling.
+---@param player LuaPlayer
+---@param surface LuaSurface
+---@param position MapPosition
+---@param tick integer
+local function step_on_squirrel(player, surface, position, tick)
+  local squirrel = find_squirrel_at_position(surface, position)
+  if squirrel then
+    squirrels.on_step(squirrel, tick, player)
+    selection.squirrel.clear_player(player)
+  end
+end
+
 ---@param event EventData.on_entity_damaged
 local function on_squirrel_damaged(event)
   local entity = event.entity
@@ -278,12 +291,7 @@ local function on_player_changed_position(event)
   end
 
   -- In remote view, position and surface are those of the map view.
-  local squirrel = find_squirrel_at_position(player.physical_surface, player.physical_position)
-  if squirrel then
-    -- Stepping still reports rough handling until the planned F2 change removes
-    -- this path. GLOSSARY.md already describes the state after F2.
-    incidents.report("rough-handling", squirrel.surface, squirrel.position, player, event.tick, {entity = squirrel})
-  end
+  step_on_squirrel(player, player.physical_surface, player.physical_position, event.tick)
 end
 
 ---@param event EventData.CustomInputEvent
@@ -311,7 +319,7 @@ end
 
 function runtime.register()
   debug.install({
-    find_squirrel_at_position = find_squirrel_at_position
+    step_on_squirrel = step_on_squirrel
   })
 
   script.on_init(on_init)

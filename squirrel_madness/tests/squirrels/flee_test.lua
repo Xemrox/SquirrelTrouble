@@ -5,31 +5,21 @@ local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
 local excursion = require("scripts.squirrels.excursion")
 local flee = require("scripts.squirrels.flee")
+local scene = require("tests.scene")
+local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
 
 -- The squirrel stands in the middle of a tile. The tests give all other places in tiles from there.
 local START = {x = 5200.5, y = 5200.5}
-local FIELD_RADIUS = 8
+local surface = scene.surface
 
 local squirrel ---@type LuaEntity
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param dx number
 ---@param dy number
 ---@return MapPosition.struct
 local function at(dx, dy)
   return {x = START.x + dx, y = START.y + dy}
-end
-
-local function clear_field()
-  local corner, opposite = at(-FIELD_RADIUS, -FIELD_RADIUS), at(FIELD_RADIUS, FIELD_RADIUS)
-  for _, entity in ipairs(surface().find_entities({corner, opposite})) do
-    entity.destroy()
-  end
 end
 
 -- Fills the field with walls and leaves only the given tiles free.
@@ -50,18 +40,7 @@ local function wall_in(free_tiles)
 end
 
 local function set_up()
-  surface().request_to_generate_chunks(START, 1)
-  surface().force_generate_chunk_requests()
-
-  local tiles = {}
-  for dx = -FIELD_RADIUS, FIELD_RADIUS do
-    for dy = -FIELD_RADIUS, FIELD_RADIUS do
-      tiles[#tiles + 1] = {name = "grass-1", position = at(dx, dy)}
-    end
-  end
-  surface().set_tiles(tiles, true)
-  clear_field()
-
+  scene.set_up(START)
   squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
   assert.is_not_nil(squirrel)
 end
@@ -109,7 +88,7 @@ end
 
 describe("squirrels.flee fear", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   -- In remote view, position is the place on the map, and physical_position is the engineer.
   ---@return LuaPlayer
@@ -152,7 +131,6 @@ describe("squirrels.flee fear", function()
     local record = new_record()
     flee.set_squirrel_fear(record, engineer(), 1000)
 
-    -- Outside of the field, because clear_field would also destroy the engineer.
     player.teleport(at(20, 6), surface())
     record.feared_player_index = player.index
     local seen = flee.current_fear_position(record, 1100)
@@ -181,7 +159,7 @@ end)
 
 describe("squirrels.flee flight", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   it("runs toward home, one step at a time", function()
     local record = new_record(at(20, 0))
@@ -291,8 +269,7 @@ describe("squirrels.flee flight", function()
     -- The engineer stands on the other side, so that each tile is farther away from him.
     for _, tile in ipairs({{5, 3}, {4, 4}, {3, 5}, {-1, 4}}) do
       for _, side in ipairs({1, -1}) do
-        clear_field()
-        squirrel = surface().create_entity({name = constants.names.squirrel, position = START, force = "neutral"}) --[[@as LuaEntity]]
+        set_up()
         wall_in({{tile[1], tile[2] * side}})
 
         local record = new_record(at(20, 0))
@@ -400,13 +377,12 @@ describe("squirrels.flee flight", function()
     assert_position(at(4, 0), record.destination)
     assert_walks_to(at(4, 0))
     assert_shows_loot(record, squirrel)
-    storage.squirrel_entity_index[squirrel.unit_number] = nil
   end)
 end)
 
 describe("squirrels.flee end of the flight", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   local tick
 
@@ -510,7 +486,7 @@ end)
 
 describe("squirrels.flee stuck squirrel", function()
   before_each(set_up)
-  after_each(clear_field)
+  after_each(scene.tear_down)
 
   local function fleeing_record()
     local record = new_record(at(20, 0))
@@ -567,5 +543,115 @@ describe("squirrels.flee stuck squirrel", function()
     assert.is_false(flee.flee_is_stuck(record, nil, 2000))
     squirrel.destroy()
     assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+  end)
+end)
+
+describe("squirrels.flee after a step or rough handling", function()
+  local function player()
+    return game.players[1]
+  end
+
+  before_each(function()
+    scene.set_up(START)
+    player().teleport({x = 0, y = 0}, surface())
+  end)
+
+  after_each(function()
+    player().teleport({x = 0, y = 0}, surface())
+    scene.tear_down()
+  end)
+
+  it("makes a squirrel flee from the debug command for a step, without an incident or a loss of trust", function()
+    scene.spawn_forest(18, START)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x + 6, START.y + 2)
+    local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, START.x + 6, START.y + 2)
+    local snapshot_before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.is_number(squirrel_id)
+    assert.is_table(snapshot_before)
+
+    local result = remote.call(
+      constants.mod_name,
+      "debug_handle_player_step",
+      player().index,
+      snapshot_before.position.x,
+      snapshot_before.position.y
+    )
+    local snapshot_after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local incidents = remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index)
+    local after = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, START.x + 6, START.y + 2)
+
+    assert.is_nil(result)
+    assert.is_table(snapshot_after)
+    assert.same({}, incidents)
+    assert.equal("flee", snapshot_after.mode)
+    assert.equal(player().index, snapshot_after.feared_player_index)
+    assert.is_not_nil(snapshot_after.destination)
+    assert.is_true(snapshot_after.destination.x > snapshot_before.position.x)
+    assert.equal(before.rough_handling_penalty, after.rough_handling_penalty)
+    assert.equal(before.squirrel_trust, after.squirrel_trust)
+    assert.equal(before.squirrel_unrest, after.squirrel_unrest)
+  end)
+
+  it("lets a squirrel that sits on a belt stand up and flee from a step", function()
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x, START.y) --[[@as integer]]
+    surface().create_entity({name = "transport-belt", position = START, force = player().force})
+    remote.call(constants.mod_name, "debug_force_belt_sit", surface().index, squirrel_id, START.x, START.y)
+    local sitting = squirrels.entity_for_squirrel_id(squirrel_id)
+    assert.is_not_nil(sitting)
+    ---@cast sitting -?
+    assert.equal(constants.names.squirrel_sitting, sitting.name)
+
+    remote.call(constants.mod_name, "debug_handle_player_step", player().index, sitting.position.x, sitting.position.y)
+
+    local snapshot = squirrels.snapshot(squirrel_id)
+    assert.is_not_nil(snapshot)
+    ---@cast snapshot -?
+    assert.is_false(sitting.valid)
+    assert.equal(constants.names.squirrel, snapshot.entity_name)
+    assert.equal("flee", snapshot.mode)
+  end)
+
+  it("repaths fleeing squirrels away from the player for thirty seconds after rough handling", function()
+    scene.spawn_forest(18, START)
+    player().teleport(START, surface())
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x + 6, START.y) --[[@as integer]]
+    local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+    local initial = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.is_not_nil(squirrel_entity)
+    assert.is_table(initial)
+    assert.is_true(squirrel_entity.damage(1, player().force, nil, player().character, player().character) > 0)
+
+    local fleeing = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.equal("flee", fleeing.mode)
+    assert.equal(constants.names.squirrel, fleeing.entity_name)
+    assert.equal(player().index, fleeing.feared_player_index)
+    if fleeing.destination then
+      assert.is_true(fleeing.destination.x > initial.position.x)
+    end
+
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_flee_repath_interval)
+    player().teleport({x = START.x + 24, y = START.y}, surface())
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_flee_repath_interval)
+
+    local redirected = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local player_position = player().position
+
+    assert.equal("flee", redirected.mode)
+    assert.equal(player_position.x, redirected.fear_position.x)
+    assert.equal(player_position.y, redirected.fear_position.y)
+
+    remote.call(
+      constants.mod_name,
+      "debug_advance_squirrel_runtime",
+      constants.squirrel_fear_duration - (constants.squirrel_flee_repath_interval * 2) - 30
+    )
+
+    local almost_expired = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.equal("flee", almost_expired.mode)
+    assert.equal(fleeing.fear_until_tick, almost_expired.fear_until_tick)
   end)
 end)

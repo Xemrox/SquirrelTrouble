@@ -5,57 +5,20 @@
 
 local constants = require("scripts.constants")
 local debug_module = require("scripts.squirrels.debug")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local state_ops = require("scripts.squirrels.state")
-local storage_lib = require("scripts.storage")
 
 local ORIGIN = {x = -5200, y = 5200}
 local REGION_X, REGION_Y = -82, 81
 local BELT_POSITION = {x = -5189.5, y = 5200.5}
--- The nine chunks around ORIGIN.
-local AREA = {
-  left_top = {x = ORIGIN.x - 48, y = ORIGIN.y - 48},
-  right_bottom = {x = ORIGIN.x + 48, y = ORIGIN.y + 48}
-}
 -- No surface has these indexes: one is below and one is above every real index.
 local LOWER_SURFACE_INDEX = 0
 local OTHER_SURFACE_INDEX = 9999
 local TICK = 100000
 -- A region without trees has a high habitat pressure once it is recomputed. Before that it is "calm".
 local TREELESS_STATE = "mischievous"
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function clear_area()
-  for _, entity in ipairs(surface().find_entities_filtered({area = AREA})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-end
-
--- Takes the mod's storage away and returns it. Keys with "__" belong to FactorioTest.
----@return table
-local function take_storage()
-  local taken = {}
-  for key, value in pairs(storage) do
-    if key:sub(1, 2) ~= "__" then
-      taken[key] = value
-      storage[key] = nil
-    end
-  end
-  return taken
-end
-
----@param saved table
-local function put_storage(saved)
-  take_storage()
-  for key, value in pairs(saved) do
-    storage[key] = value
-  end
-end
+local surface = scene.surface
 
 ---@param name string
 ---@param position MapPosition
@@ -122,34 +85,10 @@ local function assert_near(expected, actual)
 end
 
 describe("squirrels.debug", function()
-  local saved_storage ---@type table
-
-  before_all(function()
-    local saved = take_storage()
-    storage_lib.ensure()
-    surface().request_to_generate_chunks(ORIGIN, 1)
-    surface().force_generate_chunk_requests()
-    local tiles = {}
-    for x = AREA.left_top.x, AREA.right_bottom.x - 1 do
-      for y = AREA.left_top.y, AREA.right_bottom.y - 1 do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
-    clear_area()
-    put_storage(saved)
-  end)
-
   before_each(function()
-    saved_storage = take_storage()
-    storage_lib.ensure()
-    clear_area()
+    scene.set_up(ORIGIN)
   end)
-
-  after_each(function()
-    clear_area()
-    put_storage(saved_storage)
-  end)
+  after_each(scene.tear_down)
 
   describe("debug_spawn_squirrel", function()
     it("spawns a recorded squirrel at a free position", function()

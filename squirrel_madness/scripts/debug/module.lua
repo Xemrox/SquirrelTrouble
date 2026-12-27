@@ -13,7 +13,7 @@ local storage_lib = require("scripts.storage")
 local module = {}
 
 ---@class DebugDeps
----@field find_squirrel_at_position fun(surface: LuaSurface, position: MapPosition): LuaEntity?
+---@field step_on_squirrel fun(player: LuaPlayer, surface: LuaSurface, position: MapPosition, tick: integer)
 
 ---@param deps DebugDeps
 function module.install(deps)
@@ -502,23 +502,12 @@ function module.install(deps)
     ---@param x number
     ---@param y number
     ---@param tick integer?
-    ---@return integer? the incident id
     debug_handle_player_step = function(player_index, x, y, tick)
       storage_lib.ensure()
       local player = game.get_player(player_index)
-      if not (player and player.valid and player.surface) then
-        return nil
+      if player and player.valid then
+        deps.step_on_squirrel(player, player.surface, {x = x, y = y}, tick or game.tick)
       end
-
-      local squirrel = deps.find_squirrel_at_position(player.surface, {x = x, y = y})
-      if not squirrel then
-        return nil
-      end
-
-      -- Stepping still reports rough handling until the planned F2 change removes
-      -- this path. GLOSSARY.md already describes the state after F2.
-      local incident = incidents.report("rough-handling", squirrel.surface, squirrel.position, player, tick or game.tick, {entity = squirrel})
-      return incident and incident.incident_id or nil
     end,
     ---@param surface_index integer?
     ---@return Incident[]

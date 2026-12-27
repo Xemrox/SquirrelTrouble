@@ -4,56 +4,14 @@
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3000, y = 2800}
-local spawned_entities ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
----@param origin MapPosition
----@param radius number
----@return Area
-local function square_area(origin, radius)
-  return {
-    left_top = {x = origin.x - radius, y = origin.y - radius},
-    right_bottom = {x = origin.x + radius, y = origin.y + radius}
-  }
-end
-
-local function clear_origin()
-  for _, entity in ipairs(surface().find_entities_filtered({area = square_area(ORIGIN, 48)})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-end
-
-local function reset_storage()
-  storage.regions = {}
-  storage.squirrel_incidents = {}
-  storage.next_squirrel_incident_id = 1
-  storage.squirrels = {}
-  storage.next_squirrel_id = 1
-  storage.squirrel_region_index = {}
-  storage.squirrel_entity_index = {}
-  storage.squirrel_region_activity = {}
-end
+local surface = scene.surface
 
 local function spawn_squirrel_in_forest()
-  for index = 1, 18 do
-    spawned_entities[#spawned_entities + 1] = surface().create_entity({
-      name = "tree-01",
-      position = {
-        x = ORIGIN.x + (((index - 1) % 6) * 4),
-        y = ORIGIN.y + (math.floor((index - 1) / 6) * 4)
-      }
-    })
-  end
-
+  scene.spawn_forest(18, ORIGIN)
   local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]
   local entity = squirrels.entity_for_squirrel_id(squirrel_id)
   assert.is_not_nil(entity)
@@ -74,23 +32,10 @@ end
 
 describe("debug remote", function()
   before_each(function()
-    spawned_entities = {}
-    reset_storage()
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    clear_origin()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned_entities) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-
-    clear_origin()
-    reset_storage()
-  end)
+  after_each(scene.tear_down)
 
   it("counts one squirrel death, starts grief and records no incident when the debug remote kills a squirrel", function()
     local squirrel_id, entity = spawn_squirrel_in_forest()
@@ -116,6 +61,23 @@ describe("debug remote", function()
     assert.is_string(report.squirrels[1].state)
     assert.is_string(report.squirrels[1].mode)
     assert.is_table(report.squirrels[1].position)
+  end)
+
+  it("starts the fear of a squirrel at the tick that the debug command for a step gets", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+    local tick = game.tick + 600
+
+    remote.call(constants.mod_name, "debug_handle_player_step", game.players[1].index, entity.position.x, entity.position.y, tick)
+
+    assert.equal(tick + constants.squirrel_fear_duration, squirrels.snapshot(squirrel_id).fear_until_tick)
+  end)
+
+  it("ignores a step of a player that does not exist", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+
+    remote.call(constants.mod_name, "debug_handle_player_step", #game.players + 1, entity.position.x, entity.position.y)
+
+    assert.are_not.equal("flee", squirrels.snapshot(squirrel_id).mode)
   end)
 
   it("can clear all squirrels on a surface in one debug call", function()

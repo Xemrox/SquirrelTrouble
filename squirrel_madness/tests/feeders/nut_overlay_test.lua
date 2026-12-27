@@ -2,6 +2,7 @@
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
+local scene = require("tests.scene")
 
 local ORIGIN = {x = 1200.5, y = 1200.5}
 
@@ -14,17 +15,16 @@ describe("feeder nut overlay", function()
   local before ---@type integer
 
   before_each(function()
-    local surface = game.surfaces["nauvis"]
-    surface.request_to_generate_chunks(ORIGIN, 1)
-    surface.force_generate_chunk_requests()
-    storage.feeders = {}
+    scene.set_up(ORIGIN)
     before = drawings()
   end)
+
+  after_each(scene.tear_down)
 
   for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     ---@return LuaEntity
     local function filled_feeder()
-      local feeder = game.surfaces["nauvis"].create_entity({
+      local feeder = scene.surface().create_entity({
         name = name, position = ORIGIN, force = "player", raise_built = true
       }) --[[@as LuaEntity]]
       feeder.insert({name = constants.names.nut, count = 1})
@@ -51,7 +51,6 @@ describe("feeder nut overlay", function()
       ---@diagnostic disable-next-line: preferred-local-alias
       assert.equal(unit_number, feeder.unit_number)
       assert.equal(before, drawings())
-      feeder.destroy()
     end)
 
     it("removes the drawing when the feeder is mined: " .. name, function()
@@ -73,7 +72,6 @@ describe("feeder nut overlay", function()
 
       assert.equal(before, drawings())
       assert.is_nil(storage.feeders[feeder.unit_number])
-      feeder.destroy()
     end)
 
     it("draws the nuts of the right feeder when another one takes the place of a moved one: " .. name, function()

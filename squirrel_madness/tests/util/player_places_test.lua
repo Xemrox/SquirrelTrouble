@@ -2,13 +2,11 @@
 -- and switched to remote view on a second surface.
 
 local player_places = require("scripts.util.player_places")
+local scene = require("tests.scene")
 
 local ENGINEER = {x = -5200, y = -5200}
 local VIEW = {x = -5100, y = -5250}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("util.player_places submodule", function()
   local player, start_position, start_surface, other_surface ---@type LuaPlayer, MapPosition, LuaSurface, LuaSurface

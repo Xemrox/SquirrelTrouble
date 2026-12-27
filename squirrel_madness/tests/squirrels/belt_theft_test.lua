@@ -11,14 +11,15 @@ local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
+local stash_ops = require("scripts.squirrels.stash")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
 local theft_scene = require("tests.squirrels.theft_scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = theft_scene.BELT_ORIGIN
 local BELT_POSITION = theft_scene.BELT_POSITION
 local TICK = theft_scene.TICK
 local assert_went_home_without_theft = theft_scene.assert_went_home_without_theft
@@ -916,5 +917,106 @@ describe("squirrels.belt_theft in the game loop", function()
     create_belt_line({x = BELT_ORIGIN.x + 12, y = BELT_ORIGIN.y - 8}, 6, "copper-plate", 40)
     theft_scene.spawn_pressured_pair(BELT_ORIGIN)
     theft_scene.expect_rate_limited_thefts()
+  end)
+
+  it("lets pressured squirrels range outward and steal from nearby belts in an active forest-edge region", function()
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    local trees = scene.fill_region_with_forest(coord.x, coord.y, 8)
+    -- Squirrels settle at the trees farthest from the player, in the south-east
+    -- corner of the region. The belts are about 20 tiles west of them.
+    local belts = create_belt_line({x = BELT_ORIGIN.x + 16, y = BELT_ORIGIN.y + 32}, 8, "iron-plate", 60)
+    player().teleport({x = BELT_ORIGIN.x - 18, y = BELT_ORIGIN.y}, surface())
+
+    local function squirrels_would_steal()
+      local state = remote.call(constants.mod_name, "debug_squirrel_state_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+      return state == "mischievous" or state == "agitated"
+    end
+    local felled = 0
+    while felled < #trees and not squirrels_would_steal() do
+      felled = felled + 1
+      regions.note_tree_loss(surface().index, trees[felled].position, 1, game.tick)
+      trees[felled].destroy()
+    end
+    assert.is_true(squirrels_would_steal())
+
+    assert.is_true(
+      remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y) >= 2
+    )
+
+    local initial = total_belt_item_count(belts, "iron-plate")
+    run_real_ticks(function()
+      assert.is_true(total_belt_item_count(belts, "iron-plate") <= (initial - constants.squirrel_belt_grab_amount))
+    end)
+  end)
+
+  it("creates a visible forest stash and deposits stolen loot into it", function()
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+    create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "copper-plate", 16)
+    fell_trees(trees, 8)
+
+    run_real_ticks(function()
+      local stashes = surface().find_entities_filtered({area = theft_scene.square_area(BELT_ORIGIN, 64), name = constants.names.stash})
+      assert.equal(1, #stashes)
+      local inventory = stashes[1].get_inventory(defines.inventory.chest)
+      assert.is_true(inventory.get_item_count("copper-plate") >= constants.squirrel_belt_grab_amount)
+
+      -- An empty stash goes away as soon as no squirrel uses it.
+      remote.call(constants.mod_name, "debug_clear_surface_squirrels", surface().index)
+      inventory.clear()
+      assert.equal(1, remote.call(constants.mod_name, "debug_cleanup_empty_stashes", surface().index))
+      assert.is_false(stashes[1].valid)
+    end)
+  end)
+
+  it("creates an overflow stash instead of dropping carried loot when existing stashes are full", function()
+    local trees = spawn_forest(18, BELT_ORIGIN)
+    remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y)
+    player().teleport({x = BELT_ORIGIN.x - 12, y = BELT_ORIGIN.y}, surface())
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    local first_stash = track_entity(surface().create_entity({
+      name = constants.names.stash,
+      position = {x = BELT_ORIGIN.x + 3, y = BELT_ORIGIN.y + 4},
+      force = "neutral"
+    }))
+    local second_stash = track_entity(surface().create_entity({
+      name = constants.names.stash,
+      position = {x = BELT_ORIGIN.x + 6, y = BELT_ORIGIN.y + 4},
+      force = "neutral"
+    }))
+    create_belt_line({x = BELT_ORIGIN.x + 10, y = BELT_ORIGIN.y}, 8, "coal", 50)
+
+    ---@cast first_stash -?
+    ---@cast second_stash -?
+    stash_ops.register_stash(first_stash, coord.x, coord.y)
+    stash_ops.register_stash(second_stash, coord.x, coord.y)
+
+    for _, stash in ipairs({first_stash, second_stash}) do
+      local inventory = stash.get_inventory(defines.inventory.chest)
+      assert.is_not_nil(inventory)
+      assert.equal(50, inventory.insert({name = "stone", count = 50}))
+      assert.equal(50, inventory.insert({name = "wood", count = 50}))
+      assert.equal(50, inventory.insert({name = "iron-ore", count = 50}))
+      assert.equal(50, inventory.insert({name = "copper-ore", count = 50}))
+      assert.equal(50, inventory.insert({name = "iron-plate", count = 50}))
+      assert.equal(50, inventory.insert({name = "copper-plate", count = 50}))
+      assert.equal(50, inventory.insert({name = "iron-gear-wheel", count = 50}))
+      assert.equal(50, inventory.insert({name = "electronic-circuit", count = 50}))
+      assert.is_false(inventory.can_insert({name = "coal", count = 1}))
+    end
+
+    fell_trees(trees, 8)
+
+    run_real_ticks(function()
+      local overflow_coal = 0
+      for _, stash in ipairs(surface().find_entities_filtered({area = theft_scene.square_area(BELT_ORIGIN, 64), name = constants.names.stash})) do
+        if stash.unit_number ~= first_stash.unit_number and stash.unit_number ~= second_stash.unit_number then
+          overflow_coal = overflow_coal + stash.get_inventory(defines.inventory.chest).get_item_count("coal")
+        end
+      end
+      assert.is_true(overflow_coal >= constants.squirrel_belt_grab_amount)
+      assert.equal(0, surface().count_entities_filtered({area = theft_scene.square_area(BELT_ORIGIN, 64), name = "item-on-ground"}))
+    end)
   end)
 end)

@@ -5,7 +5,7 @@
 local state_ops = require("scripts.squirrels.state")
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 
 local SURFACE_INDEX = 1
 local REGION_X, REGION_Y = 41, 41
@@ -13,25 +13,13 @@ local ORIGIN = {
   x = (REGION_X * constants.region_tile_span) + 4,
   y = (REGION_Y * constants.region_tile_span) + 4
 }
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 describe("squirrels.state submodule", function()
   before_each(function()
-    storage.squirrel_region_activity = {}
-    storage.regions = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
-    surface().clear_pollution()
+    scene.set_up(ORIGIN)
   end)
-
-  after_each(function()
-    storage.squirrel_region_activity = {}
-    storage.regions = {}
-    surface().clear_pollution()
-  end)
+  after_each(scene.tear_down)
 
   it("lazily creates a region activity record with zeroed timers", function()
     local activity = state_ops.get_region_activity(SURFACE_INDEX, REGION_X, REGION_Y)
@@ -82,9 +70,11 @@ describe("squirrels.state submodule", function()
 end)
 
 describe("squirrels.state of a damaged forest", function()
-  local BELT_ORIGIN = scene.BELT_ORIGIN
+  local BELT_ORIGIN = {x = 1360, y = 144}
 
-  before_each(scene.set_up)
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
   after_each(scene.tear_down)
 
   it("tracks calm, curious, mischievous, agitated, and grieving state selection", function()

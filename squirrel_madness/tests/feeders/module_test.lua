@@ -4,14 +4,10 @@
 local feeders = require("scripts.feeders.module")
 local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 1200, y = 1200}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 ---@param entries table?
 ---@return integer
@@ -25,31 +21,10 @@ end
 
 describe("feeders.module tracking", function()
   before_each(function()
-    storage.feeders = {}
-    storage.regions = {}
-    spawned = {}
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    for _, entity in ipairs(surface().find_entities_filtered({
-      area = {{ORIGIN.x - 64, ORIGIN.y - 64}, {ORIGIN.x + 64, ORIGIN.y + 64}},
-      name = constants.feeder_entity_names
-    })) do
-      if entity.valid then
-        entity.destroy()
-      end
-    end
-    storage.feeders = {}
-    storage.regions = {}
-    spawned = {}
-  end)
+  after_each(scene.tear_down)
 
   ---@param name string?
   ---@param position MapPosition?
@@ -62,7 +37,6 @@ describe("feeders.module tracking", function()
     })
     assert.is_not_nil(entity)
     ---@cast entity -?
-    spawned[#spawned + 1] = entity
     return entity
   end
 
@@ -182,36 +156,26 @@ end)
 -- The steel feeder has two slots, so it has room for a slot limit and for another item.
 describe("feeders.module filling and emptying", function()
   local NUT = constants.names.nut
-  local old_position ---@type MapPosition
+  local old_position ---@type MapPosition?
 
   ---@return LuaPlayer
   local function player()
     return game.players[1]
   end
 
-  local function clean()
-    player().opened = nil
-    for _, entity in ipairs(surface().find_entities_filtered({position = ORIGIN, radius = 12})) do
-      if entity.type ~= "character" then
-        entity.destroy()
-      end
-    end
-    storage.feeders = {}
-    storage.regions = {}
-  end
-
   before_each(function()
-    surface().request_to_generate_chunks(ORIGIN, 2)
-    surface().force_generate_chunk_requests()
+    scene.set_up(ORIGIN)
     old_position = player().physical_position
     -- A player can only open a feeder within reach.
     player().teleport({x = ORIGIN.x + 4, y = ORIGIN.y}, surface())
-    clean()
   end)
 
   after_each(function()
-    clean()
-    player().teleport(old_position, surface())
+    player().opened = nil
+    scene.tear_down()
+    if old_position then
+      player().teleport(old_position, surface())
+    end
   end)
 
   ---@param name string

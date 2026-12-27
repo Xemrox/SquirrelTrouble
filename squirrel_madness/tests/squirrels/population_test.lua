@@ -9,35 +9,16 @@ local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
 local population_module = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local AREA = {x = 300, y = 300}
 local TREE_NAME = "tree-01"
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function reset_population_storage()
-  storage.squirrels = {}
-  storage.next_squirrel_id = 1
-  storage.squirrel_region_index = {}
-  storage.squirrel_stashes = {}
-end
-
----@param area BoundingBox
-local function clear_trees(area)
-  for _, tree in ipairs(surface().find_entities_filtered({area = area, type = "tree"})) do
-    tree.destroy()
-  end
-end
+local surface = scene.surface
 
 describe("squirrels.population submodule", function()
   local population ---@type table<string, function>
   local removed_ids ---@type table<integer, boolean>
-  local spawned_trees ---@type LuaEntity[]
-  local squirrel_entities ---@type LuaEntity[]
 
   ---@param overrides table<string, function>?
   ---@return SquirrelPopulation
@@ -65,28 +46,12 @@ describe("squirrels.population submodule", function()
   end
 
   before_each(function()
-    reset_population_storage()
+    scene.set_up(AREA)
     removed_ids = {}
-    spawned_trees = {}
-    squirrel_entities = {}
-    surface().request_to_generate_chunks(AREA, 1)
-    surface().force_generate_chunk_requests()
     population = install_population()
   end)
 
-  after_each(function()
-    for _, tree in ipairs(spawned_trees) do
-      if tree and tree.valid then
-        tree.destroy()
-      end
-    end
-    for _, entity in ipairs(squirrel_entities) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    reset_population_storage()
-  end)
+  after_each(scene.tear_down)
 
   it("finds a spawnable position near a clear anchor", function()
     local position = population.spawn_position_near_anchor(surface(), AREA, 8, game.forces.player, nil)
@@ -98,11 +63,10 @@ describe("squirrels.population submodule", function()
 
   it("places a spawn near forest trees in a region", function()
     for index = 1, 6 do
-      local tree = surface().create_entity({
+      surface().create_entity({
         name = TREE_NAME,
         position = {x = AREA.x + (index * 2), y = AREA.y}
       })
-      spawned_trees[#spawned_trees + 1] = tree
     end
 
     local coord = regions.position_to_region_coord(AREA)
@@ -114,16 +78,13 @@ describe("squirrels.population submodule", function()
   ---@param name string
   ---@param position MapPosition
   local function place_tree(name, position)
-    local tree = surface().create_entity({name = name, position = position})
-    assert.is_not_nil(tree)
-    spawned_trees[#spawned_trees + 1] = tree
+    assert.is_not_nil(surface().create_entity({name = name, position = position}))
   end
 
   it("places every spawn near the living tree and none near saplings or dead trunks", function()
     local coord = regions.position_to_region_coord(AREA)
     local area = regions.region_area(coord.x, coord.y)
     local living = {x = area.left_top.x + 8, y = area.left_top.y + 8}
-    clear_trees(area)
     place_tree(TREE_NAME, living)
     place_tree(constants.names.nut_sapling, {x = area.right_bottom.x - 8, y = area.right_bottom.y - 8})
     for column, name in ipairs(constants.dead_tree_entity_names) do
@@ -144,18 +105,13 @@ describe("squirrels.population submodule", function()
       left_top = {x = chunk.x * constants.chunk_size, y = chunk.y * constants.chunk_size},
       right_bottom = {x = (chunk.x + 1) * constants.chunk_size, y = (chunk.y + 1) * constants.chunk_size}
     }
-    clear_trees(area)
     for column = 1, constants.squirrel_chunk_seed_min_tree_count do
       place_tree("dry-tree", {x = area.left_top.x + (column * 4), y = area.left_top.y + 8})
       place_tree(constants.names.nut_sapling, {x = area.left_top.x + (column * 4), y = area.left_top.y + 16})
     end
 
     population.seed_chunk_population(surface(), chunk, area, game.tick)
-    local seeded = surface().find_entities_filtered({area = area, name = constants.names.squirrel})
-    for _, squirrel in ipairs(seeded) do
-      squirrel_entities[#squirrel_entities + 1] = squirrel
-    end
-    assert.equal(0, #seeded)
+    assert.equal(0, surface().count_entities_filtered({area = area, name = constants.names.squirrel}))
   end)
 
   it("counts squirrels recorded in a region index entry", function()
@@ -171,7 +127,6 @@ describe("squirrels.population submodule", function()
       position = {x = AREA.x + 5, y = AREA.y + 5},
       force = "neutral"
     })
-    squirrel_entities[#squirrel_entities + 1] = entity
     storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
 
     local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
@@ -190,7 +145,6 @@ describe("squirrels.population submodule", function()
       position = {x = AREA.x + 6, y = AREA.y + 6},
       force = "neutral"
     })
-    squirrel_entities[#squirrel_entities + 1] = entity
     storage.squirrels[1] = {entity = entity, surface_index = surface().index, carrying = nil}
 
     local entry = storage_ops.get_region_squirrel_entry(surface().index, 9, 9)
@@ -228,8 +182,8 @@ describe("squirrels.population submodule", function()
 end)
 
 describe("squirrels.population in the game", function()
-  local BELT_ORIGIN = scene.BELT_ORIGIN
-  local CHEST_ORIGIN = scene.CHEST_ORIGIN
+  local BELT_ORIGIN = theft_scene.BELT_ORIGIN
+  local CHEST_ORIGIN = theft_scene.CHEST_ORIGIN
   local fill_region_with_forest = scene.fill_region_with_forest
   local spawn_forest = scene.spawn_forest
   local track_entity = scene.track_entity
@@ -239,13 +193,6 @@ describe("squirrels.population in the game", function()
 
   local function player()
     return game.players[1]
-  end
-
-  -- The scene clears only the middle of the region, and natural trees count too.
-  ---@param position MapPosition
-  local function clear_region_trees(position)
-    local coord = regions.position_to_region_coord(position)
-    clear_trees(regions.region_area(coord.x, coord.y))
   end
 
   it("seeds initial squirrel presence during chunk generation for forested chunks", function()
@@ -269,7 +216,6 @@ describe("squirrels.population in the game", function()
   end)
 
   it("spawns visible squirrels only in eligible forest-edge regions", function()
-    clear_region_trees(CHEST_ORIGIN)
     local barren = remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, CHEST_ORIGIN.x, CHEST_ORIGIN.y)
 
     spawn_forest(18, BELT_ORIGIN)
@@ -282,7 +228,6 @@ describe("squirrels.population in the game", function()
   end)
 
   it("scales regional squirrel population with forest density", function()
-    clear_region_trees(CHEST_ORIGIN)
     spawn_forest(12, CHEST_ORIGIN)
 
     local dense_coord = regions.position_to_region_coord(BELT_ORIGIN)

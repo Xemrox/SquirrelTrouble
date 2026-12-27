@@ -114,6 +114,7 @@ constants.squirrel_feeder_visit_duration = 60 * 6
 constants.squirrel_feeder_nibble_interval = 45
 constants.debug_squirrel_selection_overlay = false
 constants.squirrel_step_trigger_radius = 0.65
+constants.squirrel_step_reaction_cooldown = 60 * 3
 constants.squirrel_selection_hold_ticks = 60 * 60
 constants.squirrel_action_cooldown = 60 * 20
 constants.squirrel_region_action_cooldown = 60 * 12

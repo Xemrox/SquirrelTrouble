@@ -3,12 +3,12 @@
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
-local scene = require("tests.squirrels.scene")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 local stash = require("scripts.squirrels.stash")
 local theft_scene = require("tests.squirrels.theft_scene")
 
-local BELT_ORIGIN = scene.BELT_ORIGIN
+local BELT_ORIGIN = theft_scene.BELT_ORIGIN
 local spawn_forest = scene.spawn_forest
 local surface = scene.surface
 
@@ -244,5 +244,33 @@ describe("squirrels.module relocation", function()
     end
 
     assert.same({[squirrel_id] = true}, entry.ids)
+  end)
+end)
+
+describe("squirrel death", function()
+  before_each(function()
+    scene.set_up(BELT_ORIGIN)
+  end)
+  after_each(scene.tear_down)
+
+  it("leaves a dedicated squirrel corpse behind when a squirrel dies", function()
+    assert.is_not_nil(prototypes.entity[constants.names.squirrel_corpse])
+
+    local squirrel = surface().create_entity({
+      name = constants.names.squirrel,
+      position = BELT_ORIGIN,
+      force = "player"
+    })
+
+    assert.is_not_nil(squirrel)
+    assert.is_true(squirrel.die("player"))
+
+    local corpses = surface().find_entities_filtered({
+      name = constants.names.squirrel_corpse,
+      position = BELT_ORIGIN,
+      radius = 2
+    })
+
+    assert.equal(1, #corpses)
   end)
 end)
