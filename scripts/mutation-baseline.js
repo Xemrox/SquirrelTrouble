@@ -10,7 +10,7 @@ const TARGET = 80;
 const ROOT = path.join(__dirname, "..");
 const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "mutation-baseline.json");
-// The tests calculate with the constants, so they pass with other values too. changed-scripts.sh leaves out the same files.
+// The tests calculate with the constants, so they pass with other values too.
 const LEFT_OUT = ["constants.lua", "tests.lua"];
 
 function listScripts() {
@@ -97,7 +97,7 @@ function updateBaseline(baselineFile, scripts, inputs) {
   return output;
 }
 
-module.exports = { listScripts, updateBaseline };
+module.exports = { listScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

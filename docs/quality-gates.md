@@ -51,10 +51,13 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 <https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge. A merge that changes only documentation adds no point, because it is not measured.
 
+The mutation scores come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
+
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `npm run check:crap` and `npm run test:branches`. It also runs on pull requests, where the `metrics` artifact of the run holds the result.
-- [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. This branch holds the only copy of the history, so do not delete it.
-- [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put both files next to it and serve the folder, for example with `npx http-server tools/dashboard`. Do not commit the two files.
-- The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` job in [checks.yml](../.github/workflows/checks.yml) must publish that page together with the dashboard.
+- [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
+- [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all scripts. It fails when a script is missing, so the page never shows an incomplete night.
+- [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `npx http-server tools/dashboard`. Do not commit these files.
+- The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows/checks.yml) and [mutation.yml](../.github/workflows/mutation.yml) must both publish that page together with the dashboard.
 
 Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 
@@ -78,7 +81,7 @@ Slow tests are groups that simulate a long time in the game. They have a tag dir
 
 - **Local:** `npm run test:mutation -- <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
 - **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every script, each in its own job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
-- **Every night, not active yet:** with its schedule turned on, the same workflow tests each script on `main` that changed, or whose test file changed, since the last successful night. It leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too. The schedule stays off until the large modules are split.
+- **Every night:** the same workflow tests every script on `main` and publishes the scores on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the test of a script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`. The run leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too.
 
 Each run writes two files with the name of the script, for example `squirrels-flee`:
 
