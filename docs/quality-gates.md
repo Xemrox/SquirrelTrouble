@@ -93,7 +93,7 @@ The target is a score of at least **80 % for each script**. `constants.lua` does
 
 ### Baseline of the mutation scores
 
-`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, and the commit that was measured. No check fails because of it. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
+`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. No check fails because of it. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
 
 **After you changed a script or its tests:** commit your work, run the mutation tests of the script, and add the results:
 
@@ -119,7 +119,11 @@ This changes only the entry of that script. The command refuses results with unc
    node scripts/mutation-baseline.js mutation-reports/all
    ```
 
-The command prints the scripts that are not in the baseline yet, and the scripts below 80 % without a reason. Add tests for those scripts. If useful tests cannot bring a script to 80 %, write the reason into its entry by hand:
+The command prints the scripts that are not in the baseline yet, and the scripts below 80 % without a reason. Add tests for those scripts.
+
+It also prints each script with changes that only ran into the time limit, the highest share first. These changes count as noticed, but they do not prove that a test noticed them. So the command shows the range of the score: the lower value counts them as survivors. When the lower value is below 80 % and the changes cannot cause an endless loop, measure the script again before you trust its score.
+
+If useful tests cannot bring a script to 80 %, write the reason into its entry by hand:
 
 ```json
 "reason": "The survivors change only the color of an effect."

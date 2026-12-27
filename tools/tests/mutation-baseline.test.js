@@ -12,7 +12,7 @@ const LATER = "2".repeat(40);
 const SURVIVOR = { line: 2, column: 8, code: "if a == nil then", operator: "op", original: "==", replacement: "<=" };
 
 function results(file, score, more) {
-  return { file, commit: COMMIT, score, mutants: 1000, noticed: score * 10, survivors: [SURVIVOR], ...more };
+  return { file, commit: COMMIT, score, mutants: 1000, noticed: score * 10, timedOut: 0, survivors: [SURVIVOR], ...more };
 }
 
 // `update` stores the results the way `gh run download` does, one folder for each script.
@@ -42,8 +42,8 @@ test("the first run creates the baseline with the score, the survivors, and the 
   update([results(B, 90), results(A, 85)]);
 
   assert.deepEqual(read(), {
-    [A]: { commit: COMMIT, score: 85, mutants: 1000, noticed: 850, survivors: [SURVIVOR] },
-    [B]: { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, survivors: [SURVIVOR] },
+    [A]: { commit: COMMIT, score: 85, mutants: 1000, noticed: 850, timedOut: 0, survivors: [SURVIVOR] },
+    [B]: { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, timedOut: 0, survivors: [SURVIVOR] },
   });
   assert.deepEqual(Object.keys(read()), [A, B]);
 });
@@ -57,7 +57,7 @@ test("the results of a single script change only the entry of that script", (t) 
   fs.writeFileSync(file, JSON.stringify(results(A, 95, { commit: LATER, survivors: [] })));
   updateBaseline(baselineFile, [A, B], [file]);
 
-  assert.deepEqual(read()[A], { commit: LATER, score: 95, mutants: 1000, noticed: 950, survivors: [] });
+  assert.deepEqual(read()[A], { commit: LATER, score: 95, mutants: 1000, noticed: 950, timedOut: 0, survivors: [] });
   assert.deepEqual(read()[B], before[B]);
 });
 
@@ -79,6 +79,15 @@ test("the output names each script below the target that has no reason", (t) => 
   const output = inFolder(t).update([results(A, 79.9), results(B, 80)]);
 
   assert.match(output, new RegExp(`without a reason:\n  79\\.9 % +${A}`));
+  assert.doesNotMatch(output, new RegExp(B));
+});
+
+test("the output shows how low the score can be when changes only ran into the time limit", (t) => {
+  const { update, read } = inFolder(t);
+  const output = update([results(A, 85, { timedOut: 60 }), results(B, 90)]);
+
+  assert.equal(read()[A].timedOut, 60);
+  assert.match(output, new RegExp(`time limit.*\n  60 of 1000 changes, score between 79 % and 85 %  ${A}`));
   assert.doesNotMatch(output, new RegExp(B));
 });
 
@@ -108,6 +117,7 @@ test("results that do not fit into the baseline are an error and change nothing"
   const before = fs.readFileSync(baselineFile, "utf8");
 
   assert.throws(() => update([results(A, 90, { commit: `${COMMIT}-dirty` })]), /uncommitted changes/);
+  assert.throws(() => update([results(A, 90, { timedOut: undefined })]), /old version/);
   assert.throws(() => update([results(A, 90), results(A, 91)]), /two results/);
   assert.throws(() => update([results("squirrel_madness/scripts/old.lua", 90)]), /old\.lua/);
   assert.throws(() => update([]), /No results/);

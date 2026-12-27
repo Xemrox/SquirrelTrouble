@@ -36,6 +36,8 @@ function readResults(inputs, scripts) {
     const result = JSON.parse(fs.readFileSync(source, "utf8"));
     if (!scripts.includes(result.file)) throw new Error(`${source}: ${result.file} does not belong into the baseline`);
     if (result.commit.endsWith("-dirty")) throw new Error(`${source}: measured with uncommitted changes. Commit them and measure again`);
+    // Such a run counted changes as noticed when only its own output blocked the tests.
+    if (result.timedOut === undefined) throw new Error(`${source}: measured with an old version of the mutation tests. Measure again`);
     if (results.has(result.file)) throw new Error(`${source}: there are two results for ${result.file}`);
     results.set(result.file, result);
   }
@@ -65,9 +67,9 @@ function updateBaseline(baselineFile, scripts, inputs) {
     delete baseline[file];
     output.push(`Removed, because the script no longer exists: ${file}`);
   }
-  for (const [file, { commit, score, mutants, noticed, survivors }] of results) {
+  for (const [file, { commit, score, mutants, noticed, timedOut, survivors }] of results) {
     const reason = baseline[file]?.reason;
-    baseline[file] = { commit, score, mutants, noticed, survivors };
+    baseline[file] = { commit, score, mutants, noticed, timedOut, survivors };
     if (reason && score < TARGET) baseline[file].reason = reason;
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
@@ -81,6 +83,16 @@ function updateBaseline(baselineFile, scripts, inputs) {
     .sort((a, b) => baseline[a].score - baseline[b].score);
   if (weak.length > 0) {
     output.push(`Below ${TARGET} % without a reason:`, ...weak.map((file) => `  ${baseline[file].score.toFixed(1).padStart(4)} %  ${file}`));
+  }
+  // A change that ran into the time limit counts as noticed, but this does not prove that a test noticed it.
+  const uncertain = Object.keys(baseline)
+    .filter((file) => baseline[file].timedOut > 0)
+    .sort((a, b) => baseline[b].timedOut / baseline[b].mutants - baseline[a].timedOut / baseline[a].mutants);
+  if (uncertain.length > 0) output.push("Changes that only ran into the time limit, so the real score can be lower:");
+  for (const file of uncertain) {
+    const { score, mutants, noticed, timedOut } = baseline[file];
+    const lowest = Math.floor(((noticed - timedOut) * 1000) / mutants) / 10;
+    output.push(`  ${timedOut} of ${mutants} changes, score between ${lowest} % and ${score} %  ${file}`);
   }
   return output;
 }
