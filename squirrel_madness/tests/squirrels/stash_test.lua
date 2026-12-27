@@ -196,4 +196,11 @@ describe("squirrels.stash submodule", function()
     assert.is_nil(storage.squirrel_stashes[surface().index][empty_id])
     assert.is_not_nil(storage.squirrel_stashes[surface().index][stocked_id])
   end)
+
+  it("keeps forest stashes intact after heavy direct damage", function()
+    local entity = new_stash_entity()
+
+    entity.damage(10000, game.forces.player)
+    assert.is_true(entity.valid)
+  end)
 end)

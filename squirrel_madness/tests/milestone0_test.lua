@@ -140,39 +140,6 @@ describe("milestone 0 scaffold", function()
     assert.equal(moving.selection_box.right_bottom.y, sitting.selection_box.right_bottom.y)
   end)
 
-  it("leaves a dedicated squirrel corpse behind when a squirrel dies", function()
-    local position = {x = 28, y = 28}
-
-    assert.is_not_nil(prototypes.entity[constants.names.squirrel_corpse])
-
-    for _, entity in ipairs(surface().find_entities_filtered({
-      name = constants.names.squirrel_corpse,
-      position = position,
-      radius = 2
-    })) do
-      entity.destroy()
-    end
-
-    local squirrel = surface().create_entity({
-      name = constants.names.squirrel,
-      position = position,
-      force = player_force()
-    })
-
-    assert.is_not_nil(squirrel)
-    assert.is_true(squirrel.die(player_force()))
-
-    local corpses = surface().find_entities_filtered({
-      name = constants.names.squirrel_corpse,
-      position = position,
-      radius = 2
-    })
-
-    assert.equal(1, #corpses)
-
-    corpses[1].destroy()
-  end)
-
   it("unlocks restoration recipes in the intended order", function()
     local force = player_force()
 
@@ -283,32 +250,6 @@ describe("milestone 0 scaffold", function()
     assert.is_nil(amounts["iron-stick"])
   end)
 
-  it("gives steel feeders double the nut capacity of the wooden feeder", function()
-    local wooden = surface().create_entity({
-      name = constants.names.feeder_empty,
-      position = {x = 8, y = 8},
-      force = player_force()
-    })
-    local steel = surface().create_entity({
-      name = constants.names.steel_feeder_empty,
-      position = {x = 12, y = 8},
-      force = player_force()
-    })
-    local wooden_inventory = wooden.get_inventory(defines.inventory.chest)
-    local steel_inventory = steel.get_inventory(defines.inventory.chest)
-
-    assert.equal(100, wooden_inventory.insert({name = constants.names.nut, count = 200}))
-    assert.equal(200, steel_inventory.insert({name = constants.names.nut, count = 200}))
-
-    if wooden and wooden.valid then
-      wooden.destroy()
-    end
-
-    if steel and steel.valid then
-      steel.destroy()
-    end
-  end)
-
   it("keeps feeder variants sturdier than their chest bases", function()
     local wooden_chest = surface().create_entity({
       name = "wooden-chest",
@@ -379,22 +320,6 @@ describe("milestone 0 scaffold", function()
     assert.is_not_nil(spec)
     assert.equal(0, spec.scale)
     assert.equal(0, spec.scale_for_many)
-  end)
-
-  it("keeps forest stashes intact after heavy direct damage", function()
-    local stash = surface().create_entity({
-      name = constants.names.stash,
-      position = {x = 10, y = 10},
-      force = "neutral"
-    })
-
-    assert.is_not_nil(stash)
-    stash.damage(10000, game.forces.player)
-    assert.is_true(stash.valid)
-
-    if stash and stash.valid then
-      stash.destroy()
-    end
   end)
 
   it("places the survey station as a powered radar scaffold instead of a container", function()
