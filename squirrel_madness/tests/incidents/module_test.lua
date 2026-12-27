@@ -79,6 +79,7 @@ describe("incidents", function()
   before_each(function()
     relocation_researched = player().force.technologies[constants.technologies.wildlife_relocation].researched
     scene.set_up(ORIGIN)
+    player().teleport({x = 0, y = 0}, surface())
   end)
 
   after_each(function()
@@ -354,5 +355,55 @@ describe("incidents", function()
       assert.are.same(engineer_position, snapshot.fear_position)
       done()
     end)
+  end)
+
+  it("keeps squirrels damageable by the player force", function()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local squirrel_force = game.forces[constants.squirrel_force_name]
+
+    assert.is_not_nil(squirrel_force)
+    assert.is_false(player().force.get_cease_fire(squirrel_force))
+    assert.is_false(player().force.get_friend(squirrel_force))
+
+    local before_health = squirrel_entity.health
+    local dealt = squirrel_entity.damage(1, player().force, nil, player().character, player().character)
+    local after_snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local active_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+
+    assert.is_true(dealt > 0)
+    assert.is_table(after_snapshot)
+    assert.is_not_nil(active_entity)
+    assert.is_true(active_entity.health < before_health)
+  end)
+
+  it("attributes player rough handling without launching retaliation", function()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local position = squirrel_entity.position
+    local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)
+    local before_snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.is_true(squirrel_entity.damage(1, player().force, nil, player().character, player().character) > 0)
+
+    local after = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)
+    local after_snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local all = recorded_incidents()
+    local state = remote.call(constants.mod_name, "debug_get_retaliation_state", surface().index, player().index)
+    local feedback = remote.call(constants.mod_name, "debug_get_retaliation_feedback", player().index)
+    local launched = remote.call(constants.mod_name, "debug_process_retaliation_waves", game.tick + constants.retaliation_wave_delay)
+    local incident = all[#all]
+
+    assert.equal("rough-handling", incident.kind)
+    assert.equal(constants.retaliation_step_severity, incident.severity)
+    assert.is_nil(incident.revenge_source)
+    assert.equal(0, state.total_severity)
+    assert.is_nil(state.pending_wave)
+    assert.equal(0, #feedback)
+    assert.equal(0, launched.launched)
+    assert.equal("flee", after_snapshot.mode)
+    assert.equal(player().index, after_snapshot.feared_player_index)
+    assert.is_not_nil(after_snapshot.destination)
+    assert.is_true(after_snapshot.destination.x > before_snapshot.position.x)
+    assert.is_true(after.rough_handling_penalty > before.rough_handling_penalty)
+    assert.is_true(after.squirrel_trust < before.squirrel_trust)
   end)
 end)
