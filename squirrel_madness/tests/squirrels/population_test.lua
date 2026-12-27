@@ -352,7 +352,8 @@ describe("squirrels.population in one region", function()
     ---@param values Partial<Region>
     ---@return integer
     local function squirrels_after_updates(values)
-      local all_values = { ---@type table<string, number>
+      ---@type table<string, number>
+      local all_values = {
         tree_count = MIN_TREES,
         forest_health = MIN_HEALTH,
         squirrel_trust = 0,
