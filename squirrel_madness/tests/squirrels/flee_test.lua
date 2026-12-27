@@ -102,7 +102,7 @@ end
 
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
-local function assert_shows_cargo(record, entity)
+local function assert_shows_loot(record, entity)
   assert.is_not_nil(record.render_id)
   assert.equal(entity, record.render_id.target.entity)
 end
@@ -191,7 +191,7 @@ describe("squirrels.flee flight", function()
     assert_position(at(32, 0), record.flee_goal_position)
     assert_position(at(4, 0), record.destination)
     assert_walks_to(at(4, 0))
-    assert_shows_cargo(record, squirrel)
+    assert_shows_loot(record, squirrel)
   end)
 
   it("runs straight away from the engineer when it is at home", function()
@@ -318,7 +318,7 @@ describe("squirrels.flee flight", function()
 
     assert.is_nil(record.destination)
     assert_stopped()
-    assert_shows_cargo(record, squirrel)
+    assert_shows_loot(record, squirrel)
     assert.equal("flee", record.mode)
   end)
 
@@ -399,7 +399,7 @@ describe("squirrels.flee flight", function()
     assert.equal(constants.names.squirrel, squirrel.name)
     assert_position(at(4, 0), record.destination)
     assert_walks_to(at(4, 0))
-    assert_shows_cargo(record, squirrel)
+    assert_shows_loot(record, squirrel)
     storage.squirrel_entity_index[squirrel.unit_number] = nil
   end)
 end)
