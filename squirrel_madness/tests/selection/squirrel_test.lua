@@ -1,7 +1,8 @@
 -- Behavioral tests for scripts/selection/squirrel.lua: the panel that shows a
 -- player the selected squirrel. The panel renders through the public squirrel
 -- views, so its values must match the squirrel snapshot and the selection
--- overlay state. The last tests cover the overlays, which are a debug option.
+-- overlay state. Other tests cover the overlays, which are a debug option, and
+-- how long the selection holds.
 
 local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
@@ -157,7 +158,17 @@ describe("selection squirrel panel and overlays", function()
       return nil
     end
 
+    ---@return string[]
+    local function lines()
+      local keys = {}
+      for index, label in ipairs(player().gui.left[PANEL_NAME].children[1].children) do
+        keys[index] = label.caption[1]:gsub("^gui%.squirrel%-madness%-squirrel%-panel%-", "")
+      end
+      return keys
+    end
+
     local locked = shows("locked")
+    local locked_lines = lines()
     local locked_panel = selection.squirrel.state(player().index)
 
     player().force.technologies[constants.technologies.wildlife_relocation].researched = true
@@ -165,6 +176,7 @@ describe("selection squirrel panel and overlays", function()
       return nil, {}
     end
     local none = shows("none")
+    local none_lines = lines()
 
     local destination = {
       region_x = 4,
@@ -179,6 +191,7 @@ describe("selection squirrel panel and overlays", function()
     end
     local ready = shows("ready")
     local outlook = shows("destination")
+    local ready_lines = lines()
     relocation.find_destination = find_destination
 
     assert.is_not_nil(locked)
@@ -192,6 +205,38 @@ describe("selection squirrel panel and overlays", function()
     assert.equal("7", tostring(ready[3]))
     assert.is_not_nil(outlook)
     assert.equal("80", tostring(outlook[2]))
+    assert.same({"state", "home", "pressure", "relocation-locked"}, locked_lines)
+    assert.same({"state", "home", "pressure", "relocation-none"}, none_lines)
+    assert.same({
+      "state",
+      "home",
+      "pressure",
+      "relocation-ready",
+      "relocation-destination",
+      "relocation-candidates"
+    }, ready_lines)
+  end)
+
+  it("draws nothing on the ground for a selected squirrel", function()
+    local _, entity = spawn_squirrel_in_forest()
+    assert.is_false(constants.debug_squirrel_selection_overlay)
+
+    player().selected = entity
+    selection.update_for_player(player(), game.tick)
+
+    assert.equal(0, selection.squirrel.state(player().index).render_count)
+  end)
+
+  it("shows no panel for a squirrel that the mod does not track", function()
+    local untracked = surface().create_entity({name = constants.names.squirrel, position = ORIGIN})
+    assert.is_not_nil(untracked)
+
+    player().selected = untracked
+    selection.update_for_player(player(), game.tick)
+
+    assert.equal(untracked, player().selected)
+    assert.is_nil(selection.squirrel.state(player().index))
+    assert.is_nil(player().gui.left[PANEL_NAME])
   end)
 
   it("shows and clears squirrel local and belt-interest overlays for the selecting player", function()
@@ -531,4 +576,262 @@ describe("selection squirrel with an open window", function()
       assert_open()
     end)
   end
+end)
+
+-- The mod holds the selection of a squirrel for a while after the cursor left it.
+describe("selection squirrel hold", function()
+  local HOLD = constants.squirrel_selection_hold_ticks
+  local player_position ---@type MapPosition
+  local squirrel ---@type LuaEntity
+  local start ---@type integer
+  local other_surface ---@type LuaSurface?
+
+  ---@param dx number
+  ---@return LuaEntity
+  local function spawn_squirrel(dx)
+    local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = ORIGIN.x + dx, y = ORIGIN.y}, start)
+    local entity = squirrels.entity_for_squirrel_id(squirrel_id)
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return entity
+  end
+
+  ---@param dx number
+  ---@return LuaEntity
+  local function spawn_chest(dx)
+    local entity = surface().create_entity({
+      name = "wooden-chest",
+      position = {x = ORIGIN.x + dx, y = ORIGIN.y + 4},
+      force = "player"
+    })
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    return entity
+  end
+
+  ---@return SquirrelSelectionLock
+  local function lock()
+    local current = selection.squirrel.lock_state(player().index)
+    assert.is_not_nil(current)
+    ---@cast current -?
+    return current
+  end
+
+  ---@param tick integer
+  ---@return LuaEntity?
+  local function refresh(tick)
+    return selection.squirrel.refresh(player(), tick)
+  end
+
+  ---@param entity LuaEntity
+  ---@param tick integer
+  local function click(entity, tick)
+    player().selected = entity
+    assert.equal(entity, refresh(tick))
+  end
+
+  -- Moves the cursor, but the mod does not react to it yet. Otherwise, the selection event goes back
+  -- to the squirrel at once.
+  ---@param entity LuaEntity?
+  local function move_cursor_to(entity)
+    local held = selection.squirrel.lock_state(player().index)
+    selection.squirrel.clear_lock(player().index)
+    player().selected = entity
+    storage.squirrel_selection_locks[player().index] = held
+    assert.equal(entity, player().selected)
+  end
+
+  before_each(function()
+    selection.squirrel.reset()
+    scene.set_up(ORIGIN)
+    start = game.tick
+    player_position = player().physical_position
+    player().teleport({x = ORIGIN.x + 3, y = ORIGIN.y}, surface())
+    squirrel = spawn_squirrel(0)
+  end)
+
+  after_each(function()
+    player().opened = nil
+    selection.squirrel.reset()
+    player().selected = nil
+    player().teleport(player_position, surface())
+    if other_surface then
+      game.delete_surface(other_surface)
+      other_surface = nil
+    end
+    scene.tear_down()
+  end)
+
+  it("goes back to the squirrel until the hold time is over", function()
+    local chest = spawn_chest(6)
+    click(squirrel, start)
+
+    move_cursor_to(chest)
+    assert.equal(squirrel, refresh(start + HOLD))
+    assert.equal(squirrel, player().selected)
+
+    move_cursor_to(chest)
+    assert.is_nil(refresh(start + HOLD + 1))
+    assert.equal(chest, player().selected)
+    assert.is_nil(selection.squirrel.lock_state(player().index))
+  end)
+
+  it("starts the hold time again only when the player selects the squirrel", function()
+    click(squirrel, start)
+    local first_end = lock().expires_tick
+    move_cursor_to(spawn_chest(6))
+
+    -- The mod goes back to the squirrel. The selection event of that can come in the next tick.
+    assert.equal(squirrel, refresh(start + 100))
+    assert.equal(squirrel, refresh(start + 100))
+    assert.equal(first_end, lock().expires_tick)
+    assert.equal(squirrel, refresh(start + 101))
+    assert.equal(first_end, lock().expires_tick)
+
+    assert.equal(squirrel, refresh(start + 102))
+    assert.is_true(lock().expires_tick > first_end)
+  end)
+
+  it("follows the squirrel when it sits down on a belt", function()
+    local belts = theft_scene.create_belt_line({x = ORIGIN.x + 10, y = ORIGIN.y + 6}, 4, "iron-plate", 0)
+    local squirrel_id = squirrels.squirrel_id_for_entity(squirrel) --[[@as integer]]
+    click(squirrel, start)
+    move_cursor_to(spawn_chest(6))
+    assert.equal(squirrel, refresh(start + 1))
+
+    squirrels.debug_force_belt_sit(surface().index, squirrel_id, belts[1].position, start + 1)
+    local sitting = squirrels.entity_for_squirrel_id(squirrel_id) --[[@as LuaEntity]]
+    assert.equal(constants.names.squirrel_sitting, sitting.name)
+    move_cursor_to(sitting)
+    assert.equal(sitting, refresh(start + 2))
+
+    assert.equal(sitting.unit_number, lock().squirrel_unit_number)
+  end)
+
+  it("goes back to the squirrel at most every ten ticks", function()
+    local chest = spawn_chest(6)
+    click(squirrel, start)
+
+    move_cursor_to(chest)
+    selection.refresh_locked_squirrel_selections(start + 1)
+    assert.equal(squirrel, player().selected)
+
+    -- A new click does not bring the next time forward.
+    click(squirrel, start + 5)
+    move_cursor_to(chest)
+    selection.refresh_locked_squirrel_selections(start + 10)
+    assert.equal(chest, player().selected)
+
+    selection.refresh_locked_squirrel_selections(start + 11)
+    assert.equal(squirrel, player().selected)
+  end)
+
+  it("goes back at once when the squirrel was still selected in the tick before", function()
+    click(squirrel, start)
+    selection.refresh_locked_squirrel_selections(start + 1)
+
+    move_cursor_to(spawn_chest(6))
+    selection.refresh_locked_squirrel_selections(start + 2)
+
+    assert.equal(squirrel, player().selected)
+  end)
+
+  it("holds the squirrel that the player selected last", function()
+    local other = spawn_squirrel(8)
+
+    for _, pair in ipairs({{squirrel, other}, {other, squirrel}}) do
+      selection.squirrel.reset()
+      click(pair[1], start)
+      move_cursor_to(pair[2])
+      selection.refresh_locked_squirrel_selections(start + 1)
+
+      assert.equal(pair[2], player().selected)
+      assert.equal(pair[2].unit_number, lock().squirrel_unit_number)
+    end
+  end)
+
+  it("ends when the player points at the entity that they opened", function()
+    local chest = spawn_chest(6)
+    click(squirrel, start)
+    move_cursor_to(chest)
+    player().opened = chest
+
+    assert.is_nil(refresh(start + 1))
+
+    assert.equal(chest, player().selected)
+    assert.is_nil(selection.squirrel.lock_state(player().index))
+  end)
+
+  it("goes on when the player points at another entity than the one that they opened", function()
+    local opened = spawn_chest(6)
+    local newer = spawn_chest(8)
+    click(squirrel, start)
+    move_cursor_to(newer)
+    player().opened = opened
+
+    assert.equal(squirrel, refresh(start + 1))
+    assert.equal(squirrel, player().selected)
+  end)
+
+  it("ends when the squirrel is gone", function()
+    local chest = spawn_chest(6)
+    click(squirrel, start)
+    move_cursor_to(chest)
+    squirrel.destroy()
+
+    assert.is_nil(refresh(start + 1))
+
+    assert.equal(chest, player().selected)
+    assert.is_nil(selection.squirrel.lock_state(player().index))
+  end)
+
+  it("does not take anything on another surface for the squirrel", function()
+    local other = game.create_surface("squirrel-selection-test-" .. game.tick)
+    other_surface = other
+
+    ---@param name string
+    ---@param dx number
+    ---@return LuaEntity
+    local function spawn_there(name, dx)
+      local entity = other.create_entity({name = name, position = {x = ORIGIN.x + dx, y = ORIGIN.y}, force = "player"})
+      assert.is_not_nil(entity)
+      ---@cast entity -?
+      return entity
+    end
+
+    other.request_to_generate_chunks(ORIGIN, 1)
+    other.force_generate_chunk_requests()
+    -- One squirrel is older than the selected one, and one is newer.
+    local older = spawn_there(constants.names.squirrel, 20)
+    local held = spawn_squirrel(12)
+    local newer = spawn_there(constants.names.squirrel, -20)
+    local chest = spawn_there("wooden-chest", 6)
+    local pointed = spawn_there("wooden-chest", -6)
+
+    local found = {} ---@type table<string, LuaEntity|false>
+    for name, entity in pairs({older = older, newer = newer, chest = chest}) do
+      player().teleport({x = ORIGIN.x + 3, y = ORIGIN.y}, surface())
+      click(held, start)
+      held.teleport(entity.position)
+      player().teleport({x = ORIGIN.x + 3, y = ORIGIN.y}, other)
+      move_cursor_to(pointed)
+      found[name] = refresh(start + 1) or false
+    end
+
+    assert.same({older = false, newer = false, chest = false}, found)
+  end)
+
+  it("ignores a player that is gone", function()
+    storage.squirrel_selection_locks[99] = {
+      surface_index = surface().index,
+      expires_tick = start + HOLD,
+      next_refresh_tick = start
+    }
+
+    selection.squirrel.clear_player(nil)
+    assert.is_nil(selection.squirrel.refresh(nil, start))
+    selection.refresh_locked_squirrel_selections(start + 1)
+
+    assert.equal(start, storage.squirrel_selection_locks[99].next_refresh_tick)
+  end)
 end)
