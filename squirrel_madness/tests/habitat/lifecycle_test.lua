@@ -2,13 +2,14 @@
 -- nut trees are picked, recover, and are felled, with the effect on the region.
 -- Also the edges: harvest_nut_tree scheduling, resolve_pending_replacements
 -- with mixed due/not-due entries and its empty-list fast path, surface-scoped
--- maturation, and the per-surface filtering of force_mature_all_saplings.
+-- maturation, and the per-surface filtering of all commands.
 
 local habitat = require("scripts.habitat.module")
 local lifecycle = require("scripts.habitat.lifecycle")
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local scene = require("tests.scene")
+local world = require("scripts.habitat.world")
 
 local surface = scene.surface
 
@@ -176,6 +177,201 @@ describe("habitat.lifecycle submodule", function()
     local other_surface = surface().index + 99
     assert.equal(0, lifecycle.force_mature_all_saplings(99999, other_surface))
     assert.equal(1, count(storage.saplings))
+  end)
+
+  ---@param name string
+  ---@param on_surface LuaSurface?
+  ---@return integer
+  local function count_entities(name, on_surface)
+    return (on_surface or surface()).count_entities_filtered({position = ORIGIN, radius = 20, name = name})
+  end
+
+  it("grows each sapling once, also when its time is already over", function()
+    local started = game.tick
+    local late_start = started + constants.nut_sapling_growth_time
+    lifecycle.register_sapling(new_entity(constants.names.nut_sapling), started)
+    lifecycle.register_sapling(new_entity(constants.names.nut_sapling, {x = ORIGIN.x + 8, y = ORIGIN.y}), late_start)
+
+    local first_check = late_start + 1
+    assert.equal(1, lifecycle.mature_ready_saplings(first_check))
+    assert.equal(1, count_entities(constants.names.nut_tree))
+    assert.equal(1, count_entities(constants.names.nut_sapling))
+    assert.equal(0, lifecycle.mature_ready_saplings(first_check))
+
+    assert.equal(1, lifecycle.mature_ready_saplings(first_check + constants.nut_sapling_growth_time))
+    assert.equal(2, count_entities(constants.names.nut_tree))
+    assert.equal(0, count_entities(constants.names.nut_sapling))
+  end)
+
+  it("lets a picked nut tree recover after the regrowth time, not before", function()
+    local picked_tick = game.tick + 100
+    lifecycle.register_harvested_nut_tree(new_entity(constants.names.nut_tree_harvested), picked_tick)
+
+    local due_tick = picked_tick + constants.nut_tree_harvest_regrowth_time
+    assert.equal(0, lifecycle.recover_ready_harvested_nut_trees(due_tick - 1))
+    assert.equal(1, lifecycle.recover_ready_harvested_nut_trees(due_tick))
+    assert.equal(1, count_entities(constants.names.nut_tree))
+  end)
+
+  it("keeps the saplings of a loaded save when new ones are planted", function()
+    lifecycle.register_sapling(new_entity(constants.names.nut_sapling), game.tick)
+    -- In a save that was played for a while, the numbers of the earlier saplings are used up.
+    storage.saplings = {[4] = storage.saplings[next(storage.saplings)]}
+    storage.next_sapling_id = 5
+
+    for offset = 8, 16, 8 do
+      lifecycle.register_sapling(new_entity(constants.names.nut_sapling, {x = ORIGIN.x + offset, y = ORIGIN.y}), game.tick)
+    end
+
+    assert.equal(3, lifecycle.force_mature_all_saplings(game.tick))
+  end)
+
+  it("registers only entities of the right kind", function()
+    local names = constants.names
+    -- In the alphabet, the chest comes before all of them and the forest tree after them.
+    local all_names = {"iron-chest", names.nut_sapling, names.nut_tree, names.nut_tree_harvested, "tree-01"}
+    local register = {
+      [names.nut_sapling] = lifecycle.register_sapling,
+      [names.nut_tree] = lifecycle.harvest_nut_tree,
+      [names.nut_tree_harvested] = lifecycle.register_harvested_nut_tree
+    }
+
+    for _, name in ipairs(all_names) do
+      local entity = new_entity(name)
+      for accepted_name, register_entity in pairs(register) do
+        local accepted = register_entity(entity, game.tick)
+        assert.equal(name == accepted_name, accepted ~= nil and accepted ~= false, accepted_name .. " got " .. name)
+      end
+      entity.destroy()
+    end
+  end)
+
+  it("registers nothing for an entity that is missing or gone", function()
+    local gone = new_entity(constants.names.nut_sapling)
+    gone.destroy()
+
+    assert.is_nil(lifecycle.register_sapling(nil))
+    assert.is_nil(lifecycle.register_sapling(gone))
+    assert.is_nil(lifecycle.register_harvested_nut_tree(nil))
+    assert.is_nil(lifecycle.register_harvested_nut_tree(gone))
+  end)
+
+  describe("when the game creates no entity", function()
+    local create_neutral_entity = world.create_neutral_entity
+
+    before_each(function()
+      world.create_neutral_entity = function()
+        return nil
+      end
+    end)
+
+    after_each(function()
+      world.create_neutral_entity = create_neutral_entity
+    end)
+
+    it("tries again later for all picked nut trees", function()
+      for offset = 0, 8, 8 do
+        local nut_tree = new_entity(constants.names.nut_tree, {x = ORIGIN.x + offset, y = ORIGIN.y})
+        lifecycle.harvest_nut_tree(nut_tree, game.tick)
+        nut_tree.destroy()
+      end
+
+      assert.equal(0, lifecycle.resolve_pending_replacements(game.tick + 1))
+
+      world.create_neutral_entity = create_neutral_entity
+      assert.equal(2, lifecycle.resolve_pending_replacements(game.tick + 2))
+      assert.equal(2, count_entities(constants.names.nut_tree_harvested))
+    end)
+
+    it("does not count a sapling as grown", function()
+      lifecycle.register_sapling(new_entity(constants.names.nut_sapling), game.tick)
+      assert.equal(0, lifecycle.force_mature_all_saplings(game.tick))
+    end)
+  end)
+
+  -- The mod supports only one surface so far, so these tests let it support a second one.
+  describe("with trees at the same place on two surfaces", function()
+    local is_supported_surface = world.is_supported_surface
+    local other_surface ---@type LuaSurface
+
+    before_each(function()
+      other_surface = game.create_surface("lifecycle-test-" .. game.tick)
+      other_surface.request_to_generate_chunks(ORIGIN, 0)
+      other_surface.force_generate_chunk_requests()
+      world.is_supported_surface = function()
+        return true
+      end
+    end)
+
+    after_each(function()
+      world.is_supported_surface = is_supported_surface
+      game.delete_surface(other_surface)
+    end)
+
+    -- Puts the entity on both surfaces and registers it there. Then runs check with the surface that gets
+    -- the command and the one that must stay as it is. Does this for each of the two surfaces.
+    ---@param name string
+    ---@param register fun(entity: LuaEntity, tick: integer)
+    ---@param check fun(given: LuaSurface, untouched: LuaSurface)
+    local function for_each_surface(name, register, check)
+      for _, pair in ipairs({{surface(), other_surface}, {other_surface, surface()}}) do
+        storage.saplings = {}
+        storage.harvested_nut_trees = {}
+        storage.pending_entity_replacements = {}
+        for _, on_surface in ipairs(pair) do
+          for _, old_entity in ipairs(on_surface.find_entities_filtered({position = ORIGIN, radius = 20})) do
+            old_entity.destroy()
+          end
+          local entity = on_surface.create_entity({name = name, position = ORIGIN, force = "neutral"})
+          assert.is_not_nil(entity)
+          ---@cast entity -?
+          register(entity, game.tick)
+        end
+
+        check(pair[1], pair[2])
+      end
+    end
+
+    it("grows only the ready saplings of the given surface", function()
+      local due_tick = game.tick + constants.nut_sapling_growth_time
+
+      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(given, untouched)
+        assert.equal(1, lifecycle.mature_ready_saplings(due_tick, given.index))
+        assert.equal(1, count_entities(constants.names.nut_tree, given))
+        assert.equal(1, count_entities(constants.names.nut_sapling, untouched))
+      end)
+    end)
+
+    it("replaces only the picked nut trees of the given surface", function()
+      for_each_surface(constants.names.nut_tree, lifecycle.harvest_nut_tree, function(given, untouched)
+        assert.equal(1, lifecycle.resolve_pending_replacements(game.tick + 1, given.index))
+        assert.equal(1, count_entities(constants.names.nut_tree_harvested, given))
+        assert.equal(0, count_entities(constants.names.nut_tree_harvested, untouched))
+      end)
+    end)
+
+    it("forces only the saplings of the given surface to grow", function()
+      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(given)
+        assert.equal(1, lifecycle.force_mature_all_saplings(game.tick, given.index))
+        -- The sapling of the other surface still needs its whole time.
+        assert.equal(0, lifecycle.mature_ready_saplings(game.tick))
+      end)
+    end)
+
+    it("forces only the picked nut trees of the given surface to recover", function()
+      for_each_surface(constants.names.nut_tree_harvested, lifecycle.register_harvested_nut_tree, function(given)
+        assert.equal(1, lifecycle.force_recover_all_harvested_nut_trees(game.tick, given.index))
+        assert.equal(0, lifecycle.recover_ready_harvested_nut_trees(game.tick))
+      end)
+    end)
+
+    it("forgets only the sapling of the given surface", function()
+      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(given, untouched)
+        lifecycle.unregister_sapling(given.index, ORIGIN)
+        assert.equal(1, lifecycle.force_mature_all_saplings(game.tick))
+        assert.equal(1, count_entities(constants.names.nut_tree, untouched))
+      end)
+    end)
   end)
 
   -- Raises the event of a built sapling, so that the mod registers it.
