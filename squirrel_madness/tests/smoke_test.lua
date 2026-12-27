@@ -10,22 +10,22 @@ local function player()
   return game.players[1]
 end
 
-before_each(function()
+local function prepare()
   scene.set_up(FOREST_ORIGIN, POS)
   player().teleport({x = 0, y = 0}, surface())
   local inventory = player().get_main_inventory()
   if inventory then
     inventory.clear()
   end
-end)
+end
 
-after_each(function()
+local function restore()
   scene.tear_down()
   local inventory = player().get_main_inventory()
   if inventory then
     inventory.clear()
   end
-end)
+end
 
 describe("regions.position_to_region_coord", function()
   it("groups tiles into 2x2 chunk regions", function()
@@ -38,6 +38,9 @@ end)
 
 describe("squirrel_madness remote interface", function()
   local feeder
+
+  before_each(prepare)
+  after_each(restore)
 
   before_each(function()
     feeder = surface().create_entity({
@@ -65,6 +68,9 @@ end)
 
 describe("region ecology metrics", function()
   local trees ---@type LuaEntity[]
+
+  before_each(prepare)
+  after_each(restore)
 
   before_each(function()
     trees = scene.spawn_forest(18, FOREST_ORIGIN)

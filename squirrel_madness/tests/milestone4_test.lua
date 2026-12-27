@@ -156,40 +156,40 @@ local function cleanup_area()
   }
 end
 
-before_each(function()
-  spawned_entities = {}
-  surface().clear_pollution()
-  reset_runtime_storage()
-  prepare_origin(FOREST_ORIGIN)
-  prepare_origin(BELT_ORIGIN)
-  player().teleport({x = 0, y = 0}, surface())
-  local inventory = player().get_main_inventory()
-  if inventory then
-    inventory.clear()
-  end
-end)
-
-after_each(function()
-  surface().clear_pollution()
-  reset_runtime_storage()
-
-  for _, entity in ipairs(spawned_entities or {}) do
-    if entity and entity.valid then
-      entity.destroy()
-    end
-  end
-
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = cleanup_area(),
-    name = {constants.names.squirrel, constants.names.stash, "transport-belt", "wooden-chest"}
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-end)
-
 describe("milestone 4 squirrel nuisance runtime", function()
+  before_each(function()
+    spawned_entities = {}
+    surface().clear_pollution()
+    reset_runtime_storage()
+    prepare_origin(FOREST_ORIGIN)
+    prepare_origin(BELT_ORIGIN)
+    player().teleport({x = 0, y = 0}, surface())
+    local inventory = player().get_main_inventory()
+    if inventory then
+      inventory.clear()
+    end
+  end)
+
+  after_each(function()
+    surface().clear_pollution()
+    reset_runtime_storage()
+
+    for _, entity in ipairs(spawned_entities or {}) do
+      if entity and entity.valid then
+        entity.destroy()
+      end
+    end
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      area = cleanup_area(),
+      name = {constants.names.squirrel, constants.names.stash, "transport-belt", "wooden-chest"}
+    })) do
+      if entity.valid then
+        entity.destroy()
+      end
+    end
+  end)
+
   it("keeps a clicked squirrel selected when the cursor moves across nearby entities", function()
     spawn_forest(18, FOREST_ORIGIN)
     local belts = create_belt_line({x = FOREST_ORIGIN.x + 10, y = FOREST_ORIGIN.y + 6}, 4, "iron-plate", 0)

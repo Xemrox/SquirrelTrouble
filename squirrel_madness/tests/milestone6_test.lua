@@ -169,47 +169,47 @@ local function cleanup_area()
   }
 end
 
-before_each(function()
-  spawned_entities = {}
-  surface().clear_pollution()
-  reset_progression()
-  reset_runtime_storage()
-  prepare_origin(ORIGIN)
-  player().teleport({x = 0, y = 0}, surface())
-end)
-
-after_each(function()
-  surface().clear_pollution()
-  reset_progression()
-  reset_runtime_storage()
-  remote.call(constants.mod_name, "debug_clear_squirrel_overlay", player().index)
-
-  for _, entity in ipairs(spawned_entities or {}) do
-    if entity and entity.valid then
-      entity.destroy()
-    end
-  end
-
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = cleanup_area(),
-    name = constants.names.squirrel
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = cleanup_area(),
-    name = constants.names.squirrel_sitting
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-end)
-
 describe("milestone 6 mitigation and nonlethal control", function()
+  before_each(function()
+    spawned_entities = {}
+    surface().clear_pollution()
+    reset_progression()
+    reset_runtime_storage()
+    prepare_origin(ORIGIN)
+    player().teleport({x = 0, y = 0}, surface())
+  end)
+
+  after_each(function()
+    surface().clear_pollution()
+    reset_progression()
+    reset_runtime_storage()
+    remote.call(constants.mod_name, "debug_clear_squirrel_overlay", player().index)
+
+    for _, entity in ipairs(spawned_entities or {}) do
+      if entity and entity.valid then
+        entity.destroy()
+      end
+    end
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      area = cleanup_area(),
+      name = constants.names.squirrel
+    })) do
+      if entity.valid then
+        entity.destroy()
+      end
+    end
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      area = cleanup_area(),
+      name = constants.names.squirrel_sitting
+    })) do
+      if entity.valid then
+        entity.destroy()
+      end
+    end
+  end)
+
   it("shows relocation preview details on the selected squirrel panel", function()
     local origin_trees = spawn_forest(18, ORIGIN)
     local origin_coord = regions.position_to_region_coord(ORIGIN)

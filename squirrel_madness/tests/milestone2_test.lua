@@ -136,35 +136,31 @@ local function destroy_named_entities(area, names)
   end
 end
 
-before_each(function()
-  spawned_entities = {}
-  surface().clear_pollution()
-  reset_runtime_storage()
-  player().teleport({x = 0, y = 0}, surface())
-  local inventory = player().get_main_inventory()
-  if inventory then
-    inventory.clear()
-  end
-end)
-
-after_each(function()
-  surface().clear_pollution()
-  reset_runtime_storage()
-  local inventory = player().get_main_inventory()
-  if inventory then
-    inventory.clear()
-  end
-end)
-
 describe("milestone 2 habitat recovery", function()
   local recovery_forest ---@type LuaEntity[]
 
   before_each(function()
+    spawned_entities = {}
+    surface().clear_pollution()
+    reset_runtime_storage()
+    player().teleport({x = 0, y = 0}, surface())
+    local inventory = player().get_main_inventory()
+    if inventory then
+      inventory.clear()
+    end
+
     spawn_forest(24, DENSE_FOREST_ORIGIN)
     recovery_forest = spawn_forest(18, RECOVERY_ORIGIN)
   end)
 
   after_each(function()
+    surface().clear_pollution()
+    reset_runtime_storage()
+    local inventory = player().get_main_inventory()
+    if inventory then
+      inventory.clear()
+    end
+
     for _, entity in ipairs(spawned_entities or {}) do
       if entity and entity.valid then
         entity.destroy()
