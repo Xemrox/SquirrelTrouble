@@ -72,7 +72,7 @@ describe("entity prototypes", function()
     assert.equal(moving.selection_box.right_bottom.y, sitting.selection_box.right_bottom.y)
   end)
 
-  it("advertises the feeder protection radius on every feeder variant", function()
+  it("advertises the feeder protection radius on every feeder tier", function()
     for _, feeder_name in ipairs(constants.feeder_entity_names) do
       local prototype = prototypes.entity[feeder_name]
 
@@ -106,19 +106,14 @@ describe("entity prototypes", function()
     assert.is_true(chest_slots >= steel_slots * 8)
   end)
 
-  it("lets the player repair every feeder variant", function()
+  it("lets the player repair every feeder tier", function()
     for _, feeder_name in ipairs(constants.feeder_entity_names) do
       assert.is_false(prototypes.entity[feeder_name].has_flag("not-repairable"))
     end
   end)
 
-  it("disables vanilla chest item overlays on feeder variants", function()
-    for _, name in ipairs({
-      constants.names.feeder,
-      constants.names.feeder_empty,
-      constants.names.steel_feeder,
-      constants.names.steel_feeder_empty
-    }) do
+  it("disables vanilla chest item overlays on feeders", function()
+    for _, name in ipairs(constants.feeder_entity_names) do
       local spec = prototypes.entity[name].icon_draw_specification
       assert.is_not_nil(spec)
       assert.equal(0, spec.scale)
@@ -157,14 +152,14 @@ describe("placed entity prototypes", function()
   end)
   after_each(scene.tear_down)
 
-  it("keeps feeder variants sturdier than their chest bases", function()
+  it("keeps both feeder tiers sturdier than their chest bases", function()
     local wooden_chest = surface().create_entity({
       name = "wooden-chest",
       position = ORIGIN,
       force = "player"
     })
     local wooden_feeder = surface().create_entity({
-      name = constants.names.feeder_empty,
+      name = constants.names.feeder,
       position = {x = ORIGIN.x + 2, y = ORIGIN.y},
       force = "player"
     })
@@ -174,7 +169,7 @@ describe("placed entity prototypes", function()
       force = "player"
     })
     local steel_feeder = surface().create_entity({
-      name = constants.names.steel_feeder_empty,
+      name = constants.names.steel_feeder,
       position = {x = ORIGIN.x + 6, y = ORIGIN.y},
       force = "player"
     })

@@ -339,7 +339,7 @@ describe("regions.recompute submodule", function()
     scene.spawn_forest(18, ORIGIN)
     local position = {x = ORIGIN.x + 28, y = ORIGIN.y + 4}
     local steel_feeder = surface().create_entity({
-      name = constants.names.steel_feeder_empty,
+      name = constants.names.steel_feeder,
       position = position,
       force = game.forces.player
     })
@@ -375,6 +375,7 @@ describe("regions.recompute submodule", function()
     )
 
     assert.equal(constants.names.steel_feeder, state.name)
+    assert.equal(constants.stocked_feeder_threshold, state.nut_count)
     assert.equal(1, with_feeder.feeder_count)
     assert.equal(1, with_feeder.stocked_feeders)
     assert.is_true(with_feeder.squirrel_unrest < without_feeder.squirrel_unrest)

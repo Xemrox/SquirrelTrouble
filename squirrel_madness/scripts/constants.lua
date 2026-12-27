@@ -170,9 +170,7 @@ constants.names = {
   squirrel_corpse = "squirrel-corpse",
   squirrel_sitting = "squirrel-sitting",
   feeder = "squirrel-feeder",
-  feeder_empty = "squirrel-feeder-empty",
   steel_feeder = "steel-squirrel-feeder",
-  steel_feeder_empty = "steel-squirrel-feeder-empty",
   stash = "forest-stash",
   survey_station = "forest-survey-station",
   survey_input = "squirrel-madness-open-region-survey",
@@ -193,9 +191,12 @@ constants.squirrel_entity_names = {
 
 constants.feeder_entity_names = {
   constants.names.feeder,
-  constants.names.feeder_empty,
-  constants.names.steel_feeder,
-  constants.names.steel_feeder_empty
+  constants.names.steel_feeder
+}
+
+constants.is_feeder_name = {
+  [constants.names.feeder] = true,
+  [constants.names.steel_feeder] = true
 }
 
 constants.feeder_item_names = {
@@ -218,38 +219,7 @@ constants.dead_tree_entity_names = {
 -- constants.stocked_feeder_bonus_per_feeder for any feeder not listed here.
 constants.stocked_feeder_bonus_by_name = {
   [constants.names.feeder] = 12,
-  [constants.names.feeder_empty] = 12,
-  [constants.names.steel_feeder] = 18,
-  [constants.names.steel_feeder_empty] = 18
-}
-
----@class FeederVariant
----@field item string
----@field full string
----@field empty string
-
----@type table<string, FeederVariant>
-constants.feeder_variant_by_name = {
-  [constants.names.feeder] = {
-    item = constants.names.feeder,
-    full = constants.names.feeder,
-    empty = constants.names.feeder_empty
-  },
-  [constants.names.feeder_empty] = {
-    item = constants.names.feeder,
-    full = constants.names.feeder,
-    empty = constants.names.feeder_empty
-  },
-  [constants.names.steel_feeder] = {
-    item = constants.names.steel_feeder,
-    full = constants.names.steel_feeder,
-    empty = constants.names.steel_feeder_empty
-  },
-  [constants.names.steel_feeder_empty] = {
-    item = constants.names.steel_feeder,
-    full = constants.names.steel_feeder,
-    empty = constants.names.steel_feeder_empty
-  }
+  [constants.names.steel_feeder] = 18
 }
 
 return constants

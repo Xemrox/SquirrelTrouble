@@ -26,7 +26,7 @@ data:extend({
     icon_size = 64,
     subgroup = "storage",
     order = "n[squirrel]-b[feeder]",
-    place_result = "squirrel-feeder-empty",
+    place_result = "squirrel-feeder",
     stack_size = 50
   },
   {
@@ -36,7 +36,7 @@ data:extend({
     icon_size = 64,
     subgroup = "storage",
     order = "n[squirrel]-c[feeder-upgrade]",
-    place_result = "steel-squirrel-feeder-empty",
+    place_result = "steel-squirrel-feeder",
     stack_size = 50
   },
   {

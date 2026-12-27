@@ -122,7 +122,7 @@ end
 ---@return boolean?
 local function is_theft_chest(entity)
   return CHEST_TYPES[entity.type]
-    and not constants.feeder_variant_by_name[entity.name]
+    and not constants.is_feeder_name[entity.name]
     and entity.name ~= constants.names.stash
 end
 
@@ -158,7 +158,7 @@ end
 ---@param entity LuaEntity
 ---@return SquirrelTarget?
 local function choose_feeder_item(entity)
-  if not constants.feeder_variant_by_name[entity.name] then
+  if not constants.is_feeder_name[entity.name] then
     return nil
   end
 
