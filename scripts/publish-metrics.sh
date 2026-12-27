@@ -26,7 +26,7 @@ fi
 # A repeated run replaces the line of its commit.
 sha="$(jq -r .sha "$metrics")"
 touch "$branch/history.jsonl"
-{ jq -c --arg sha "$sha" 'select(.sha != $sha)' "$branch/history.jsonl"; jq -c 'del(.details, .commits)' "$metrics"; } > "$branch/history.new"
+{ jq -c --arg sha "$sha" 'select(.sha != $sha)' "$branch/history.jsonl"; jq -c 'del(.details)' "$metrics"; } > "$branch/history.new"
 mv "$branch/history.new" "$branch/history.jsonl"
 # Only the newest commit keeps the details of its functions. The runs of two merges can end in either order.
 if [[ "$(jq -rs 'max_by(.date).sha' "$branch/history.jsonl")" == "$sha" ]]; then

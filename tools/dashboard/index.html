@@ -61,14 +61,12 @@
   #map .tip { z-index: 2; }
   #risk { position: relative; margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
   #risk svg { height: 340px; }
-  .bar { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--series); }
-  td.wide { width: 40%; }
   summary { cursor: pointer; margin-top: 36px; font-size: 17px; font-weight: 700; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Quality of squirrel_madness</h1>
+  <h1>Quality of squirrel_madness 🐿️</h1>
   <p id="status">Loading the history…</p>
   <div class="cards" id="cards"></div>
   <section id="details" hidden>
@@ -81,14 +79,8 @@
     <nav id="path" aria-label="Selected module and file"></nav>
     <div id="map"></div>
     <h2>Risk: complexity against line coverage</h2>
-    <p>One dot per function, or a larger dot for several with the same values. Functions above the curve break the CRAP limit. A tile of the heatmap limits this and the lists below to its module or file.</p>
+    <p>One dot per function, or a larger dot for several with the same values. Functions above the curve break the CRAP limit. A tile of the heatmap limits this and the list below to its module or file.</p>
     <div id="risk"></div>
-    <h2>Where refactoring pays off first</h2>
-    <p>Files that change often and hold a function with a high CRAP score. The rank is the number of commits in the last 90 days times the highest CRAP score.</p>
-    <div class="scroll"><table>
-      <thead><tr><th>File</th><th class="num">Commits</th><th class="num">Highest CRAP</th><th class="num">Commits × CRAP</th><th></th></tr></thead>
-      <tbody id="hotspots"></tbody>
-    </table></div>
     <h2 id="functions-title"></h2>
     <p>A CRAP score rises with the complexity of a function and falls with its line coverage. New functions may score at most <span id="limit"></span>.</p>
     <div class="scroll"><table>
@@ -335,7 +327,7 @@ function drawRisk(functions, limit, github) {
 }
 
 // The address holds the selection as #module or #module/file.lua, so the back button and links work.
-function drawDetails({ sha, details, commits, limit }) {
+function drawDetails({ sha, details, limit }) {
   let measure = MEASURES[0];
   const map = byId("map");
   const tip = el("div", { class: "tip", hidden: "" });
@@ -400,15 +392,6 @@ function drawDetails({ sha, details, commits, limit }) {
       el("span", {}, el("i", { style: `background:var(--heat-${i})` }), label)));
 
     drawRisk(inside, limit, github);
-    const files = Object.entries(Object.groupBy(inside, (fn) => fn.file))
-      .map(([file, functions]) => ({ ...combine(file, file, functions), commits: commits[file] ?? 0 }))
-      .map((file) => ({ ...file, score: Math.round(file.commits * file.crap) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
-    byId("hotspots").replaceChildren(...files.map((file) => el("tr", {},
-      el("td", {}, el("a", { href: `#${file.path}` }, file.name)),
-      ...[file.commits, file.crap, file.score].map((value) => el("td", { class: "num" }, String(value))),
-      el("td", { class: "wide" }, el("span", { class: "bar", style: `width:${(file.score / (files[0].score || 1)) * 100}%` })))));
 
     byId("functions-title").textContent = path ? `Functions in ${path}` : "Functions with the highest CRAP scores";
     byId("functions").replaceChildren(...(path ? inside : inside.slice(0, 15)).map((fn) => el("tr", {},

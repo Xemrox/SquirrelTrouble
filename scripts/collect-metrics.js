@@ -39,22 +39,6 @@ function summarize(functions, tests) {
   };
 }
 
-// Returns the number of commits per file in the 90 days before the commit. Needs the full git history.
-function countCommits(date) {
-  const since = new Date(Date.parse(date) - 90 * 24 * 60 * 60 * 1000).toISOString();
-  const files = execFileSync(
-    "git",
-    ["log", `--since=${since}`, "--no-merges", "--format=", "--name-only", "--", ":(top)squirrel_madness/scripts"],
-    { encoding: "utf8" }
-  );
-  const commits = {};
-  for (const file of files.split("\n").filter(Boolean)) {
-    const name = file.replace("squirrel_madness/scripts/", "");
-    commits[name] = (commits[name] ?? 0) + 1;
-  }
-  return commits;
-}
-
 module.exports = { countBranches, summarize };
 
 if (require.main === module) {
@@ -66,5 +50,5 @@ if (require.main === module) {
   const { summary } = JSON.parse(fs.readFileSync(path.join(DATA, "test-results.json"), "utf8"));
   const report = fs.readFileSync(path.join(DATA, "script-output/branches.info"), "utf8");
   const functions = countBranches(scoreMod(), report);
-  console.log(JSON.stringify({ sha, date, ...summarize(functions, summary), commits: countCommits(date) }));
+  console.log(JSON.stringify({ sha, date, ...summarize(functions, summary) }));
 }
