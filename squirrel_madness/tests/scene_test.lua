@@ -86,7 +86,7 @@ describe("test scene", function()
   end)
 
   tags("no_rerun")
-  it("generates the chunks of a place", function()
+  it("generates the chunks of a place and leaves none of them marked as seeded", function()
     assert.is_false(chunk_is_generated(NEW_PLACE))
 
     scene.set_up(NEW_PLACE)
@@ -94,6 +94,8 @@ describe("test scene", function()
     local area = area_around(NEW_PLACE, 64)
     assert.is_true(chunk_is_generated(area.left_top))
     assert.is_true(chunk_is_generated(area.right_bottom))
+    -- The game raises on_chunk_generated for each new chunk. The mod then marks the chunk as seeded.
+    assert.same({}, storage.seeded_chunks)
   end)
 
   it("removes on tear down what the test placed", function()
