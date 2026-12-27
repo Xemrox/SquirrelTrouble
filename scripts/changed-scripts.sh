@@ -14,7 +14,9 @@ git diff --name-only "$base" HEAD -- squirrel_madness/scripts squirrel_madness/t
   sed -nE 's|^squirrel_madness/tests/(.*)_test\.lua$|squirrel_madness/scripts/\1.lua|p; /^squirrel_madness\/scripts\/.*\.lua$/p' |
   sort -u |
   while IFS= read -r file; do
-    # Leaves out deleted files, and tests that belong to no single script.
-    if [[ -f "$file" && "$file" != squirrel_madness/scripts/tests.lua ]]; then echo "$file"; fi
+    # Leaves out deleted files, and tests that belong to no single script. Also leaves out the constants:
+    # the tests calculate with them, so they pass with other values too.
+    case "$file" in squirrel_madness/scripts/tests.lua | squirrel_madness/scripts/constants.lua) continue ;; esac
+    if [[ -f "$file" ]]; then echo "$file"; fi
   done |
   jq -Rcn '[inputs]'
