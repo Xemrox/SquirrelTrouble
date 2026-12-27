@@ -5,6 +5,7 @@ local constants = require("scripts.constants")
 local belt_theft = require("scripts.squirrels.belt_theft")
 local carrying_ops = require("scripts.squirrels.carrying")
 local chest_theft = require("scripts.squirrels.chest_theft")
+local cooldowns = require("scripts.squirrels.cooldowns")
 local excursion = require("scripts.squirrels.excursion")
 local feeder_visit = require("scripts.squirrels.feeder_visit")
 local flee = require("scripts.squirrels.flee")
@@ -62,19 +63,25 @@ end
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param tick integer
----@return boolean?
+---@return boolean
 local function is_due(record, entity, tick)
-  return tick >= record.action_due_tick
-    or (record.destination and position_ops.reached_position(entity, record.destination, record.arrival_distance))
+  return tick >= record.action_due_tick or modes.has_arrived(record, entity)
 end
 
--- Also runs when the time for the walk is over, so the squirrel can still be away from its target.
+-- Also runs when the time for the walk is over. A squirrel that is still away from its target then gives up,
+-- and squirrels leave the target alone for a while, because there may be no way to it.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param tick integer
 local function arrive_at_target(record, entity, tick)
   local target_entity = target_ops.resolve_target_reference(record.surface_index, record.target)
   local target_type = target_entity and record.target.target_type
+
+  if target_entity and not modes.has_arrived(record, entity) then
+    cooldowns.note_target_cooldown(target_entity, tick)
+    modes.send_home(record, entity, tick)
+    return
+  end
 
   if target_type == "belt" then
     ---@cast target_entity -?

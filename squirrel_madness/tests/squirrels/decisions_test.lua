@@ -10,6 +10,7 @@ local flee = require("scripts.squirrels.flee")
 local math2d = require("math2d")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
+local position_ops = require("scripts.squirrels.position")
 local squirrels = require("scripts.squirrels.module")
 local stash_ops = require("scripts.squirrels.stash")
 local target_ops = require("scripts.squirrels.target")
@@ -187,15 +188,32 @@ describe("squirrels.decisions of a squirrel that waits or walks", function()
     assert.equal(belt, record.belt_ride.belt.entity)
   end)
 
-  it("lets a squirrel act at its target when the time for the walk is over", function()
-    local belt = place_belt(at(3, 0))
-    local record = approach("belt", belt, "inspect")
+  it("lets a squirrel give up a target that it does not reach in time", function()
+    local chest, inventory = field.place_filled("wooden-chest", "iron-plate", 5, at(3, 0))
+    local record = approach("chest", chest, "steal")
 
     update(record, TICK + 99)
     assert.equal("approach", record.mode)
+    assert.is_false(cooldowns.target_is_on_cooldown(chest, TICK + 99) or false)
 
     update(record, TICK + 100)
-    assert.equal("blocking", record.mode)
+    assert_went_home(record)
+    assert.is_nil(record.carrying)
+    assert.equal(5, inventory.get_item_count("iron-plate"))
+    assert.is_true(cooldowns.target_is_on_cooldown(chest, TICK + 100))
+  end)
+
+  it("lets a squirrel act at the edge of a large target", function()
+    local record = approach("chest", field.place("storage-tank", at(5, 0)), "inspect")
+    record.arrival_distance = 1.6
+
+    assert.is_true(record.entity.teleport(at(1.5, 0)))
+    update(record)
+    assert.equal("approach", record.mode)
+
+    assert.is_true(record.entity.teleport(at(2.5, 0)))
+    update(record)
+    assert.equal("inspect", record.mode)
   end)
 
   it("lets a squirrel visit the feeder when it arrives there", function()
@@ -326,6 +344,92 @@ describe("squirrels.decisions of a squirrel at its target", function()
   it("lets it steal from a belt when it has no intent", function()
     assert_steals_with_intent(nil)
   end)
+end)
+
+-- The game itself moves the squirrel, and the game loop of the mod updates it.
+describe("squirrels.decisions of a squirrel that walks in the game", function()
+  before_each(field.set_up)
+  after_each(field.tear_down)
+
+  local STARTS = {east = {8, 0.3}, north = {1.2, -8}, southwest = {-6, 6}}
+
+  ---@param start [number, number]
+  ---@return SquirrelRecord
+  local function spawn_walker(start)
+    local record = field.spawn_squirrel(at(start[1], start[2]), HOME)
+    -- No player is near, and the game loop would remove an ordinary squirrel.
+    record.relocated = true
+    record.last_action_tick = -constants.squirrel_action_cooldown
+    return record
+  end
+
+  -- Waits until the squirrel ends its walk, and checks that it is there without a detour.
+  ---@param record SquirrelRecord
+  ---@param walking_mode SquirrelMode
+  ---@param target LuaEntity
+  ---@param on_arrival fun()
+  local function expect_arrival(record, walking_mode, target, on_arrival)
+    async(400)
+    local latest_tick = record.action_due_tick - constants.squirrel_move_timeout + (constants.squirrel_update_interval * 2)
+    on_tick(function()
+      if record.mode ~= walking_mode then
+        assert.is_true(position_ops.distance_to_edge(record.entity, target) < 1.7)
+        on_arrival()
+        done()
+      end
+      assert.is_true(game.tick <= latest_tick, "the squirrel does not arrive")
+    end)
+  end
+
+  for name, start in pairs(STARTS) do
+    it("steals from a chest when it gets there from the " .. name, function()
+      local chest, inventory = field.place_filled("wooden-chest", "iron-plate", 5, at(0, 0))
+      local record = spawn_walker(start)
+      modes.start_target_run(record, record.entity, target_ops.serialize_target(chest, "chest", "iron-plate", 3) --[[@as SquirrelTarget]], "steal", game.tick)
+
+      expect_arrival(record, "approach", chest, function()
+        assert.equal("retreat", record.mode)
+        assert.equal(3, record.carrying.count)
+        assert.equal(2, inventory.get_item_count("iron-plate"))
+      end)
+    end)
+
+    it("eats at a feeder when it gets there from the " .. name, function()
+      local feeder = field.place_filled(constants.names.feeder, constants.names.nut, 5, at(0, 0))
+      local record = spawn_walker(start)
+      modes.start_target_run(record, record.entity, target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1) --[[@as SquirrelTarget]], "feed", game.tick)
+
+      expect_arrival(record, "approach", feeder, function()
+        assert.equal("blocking", record.mode)
+        assert.equal("feed", record.intent)
+      end)
+    end)
+
+    it("sits down on a belt when it gets there from the " .. name, function()
+      local belt = place_belt(at(0, 0))
+      local record = spawn_walker(start)
+      modes.start_target_run(record, record.entity, target_ops.serialize_target(belt, "belt", "iron-plate", 1) --[[@as SquirrelTarget]], "inspect", game.tick)
+
+      expect_arrival(record, "approach", belt, function()
+        assert.equal("blocking", record.mode)
+        assert.equal(belt, record.belt_ride.belt.entity)
+      end)
+    end)
+
+    it("puts its loot into a stash when it gets there from the " .. name, function()
+      local stash = field.place(constants.names.stash, at(0, 0))
+      local record = spawn_walker(start)
+      stash_ops.register_stash(stash, record.region_x, record.region_y)
+      record.carrying = {name = "iron-plate", count = 3, quality = "normal"}
+      modes.start_retreat(record, record.entity, game.tick)
+      assert.equal(stash, record.target.entity)
+
+      expect_arrival(record, "retreat", stash, function()
+        assert.is_nil(record.carrying)
+        assert.equal(3, stash.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
+      end)
+    end)
+  end
 end)
 
 describe("squirrels.decisions of a squirrel that retreats", function()
@@ -556,7 +660,7 @@ describe("squirrels.decisions in the game loop", function()
     assert.equal("approach", record.mode)
     assert.equal("inspect", record.intent)
     assert.equal(belt, record.target.entity)
-    assert.equal(LOOP_TICK + constants.squirrel_move_timeout, record.action_due_tick)
+    assert.is_true(record.action_due_tick > LOOP_TICK + constants.squirrel_move_timeout)
     assert.is_nil(record.excursion_target)
   end)
 end)

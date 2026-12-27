@@ -51,29 +51,34 @@ local function assert_position(expected, actual)
   assert.is_true(math2d.position.distance(expected, actual) < 0.01)
 end
 
----@param record SquirrelRecord
----@param destination MapPosition
----@param arrival_distance number
----@param duration integer?
-local function assert_walks_to(record, destination, arrival_distance, duration)
-  local command = record.entity.commandable.command
-  assert.equal(defines.command.go_to_location, command.type)
-  assert_position(destination, command.destination --[[@as MapPosition]])
-  assert_position(destination, record.destination --[[@as MapPosition]])
-  assert.equal(arrival_distance, record.arrival_distance)
-  assert.equal(TICK + (duration or constants.squirrel_move_timeout), record.action_due_tick)
-  assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
-end
-
 -- The squirrel has the time to run straight to the destination, and the usual time for detours.
 ---@param record SquirrelRecord
 ---@param destination MapPosition
-local function assert_retreats_to(record, destination)
+---@param arrival_distance number
+---@param target LuaEntity?
+local function assert_walks_to(record, destination, arrival_distance, target)
   local entity = record.entity
+  local command = entity.commandable.command
   local straight_run = math.ceil(math2d.position.distance(entity.position, destination) / entity.speed)
-  assert.equal(constants.names.squirrel, entity.name)
+  assert.equal(defines.command.go_to_location, command.type)
+  if target then
+    assert.equal(target, command.destination_entity)
+  else
+    assert_position(destination, command.destination --[[@as MapPosition]])
+  end
+  assert_position(destination, record.destination --[[@as MapPosition]])
+  assert.equal(arrival_distance, record.arrival_distance)
   assert.is_true(straight_run > 0)
-  assert_walks_to(record, destination, constants.squirrel_stash_reach, straight_run + constants.squirrel_move_timeout)
+  assert.equal(TICK + constants.squirrel_move_timeout + straight_run, record.action_due_tick)
+  assert.equal(TICK + constants.squirrel_decision_interval, record.next_decision_tick)
+end
+
+---@param record SquirrelRecord
+---@param destination MapPosition
+---@param stash LuaEntity?
+local function assert_retreats_to(record, destination, stash)
+  assert.equal(constants.names.squirrel, record.entity.name)
+  assert_walks_to(record, destination, constants.squirrel_stash_reach, stash)
 end
 
 ---@param record SquirrelRecord
@@ -146,7 +151,7 @@ describe("squirrels.modes", function()
     assert.equal("stash", record.target.target_type)
     local stash = record.target.entity ---@type LuaEntity
     assert.equal(constants.names.stash, stash.name)
-    assert_retreats_to(record, stash.position)
+    assert_retreats_to(record, stash.position, stash)
     assert.equal(stash, storage.squirrel_stashes[surface().index][record.stash_id].entity)
     assert.equal(1, storage.squirrel_stash_target_counts[record.stash_id])
     assert.same({name = "iron-plate", count = 3, quality = "normal"}, record.carrying)
@@ -204,7 +209,7 @@ describe("squirrels.modes", function()
     assert.equal("approach", record.mode)
     assert.equal("inspect", record.intent)
     assert.equal(target, record.target)
-    assert_walks_to(record, belt.position, 0.18)
+    assert_walks_to(record, belt.position, 0.8, belt)
     assert.is_nil(record.blocking_until_tick)
     assert.equal(constants.names.squirrel, record.entity.name)
     assert.equal(STASH_ID, record.stash_id)
@@ -219,7 +224,7 @@ describe("squirrels.modes", function()
     local target = target_ops.serialize_target(chest, "chest", "iron-plate", 1) --[[@as SquirrelTarget]]
     modes.start_target_run(record, record.entity, target, "steal", TICK)
 
-    assert_walks_to(record, chest.position, 0.45)
+    assert_walks_to(record, chest.position, 1.6, chest)
   end)
 end)
 
@@ -305,7 +310,7 @@ describe("squirrels.modes in the game loop", function()
     remote.call(
       constants.mod_name,
       "debug_advance_squirrel_runtime",
-      constants.squirrel_move_timeout + (constants.squirrel_update_interval * 2)
+      constants.squirrel_move_timeout + constants.squirrel_decision_interval + (constants.squirrel_update_interval * 2)
     )
 
     local before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)

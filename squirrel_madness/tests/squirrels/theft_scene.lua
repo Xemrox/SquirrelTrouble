@@ -77,6 +77,11 @@ function M.start_theft(record, mode, target)
   record.mode = mode
   record.intent = "steal"
   record.target = target
+  if mode == "approach" and target then
+    assert.is_true(record.entity.teleport({x = target.position.x - 1, y = target.position.y --[[@as number]]}))
+    record.destination = target.position
+    record.arrival_distance = 1
+  end
   record.action_due_tick = TICK
   record.blocking_until_tick = TICK + constants.squirrel_belt_block_duration
 end

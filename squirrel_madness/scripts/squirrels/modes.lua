@@ -41,17 +41,44 @@ local function begin(record, entity, mode, intent, target)
   return variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
 end
 
+-- The squirrel has the time to run straight to the destination, and the usual time for detours.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param destination MapPosition
 ---@param arrival_distance number
 ---@param tick integer
-local function walk_to(record, entity, destination, arrival_distance, tick)
+---@param target LuaEntity?
+---@param radius number?
+local function walk_to(record, entity, destination, arrival_distance, tick, target, radius)
+  local straight_run = math.ceil(math2d.position.distance(entity.position, destination) / entity.speed)
   record.destination = position_ops.clone(destination)
   record.arrival_distance = arrival_distance
-  record.action_due_tick = tick + constants.squirrel_move_timeout
+  record.action_due_tick = tick + constants.squirrel_move_timeout + straight_run
   record.next_decision_tick = tick + constants.squirrel_decision_interval
-  movement_ops.move_entity(entity, destination)
+  movement_ops.move_entity(entity, destination, target, radius)
+end
+
+-- Where the walk to a target ends. The game stops up to 0.7 tiles farther from the edge than the radius,
+-- and then the squirrel wanders off. The reach is a little larger, so that the next update still finds the
+-- squirrel there. A squirrel can walk onto a belt. Beside other entities, it finds no way to a chest with
+-- a smaller radius.
+local BELT_WALK = {radius = 0, reach = 0.8}
+local WALK = {radius = 0.8, reach = 1.6}
+
+-- Whether the squirrel is where its walk leads.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@return boolean
+local function has_arrived(record, entity)
+  if not record.destination then
+    return false
+  end
+
+  local target = record.mode == "approach" and target_ops.resolve_target_reference(record.surface_index, record.target)
+  if target then
+    return position_ops.distance_to_edge(entity, target) <= record.arrival_distance
+  end
+  return position_ops.reached_position(entity, record.destination, record.arrival_distance)
 end
 
 ---@param record SquirrelRecord
@@ -75,16 +102,13 @@ local function send_home(record, entity, tick)
   render_ops.sync_render(record, entity)
 end
 
--- The time for the retreat grows with the distance, because the loot is dropped when the time is over.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param tick integer
 local function start_retreat(record, entity, tick)
   local stash = stash_ops.ensure_stash(record, record.carrying, record.home_position)
   entity = begin(record, entity, "retreat", "deposit", target_ops.serialize_target(stash, "stash"))
-  walk_to(record, entity, stash and stash.position or record.home_position, constants.squirrel_stash_reach, tick)
-  local distance = math2d.position.distance(entity.position, record.destination --[[@as MapPosition.struct]])
-  record.action_due_tick = record.action_due_tick + math.ceil(distance / entity.speed)
+  walk_to(record, entity, stash and stash.position or record.home_position, constants.squirrel_stash_reach, tick, stash)
   render_ops.sync_render(record, entity)
 end
 
@@ -123,7 +147,8 @@ end
 ---@param tick integer
 local function start_target_run(record, entity, target, intent, tick)
   entity = begin(record, entity, "approach", intent, target)
-  walk_to(record, entity, target.position, target.target_type == "belt" and 0.18 or 0.45, tick)
+  local walk = target.target_type == "belt" and BELT_WALK or WALK
+  walk_to(record, entity, target.position, walk.reach, tick, target.entity, walk.radius)
 end
 
 -- The squirrel looks at a chest without a theft.
@@ -139,6 +164,7 @@ end
 return {
   begin = begin,
   enter_idle = enter_idle,
+  has_arrived = has_arrived,
   send_home = send_home,
   start_inspection = start_inspection,
   start_retreat = start_retreat,

@@ -85,4 +85,15 @@ function M.reached_position(entity, position, max_distance)
   return math2d.position.distance_squared(entity.position, position) <= ((max_distance or 1.4) ^ 2)
 end
 
+-- The distance to the edge of the target, so that it means the same for a chest and for a large container.
+---@param entity LuaEntity
+---@param target LuaEntity
+---@return number
+function M.distance_to_edge(entity, target)
+  local position, box = entity.position, target.bounding_box
+  local dx = math.max(box.left_top.x - position.x, 0, position.x - box.right_bottom.x)
+  local dy = math.max(box.left_top.y - position.y, 0, position.y - box.right_bottom.y)
+  return math.sqrt((dx * dx) + (dy * dy))
+end
+
 return M
