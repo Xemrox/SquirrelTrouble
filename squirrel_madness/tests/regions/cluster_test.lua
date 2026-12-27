@@ -23,7 +23,7 @@ local ANCHOR_POSITION = {
 }
 -- The border between the anchor region and its neighbour, so that the place covers both.
 local CLUSTER_PLACE = {x = (ANCHOR_REGION_X + 1) * SPAN, y = ANCHOR_POSITION.y}
-local FAR_REGION_X = ANCHOR_REGION_X + 3
+local FAR_REGION_X = ANCHOR_REGION_X + 2
 local FAR_PLACE = {x = (FAR_REGION_X * SPAN) + (SPAN / 2), y = ANCHOR_POSITION.y}
 
 ---@param region_x integer
@@ -99,94 +99,37 @@ describe("regions.cluster submodule", function()
   end)
 
   it("flood-fills across adjacent candidate regions and sums their trees", function()
-    local per_region = constants.survey_cluster_min_tree_count + 2
+    -- the fewest trees that make a region a candidate
+    local per_region = constants.survey_cluster_min_tree_count
     plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
     plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, per_region)
 
     local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
-    assert.is_true(report.region_count >= 2)
-    assert.is_true(report.tree_count >= per_region * 2)
-    assert.is_true(report.bounds.max_region_x > report.bounds.min_region_x)
-    -- member regions are sorted by (region_x, region_y)
-    for index = 2, #report.member_regions do
-      local previous = report.member_regions[index - 1]
-      local current = report.member_regions[index]
-      if previous.region_x == current.region_x then
-        assert.is_true(previous.region_y < current.region_y)
-      else
-        assert.is_true(previous.region_x < current.region_x)
-      end
-    end
-  end)
-
-  it("does not pull in dense regions outside the survey station radius", function()
-    local per_region = constants.survey_cluster_min_tree_count + 2
-    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
-    -- a dense region three regions away can never intersect the station circle:
-    -- the radius reach (2 * survey_station_exact_radius) is less than one region span.
-    plant_in_region(FAR_REGION_X, ANCHOR_REGION_Y, per_region)
-
-    local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
-
-    -- the distant grove is excluded; the cluster never reaches region X+3
-    assert.is_true(report.bounds.max_region_x < FAR_REGION_X)
-    for _, member in ipairs(report.member_regions) do
-      assert.is_true(member.region_x < FAR_REGION_X)
-    end
-  end)
-
-  it("aggregates adjacent forest regions into a single exact survey cluster", function()
-    local station_position = {
-      x = ((ANCHOR_REGION_X + 1) * SPAN) - 12,
-      y = (ANCHOR_REGION_Y * SPAN) + 32
-    }
-    local station = surface().create_entity({
-      name = constants.names.survey_station,
-      position = station_position,
-      force = game.forces.player
-    })
-
-    assert.is_not_nil(station)
-    station.energy = 60000
-
-    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
-    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
-
-    local report = remote.call(constants.mod_name, "debug_get_survey_cluster", surface().index, station_position.x, station_position.y)
-
-    assert.is_table(report)
     assert.equal("cluster", report.scope)
     assert.equal(2, report.region_count)
-    assert.equal(constants.survey_cluster_min_tree_count * 2, report.tree_count)
+    assert.equal(per_region * 2, report.tree_count)
+    assert.is_true(report.bounds.max_region_x > report.bounds.min_region_x)
+    -- member regions are sorted by (region_x, region_y)
     assert.same({
       {region_x = ANCHOR_REGION_X, region_y = ANCHOR_REGION_Y},
       {region_x = ANCHOR_REGION_X + 1, region_y = ANCHOR_REGION_Y}
     }, report.member_regions)
   end)
 
-  it("keeps exact survey clusters local to the selected station", function()
-    local station_position = {
-      x = ((ANCHOR_REGION_X + 1) * SPAN) - 12,
-      y = (ANCHOR_REGION_Y * SPAN) + 32
-    }
-    local station = surface().create_entity({
-      name = constants.names.survey_station,
-      position = station_position,
-      force = game.forces.player
-    })
+  it("does not pull in dense regions outside the survey station radius", function()
+    local per_region = constants.survey_cluster_min_tree_count + 2
+    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, per_region)
+    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, per_region)
+    -- a dense region behind the neighbour can never intersect the station circle:
+    -- the radius reach (2 * survey_station_exact_radius) is less than one region span.
+    plant_in_region(FAR_REGION_X, ANCHOR_REGION_Y, per_region)
 
-    assert.is_not_nil(station)
-    station.energy = 60000
+    local report = cluster.build_forest_cluster(surface(), ANCHOR_POSITION, 1000)
 
-    plant_in_region(ANCHOR_REGION_X, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
-    plant_in_region(ANCHOR_REGION_X + 1, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
-    plant_in_region(ANCHOR_REGION_X + 2, ANCHOR_REGION_Y, constants.survey_cluster_min_tree_count)
-
-    local report = remote.call(constants.mod_name, "debug_get_survey_cluster", surface().index, station_position.x, station_position.y)
-
-    assert.is_table(report)
+    -- the distant grove is excluded, although it touches a member of the cluster
     assert.equal(2, report.region_count)
+    assert.is_true(report.bounds.max_region_x < FAR_REGION_X)
     assert.same({
       {region_x = ANCHOR_REGION_X, region_y = ANCHOR_REGION_Y},
       {region_x = ANCHOR_REGION_X + 1, region_y = ANCHOR_REGION_Y}

@@ -83,6 +83,10 @@ describe("habitat.seeding submodule", function()
     local seeded = seeding.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA)
 
     assert.equal(0, seeded)
+    assert.equal(0, surface().count_entities_filtered({
+      area = CHUNK_AREA,
+      name = constants.names.nut_tree
+    }))
     -- the chunk is still flagged so it is not retried
     assert.is_true(storage.seeded_chunks[surface().index]["47,47"])
   end)
@@ -130,19 +134,6 @@ describe("habitat.seeding submodule", function()
 
     assert.equal(2, seeded)
     assert.equal(2, nut_trees)
-  end)
-
-  it("refuses automatic chunk seeding in sparse forest", function()
-    scene.spawn_forest(5, CHUNK_FOREST_ORIGIN)
-
-    local seeded = habitat.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA)
-
-    assert.equal(0, seeded)
-    assert.equal(0, surface().count_entities_filtered({
-      area = CHUNK_AREA,
-      name = constants.names.nut_tree
-    }))
-    assert.is_true(storage.seeded_chunks[surface().index]["47,47"])
   end)
 
   it("seeds each chunk only once", function()
