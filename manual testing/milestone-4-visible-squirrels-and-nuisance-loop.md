@@ -123,7 +123,6 @@ Checklist:
 - [X] Confirm the behavior shift is local and tied to the damaged area.
 - [X] Confirm squirrels now sit still for noticeable 5-10 second pauses instead of constantly sprinting.
 - [X] If a squirrel is stepped on or killed accidentally, confirm the reaction is clearly noticeable and not easy to miss.
-- [X] Walk over a squirrel on purpose and confirm it immediately flees and raises a noticeable rough-handling warning.
 
 Pass condition:
 - The player can tell that forest damage makes squirrel behavior worse without needing debug numbers.

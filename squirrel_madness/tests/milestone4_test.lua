@@ -353,7 +353,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     end)
   end)
 
-  it("treats walking onto a squirrel as rough handling and makes it flee", function()
+  it("makes a squirrel flee from the debug command for a step, without an incident or a loss of trust", function()
     spawn_forest(18, FOREST_ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 2)
     local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 2)
@@ -362,7 +362,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.is_number(squirrel_id)
     assert.is_table(snapshot_before)
 
-    local incident_id = remote.call(
+    local result = remote.call(
       constants.mod_name,
       "debug_handle_player_step",
       player().index,
@@ -371,20 +371,17 @@ describe("milestone 4 squirrel nuisance runtime", function()
     )
     local snapshot_after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
     local incidents = remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index)
-    local incident = incidents[#incidents]
     local after = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, FOREST_ORIGIN.x + 6, FOREST_ORIGIN.y + 2)
 
-    assert.is_number(incident_id)
+    assert.is_nil(result)
     assert.is_table(snapshot_after)
-    assert.is_table(incident)
-    assert.equal(incident_id, incident.incident_id)
-    assert.equal("rough-handling", incident.kind)
-    assert.equal(player().index, incident.player_index)
-    assert.equal(surface().index, incident.surface_index)
+    assert.same({}, incidents)
     assert.equal("flee", snapshot_after.mode)
     assert.equal(player().index, snapshot_after.feared_player_index)
     assert.is_not_nil(snapshot_after.destination)
     assert.is_true(snapshot_after.destination.x > snapshot_before.position.x)
-    assert.is_true(after.rough_handling_penalty > before.rough_handling_penalty)
+    assert.equal(before.rough_handling_penalty, after.rough_handling_penalty)
+    assert.equal(before.squirrel_trust, after.squirrel_trust)
+    assert.equal(before.squirrel_unrest, after.squirrel_unrest)
   end)
 end)
