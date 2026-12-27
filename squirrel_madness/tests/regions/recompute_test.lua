@@ -538,6 +538,15 @@ describe("regions.recompute submodule", function()
 
   -- Unrest is part of the pressure. Here it stays at 0, so only the direct effect on the pressure is left.
   describe("in a region with completely calm squirrels", function()
+    -- Each number is just large enough for the largest effect.
+    local CALMING_FEEDERS = math.ceil(
+      constants.max_stocked_feeder_bonus / constants.stocked_feeder_bonus_by_name[constants.names.feeder]
+    )
+    local CALMING_RELOCATIONS = math.ceil(constants.max_relocation_bonus / constants.relocation_bonus_per_event)
+    local ROUGH_HANDLINGS = math.ceil(
+      constants.max_squirrel_rough_handling_penalty / constants.squirrel_rough_handling_penalty_per_event
+    )
+
     ---@param before Region
     ---@param after Region
     ---@param direction "up"|"down"
@@ -548,24 +557,25 @@ describe("regions.recompute submodule", function()
     end
 
     it("squirrel deaths and rough handling still raise the pressure", function()
-      place_stocked_feeders(3)
-      local before = calculate()
+      place_stocked_feeders(CALMING_FEEDERS)
+      local before = calculate({relocation_events = CALMING_RELOCATIONS})
 
-      assert_only_pressure_moved(before, calculate({squirrel_death_events = 1}), "up")
-      assert_only_pressure_moved(before, calculate({rough_handling_events = 3}), "up")
+      for list, count in pairs({squirrel_death_events = 1, rough_handling_events = ROUGH_HANDLINGS}) do
+        assert_only_pressure_moved(before, calculate({relocation_events = CALMING_RELOCATIONS, [list] = count}), "up")
+      end
     end)
 
     it("a relocation still lowers the pressure", function()
-      place_stocked_feeders(3)
+      place_stocked_feeders(CALMING_FEEDERS)
 
       assert_only_pressure_moved(calculate(), calculate({relocation_events = 1}), "down")
     end)
 
     it("a stocked feeder still lowers the pressure", function()
-      local before = calculate({relocation_events = 2})
+      local before = calculate({relocation_events = CALMING_RELOCATIONS})
       place_stocked_feeders(1)
 
-      assert_only_pressure_moved(before, calculate({relocation_events = 2}), "down")
+      assert_only_pressure_moved(before, calculate({relocation_events = CALMING_RELOCATIONS}), "down")
     end)
   end)
 end)

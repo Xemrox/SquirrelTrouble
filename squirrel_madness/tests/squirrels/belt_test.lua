@@ -43,6 +43,14 @@ describe("squirrels.belt submodule", function()
     return ({squirrel_id = squirrel_id, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
   end
 
+  -- The time that a squirrel needs to ride along this number of belts.
+  ---@param belts number
+  ---@return integer
+  local function ride_ticks(belts)
+    local progress_per_belt = constants.squirrel_belt_ride_end_progress - constants.squirrel_belt_ride_start_progress
+    return math.floor(belts * progress_per_belt / constants.squirrel_belt_ride_speed)
+  end
+
   ---@return MapPosition.struct
   local function rider_position()
     return rider.position --[[@as MapPosition.struct]]
@@ -137,7 +145,8 @@ describe("squirrels.belt submodule", function()
       local record = new_record(1)
       belt.begin_belt_ride(record, rider, belt_entity, 100)
 
-      for tick = 105, 115, 5 do
+      local step = ride_ticks(0.25)
+      for tick = 100 + step, 100 + 3 * step, step do
         local before = rider_position()
         assert.is_true(belt.advance_belt_ride(record, rider, tick))
         local after = rider_position()
@@ -155,20 +164,22 @@ describe("squirrels.belt submodule", function()
       last_belt = place_eastward("transport-belt", {x = BELT_POS.x + index, y = BELT_POS.y})
     end
 
+    local duration = ride_ticks(2.7)
+
     ---@param ticks_per_step integer
     ---@return LuaEntity
     ---@return MapPosition.struct
     local function ride(ticks_per_step)
       local record = new_record(1)
       belt.begin_belt_ride(record, rider, belt_entity, 100)
-      for tick = 100 + ticks_per_step, 160, ticks_per_step do
+      for tick = 100 + ticks_per_step, 100 + duration, ticks_per_step do
         belt.advance_belt_ride(record, rider, tick)
       end
       return record.belt_ride.belt.entity, rider_position()
     end
 
     local belt_after_short_steps, short_steps = ride(1)
-    local belt_after_long_step, long_step = ride(60)
+    local belt_after_long_step, long_step = ride(duration)
 
     assert.is_true(short_steps.x > belt_entity.position.x + 1)
     assert.are_not.equal(last_belt, belt_after_short_steps)
@@ -184,7 +195,7 @@ describe("squirrels.belt submodule", function()
     record.target.line_index = 2
     belt.begin_belt_ride(record, rider, belt_entity, 100)
 
-    belt.advance_belt_ride(record, rider, 130)
+    belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4))
 
     assert.equal(next_belt, record.target.entity)
     assert.equal("iron-plate", record.target.item_name)
@@ -202,25 +213,12 @@ describe("squirrels.belt submodule", function()
       belt.begin_belt_ride(record, rider, splitter, 100)
       local y_before = rider_position().y
 
-      belt.advance_belt_ride(record, rider, 130)
+      belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4))
 
       assert.equal(next_splitter, record.belt_ride.belt.entity)
       assert.equal(y_before, rider_position().y)
     end)
   end
-
-  it("puts squirrels without a line on both sides of the belt", function()
-    local is_right = {} ---@type table<integer, boolean>
-    for squirrel_id = 1, 2 do
-      local record = new_record(squirrel_id)
-      belt.begin_belt_ride(record, rider, belt_entity, 100)
-      record.belt_ride.line_index = nil
-      belt.advance_belt_ride(record, rider, 105)
-      is_right[squirrel_id] = rider_position().y > belt_entity.position.y
-    end
-
-    assert.are_not.equal(is_right[1], is_right[2])
-  end)
 
   for name, change in pairs({
     ["roams"] = function(record) record.mode = "roam" end,

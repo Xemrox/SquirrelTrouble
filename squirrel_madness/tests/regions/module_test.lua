@@ -184,7 +184,8 @@ describe("regions.module forgets expired events", function()
       end
       region[missing.list] = nil
 
-      regions.forget_expired_events(EVENT_TICK + constants.squirrel_conflict_window + 1)
+      local longest_window = math.max(constants.recent_tree_loss_window, constants.squirrel_conflict_window)
+      regions.forget_expired_events(EVENT_TICK + longest_window + 1)
 
       for _, kind in ipairs(EVENT_KINDS) do
         if kind ~= missing then
