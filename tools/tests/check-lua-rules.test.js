@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { checkRules } = require("../../scripts/check-lua-rules.js");
+const { checkRules, findLateRequires } = require("../../scripts/check-lua-rules.js");
 
 const STORAGE = `
 function storage_lib.ensure()
@@ -126,6 +126,12 @@ for (const [rule, file, bad, finding, good] of RULES) {
 test("checks calls with braces or a text instead of parentheses", () => {
   assert.deepEqual(linesOf("prototypes/a.lua", 'data:extend{{type = "item"}}\nlog"text"'), []);
   assert.match(linesOf("scripts/a.lua", 'local function f()\n  return require"scripts.b"\nend')[0], /^2 Move this require/);
+});
+
+test("stops a test run for a require in an event, but not for other findings", () => {
+  const control = 'script.on_nth_tick(60, function()\n  pcall(function()\n    require("scripts.b")\n  end)\nend)';
+  const findings = findLateRequires({ "scripts/storage.lua": STORAGE, "control.lua": control });
+  assert.deepEqual(findings.map(({ file, line }) => `${file}:${line}`), ["control.lua:3"]);
 });
 
 test("names the file that it cannot check", () => {

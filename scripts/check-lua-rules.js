@@ -282,17 +282,30 @@ function checkRules(sources) {
   return [...syntaxErrors, ...findings];
 }
 
-module.exports = { checkRules };
+// The findings that stop a test run before the game starts: a require that would crash the game later.
+const findLateRequires = (sources) => checkRules(sources).filter(({ message }) => message === MESSAGES.require);
 
-if (require.main === module) {
+function readMod() {
   const root = path.join(__dirname, "..", MOD);
   const files = fs.readdirSync(root, { recursive: true }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".lua")).sort();
-  const findings = checkRules(Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")])));
+  return Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
+}
+
+function printFindings(findings) {
   for (const { file, line, column, message } of findings) {
     console.log(process.env.GITHUB_ACTIONS
       ? `::error file=${MOD}/${file},line=${line},col=${column}::${message}`
       : `${MOD}/${file}:${line}:${column}: ${message}`);
   }
-  console.log(`lua rules: ${findings.length} finding(s) in ${files.length} files`);
-  process.exitCode = findings.length === 0 && files.length > 0 ? 0 : 1;
+}
+
+module.exports = { checkRules, findLateRequires, printFindings, readMod };
+
+if (require.main === module) {
+  const sources = readMod();
+  const findings = checkRules(sources);
+  const count = Object.keys(sources).length;
+  printFindings(findings);
+  console.log(`lua rules: ${findings.length} finding(s) in ${count} files`);
+  process.exitCode = findings.length === 0 && count > 0 ? 0 : 1;
 }
