@@ -63,6 +63,23 @@ describe("debug remote", function()
     assert.is_table(report.squirrels[1].position)
   end)
 
+  it("starts the fear of a squirrel at the tick that the debug command for a step gets", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+    local tick = game.tick + 600
+
+    remote.call(constants.mod_name, "debug_handle_player_step", game.players[1].index, entity.position.x, entity.position.y, tick)
+
+    assert.equal(tick + constants.squirrel_fear_duration, squirrels.snapshot(squirrel_id).fear_until_tick)
+  end)
+
+  it("ignores a step of a player that does not exist", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+
+    remote.call(constants.mod_name, "debug_handle_player_step", #game.players + 1, entity.position.x, entity.position.y)
+
+    assert.are_not.equal("flee", squirrels.snapshot(squirrel_id).mode)
+  end)
+
   it("can clear all squirrels on a surface in one debug call", function()
     spawn_squirrel_in_forest()
     remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, ORIGIN.x + 10, ORIGIN.y)

@@ -1,5 +1,5 @@
 -- Behavioral tests for scripts/feeders/inventory.lua. is_feeder_name,
--- is_stocked and wants_full_variant are pure threshold helpers; get_inventory /
+-- is_stocked and shows_nuts are pure threshold helpers; get_inventory /
 -- get_nut_count read live entity
 -- inventories, so a real feeder entity is created for the inventory-backed
 -- assertions. The stock thresholds drive whether a region counts a feeder, so
@@ -24,7 +24,7 @@ describe("feeders.inventory submodule", function()
   ---@return LuaEntity
   local function new_feeder(name, position)
     local entity = surface().create_entity({
-      name = name or constants.names.feeder_empty,
+      name = name or constants.names.feeder,
       position = position or ORIGIN,
       force = "player"
     })
@@ -33,11 +33,9 @@ describe("feeders.inventory submodule", function()
     return entity
   end
 
-  it("recognizes every feeder variant name and rejects others", function()
+  it("recognizes the name of every feeder tier and rejects others", function()
     assert.is_true(inventory_ops.is_feeder_name(constants.names.feeder))
-    assert.is_true(inventory_ops.is_feeder_name(constants.names.feeder_empty))
     assert.is_true(inventory_ops.is_feeder_name(constants.names.steel_feeder))
-    assert.is_true(inventory_ops.is_feeder_name(constants.names.steel_feeder_empty))
     assert.is_falsy(inventory_ops.is_feeder_name(constants.names.nut_tree))
     assert.is_falsy(inventory_ops.is_feeder_name("nonexistent-entity"))
   end)
@@ -49,10 +47,10 @@ describe("feeders.inventory submodule", function()
     assert.is_true(inventory_ops.is_stocked(threshold + 5))
   end)
 
-  it("wants the full visual variant only at the visual stock threshold", function()
+  it("shows the nuts only at the visual stock threshold", function()
     local threshold = constants.feeder_visual_stock_threshold
-    assert.is_falsy(inventory_ops.wants_full_variant(threshold - 1))
-    assert.is_true(inventory_ops.wants_full_variant(threshold))
+    assert.is_falsy(inventory_ops.shows_nuts(threshold - 1))
+    assert.is_true(inventory_ops.shows_nuts(threshold))
   end)
 
   it("reads the nut count from a live feeder inventory", function()
@@ -62,5 +60,15 @@ describe("feeders.inventory submodule", function()
     local inventory = inventory_ops.get_inventory(feeder)
     inventory.insert({name = constants.names.nut, count = 13})
     assert.equal(13, inventory_ops.get_nut_count(feeder))
+  end)
+
+  it("gives steel feeders double the nut capacity of the wooden feeder", function()
+    local wooden = new_feeder(constants.names.feeder)
+    local steel = new_feeder(constants.names.steel_feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})
+    local wooden_inventory = wooden.get_inventory(defines.inventory.chest)
+    local steel_inventory = steel.get_inventory(defines.inventory.chest)
+
+    assert.equal(100, wooden_inventory.insert({name = constants.names.nut, count = 200}))
+    assert.equal(200, steel_inventory.insert({name = constants.names.nut, count = 200}))
   end)
 end)

@@ -1,11 +1,10 @@
 -- Behavioral tests for scripts/regions/recompute.lua. These target the caching
 -- gate (region_needs_recompute / ensure_region_recomputed) and the time-windowed
 -- event pruning + pollution sampling that recompute_region performs against a
--- real surface. Milestone 2 covers the seeding/feeder scoring math; here we pin
--- the staleness rules and the rolling-window bookkeeping that nothing else
--- exercises directly.
+-- real surface, and how saplings and feeders change the scores of a region.
 
 local recompute = require("scripts.regions.recompute")
+local regions = require("scripts.regions.module")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
 local scene = require("tests.scene")
@@ -265,5 +264,120 @@ describe("regions.recompute submodule", function()
 
     region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000 + constants.region_update_interval)
     assert.is_true(region.pollution < pollution)
+  end)
+
+  it("reports saplings separately from mature canopy", function()
+    local before = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+    local sapling = surface().create_entity({
+      name = constants.names.nut_sapling,
+      position = ORIGIN,
+      force = "neutral",
+      raise_built = true
+    })
+    local after = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+
+    assert.is_not_nil(sapling)
+    assert.equal(1, after.sapling_count)
+    assert.equal(0, after.nut_tree_count)
+    assert.equal(before.tree_count, after.tree_count)
+    assert.is_true(after.reforestation_bonus > before.reforestation_bonus)
+    assert.is_true(after.forest_health > before.forest_health)
+    assert.is_true(after.squirrel_trust > before.squirrel_trust)
+    assert.is_true(after.habitat_pressure < before.habitat_pressure)
+  end)
+
+  it("lets stocked feeders stabilize a deforested region", function()
+    local recovery_forest = scene.spawn_forest(18, ORIGIN)
+    for index = 1, 4 do
+      local tree = recovery_forest[index]
+      regions.note_tree_loss(surface().index, tree.position, 1, game.tick)
+      tree.destroy()
+    end
+
+    local without_feeder = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+    local feeder = surface().create_entity({
+      name = constants.names.feeder,
+      position = {x = ORIGIN.x + 8, y = ORIGIN.y + 8},
+      force = game.forces.player
+    })
+    local inventory = feeder.get_inventory(defines.inventory.chest)
+    inventory.insert({name = constants.names.nut, count = constants.stocked_feeder_threshold})
+
+    local with_feeder = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+
+    assert.equal(1, with_feeder.stocked_feeders)
+    assert.is_true(with_feeder.squirrel_unrest < without_feeder.squirrel_unrest)
+    assert.is_true(with_feeder.squirrel_trust > without_feeder.squirrel_trust)
+    assert.is_true(with_feeder.habitat_pressure < without_feeder.habitat_pressure)
+  end)
+
+  it("counts a stocked steel feeder and lowers squirrel unrest", function()
+    scene.spawn_forest(18, ORIGIN)
+    local position = {x = ORIGIN.x + 28, y = ORIGIN.y + 4}
+    local steel_feeder = surface().create_entity({
+      name = constants.names.steel_feeder,
+      position = position,
+      force = game.forces.player
+    })
+    local without_feeder = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+    local inventory = steel_feeder.get_inventory(defines.inventory.chest)
+
+    assert.equal(2, #inventory)
+    assert.equal(constants.stocked_feeder_threshold, inventory.insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    }))
+    remote.call(constants.mod_name, "debug_sync_feeders", surface().index)
+
+    local with_feeder = remote.call(
+      constants.mod_name,
+      "force_recompute_at_position",
+      surface().index,
+      ORIGIN.x,
+      ORIGIN.y
+    )
+    local state = remote.call(
+      constants.mod_name,
+      "debug_get_feeder_state",
+      surface().index,
+      position.x,
+      position.y
+    )
+
+    assert.equal(constants.names.steel_feeder, state.name)
+    assert.equal(constants.stocked_feeder_threshold, state.nut_count)
+    assert.equal(1, with_feeder.feeder_count)
+    assert.equal(1, with_feeder.stocked_feeders)
+    assert.is_true(with_feeder.squirrel_unrest < without_feeder.squirrel_unrest)
   end)
 end)

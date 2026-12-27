@@ -2,6 +2,7 @@
 -- on a save without its table, keep what is already stored, and put new
 -- entries into storage, so that they are saved with the game.
 
+local scene = require("tests.scene")
 local storage_ops = require("scripts.squirrels.storage")
 
 -- accessor -> key in storage
@@ -27,25 +28,15 @@ local ID_COUNTERS = {
 }
 
 describe("squirrels.storage submodule", function()
-  local saved
-
   before_each(function()
-    saved = {}
+    scene.set_up()
     for _, keys in ipairs({STORES, SURFACE_STORES, ID_COUNTERS}) do
       for _, key in pairs(keys) do
-        saved[key] = storage[key]
         storage[key] = nil
       end
     end
   end)
-
-  after_each(function()
-    for _, keys in ipairs({STORES, SURFACE_STORES, ID_COUNTERS}) do
-      for _, key in pairs(keys) do
-        storage[key] = saved[key]
-      end
-    end
-  end)
+  after_each(scene.tear_down)
 
   for accessor, key in pairs(STORES) do
     it("creates storage." .. key .. " once and keeps its content", function()

@@ -1,5 +1,5 @@
 -- Behavioral tests for filled feeders in the building tools of the game: blueprints, ghosts, undo, pipette,
--- and robots. The item of a feeder places the empty variant, so the game must learn the item of the filled one.
+-- and robots. A copy of a filled feeder is empty.
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
@@ -68,7 +68,6 @@ end
 
 for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
   describe("filled " .. name, function()
-    local variant = constants.feeder_variant_by_name[name]
     local old_position ---@type MapPosition
     local old_ghost_setting ---@type boolean?
     local saved_items ---@type LuaInventory
@@ -122,15 +121,16 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       items.destroy()
     end
 
-    -- An empty feeder with its look and one record.
+    -- An empty feeder without a drawing, and with one record.
     local function assert_empty_feeder()
       local found = surface().find_entities_filtered({position = ORIGIN, radius = 0.5, name = constants.feeder_entity_names})
       assert.equal(1, #found)
       local feeder = found[1] --[[@as LuaEntity]]
-      assert.equal(variant.empty, feeder.name)
+      assert.equal(name, feeder.name)
       assert.is_true(slots(feeder).is_empty())
       assert.equal(1, table_size(storage.feeders))
       assert.is_not_nil(storage.feeders[feeder.unit_number])
+      assert.is_nil(storage.feeders[feeder.unit_number].nuts_drawing)
       assert.equal(0, surface().count_entities_filtered({position = ORIGIN, radius = 0.5, type = "entity-ghost"}))
     end
 
@@ -139,7 +139,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       filled_feeder()
       paste_blueprint()
       ghost_of_feeder()
-      add_robots(variant.item)
+      add_robots(name)
 
       after_ticks(ROBOT_TICKS, function()
         assert_empty_feeder()
@@ -152,7 +152,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       filled_feeder()
       paste_blueprint()
       ghost_of_feeder()
-      player().cursor_stack.set_stack({name = variant.item, count = 1})
+      player().cursor_stack.set_stack({name = name, count = 1})
       player().build_from_cursor({position = ORIGIN})
 
       after_ticks(constants.feeder_visual_update_interval + 1, function()
@@ -161,22 +161,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       end)
     end)
 
-    it("becomes an empty feeder when its ghost is revived", function()
-      async(100)
-      filled_feeder()
-      paste_blueprint()
-      local _, revived = ghost_of_feeder().revive({raise_revive = true})
-      assert.is_not_nil(revived)
-      ---@cast revived -?
-      assert.equal(variant.full, revived.name)
-
-      after_ticks(constants.feeder_visual_update_interval + 1, function()
-        assert_empty_feeder()
-        done()
-      end)
-    end)
-
-    it("keeps its wire to a neighbour that is built after it changed its look", function()
+    it("becomes an empty feeder when its ghost is revived, with its wire to a neighbour that is built later", function()
       async(100)
       local feeder = filled_feeder()
       local neighbour = create("wooden-chest", 0, 1)
@@ -202,22 +187,37 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
         ---@cast built -?
         local connections = built.get_wire_connector(RED, true).connections
         assert.equal(1, #connections)
-        assert.equal(variant.empty, connections[1].target.owner.name)
+        assert.equal(name, connections[1].target.owner.name)
         done()
       end)
     end)
 
-    it("is replaced by robots when an empty one is pasted over it with superforced building", function()
+    it("stays with its nuts when an empty one is pasted over it with superforced building", function()
       async(ROBOT_TICKS + 60)
-      create(variant.empty, 0, 0)
+      create(name, 0, 0)
+      local feeder ---@type LuaEntity?
       paste_blueprint(function()
-        add_robots(variant.item)
-        filled_feeder()
+        add_robots(name)
+        feeder = filled_feeder()
+        feeders.sync_registered()
       end, defines.build_mode.superforced)
-      ghost_of_feeder()
+      ---@cast feeder -?
+      local unit_number = feeder.unit_number
 
+      local function assert_unchanged()
+        assert.is_true(feeder.valid)
+        -- The number is from before, so the property is read again.
+        ---@diagnostic disable-next-line: preferred-local-alias
+        assert.equal(unit_number, feeder.unit_number)
+        assert.is_false(feeder.to_be_deconstructed())
+        assert.equal(0, surface().count_entities_filtered({position = ORIGIN, radius = 0.5, type = "entity-ghost"}))
+        assert.equal(4, slots(feeder).get_item_count(NUT))
+        assert.is_true(storage.feeders[unit_number].nuts_drawing.valid)
+      end
+
+      assert_unchanged()
       after_ticks(ROBOT_TICKS, function()
-        assert_empty_feeder()
+        assert_unchanged()
         done()
       end)
     end)
@@ -225,7 +225,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     it("is built again by robots after it was destroyed", function()
       async(ROBOT_TICKS + 60)
       player().force.create_ghost_on_entity_death = true
-      add_robots(variant.item)
+      add_robots(name)
       filled_feeder().die("enemy")
       ghost_of_feeder()
 
@@ -237,9 +237,9 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
 
     it("comes back when a player undoes mining it", function()
       async(ROBOT_TICKS + 100)
-      add_robots(variant.item)
+      add_robots(name)
       assert.is_true(player().mine_entity(filled_feeder(), true))
-      assert.equal(1, player_items().get_item_count(variant.item))
+      assert.equal(1, player_items().get_item_count(name))
       assert.equal(4, player_items().get_item_count(NUT))
 
       after_ticks(5, function()
@@ -252,16 +252,16 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
     end)
 
     it("gives its item to the pipette", function()
-      player_items().insert({name = variant.item, count = 1})
+      player_items().insert({name = name, count = 1})
 
       assert.is_true(player().pipette(prototypes.entity[name]))
 
-      assert.equal(variant.item, player().cursor_stack.name)
+      assert.equal(name, player().cursor_stack.name)
     end)
 
     it("keeps nuts, slot limit and wires when robots upgrade it", function()
       async(ROBOT_TICKS + 60)
-      local chest = add_robots(variant.item)
+      local chest = add_robots(name)
       local feeder = filled_feeder()
       local old_unit_number = feeder.unit_number
       slots(feeder).set_bar(#slots(feeder))
@@ -278,8 +278,8 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
         assert.equal(4, slots(upgraded).get_item_count(NUT))
         assert.equal(#slots(upgraded), slots(upgraded).get_bar())
         assert.equal(1, table_size(storage.feeders))
-        assert.is_not_nil(storage.feeders[upgraded.unit_number])
-        assert.equal(2, slots(chest).get_item_count(variant.item))
+        assert.is_true(storage.feeders[upgraded.unit_number].nuts_drawing.valid)
+        assert.equal(2, slots(chest).get_item_count(name))
         done()
       end)
     end)

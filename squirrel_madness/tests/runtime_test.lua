@@ -337,7 +337,7 @@ describe("runtime entity creation", function()
   it("tracks a feeder that a script revives from its ghost", function()
     local ghost = surface().create_entity({
       name = "entity-ghost",
-      inner_name = constants.names.feeder_empty,
+      inner_name = constants.names.feeder,
       position = at(3, 0),
       force = player().force
     })
@@ -353,7 +353,7 @@ describe("runtime entity creation", function()
     spawn("passive-provider-chest", at(16, 0)).insert({name = constants.names.feeder, count = 1})
     surface().create_entity({
       name = "entity-ghost",
-      inner_name = constants.names.feeder_empty,
+      inner_name = constants.names.feeder,
       position = at(10, 0),
       force = player().force
     })
@@ -736,6 +736,17 @@ describe("runtime player events", function()
     assert.equal(first_fear_end + 180, record.fear_until_tick)
   end)
 
+  it("lets a squirrel react to a step long after the last one", function()
+    local _, squirrel_id = spawn_squirrel(at(10, 0))
+    local first_tick = game.tick
+    local record = storage.squirrels[squirrel_id]
+    step_to(at(10, 0), first_tick)
+    local first_fear_end = record.fear_until_tick
+
+    step_to(at(10, 0), first_tick + 900)
+    assert.equal(first_fear_end + 900, record.fear_until_tick)
+  end)
+
   it("reports rough handling when the engineer hurts a squirrel right after a step on it", function()
     local squirrel = spawn_squirrel(at(10, 0))
     step_to(at(10, 0))
@@ -876,17 +887,16 @@ describe("runtime tick", function()
     assert.equal(0, #storage.region_refresh_queue)
   end)
 
-  it("shows a filled feeder as full only every 15th tick", function()
-    local feeder = spawn(constants.names.feeder_empty, at(3.5, 0.5), {raise_built = true})
+  it("draws the nuts of a filled feeder only every 15th tick", function()
+    local feeder = spawn(constants.names.feeder, at(3.5, 0.5), {raise_built = true})
     feeder.insert({name = constants.names.nut, count = 1})
     local tick = next_busy_tick()
 
     run_tick(tick + 14)
-    assert.is_true(feeder.valid)
+    assert.is_nil(storage.feeders[feeder.unit_number].nuts_drawing)
     run_tick(tick + 15)
 
-    assert.is_false(feeder.valid)
-    assert.is_not_nil(surface().find_entity(constants.names.feeder, at(3.5, 0.5)))
+    assert.is_true(storage.feeders[feeder.unit_number].nuts_drawing.valid)
   end)
 
   it("removes the panel of a station that the player no longer selects", function()
@@ -1067,7 +1077,7 @@ describe("runtime start of a game or a new mod version", function()
   -- A selected feeder with nuts that the mod does not track yet, and storage
   -- without a key that the setup adds.
   local function prepare_untracked_world()
-    local feeder = spawn(constants.names.feeder_empty, at(-5.5, 0.5))
+    local feeder = spawn(constants.names.feeder, at(-5.5, 0.5))
     feeder.insert({name = constants.names.nut, count = 20})
     selection.feeder.show(player(), feeder, game.tick)
     storage.squirrel_incidents = nil

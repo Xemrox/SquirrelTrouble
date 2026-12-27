@@ -4,31 +4,17 @@
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
+local scene = require("tests.scene")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 3400, y = 3400}
 local ITEM = "automation-science-pack"
 -- The game loop looks for vanished squirrels once in each cleanup interval.
 local GAME_LOOP_TICKS = constants.squirrel_cleanup_interval + constants.squirrel_update_interval
-local AREA = {
-  left_top = {x = ORIGIN.x - 40, y = ORIGIN.y - 40},
-  right_bottom = {x = ORIGIN.x + 40, y = ORIGIN.y + 40}
-}
-
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local surface = scene.surface
 
 local function player()
   return game.players[1]
-end
-
-local function clear_area()
-  for _, entity in ipairs(surface().find_entities_filtered({area = AREA})) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
 end
 
 ---@param position MapPosition
@@ -47,21 +33,10 @@ describe("stolen loot", function()
   local player_position ---@type MapPosition
   local squirrel_id ---@type integer
   local squirrel_entity ---@type LuaEntity
-  local last_cleanup_tick
 
   before_each(function()
     player_position = player().position
-    last_cleanup_tick = storage.squirrel_last_cleanup_tick
-    surface().request_to_generate_chunks(ORIGIN, 3)
-    surface().force_generate_chunk_requests()
-    local tiles = {}
-    for x = AREA.left_top.x, AREA.right_bottom.x do
-      for y = AREA.left_top.y, AREA.right_bottom.y do
-        tiles[#tiles + 1] = {name = "grass-1", position = {x = x, y = y}}
-      end
-    end
-    surface().set_tiles(tiles, true)
-    clear_area()
+    scene.set_up(ORIGIN)
 
     squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick) --[[@as integer]]
     squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id) --[[@as LuaEntity]]
@@ -70,13 +45,10 @@ describe("stolen loot", function()
   end)
 
   after_each(function()
+    -- A relocated squirrel can be outside of the place.
     squirrels.debug_clear_surface(surface().index)
-    clear_area()
+    scene.tear_down()
     player().teleport(player_position, surface())
-    storage.squirrel_last_cleanup_tick = last_cleanup_tick
-    storage.squirrel_incidents = {}
-    storage.squirrel_retaliation = {}
-    storage.squirrel_retaliation_feedback = {}
   end)
 
   it("drops at the squirrel when the squirrel is killed", function()
@@ -101,7 +73,7 @@ describe("stolen loot", function()
     assert.is_nil(squirrels.snapshot(squirrel_id))
 
     local stashed = 0
-    for _, stash in ipairs(surface().find_entities_filtered({area = AREA, name = constants.names.stash})) do
+    for _, stash in ipairs(surface().find_entities_filtered({position = ORIGIN, radius = 40, name = constants.names.stash})) do
       stashed = stashed + stash.get_inventory(defines.inventory.chest).get_item_count(ITEM)
     end
     assert.equal(4, stashed)

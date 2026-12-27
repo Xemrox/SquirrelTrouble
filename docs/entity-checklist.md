@@ -12,7 +12,7 @@ The mod does not handle the events marked with ✗. Note in the pull request wha
 - Does a blueprint contain it, with its wires, also to neighbors that are still ghosts?
 - Does an upgrade by robots keep its contents and leave exactly one record?
 
-When **several prototypes share one item**, like the empty and the filled feeder, the item places only one of them. Ask for each other prototype:
+When **several prototypes share one item**, the item places only one of them. Ask for each other prototype:
 
 - Does `placeable_by` name the item? Without it, blueprints leave the entity out, no ghost appears, undo and the pipette fail, and the game refuses upgrade orders.
 - Does mining give the shared item?
@@ -21,7 +21,7 @@ When **several prototypes share one item**, like the empty and the filled feeder
 
 ## Code replaces it with another entity
 
-Create the new entity before you destroy the old one, so that everything can move over directly, as `replace_variant` in `scripts/feeders/module.lua` does. Test both directions. Does the new entity keep:
+Create the new entity before you destroy the old one, so that everything can move over directly. Test both directions. Does the new entity keep:
 
 - quality? Without `quality`, `create_entity` uses normal, and items may no longer fit.
 - health, direction, and force?

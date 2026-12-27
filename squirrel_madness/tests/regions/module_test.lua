@@ -2,9 +2,8 @@
 -- Covers the event-recording helpers (note_tree_loss / note_squirrel_death /
 -- note_rough_handling / note_successful_relocation), mark_dirty, serialization
 -- field mapping, and the two report functions (cached by default, fresh on
--- request). These public entry points are what the rest of the mod calls;
--- milestone tests reach them only through the remote interface, so the direct
--- contract is pinned here.
+-- request). These public entry points are what the rest of the mod calls, so
+-- their direct contract is pinned here.
 
 local regions = require("scripts.regions.module")
 local regions_debug = require("scripts.regions.debug")

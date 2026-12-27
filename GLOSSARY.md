@@ -29,7 +29,7 @@ A grown tree that squirrels can live in: any living vanilla tree, a nut tree, or
 _Avoid_: canopy tree, forest tree
 
 **Variant**:
-One of the forms in which the same squirrel or feeder appears, such as a walking and a sitting squirrel, or a filled and an empty feeder. When the variant changes, it is still the same squirrel or feeder. A wooden and a steel feeder are not variants of each other.
+One of the forms in which the same squirrel appears, such as a walking and a sitting squirrel. When the variant changes, it is still the same squirrel. A feeder has no variants: it is one entity, empty or filled.
 _Avoid_: swap, pose, skin
 
 **Protection radius**:

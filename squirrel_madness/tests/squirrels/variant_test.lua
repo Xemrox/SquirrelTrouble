@@ -4,6 +4,7 @@
 
 local constants = require("scripts.constants")
 local record_ops = require("scripts.squirrels.record")
+local scene = require("tests.scene")
 local variant = require("scripts.squirrels.variant")
 
 local ORIGIN = {x = 2400, y = 2400}
@@ -12,44 +13,10 @@ local REGION_X, REGION_Y = 18, 18
 local WALKING = constants.names.squirrel
 local SITTING = constants.names.squirrel_sitting
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
-local function reset_squirrel_storage()
-  storage.squirrels = {}
-  storage.next_squirrel_id = 1
-  storage.squirrel_region_index = {}
-  storage.squirrel_entity_index = {}
-  storage.squirrel_region_activity = {}
-end
-
-local function destroy_test_squirrels()
-  for _, entity in ipairs(surface().find_entities_filtered({
-    name = constants.squirrel_entity_name_list,
-    position = ORIGIN,
-    radius = 16
-  })) do
-    entity.destroy()
-  end
-end
-
-local function set_up()
-  reset_squirrel_storage()
-  surface().request_to_generate_chunks(ORIGIN, 1)
-  surface().force_generate_chunk_requests()
-  destroy_test_squirrels()
-end
-
-local function clean_up()
-  destroy_test_squirrels()
-  reset_squirrel_storage()
-end
-
 ---@param name string
 ---@return LuaEntity
 local function spawn(name)
-  local entity = surface().create_entity({name = name, position = ORIGIN, force = "neutral"})
+  local entity = scene.surface().create_entity({name = name, position = ORIGIN, force = "neutral"})
   assert.is_not_nil(entity)
   ---@cast entity -?
   return entity
@@ -68,8 +35,10 @@ local function spawn_tracked(name)
 end
 
 describe("squirrels.variant swap", function()
-  before_each(set_up)
-  after_each(clean_up)
+  before_each(function()
+    scene.set_up(ORIGIN)
+  end)
+  after_each(scene.tear_down)
 
   it("keeps the health of a hurt squirrel", function()
     local record, squirrel = spawn_tracked(WALKING)

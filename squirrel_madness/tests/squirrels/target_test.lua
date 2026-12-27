@@ -2,29 +2,27 @@
 -- serialization and resolution logic against live entities so the decomposition
 -- of the squirrel runtime cannot silently change target handling.
 
+local constants = require("scripts.constants")
+local scene = require("tests.scene")
 local target_ops = require("scripts.squirrels.target")
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
+local PLACE = {x = 220, y = 220}
+local surface = scene.surface
 
 describe("squirrels.target submodule", function()
   local entity ---@type LuaEntity?
 
   before_each(function()
+    scene.set_up(PLACE)
     entity = surface().create_entity({
       name = "transport-belt",
-      position = {x = 220, y = 220},
+      position = PLACE,
       force = game.forces.player
     })
     assert.is_not_nil(entity)
   end)
 
-  after_each(function()
-    if entity and entity.valid then
-      entity.destroy()
-    end
-  end)
+  after_each(scene.tear_down)
 
   it("returns a valid entity reference and nil for invalid ones", function()
     assert.equal(entity, target_ops.resolve_entity_reference(entity))
@@ -42,7 +40,6 @@ describe("squirrels.target submodule", function()
     ---@cast tree -?
     assert.is_nil(tree.unit_number)
     local key = target_ops.target_key(tree)
-    tree.destroy()
     assert.is_truthy(string.find(key, surface().index .. ":tree-01:", 1, true))
   end)
 
@@ -81,12 +78,41 @@ describe("squirrels.target submodule", function()
     -- find filter must recover the freshly recreated entity.
     local replacement = surface().create_entity({
       name = "transport-belt",
-      position = {x = 220, y = 220},
+      position = PLACE,
       force = game.forces.player
     })
 
     local resolved = target_ops.resolve_target_reference(surface_index, target)
     assert.equal(replacement, resolved)
-    replacement.destroy()
+  end)
+
+  -- What migrations/2026-12-27-one-feeder-entity.lua calls, because a test cannot run a migration.
+  it("finds the feeders of a save from when an empty feeder was its own entity", function()
+    local old_squirrels = storage.squirrels
+    local wooden = surface().create_entity({name = constants.names.feeder, position = {x = 224.5, y = 220.5}, force = "player"})
+    local steel = surface().create_entity({name = constants.names.steel_feeder, position = {x = 228.5, y = 220.5}, force = "player"})
+
+    ---@param feeder LuaEntity?
+    ---@param old_name string
+    ---@return SquirrelTarget
+    local function old_target(feeder, old_name)
+      local target = target_ops.serialize_target(feeder, "feeder") --[[@as SquirrelTarget]]
+      target.entity = nil
+      target.name = old_name
+      return target
+    end
+
+    local both = {
+      target = old_target(wooden, "squirrel-feeder-empty"),
+      excursion_target = old_target(steel, "steel-squirrel-feeder-empty")
+    }
+    local belt = {excursion_target = target_ops.serialize_target(entity, "belt")}
+    storage.squirrels = {both, belt, {}}
+    target_ops.rename_old_feeders()
+    storage.squirrels = old_squirrels
+
+    assert.equal(wooden, target_ops.resolve_target_reference(surface().index, both.target))
+    assert.equal(steel, target_ops.resolve_target_reference(surface().index, both.excursion_target))
+    assert.equal("transport-belt", belt.excursion_target.name)
   end)
 end)

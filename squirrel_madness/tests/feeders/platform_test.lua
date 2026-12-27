@@ -60,11 +60,10 @@ describe_with_space_age("feeders on space platforms", function()
     end)
   end
 
-  for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
+  for _, name in ipairs(constants.feeder_entity_names) do
     -- An old save can have feeders there.
-    it("still changes its look when it already stands there: " .. name, function()
-      local variant = constants.feeder_variant_by_name[name]
-      local feeder = platform_surface.create_entity({name = variant.empty, position = free_position, force = "player"})
+    it("still shows its nuts when it already stands there: " .. name, function()
+      local feeder = platform_surface.create_entity({name = name, position = free_position, force = "player"})
       assert.is_not_nil(feeder)
       ---@cast feeder -?
       feeder.insert({name = constants.names.nut, count = 4})
@@ -72,10 +71,7 @@ describe_with_space_age("feeders on space platforms", function()
 
       feeders.sync_registered()
 
-      local found = platform_surface.find_entities_filtered({name = constants.feeder_entity_names})
-      assert.equal(1, #found)
-      assert.equal(variant.full, found[1].name)
-      assert.equal(4, found[1].get_item_count(constants.names.nut))
+      assert.is_true(storage.feeders[feeder.unit_number].nuts_drawing.valid)
     end)
   end
 end)
