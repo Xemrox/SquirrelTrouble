@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       file:
-        description: Lua file to change
+        description: Lua file to change, or "all" for every script
         required: true
         default: squirrel_madness/scripts/regions/math.lua
 
@@ -33,7 +33,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FILE: ${{ inputs.file }}
         run: |
-          if [[ -n "$FILE" ]]; then
+          if [[ "$FILE" == all ]]; then
+            files="$(node scripts/mutation-baseline.js --list)"
+          elif [[ -n "$FILE" ]]; then
             files="$(jq -cn '[env.FILE]')"
           else
             base="$(gh run list --workflow mutation.yml --event schedule --status success --limit 1 \
@@ -75,4 +77,4 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ env.REPORT }}
-          path: mutation-report.html
+          path: mutation-reports/

@@ -61,6 +61,14 @@ describe("regions.module public API", function()
     assert.equal(0, #region.tree_loss_events)
   end)
 
+  it("counts a conflict event without an amount once", function()
+    regions.note_rough_handling(surface_index(), POSITION, nil, 50)
+
+    local report = regions.get_region_report_at_position(surface(), POSITION, {fresh = true, tick = 60})
+
+    assert.equal(1, report.recent_rough_handling)
+  end)
+
   it("marks a region dirty without recording any event", function()
     local region = store.get_or_create(surface_index(), REGION_X, REGION_Y)
     region.dirty = false
@@ -138,5 +146,52 @@ describe("regions.module public API", function()
 
     assert.equal(100, first.last_updated_tick)
     assert.equal(100, second.last_updated_tick)
+  end)
+end)
+
+describe("regions.module forgets expired events", function()
+  local EVENT_TICK = 7000
+  local EVENT_KINDS = {
+    {list = "tree_loss_events", note = regions.note_tree_loss, window = constants.recent_tree_loss_window},
+    {list = "squirrel_death_events", note = regions.note_squirrel_death, window = constants.squirrel_conflict_window},
+    {list = "rough_handling_events", note = regions.note_rough_handling, window = constants.squirrel_conflict_window},
+    {list = "relocation_events", note = regions.note_successful_relocation, window = constants.squirrel_conflict_window}
+  }
+
+  before_each(function()
+    scene.set_up(POSITION)
+  end)
+
+  after_each(scene.tear_down)
+
+  it("right after the last tick of their time window", function()
+    for _, kind in ipairs(EVENT_KINDS) do
+      local region = kind.note(surface_index(), POSITION, 1, EVENT_TICK)
+
+      regions.forget_expired_events(EVENT_TICK + kind.window)
+      assert.equal(1, #region[kind.list], kind.list)
+
+      regions.forget_expired_events(EVENT_TICK + kind.window + 1)
+      assert.equal(0, #region[kind.list], kind.list)
+    end
+  end)
+
+  it("also in a region from an old save that lacks one of the lists", function()
+    for _, missing in ipairs(EVENT_KINDS) do
+      local region ---@type Region
+      for _, kind in ipairs(EVENT_KINDS) do
+        region = kind.note(surface_index(), POSITION, 1, EVENT_TICK)
+      end
+      region[missing.list] = nil
+
+      local longest_window = math.max(constants.recent_tree_loss_window, constants.squirrel_conflict_window)
+      regions.forget_expired_events(EVENT_TICK + longest_window + 1)
+
+      for _, kind in ipairs(EVENT_KINDS) do
+        if kind ~= missing then
+          assert.equal(0, #region[kind.list], kind.list .. " without " .. missing.list)
+        end
+      end
+    end
   end)
 end)

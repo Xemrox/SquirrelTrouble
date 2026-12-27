@@ -20,7 +20,7 @@ debug/
 .factorio/
 .factorio-test/
 .lua-mutation-test/
-mutation-report.html
+mutation-reports/
 
 # Common OS and language caches
 .DS_Store

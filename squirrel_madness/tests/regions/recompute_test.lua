@@ -17,6 +17,71 @@ local ORIGIN = {
   y = (REGION_Y * constants.region_tile_span) + 4
 }
 
+local TICK = 8000
+
+---@param name string
+---@param count integer
+---@param dy number
+local function place_entities(name, count, dy)
+  for index = 1, count do
+    local entity = surface().create_entity({
+      name = name,
+      position = {x = ORIGIN.x + (index * 4), y = ORIGIN.y + dy},
+      force = game.forces.player
+    })
+    assert.is_not_nil(entity)
+  end
+end
+
+---@param count integer
+local function place_stocked_feeders(count)
+  place_entities(constants.names.feeder, count, 28)
+  for _, feeder in ipairs(surface().find_entities_filtered({
+    area = store.region_area(REGION_X, REGION_Y),
+    name = constants.names.feeder
+  })) do
+    feeder.get_inventory(defines.inventory.chest).insert({
+      name = constants.names.nut,
+      count = constants.stocked_feeder_threshold
+    })
+  end
+end
+
+-- Pollutes each of the chunks of the region with the same amount.
+---@param amount number
+local function pollute_region(amount)
+  local area = store.region_area(REGION_X, REGION_Y)
+  local size = constants.chunk_size
+  for x = area.left_top.x, area.right_bottom.x - 1, size do
+    for y = area.left_top.y, area.right_bottom.y - 1, size do
+      surface().pollute({x = x + (size / 2), y = y + (size / 2)}, amount)
+    end
+  end
+end
+
+-- Calculates the region from what stands there now, without its history except for these events.
+---@param events table<string, integer>? the number of recent events for each list of events
+---@return Region
+local function calculate(events)
+  storage.regions = {}
+  local region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y)
+  for list, count in pairs(events or {}) do
+    (region --[[@as table]])[list] = {{tick = TICK, amount = count}}
+  end
+  return recompute.recompute_region(surface(), REGION_X, REGION_Y, TICK)
+end
+
+---@param before Region
+---@param after Region
+---@param directions table<string, "up"|"down">
+local function assert_moved(before, after, directions)
+  for name, direction in pairs(directions) do
+    local change = (after --[[@as table]])[name] - (before --[[@as table]])[name]
+    local moved = direction == "up" and change > 0 or direction == "down" and change < 0
+    assert.is_true(moved, name .. " did not go " .. direction .. ", it changed by " .. change)
+  end
+end
+
 describe("regions.recompute submodule", function()
   before_each(function()
     scene.set_up(ORIGIN)
@@ -379,5 +444,138 @@ describe("regions.recompute submodule", function()
     assert.equal(1, with_feeder.feeder_count)
     assert.equal(1, with_feeder.stocked_feeders)
     assert.is_true(with_feeder.squirrel_unrest < without_feeder.squirrel_unrest)
+  end)
+
+  it("measures the pollution of the whole region, and only of this region", function()
+    pollute_region(20)
+
+    assert.equal(20, calculate().instant_pollution)
+  end)
+
+  it("notices pollution in every chunk of the region", function()
+    local area = store.region_area(REGION_X, REGION_Y)
+    local size = constants.chunk_size
+
+    for x = area.left_top.x, area.right_bottom.x - 1, size do
+      for y = area.left_top.y, area.right_bottom.y - 1, size do
+        surface().clear_pollution()
+        surface().pollute({x = x + (size / 2), y = y + (size / 2)}, 20)
+        assert.is_true(calculate().instant_pollution > 0, "no pollution noticed at " .. x .. ", " .. y)
+      end
+    end
+  end)
+
+  it("calculates a region and measures its pollution again when more than the interval has passed", function()
+    pollute_region(20)
+    local before = recompute.ensure_region_recomputed(surface(), REGION_X, REGION_Y, TICK).pollution
+    surface().clear_pollution()
+
+    local later = TICK + constants.region_update_interval + 1
+    local region = recompute.ensure_region_recomputed(surface(), REGION_X, REGION_Y, later)
+
+    assert.equal(later, region.last_updated_tick)
+    assert.is_true(region.pollution < before)
+  end)
+
+  it("credits one nut tree, and charges one empty feeder, with the value for one", function()
+    place_entities(constants.names.nut_tree, 1, 24)
+    place_entities(constants.names.feeder, 1, 28)
+
+    local region = calculate()
+
+    assert.equal(constants.nut_tree_bonus_per_tree, region.nut_tree_bonus)
+    assert.equal(1, region.empty_feeders)
+    assert.equal(constants.empty_feeder_penalty_per_feeder, region.empty_feeder_penalty)
+  end)
+
+  describe("in a region with some trees", function()
+    before_each(function()
+      scene.spawn_forest(18, ORIGIN)
+    end)
+
+    it("more trees raise health and trust, and lower unrest and pressure", function()
+      local before = calculate()
+      scene.spawn_forest(18, {x = ORIGIN.x, y = ORIGIN.y + 12})
+
+      assert_moved(before, calculate(), {
+        forest_health = "up", squirrel_trust = "up", squirrel_unrest = "down", habitat_pressure = "down"
+      })
+    end)
+
+    it("saplings raise health and trust, and lower unrest and pressure", function()
+      local before = calculate()
+      place_entities(constants.names.nut_sapling, 6, 24)
+
+      assert_moved(before, calculate(), {
+        forest_health = "up", squirrel_trust = "up", squirrel_unrest = "down", habitat_pressure = "down"
+      })
+    end)
+
+    it("pollution lowers health and trust, and raises unrest and pressure", function()
+      local before = calculate()
+      pollute_region(4)
+
+      assert_moved(before, calculate(), {
+        forest_health = "down", squirrel_trust = "down", squirrel_unrest = "up", habitat_pressure = "up"
+      })
+    end)
+
+    it("an empty feeder lowers trust, raises unrest and pressure, and leaves health as it is", function()
+      local before = calculate()
+      place_entities(constants.names.feeder, 1, 28)
+      local after = calculate()
+
+      assert_moved(before, after, {squirrel_trust = "down", squirrel_unrest = "up", habitat_pressure = "up"})
+      assert.equal(before.forest_health, after.forest_health)
+    end)
+
+    it("rough handling lowers trust, and raises unrest and pressure", function()
+      assert_moved(calculate(), calculate({rough_handling_events = 1}), {
+        squirrel_trust = "down", squirrel_unrest = "up", habitat_pressure = "up"
+      })
+    end)
+  end)
+
+  -- Unrest is part of the pressure. Here it stays at 0, so only the direct effect on the pressure is left.
+  describe("in a region with completely calm squirrels", function()
+    -- Each number is just large enough for the largest effect.
+    local CALMING_FEEDERS = math.ceil(
+      constants.max_stocked_feeder_bonus / constants.stocked_feeder_bonus_by_name[constants.names.feeder]
+    )
+    local CALMING_RELOCATIONS = math.ceil(constants.max_relocation_bonus / constants.relocation_bonus_per_event)
+    local ROUGH_HANDLINGS = math.ceil(
+      constants.max_squirrel_rough_handling_penalty / constants.squirrel_rough_handling_penalty_per_event
+    )
+
+    ---@param before Region
+    ---@param after Region
+    ---@param direction "up"|"down"
+    local function assert_only_pressure_moved(before, after, direction)
+      assert.equal(0, before.squirrel_unrest)
+      assert.equal(0, after.squirrel_unrest)
+      assert_moved(before, after, {habitat_pressure = direction})
+    end
+
+    it("squirrel deaths and rough handling still raise the pressure", function()
+      place_stocked_feeders(CALMING_FEEDERS)
+      local before = calculate({relocation_events = CALMING_RELOCATIONS})
+
+      for list, count in pairs({squirrel_death_events = 1, rough_handling_events = ROUGH_HANDLINGS}) do
+        assert_only_pressure_moved(before, calculate({relocation_events = CALMING_RELOCATIONS, [list] = count}), "up")
+      end
+    end)
+
+    it("a relocation still lowers the pressure", function()
+      place_stocked_feeders(CALMING_FEEDERS)
+
+      assert_only_pressure_moved(calculate(), calculate({relocation_events = 1}), "down")
+    end)
+
+    it("a stocked feeder still lowers the pressure", function()
+      local before = calculate({relocation_events = CALMING_RELOCATIONS})
+      place_stocked_feeders(1)
+
+      assert_only_pressure_moved(before, calculate({relocation_events = CALMING_RELOCATIONS}), "down")
+    end)
   end)
 end)

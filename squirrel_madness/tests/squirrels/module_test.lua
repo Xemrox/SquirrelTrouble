@@ -265,6 +265,64 @@ describe("squirrels.module relocation", function()
 
     assert.same({[squirrel_id] = true}, entry.ids)
   end)
+
+  it("lets a relocated squirrel make its first decision only after the usual interval", function()
+    local coord = regions.position_to_region_coord(BELT_ORIGIN)
+    local last_tick_of_rest = theft_scene.TICK + constants.squirrel_decision_interval - 1
+    assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, theft_scene.TICK))
+
+    squirrels.debug_advance_runtime(constants.squirrel_decision_interval - 1, theft_scene.TICK)
+    assert.equal("idle", record.mode)
+
+    squirrels.debug_advance_runtime(constants.squirrel_update_interval, last_tick_of_rest)
+    assert.are_not.equal("idle", record.mode)
+  end)
+
+  describe("into a region under water", function()
+    -- The search for a free place also looks a few tiles outside of the region.
+    local SHORE = 16
+    local dry_tiles ---@type Tile[]
+    local region_x ---@type integer
+    local region_y ---@type integer
+
+    before_each(function()
+      local coord = regions.position_to_region_coord(BELT_ORIGIN)
+      region_x, region_y = coord.x, coord.y + DISTANT_REGIONS
+      local area = regions.region_area(region_x, region_y)
+      local flooded = {
+        {area.left_top.x - SHORE, area.left_top.y - SHORE},
+        {area.right_bottom.x + SHORE, area.right_bottom.y + SHORE}
+      }
+      surface().request_to_generate_chunks(area.left_top, 4)
+      surface().force_generate_chunk_requests()
+
+      dry_tiles = {}
+      local water = {}
+      for _, tile in ipairs(surface().find_tiles_filtered({area = flooded})) do
+        dry_tiles[#dry_tiles + 1] = {name = tile.name, position = tile.position}
+        water[#water + 1] = {name = "water", position = tile.position}
+      end
+      surface().set_tiles(water, false)
+    end)
+
+    after_each(function()
+      surface().set_tiles(dry_tiles, false)
+    end)
+
+    it("leaves the squirrel where it is, with its loot and its fear, and the game goes on", function()
+      record.carrying = {name = "iron-plate", count = 4}
+      squirrels.on_hurt(record.entity, game.tick, player())
+      local before = squirrels.snapshot(squirrel_id)
+
+      assert.is_nil(squirrels.relocate_squirrel(squirrel_id, region_x, region_y, game.tick))
+
+      assert.same(before, squirrels.snapshot(squirrel_id))
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+      assert.equal(record, storage.squirrels[squirrel_id])
+      assert.equal("flee", record.mode)
+      assert.is_true(record.entity.valid)
+    end)
+  end)
 end)
 
 describe("squirrel death", function()

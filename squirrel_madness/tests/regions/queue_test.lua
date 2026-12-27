@@ -4,18 +4,20 @@
 -- queue updates the cached report. Only regions inside a connected player's
 -- active area are queued; far regions wait for the active-region refresh.
 
+local queue = require("scripts.regions.queue")
 local regions = require("scripts.regions.module")
 local constants = require("scripts.constants")
 local scene = require("tests.scene")
 
 local surface = scene.surface
 local SPAN = constants.region_tile_span
+local RADIUS = constants.active_region_radius
 local REGION_X, REGION_Y = 30, 30
 local POSITION = {
   x = (REGION_X * SPAN) + 8,
   y = (REGION_Y * SPAN) + 8
 }
-local FAR_REGION_X = REGION_X + constants.active_region_radius + 1
+local FAR_REGION_X = REGION_X + RADIUS + 1
 local FAR_POSITION = {
   x = (FAR_REGION_X * SPAN) + 8,
   y = (REGION_Y * SPAN) + 8
@@ -23,6 +25,14 @@ local FAR_POSITION = {
 
 local function player()
   return game.players[1]
+end
+
+-- A position in the region that is dx, dy regions away from the region of POSITION.
+---@param dx integer
+---@param dy integer
+---@return MapPosition.struct
+local function position_at(dx, dy)
+  return {x = POSITION.x + (dx * SPAN), y = POSITION.y + (dy * SPAN)}
 end
 
 describe("regions refresh queue", function()
@@ -167,5 +177,134 @@ describe("regions refresh queue", function()
 
     assert.is_true(enqueued >= 1)
     assert.equal(0, enqueued_again)
+  end)
+
+  it("calculates the regions around a player from the nearest to the farthest, in a fixed order", function()
+    local tick = game.tick
+    local waiting = {}
+    for dx = -RADIUS, RADIUS do
+      for dy = -RADIUS, RADIUS do
+        waiting[#waiting + 1] = {dx = dx, dy = dy}
+      end
+    end
+    local region_count = #waiting
+
+    regions.refresh_active_regions(true)
+    local order = {}
+    local distances = {}
+    while regions.process_queue(1, tick).processed == 1 do
+      for index, offset in ipairs(waiting) do
+        local report = regions.get_region_report_at_position(surface(), position_at(offset.dx, offset.dy))
+        if report.last_updated_tick == tick then
+          order[#order + 1] = offset.dx .. "," .. offset.dy
+          distances[#distances + 1] = (offset.dx ^ 2) + (offset.dy ^ 2)
+          table.remove(waiting, index)
+          break
+        end
+      end
+    end
+
+    assert.equal(region_count, #order)
+    for index = 2, #distances do
+      assert.is_true(distances[index - 1] <= distances[index], "a farther region came before " .. order[index])
+    end
+    -- At the same distance, west comes before east, and then north before south.
+    assert.equal("0,0 -1,0 0,-1 0,1 1,0 -1,-1 -1,1 1,-1 1,1", table.concat(order, " ", 1, 9))
+  end)
+
+  it("queues a region up to the active radius in every direction, and none beyond it", function()
+    local beyond = RADIUS + 1
+    local inside = {{RADIUS, RADIUS}, {-RADIUS, RADIUS}, {RADIUS, -RADIUS}, {-RADIUS, -RADIUS}}
+    local outside = {{beyond, 0}, {-beyond, 0}, {0, beyond}, {0, -beyond}}
+
+    for _, offset in ipairs(inside) do
+      regions.mark_dirty(surface().index, position_at(offset[1], offset[2]))
+    end
+    assert.equal(#inside, regions.process_queue(100, game.tick).processed)
+
+    for _, offset in ipairs(outside) do
+      regions.mark_dirty(surface().index, position_at(offset[1], offset[2]))
+    end
+    assert.equal(0, regions.process_queue(100, game.tick).processed)
+  end)
+
+  it("tells whether it added the region", function()
+    local tick = game.tick
+    local index = surface().index
+
+    assert.is_true(queue.enqueue_if_active(index, POSITION, tick))
+    -- it waits already
+    assert.is_false(queue.enqueue_if_active(index, POSITION, tick))
+    regions.process_queue(1, tick)
+    -- it is up to date
+    assert.is_false(queue.enqueue_if_active(index, POSITION, tick))
+    assert.is_false(queue.enqueue_if_active(index, FAR_POSITION, tick))
+  end)
+
+  it("uses the given tick to decide which regions are due", function()
+    local tick = game.tick
+    local later = tick + constants.region_update_interval
+    regions.get_region_report_at_position(surface(), POSITION, {fresh = true, tick = tick})
+
+    assert.is_true(queue.enqueue_if_active(surface().index, POSITION, later))
+    assert.equal(1, regions.process_queue(1, later).processed)
+    assert.equal(later, regions.get_region_report_at_position(surface(), POSITION).last_updated_tick)
+  end)
+
+  -- The test of a moving map view covers the east.
+  local moves = {west = {-1, 0}, north = {0, -1}, south = {0, 1}}
+  for direction, offset in pairs(moves) do
+    it("adds the regions that come near when a player moves one region " .. direction, function()
+      local tick = game.tick
+      regions.refresh_active_regions(false)
+      regions.process_queue(100, tick)
+      player().teleport(position_at(offset[1], offset[2]), surface())
+
+      regions.refresh_active_regions(false)
+      regions.process_queue(100, tick)
+
+      local edge = position_at(offset[1] * (RADIUS + 1), offset[2] * (RADIUS + 1))
+      assert.equal(tick, regions.get_region_report_at_position(surface(), edge).last_updated_tick)
+    end)
+  end
+
+  describe("with a second surface", function()
+    local other_surface ---@type LuaSurface
+
+    before_each(function()
+      other_surface = scene.create_second_surface()
+    end)
+
+    after_each(function()
+      player().teleport(POSITION, surface())
+    end)
+
+    it("queues only regions of the surface where the player is", function()
+      regions.mark_dirty(other_surface.index, POSITION)
+      assert.equal(0, regions.process_queue(10, game.tick).processed)
+
+      player().teleport(POSITION, other_surface)
+      regions.mark_dirty(surface().index, POSITION)
+      assert.equal(0, regions.process_queue(10, game.tick).processed)
+
+      regions.mark_dirty(other_surface.index, POSITION)
+      assert.equal(1, regions.process_queue(10, game.tick).processed)
+    end)
+
+    it("adds the regions of the new surface when a player changes the surface at the same position", function()
+      local tick = game.tick
+
+      for _, step in ipairs({{from = surface(), to = other_surface}, {from = other_surface, to = surface()}}) do
+        storage.regions = {}
+        player().teleport(POSITION, step.from)
+        regions.refresh_active_regions(false)
+        regions.process_queue(100, tick)
+        player().teleport(POSITION, step.to)
+        regions.refresh_active_regions(false)
+        regions.process_queue(100, tick)
+
+        assert.equal(tick, regions.get_region_report_at_position(step.to, POSITION).last_updated_tick)
+      end
+    end)
   end)
 end)

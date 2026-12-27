@@ -5,6 +5,7 @@
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
+local player_messages = require("tests.player_messages")
 local regions = require("scripts.regions.module")
 local runtime = require("scripts.runtime")
 local scene = require("tests.scene")
@@ -129,45 +130,6 @@ local function incidents_by_kind()
   return counts
 end
 
----@param name string
----@param value table
----@param action fun()
-local function with_global(name, value, action)
-  local original = _G[name]
-  rawset(_G, name, value)
-  local ok, message = pcall(action)
-  rawset(_G, name, original)
-  assert(ok, message --[[@as string?]])
-end
-
--- A script cannot read what LuaPlayer.print shows. This runs action while
--- game.get_player returns a stand-in for the player that notes each message key.
----@param action fun()
----@return string[]
-local function messages_during(action)
-  local real_game = game
-  local printed = {}
-  local reader = setmetatable({
-    print = function(message)
-      printed[#printed + 1] = message[1]
-    end
-  }, {
-    __index = function(_, key)
-      return player()[key]
-    end
-  }) --[[@as LuaPlayer]]
-  local stand_in = setmetatable({
-    ---@param index integer
-    ---@return LuaPlayer?
-    get_player = function(index)
-      return index == player().index and reader or nil
-    end
-  }, {__index = real_game})
-
-  with_global("game", stand_in, action)
-  return printed
-end
-
 -- Registers all handlers with a recorder instead of the game. Only this way a
 -- test can reach on_init and on_configuration_changed.
 ---@return {on_init: fun(), on_configuration_changed: fun(), nth_tick: table<integer, fun(event: table)>, events: table<defines.events|string, fun(event: table)>}
@@ -189,7 +151,7 @@ local function recorded_handlers()
       handlers.events[event] = handler
     end
   }
-  with_global("script", recorder, runtime.register)
+  player_messages.with_global("script", recorder, runtime.register)
   return handlers
 end
 
@@ -263,7 +225,7 @@ describe("runtime entity creation", function()
 
   it("starts the growth of a sapling that a player plants, and shows the hint once", function()
     local first = at(3, 0)
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       build_as_player(constants.names.nut_sapling_item, first)
       build_as_player(constants.names.nut_sapling_item, at(-3, 0))
     end)
@@ -279,7 +241,7 @@ describe("runtime entity creation", function()
   it("tracks a feeder that a player places and says how to use it", function()
     local messages
     assert.is_true(dirties_region(function()
-      messages = messages_during(function()
+      messages = player_messages.during(function()
         build_as_player(constants.names.feeder, at(3, 0))
       end)
     end))
@@ -296,7 +258,7 @@ describe("runtime entity creation", function()
   it("updates the region and tells the player when a survey station is placed", function()
     local messages
     assert.is_true(dirties_region(function()
-      messages = messages_during(function()
+      messages = player_messages.during(function()
         build_as_player(constants.names.survey_station, at(4, 0))
       end)
     end))
@@ -308,7 +270,7 @@ describe("runtime entity creation", function()
   it("ignores other buildings", function()
     local messages
     assert.is_false(dirties_region(function()
-      messages = messages_during(function()
+      messages = player_messages.during(function()
         build_as_player("burner-inserter", at(-3, 0))
         build_as_player("wooden-chest", at(3, 0))
       end)
@@ -320,7 +282,7 @@ describe("runtime entity creation", function()
   end)
 
   it("tracks what a script builds without a message", function()
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       spawn(constants.names.nut_sapling, at(3, 0), {raise_built = true, force = "neutral"})
       spawn(constants.names.feeder, at(-3, 0), {raise_built = true})
       assert.is_true(dirties_region(function()
@@ -398,7 +360,7 @@ describe("runtime entity removal", function()
     local position = nut_tree.position
     local mined_tick = game.tick
 
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       assert.is_true(player().mine_entity(nut_tree, true))
     end)
 
@@ -494,7 +456,7 @@ describe("runtime entity removal", function()
   end)
 
   it("counts no lost tree and shows no hint for a dead trunk", function()
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       assert.is_true(player().mine_entity(spawn("dry-tree", at(3, 0), {force = "neutral"}), true))
     end)
 
@@ -768,7 +730,7 @@ describe("runtime player events", function()
 
   it("runs the region survey for the survey key", function()
     local handler = handler_of(constants.names.survey_input)
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       handler({player_index = player().index, input_name = constants.names.survey_input, tick = game.tick})
     end)
 
@@ -777,7 +739,7 @@ describe("runtime player events", function()
 
   it("handles the selected squirrel for the relocation key", function()
     local handler = handler_of(constants.names.relocation_input)
-    local messages = messages_during(function()
+    local messages = player_messages.during(function()
       handler({player_index = player().index, input_name = constants.names.relocation_input, tick = game.tick})
     end)
 

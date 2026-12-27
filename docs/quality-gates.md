@@ -45,7 +45,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
    FACTORIO_LINUX_PATH="/home/me/factorio-headless/factorio/bin/x64/factorio"
    ```
 
-4. Run `npm run test:mutation -- squirrel_madness/scripts/util/position.lua`. The setup is done when the output ends with `Mutation score:`.
+4. Run `npm run test:mutation -- squirrel_madness/scripts/util/position.lua`. The setup is done when the output contains `Mutation score:`.
 
 ## Dashboard
 
@@ -72,10 +72,61 @@ The score of a function rises with its complexity and falls with its line covera
 
 ## Mutation tests
 
-The script changes one Lua file in many small ways. For each change it runs the tests of that file, and then all tests if those pass. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all tests.
+The script changes one Lua file in many small ways. For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
 
-- **Local:** `npm run test:mutation -- <lua file>` writes `mutation-report.html`.
-- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The report is an artifact of the run.
+Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
+
+- **Local:** `npm run test:mutation -- <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
+- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every script, each in its own job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
 - **Every night, not active yet:** with its schedule turned on, the same workflow tests each script on `main` that changed, or whose test file changed, since the last successful night. It leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too. The schedule stays off until the large modules are split.
 
+Each run writes two files with the name of the script, for example `squirrels-flee`:
+
+- **`.html`** is a web page that shows each change in the code.
+- **`.json`** holds the same results as data, to compare two runs: the file, the commit (with `-dirty` when you had uncommitted changes), the score, the number of changes, how many of them the tests noticed, and each survivor. `timedOut` says how many of the noticed changes only made the tests run into the time limit. Test the script again when this number is high and the change cannot cause an endless loop. A survivor has its line and column, the code of that line, and the change from `original` to `replacement`. An empty `replacement` means that the code was removed. [mutation-results.js](../scripts/mutation-results.js) creates this file.
+
+The score in the `.json` file and in the output leaves out changes of `nil` to `nil`, because no test can notice them. The web page still counts them, so its score can be lower.
+
 Go through every survivor. If the change makes the mod behave differently, add a test that fails with it. If the behavior stays the same, no test can notice it, so leave it: a score below 100 % is normal.
+
+The target is a score of at least **80 % for each script**. `constants.lua` does not count.
+
+### Baseline of the mutation scores
+
+`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. No check fails because of it. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
+
+**After you changed a script or its tests:** commit your work, run the mutation tests of the script, and add the results:
+
+```bash
+node scripts/mutation-baseline.js mutation-reports/squirrels-flee.json
+```
+
+This changes only the entry of that script. The command refuses results with uncommitted changes, because nobody could repeat such a run. To use a run on GitHub, download its results into a new folder with `gh run download <run id> -D <folder>`, and give the command that folder.
+
+**To measure every script on the same commit:**
+
+1. Start one run for all scripts. GitHub runs at most 20 jobs at a time, so checks of pull requests may wait until it ends.
+
+   ```bash
+   gh workflow run mutation.yml --ref <branch> -f file=all
+   ```
+
+2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Only as an exception, measure such a script on your own machine, on the same commit. Then write this into the `reason` of its entry by hand, because the entry does not show where the score comes from.
+3. Download all results into a new folder, and update the baseline:
+
+   ```bash
+   gh run download <run id> -D mutation-reports/all
+   node scripts/mutation-baseline.js mutation-reports/all
+   ```
+
+The command prints the scripts that are not in the baseline yet, and the scripts below 80 % without a reason. Add tests for those scripts.
+
+It also prints each script with changes that only ran into the time limit, the highest share first. These changes count as noticed, but they do not prove that a test noticed them. So the command shows the range of the score: the lower value counts them as survivors. When the lower value is below 80 % and the changes cannot cause an endless loop, measure the script again before you trust its score.
+
+If useful tests cannot bring a script to 80 %, write the reason into its entry by hand:
+
+```json
+"reason": "The survivors change only the color of an effect."
+```
+
+Later updates keep the reason until the script reaches 80 %. If you rename a script, rename its key by hand before the next update. Otherwise the update removes the entry together with its reason.

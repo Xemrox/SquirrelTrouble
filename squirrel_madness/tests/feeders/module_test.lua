@@ -3,6 +3,7 @@
 
 local feeders = require("scripts.feeders.module")
 local regions = require("scripts.regions.module")
+local inventory_ops = require("scripts.feeders.inventory")
 local constants = require("scripts.constants")
 local scene = require("tests.scene")
 
@@ -168,6 +169,167 @@ describe("feeders.module tracking", function()
 
     assert.is_true(stocked_changed)
     assert.is_true(region.dirty)
+  end)
+
+  it("does not track an entity that is no feeder", function()
+    local chest = new_feeder("wooden-chest")
+
+    assert.is_nil(feeders.register(chest))
+    assert.same({nil, false, false}, {feeders.sync_entity(chest)})
+    assert.equal(0, count(storage.feeders))
+  end)
+
+  it("rebuild_tracking drops the records of a surface that no longer exists", function()
+    local missing_index = surface().index + 1000
+    storage.feeders[999999] = {surface_index = missing_index, position = {x = 0, y = 0}}
+
+    feeders.rebuild_tracking(missing_index)
+
+    assert.equal(0, count(storage.feeders))
+  end)
+
+  it("sync_registered returns how many feeders changed their look", function()
+    local first = new_feeder()
+    local second = new_feeder(constants.names.steel_feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})
+    local unchanged = new_feeder(constants.names.feeder, {x = ORIGIN.x + 8, y = ORIGIN.y})
+    for _, feeder in ipairs({first, second, unchanged}) do
+      feeders.register(feeder)
+    end
+    first.insert({name = constants.names.nut, count = constants.feeder_visual_stock_threshold})
+    second.insert({name = constants.names.nut, count = constants.feeder_visual_stock_threshold})
+
+    assert.equal(2, feeders.sync_registered(surface().index))
+  end)
+
+  it("sync_registered moves the record to an older feeder that was moved to the place", function()
+    local older = new_feeder(constants.names.feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})
+    local newer = new_feeder()
+    feeders.register(newer)
+    newer.destroy()
+    assert.is_true(older.teleport(ORIGIN))
+
+    feeders.sync_registered(surface().index)
+
+    assert.equal(1, count(storage.feeders))
+    assert.is_not_nil(storage.feeders[older.unit_number])
+  end)
+
+  it("sync_registered keeps the drawing of a feeder that took the place of a moved one", function()
+    local moved = new_feeder()
+    feeders.register(moved)
+    assert.is_true(moved.teleport({x = ORIGIN.x + 4, y = ORIGIN.y}))
+    local feeder = new_feeder()
+    feeder.insert({name = constants.names.nut, count = constants.feeder_visual_stock_threshold})
+    feeders.register(feeder)
+    feeders.sync_entity(feeder)
+    local drawing = storage.feeders[feeder.unit_number].nuts_drawing
+
+    feeders.sync_registered(surface().index)
+
+    assert.equal(1, count(storage.feeders))
+    assert.equal(drawing, storage.feeders[feeder.unit_number].nuts_drawing)
+  end)
+
+  describe("debug_state", function()
+    local STEEL_POSITION = {x = ORIGIN.x + 4, y = ORIGIN.y}
+    local real_get_inventory = inventory_ops.get_inventory
+
+    after_each(function()
+      inventory_ops.get_inventory = real_get_inventory
+    end)
+
+    it("describes the feeder at the position, not another one in the same row", function()
+      local size_by_name = {}
+      for name, position in pairs({
+        [constants.names.feeder] = ORIGIN,
+        [constants.names.steel_feeder] = STEEL_POSITION
+      }) do
+        new_feeder(name, position)
+        size_by_name[name] = prototypes.entity[name].get_inventory_size(defines.inventory.chest)
+      end
+
+      assert.same({
+        name = constants.names.feeder,
+        nut_count = 0,
+        stocked = false,
+        inventory_size = size_by_name[constants.names.feeder]
+      }, feeders.debug_state(surface().index, ORIGIN))
+      assert.same({
+        name = constants.names.steel_feeder,
+        nut_count = 0,
+        stocked = false,
+        inventory_size = size_by_name[constants.names.steel_feeder]
+      }, feeders.debug_state(surface().index, STEEL_POSITION))
+    end)
+
+    it("counts a feeder without an inventory as empty", function()
+      new_feeder()
+      inventory_ops.get_inventory = function() return nil end
+
+      assert.same({
+        name = constants.names.feeder, nut_count = 0, stocked = false, inventory_size = 0
+      }, feeders.debug_state(surface().index, ORIGIN))
+    end)
+
+    it("returns nothing for a place without a feeder and for a surface that does not exist", function()
+      assert.is_nil(feeders.debug_state(surface().index, ORIGIN))
+      assert.is_nil(feeders.debug_state(surface().index + 1000, ORIGIN))
+    end)
+  end)
+end)
+
+describe("feeders.module on two surfaces", function()
+  local NUT = constants.names.nut
+  local other_surface ---@type LuaSurface
+
+  before_each(function()
+    scene.set_up(ORIGIN)
+    other_surface = scene.create_second_surface({x = 0, y = 0})
+  end)
+
+  after_each(scene.tear_down)
+
+  ---@param on_surface LuaSurface
+  ---@param position MapPosition
+  ---@return LuaEntity
+  local function registered_feeder(on_surface, position)
+    local entity = on_surface.create_entity({name = constants.names.feeder, position = position, force = "player"})
+    assert.is_not_nil(entity)
+    ---@cast entity -?
+    feeders.register(entity)
+    return entity
+  end
+
+  ---@param feeder LuaEntity
+  ---@return integer
+  local function known_nuts(feeder)
+    return storage.feeders[feeder.unit_number].nut_count
+  end
+
+  it("sync_registered updates only the feeders of the requested surface", function()
+    local here = registered_feeder(surface(), ORIGIN)
+    local there = registered_feeder(other_surface, {x = 0, y = 0})
+    here.insert({name = NUT, count = 3})
+    there.insert({name = NUT, count = 3})
+
+    feeders.sync_registered(surface().index)
+    assert.equal(3, known_nuts(here))
+    assert.equal(0, known_nuts(there))
+
+    here.insert({name = NUT, count = 1})
+    feeders.sync_registered(other_surface.index)
+    assert.equal(3, known_nuts(here))
+    assert.equal(3, known_nuts(there))
+  end)
+
+  it("rebuild_tracking of a newer surface keeps the records of an older one", function()
+    local here = registered_feeder(surface(), ORIGIN)
+    local there = registered_feeder(other_surface, {x = 0, y = 0})
+
+    feeders.rebuild_tracking(other_surface.index)
+
+    assert.is_not_nil(storage.feeders[here.unit_number])
+    assert.is_not_nil(storage.feeders[there.unit_number])
   end)
 end)
 

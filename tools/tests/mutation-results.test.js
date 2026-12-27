@@ -1,0 +1,55 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { summarize } = require("../../scripts/mutation-results.js");
+
+const FILE = "squirrel_madness/scripts/a.lua";
+const CODE = "local function f(a)\n  if a == nil then return nil end\n  return a + 1\nend\n";
+
+function mutant(category, line, column, original, replacement) {
+  return { id: `${line}${column}${replacement}`, file: FILE, operator: "op", line, column, original, replacement, category, reason: null };
+}
+
+function run(...results) {
+  return summarize({ results }, CODE, FILE, "abc");
+}
+
+test("a survivor is stored with its change and the code of its line, in the order of the file", () => {
+  const { survivors } = run(mutant("survived", 3, 12, "+", "-"), mutant("killed", 3, 12, "+", "*"), mutant("survived", 2, 8, "==", "<="));
+
+  assert.deepEqual(survivors, [
+    { line: 2, column: 8, code: "if a == nil then return nil end", operator: "op", original: "==", replacement: "<=" },
+    { line: 3, column: 12, code: "return a + 1", operator: "op", original: "+", replacement: "-" },
+  ]);
+});
+
+test("a change of nil to nil counts neither for the score nor as a survivor", () => {
+  const results = run(mutant("survived", 2, 27, "nil", "nil"), mutant("survived", 2, 8, "==", "<="), mutant("killed", 3, 12, "+", "-"));
+
+  assert.equal(results.score, 50);
+  assert.equal(results.mutants, 2);
+  assert.equal(results.noticed, 1);
+  assert.equal(results.survivors.length, 1);
+});
+
+test("a change that makes the tests hang counts as noticed", () => {
+  const results = run(mutant("timed_out", 3, 12, "+", "-"), mutant("killed", 3, 12, "+", "*"));
+
+  assert.equal(results.score, 100);
+  assert.equal(results.timedOut, 1);
+});
+
+test("a score just below the target is not rounded up to it", () => {
+  const noticed = Array.from({ length: 1999 }, (_, column) => mutant("killed", 3, column, "+", "-"));
+  const missed = Array.from({ length: 501 }, (_, column) => mutant("survived", 2, column, "==", "<="));
+
+  assert.equal(run(...noticed, ...missed).score, 79.9);
+});
+
+test("a change that could not be tested is an error", () => {
+  assert.throws(() => run(mutant("error", 3, 12, "+", "-")), /line 3: no result/);
+});
+
+test("the results name the file and the commit", () => {
+  const { file, commit } = run(mutant("killed", 3, 12, "+", "-"));
+  assert.deepEqual([file, commit], [FILE, "abc"]);
+});

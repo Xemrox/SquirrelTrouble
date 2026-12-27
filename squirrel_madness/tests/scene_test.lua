@@ -120,6 +120,22 @@ describe("test scene", function()
     assert.equal(0, scene.surface().get_pollution(FIRST_PLACE))
   end)
 
+  it("creates a second surface with the wanted chunks, and removes it on tear down", function()
+    async(5)
+    local second = scene.create_second_surface(FIRST_PLACE)
+    assert.is_true(second.index > scene.surface().index)
+    assert.is_true(second.is_chunk_generated({x = math.floor(FIRST_PLACE.x / 32), y = math.floor(FIRST_PLACE.y / 32)}))
+
+    scene.tear_down()
+
+    -- The game deletes a surface at the end of the tick.
+    after_ticks(1, function()
+      assert.is_false(second.valid)
+      assert.is_true(scene.surface().valid)
+      done()
+    end)
+  end)
+
   it("plants the number of trees that the test asks for", function()
     local trees = scene.spawn_forest(8, FIRST_PLACE)
 
@@ -141,5 +157,45 @@ describe("test scene", function()
     for _, tree in ipairs(trees) do
       assert.same(NEW_REGION, regions.position_to_region_coord(tree.position))
     end
+  end)
+
+  it("sets the values of a region, and the reports use them instead of the trees", function()
+    local coord = regions.position_to_region_coord(FIRST_PLACE)
+    scene.spawn_forest(8, FIRST_PLACE)
+
+    scene.set_region_values(coord.x, coord.y, {
+      forest_health = 81,
+      squirrel_trust = 52,
+      habitat_pressure = 13,
+      tree_count = constants.survey_cluster_min_tree_count + 30,
+      drivers = {"dense-canopy"}
+    })
+
+    local region_report = regions.get_region_report_at_position(scene.surface(), FIRST_PLACE, {fresh = true})
+    local cluster_report = regions.get_forest_cluster_report_at_position(scene.surface(), FIRST_PLACE)
+    assert.equal(1, cluster_report.region_count)
+    for _, report in ipairs({region_report, cluster_report}) do
+      assert.equal(81, report.forest_health)
+      assert.equal(52, report.squirrel_trust)
+      assert.equal(13, report.habitat_pressure)
+      assert.equal(constants.survey_cluster_min_tree_count + 30, report.tree_count)
+      assert.same({"dense-canopy"}, report.drivers)
+    end
+  end)
+
+  it("keeps no earlier value of a region when it sets new ones", function()
+    local coord = regions.position_to_region_coord(FIRST_PLACE)
+    scene.spawn_forest(8, FIRST_PLACE)
+    regions.note_tree_loss(scene.surface().index, FIRST_PLACE, 1, game.tick)
+    local before = regions.get_region_report_at_position(scene.surface(), FIRST_PLACE, {fresh = true})
+    assert.equal(8, before.tree_count)
+    assert.equal(1, before.recent_tree_loss)
+
+    scene.set_region_values(coord.x, coord.y, {squirrel_trust = 52})
+
+    local after = regions.get_region_report_at_position(scene.surface(), FIRST_PLACE, {fresh = true})
+    assert.equal(52, after.squirrel_trust)
+    assert.equal(0, after.tree_count)
+    assert.equal(0, after.recent_tree_loss)
   end)
 end)
