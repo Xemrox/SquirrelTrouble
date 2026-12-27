@@ -5,6 +5,7 @@
 local constants = require("scripts.constants")
 local incidents = require("scripts.incidents.module")
 local regions = require("scripts.regions.module")
+local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
 
 local ORIGIN = {x = 2600, y = 2400}
@@ -361,24 +362,43 @@ describe("incidents", function()
     }))
   end)
 
-  it("records rough handling when the engineer steps on a squirrel", function()
+  it("lets a squirrel flee from a step of the engineer without an incident or a loss of trust", function()
     async(120)
-    local _, squirrel_entity = spawn_squirrel()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
+    local position = squirrel_entity.position
     local start_position = player().physical_position
-    player().teleport(squirrel_entity.position)
+    local before = fresh_region_report(position)
+    player().selected = squirrel_entity
+    selection.update_for_player(player(), game.tick)
+    assert.equal(squirrel_entity, player().selected)
+    assert.is_not_nil(selection.squirrel.lock_state(player().index))
+    player().teleport(position)
 
     after_ticks(3, function()
-      local incident_count = table_size(storage.squirrel_incidents)
+      local snapshot = squirrels.snapshot(squirrel_id)
+      local after = fresh_region_report(position)
+      local selected = player().selected
+      local lock = selection.squirrel.lock_state(player().index)
       player().teleport(start_position)
 
-      assert.equal(1, incident_count)
+      assert.is_not_nil(snapshot)
+      ---@cast snapshot -?
+      assert.equal("flee", snapshot.mode)
+      assert.equal(player().index, snapshot.feared_player_index)
+      assert.is_nil(selected)
+      assert.is_nil(lock)
+      assert.same({}, recorded_incidents())
+      assert.equal(0, after.recent_rough_handling)
+      assert.equal(0, after.rough_handling_penalty)
+      assert.equal(before.squirrel_trust, after.squirrel_trust)
+      assert.equal(before.squirrel_unrest, after.squirrel_unrest)
       done()
     end)
   end)
 
-  it("records no rough handling when only the map view moves over a squirrel", function()
+  it("lets no squirrel flee when only the map view moves over it", function()
     async(120)
-    local _, squirrel_entity = spawn_squirrel()
+    local squirrel_id, squirrel_entity = spawn_squirrel()
     local map_player = player()
     local engineer = map_player.character
     local engineer_position = map_player.physical_position
@@ -396,12 +416,16 @@ describe("incidents", function()
       after_ticks(3, function()
         local view_position = map_player.position
         local physical_position = map_player.physical_position
-        local incident_count = table_size(storage.squirrel_incidents)
+        local snapshot = squirrels.snapshot(squirrel_id)
         map_player.set_controller({type = defines.controllers.character, character = engineer})
 
         assert.are_not.same(engineer_position, view_position)
         assert.are.same(engineer_position, physical_position)
-        assert.equal(0, incident_count)
+        assert.is_not_nil(snapshot)
+        ---@cast snapshot -?
+        assert.are_not.equal("flee", snapshot.mode)
+        assert.is_nil(snapshot.feared_player_index)
+        assert.same({}, recorded_incidents())
         done()
       end)
     end)

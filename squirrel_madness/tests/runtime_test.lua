@@ -692,12 +692,22 @@ describe("runtime player events", function()
   after_each(restore)
 
   ---@param position MapPosition
-  local function step_to(position)
+  ---@param tick integer?
+  local function step_to(position, tick)
     player().teleport(position, surface())
     handler_of(defines.events.on_player_changed_position)({
       player_index = player().index,
-      tick = game.tick
+      tick = tick or game.tick
     })
+  end
+
+  ---@param squirrel_id integer
+  ---@return boolean
+  local function flees(squirrel_id)
+    local snapshot = squirrels.snapshot(squirrel_id)
+    assert.is_not_nil(snapshot)
+    ---@cast snapshot -?
+    return snapshot.mode == "flee" and snapshot.feared_player_index == player().index
   end
 
   for name, offset in pairs({
@@ -706,19 +716,17 @@ describe("runtime player events", function()
     south = {x = 0, y = 0.5},
     north = {x = 0, y = -0.5}
   }) do
-    it("reports a step beside a squirrel to the " .. name, function()
-      spawn_squirrel(at(10 + offset.x, offset.y))
+    it("lets a squirrel flee from a step beside it to the " .. name, function()
+      local _, squirrel_id = spawn_squirrel(at(10 + offset.x, offset.y))
 
       step_to(at(10, 0))
 
-      local incident = only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]])
-      assert.equal("rough-handling", incident.kind)
-      assert.equal(player().index, incident.player_index)
-      assert.equal(game.tick, incident.tick)
+      assert.is_true(flees(squirrel_id))
+      assert.same({}, incidents_by_kind())
     end)
   end
 
-  it("reports a step in the opposite quarter of the map", function()
+  it("lets a squirrel flee from a step in the opposite quarter of the map", function()
     local position = {x = -ORIGIN.x, y = -ORIGIN.y}
     surface().request_to_generate_chunks(position, 1)
     surface().force_generate_chunk_requests()
@@ -732,30 +740,59 @@ describe("runtime player events", function()
     for _, entity in ipairs(surface().find_entities_filtered({area = area_around(position, 3)})) do
       entity.destroy()
     end
-    spawn_squirrel(position)
+    local _, squirrel_id = spawn_squirrel(position)
 
     step_to(position)
 
-    assert.same({["rough-handling"] = 1}, incidents_by_kind())
-  end)
-
-  it("reports no step when the squirrel is outside of the step radius", function()
-    spawn_squirrel(at(10.5, 0.5))
-    spawn_squirrel(at(9.5, -0.5))
-
-    step_to(at(10, 0))
-
+    assert.is_true(flees(squirrel_id))
     assert.same({}, incidents_by_kind())
   end)
 
-  it("reports the step for the nearest of three squirrels", function()
-    spawn_squirrel(at(10.5, 0))
-    spawn_squirrel(at(10, 0.25))
-    spawn_squirrel(at(9.5, 0))
+  it("lets no squirrel flee when it is outside of the step radius", function()
+    local _, south_east = spawn_squirrel(at(10.5, 0.5))
+    local _, north_west = spawn_squirrel(at(9.5, -0.5))
 
     step_to(at(10, 0))
 
-    assert.same(at(10, 0.25), only_entry(storage.squirrel_incidents --[[@as table<integer, Incident>]]).position)
+    assert.is_false(flees(south_east))
+    assert.is_false(flees(north_west))
+    assert.same({}, incidents_by_kind())
+  end)
+
+  it("lets only the nearest of three squirrels flee from a step", function()
+    local _, east = spawn_squirrel(at(10.5, 0))
+    local _, nearest = spawn_squirrel(at(10, 0.25))
+    local _, west = spawn_squirrel(at(9.5, 0))
+
+    step_to(at(10, 0))
+
+    assert.is_false(flees(east))
+    assert.is_true(flees(nearest))
+    assert.is_false(flees(west))
+  end)
+
+  it("lets a squirrel react again only when the time after the last step is over", function()
+    local _, squirrel_id = spawn_squirrel(at(10, 0))
+    local first_tick = game.tick
+    local record = storage.squirrels[squirrel_id]
+    step_to(at(10, 0), first_tick)
+    local first_fear_end = record.fear_until_tick
+
+    step_to(at(10, 0), first_tick + 179)
+    assert.equal(first_fear_end, record.fear_until_tick)
+
+    step_to(at(10, 0), first_tick + 180)
+    assert.equal(first_fear_end + 180, record.fear_until_tick)
+  end)
+
+  it("reports rough handling when the engineer hurts a squirrel right after a step on it", function()
+    local squirrel = spawn_squirrel(at(10, 0))
+    step_to(at(10, 0))
+    assert.same({}, incidents_by_kind())
+
+    squirrel.damage(1, player().force, "physical", nil, player().character)
+
+    assert.same({["rough-handling"] = 1}, incidents_by_kind())
   end)
 
   it("shows a feeder's radius while the player selects it", function()
