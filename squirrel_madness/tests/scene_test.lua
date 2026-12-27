@@ -6,7 +6,8 @@ local scene = require("tests.scene")
 
 local FIRST_PLACE = {x = 4200, y = 4200}
 local SECOND_PLACE = {x = 4400, y = 4200}
--- The chunks of these two are new, because only one test uses each of them.
+-- The chunks of these two are new, because only one test uses each of them. In a rerun in the same
+-- world they exist already, so these tests have the tag "no_rerun", which FactorioTest skips then.
 local NEW_PLACE = {x = 4400, y = 4800}
 local NEW_REGION = {x = 75, y = 75}
 local FAR_REGION = {x = 75, y = 65}
@@ -84,6 +85,7 @@ describe("test scene", function()
     end
   end)
 
+  tags("no_rerun")
   it("generates the chunks of a place", function()
     assert.is_false(chunk_is_generated(NEW_PLACE))
 
@@ -124,6 +126,7 @@ describe("test scene", function()
     assert.same(FIRST_PLACE, trees[1].position)
   end)
 
+  tags("no_rerun")
   it("fills a region that is outside of the places with forest", function()
     local area = regions.region_area(NEW_REGION.x, NEW_REGION.y)
     assert.is_false(chunk_is_generated(area.left_top))
