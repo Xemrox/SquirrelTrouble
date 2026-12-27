@@ -86,6 +86,9 @@ check_parts() {
 # lua-mutation-test calls this for each change, in a copy of the repository.
 if [[ "${1:-}" == "--run-tests" ]]; then
   if [[ -n "${ONLY_REPORT:-}" ]]; then exit; fi
+  # lua-mutation-test does not read the output while the tests run. The output of all tests fills the pipe, and then they
+  # would hang until the timeout, which counts as noticed.
+  exec > /dev/null 2>&1
   RUN_DIR="$(mktemp -d)"
   trap 'rm -rf "$RUN_DIR"' EXIT
   own_tests="${2/scripts/tests}"
