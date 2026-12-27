@@ -7,30 +7,17 @@
 
 local inventory_ops = require("scripts.feeders.inventory")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local ORIGIN = {x = 1100, y = 1100}
-local spawned ---@type LuaEntity[]
-
----@return LuaSurface
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
 
 describe("feeders.inventory submodule", function()
   before_each(function()
-    spawned = {}
-    surface().request_to_generate_chunks(ORIGIN, 1)
-    surface().force_generate_chunk_requests()
+    scene.set_up(ORIGIN)
   end)
 
-  after_each(function()
-    for _, entity in ipairs(spawned or {}) do
-      if entity and entity.valid then
-        entity.destroy()
-      end
-    end
-    spawned = {}
-  end)
+  after_each(scene.tear_down)
 
   ---@param name string?
   ---@param position MapPosition?
@@ -43,7 +30,6 @@ describe("feeders.inventory submodule", function()
     })
     assert.is_not_nil(entity)
     ---@cast entity -?
-    spawned[#spawned + 1] = entity
     return entity
   end
 
