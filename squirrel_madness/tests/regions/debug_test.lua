@@ -7,7 +7,9 @@ local regions = require("scripts.regions.module")
 local regions_debug = require("scripts.regions.debug")
 local store = require("scripts.regions.store")
 local constants = require("scripts.constants")
+local scene = require("tests.scene")
 
+local surface = scene.surface
 local SPAN = constants.region_tile_span
 local REGION_X, REGION_Y = 31, 30
 local POSITION = {
@@ -15,20 +17,12 @@ local POSITION = {
   y = (REGION_Y * SPAN) + 8
 }
 
-local function surface()
-  return game.surfaces["nauvis"] or game.surfaces[1]
-end
-
 describe("regions debug interface", function()
   before_each(function()
-    storage.regions = {}
-    surface().request_to_generate_chunks(POSITION, 2)
-    surface().force_generate_chunk_requests()
+    scene.set_up(POSITION)
   end)
 
-  after_each(function()
-    storage.regions = {}
-  end)
+  after_each(scene.tear_down)
 
   it("returns the raw region record with its event lists", function()
     regions.note_tree_loss(surface().index, POSITION, 2, 500)
