@@ -736,6 +736,17 @@ describe("runtime player events", function()
     assert.equal(first_fear_end + 180, record.fear_until_tick)
   end)
 
+  it("lets a squirrel react to a step long after the last one", function()
+    local _, squirrel_id = spawn_squirrel(at(10, 0))
+    local first_tick = game.tick
+    local record = storage.squirrels[squirrel_id]
+    step_to(at(10, 0), first_tick)
+    local first_fear_end = record.fear_until_tick
+
+    step_to(at(10, 0), first_tick + 900)
+    assert.equal(first_fear_end + 900, record.fear_until_tick)
+  end)
+
   it("reports rough handling when the engineer hurts a squirrel right after a step on it", function()
     local squirrel = spawn_squirrel(at(10, 0))
     step_to(at(10, 0))

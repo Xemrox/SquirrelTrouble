@@ -593,6 +593,25 @@ describe("squirrels.flee after a step or rough handling", function()
     assert.equal(before.squirrel_unrest, after.squirrel_unrest)
   end)
 
+  it("lets a squirrel that sits on a belt stand up and flee from a step", function()
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x, START.y) --[[@as integer]]
+    surface().create_entity({name = "transport-belt", position = START, force = player().force})
+    remote.call(constants.mod_name, "debug_force_belt_sit", surface().index, squirrel_id, START.x, START.y)
+    local sitting = squirrels.entity_for_squirrel_id(squirrel_id)
+    assert.is_not_nil(sitting)
+    ---@cast sitting -?
+    assert.equal(constants.names.squirrel_sitting, sitting.name)
+
+    remote.call(constants.mod_name, "debug_handle_player_step", player().index, sitting.position.x, sitting.position.y)
+
+    local snapshot = squirrels.snapshot(squirrel_id)
+    assert.is_not_nil(snapshot)
+    ---@cast snapshot -?
+    assert.is_false(sitting.valid)
+    assert.equal(constants.names.squirrel, snapshot.entity_name)
+    assert.equal("flee", snapshot.mode)
+  end)
+
   it("repaths fleeing squirrels away from the player for thirty seconds after rough handling", function()
     scene.spawn_forest(18, START)
     player().teleport(START, surface())
