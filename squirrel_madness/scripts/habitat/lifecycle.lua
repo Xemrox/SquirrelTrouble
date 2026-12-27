@@ -158,6 +158,7 @@ end
 ---@param position MapPosition
 function M.unregister_sapling(surface_index, position)
   remove_tracked_entries(storage.saplings, surface_index, position)
+  regions.mark_dirty(surface_index, position)
 end
 
 ---@param current_tick integer
