@@ -888,17 +888,16 @@ describe("runtime tick", function()
     assert.equal(0, #storage.region_refresh_queue)
   end)
 
-  it("shows a filled feeder as full only every 15th tick", function()
+  it("draws the nuts of a filled feeder only every 15th tick", function()
     local feeder = spawn(constants.names.feeder, at(3.5, 0.5), {raise_built = true})
     feeder.insert({name = constants.names.nut, count = 1})
     local tick = next_busy_tick()
 
     run_tick(tick + 14)
-    assert.is_true(feeder.valid)
+    assert.is_nil(storage.feeders[feeder.unit_number].nuts_drawing)
     run_tick(tick + 15)
 
-    assert.is_false(feeder.valid)
-    assert.is_not_nil(surface().find_entity(constants.names.feeder, at(3.5, 0.5)))
+    assert.is_true(storage.feeders[feeder.unit_number].nuts_drawing.valid)
   end)
 
   it("removes the panel of a station that the player no longer selects", function()

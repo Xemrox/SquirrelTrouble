@@ -47,10 +47,8 @@ describe("feeders.inventory submodule", function()
     return entity
   end
 
-  it("recognizes every feeder variant name and rejects others", function()
+  it("recognizes the name of every feeder tier and rejects others", function()
     assert.is_true(inventory_ops.is_feeder_name(constants.names.feeder))
-    assert.is_true(inventory_ops.is_feeder_name(constants.names.feeder))
-    assert.is_true(inventory_ops.is_feeder_name(constants.names.steel_feeder))
     assert.is_true(inventory_ops.is_feeder_name(constants.names.steel_feeder))
     assert.is_falsy(inventory_ops.is_feeder_name(constants.names.nut_tree))
     assert.is_falsy(inventory_ops.is_feeder_name("nonexistent-entity"))
@@ -63,7 +61,7 @@ describe("feeders.inventory submodule", function()
     assert.is_true(inventory_ops.is_stocked(threshold + 5))
   end)
 
-  it("wants the full visual variant only at the visual stock threshold", function()
+  it("shows the nuts only at the visual stock threshold", function()
     local threshold = constants.feeder_visual_stock_threshold
     assert.is_falsy(inventory_ops.shows_nuts(threshold - 1))
     assert.is_true(inventory_ops.shows_nuts(threshold))

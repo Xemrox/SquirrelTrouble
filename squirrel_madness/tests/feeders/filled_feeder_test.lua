@@ -1,5 +1,5 @@
 -- Behavioral tests for filled feeders in the building tools of the game: blueprints, ghosts, undo, pipette,
--- and robots. The item of a feeder places the empty variant, so the game must learn the item of the filled one.
+-- and robots. A copy of a filled feeder is empty.
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
@@ -142,7 +142,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       items.destroy()
     end
 
-    -- An empty feeder with its look and one record.
+    -- An empty feeder without a drawing, and with one record.
     local function assert_empty_feeder()
       local found = surface().find_entities_filtered({position = ORIGIN, radius = 0.5, name = constants.feeder_entity_names})
       assert.equal(1, #found)
@@ -151,6 +151,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       assert.is_true(slots(feeder).is_empty())
       assert.equal(1, table_size(storage.feeders))
       assert.is_not_nil(storage.feeders[feeder.unit_number])
+      assert.is_nil(storage.feeders[feeder.unit_number].nuts_drawing)
       assert.equal(0, surface().count_entities_filtered({position = ORIGIN, radius = 0.5, type = "entity-ghost"}))
     end
 
@@ -181,22 +182,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       end)
     end)
 
-    it("becomes an empty feeder when its ghost is revived", function()
-      async(100)
-      filled_feeder()
-      paste_blueprint()
-      local _, revived = ghost_of_feeder().revive({raise_revive = true})
-      assert.is_not_nil(revived)
-      ---@cast revived -?
-      assert.equal(name, revived.name)
-
-      after_ticks(constants.feeder_visual_update_interval + 1, function()
-        assert_empty_feeder()
-        done()
-      end)
-    end)
-
-    it("keeps its wire to a neighbour that is built after it changed its look", function()
+    it("becomes an empty feeder when its ghost is revived, with its wire to a neighbour that is built later", function()
       async(100)
       local feeder = filled_feeder()
       local neighbour = create("wooden-chest", 0, 1)
@@ -227,7 +213,6 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
       end)
     end)
 
-    -- The empty and the filled feeder are the same entity, so the blueprint finds nothing to replace.
     it("stays with its nuts when an empty one is pasted over it with superforced building", function()
       async(ROBOT_TICKS + 60)
       create(name, 0, 0)
@@ -314,7 +299,7 @@ for _, name in ipairs({constants.names.feeder, constants.names.steel_feeder}) do
         assert.equal(4, slots(upgraded).get_item_count(NUT))
         assert.equal(#slots(upgraded), slots(upgraded).get_bar())
         assert.equal(1, table_size(storage.feeders))
-        assert.is_not_nil(storage.feeders[upgraded.unit_number])
+        assert.is_true(storage.feeders[upgraded.unit_number].nuts_drawing.valid)
         assert.equal(2, slots(chest).get_item_count(name))
         done()
       end)

@@ -90,4 +90,18 @@ function M.resolve_target_reference(surface_index, target)
   return matches[1]
 end
 
+local NAME_BY_OLD_FEEDER_NAME = {
+  ["squirrel-feeder-empty"] = "squirrel-feeder",
+  ["steel-squirrel-feeder-empty"] = "steel-squirrel-feeder"
+}
+
+-- For saves from when an empty feeder was its own entity. The game raises an error for a search with an old name.
+function M.rename_old_feeders()
+  for _, record in pairs(storage.squirrels) do
+    for _, target in pairs({record.target, record.excursion_target}) do
+      target.name = NAME_BY_OLD_FEEDER_NAME[target.name] or target.name
+    end
+  end
+end
+
 return M

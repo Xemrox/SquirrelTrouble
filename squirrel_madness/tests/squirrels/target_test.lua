@@ -2,6 +2,7 @@
 -- serialization and resolution logic against live entities so the decomposition
 -- of the squirrel runtime cannot silently change target handling.
 
+local constants = require("scripts.constants")
 local target_ops = require("scripts.squirrels.target")
 
 local function surface()
@@ -88,5 +89,37 @@ describe("squirrels.target submodule", function()
     local resolved = target_ops.resolve_target_reference(surface_index, target)
     assert.equal(replacement, resolved)
     replacement.destroy()
+  end)
+
+  -- What migrations/2026-12-27-one-feeder-entity.lua calls, because a test cannot run a migration.
+  it("finds the feeders of a save from when an empty feeder was its own entity", function()
+    local old_squirrels = storage.squirrels
+    local wooden = surface().create_entity({name = constants.names.feeder, position = {x = 224.5, y = 220.5}, force = "player"})
+    local steel = surface().create_entity({name = constants.names.steel_feeder, position = {x = 228.5, y = 220.5}, force = "player"})
+
+    ---@param feeder LuaEntity?
+    ---@param old_name string
+    ---@return SquirrelTarget
+    local function old_target(feeder, old_name)
+      local target = target_ops.serialize_target(feeder, "feeder") --[[@as SquirrelTarget]]
+      target.entity = nil
+      target.name = old_name
+      return target
+    end
+
+    local both = {
+      target = old_target(wooden, "squirrel-feeder-empty"),
+      excursion_target = old_target(steel, "steel-squirrel-feeder-empty")
+    }
+    local belt = {excursion_target = target_ops.serialize_target(entity, "belt")}
+    storage.squirrels = {both, belt, {}}
+    target_ops.rename_old_feeders()
+    storage.squirrels = old_squirrels
+
+    assert.equal(wooden, target_ops.resolve_target_reference(surface().index, both.target))
+    assert.equal(steel, target_ops.resolve_target_reference(surface().index, both.excursion_target))
+    assert.equal("transport-belt", belt.excursion_target.name)
+    wooden.destroy()
+    steel.destroy()
   end)
 end)

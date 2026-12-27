@@ -57,8 +57,6 @@ describe("milestone 0 scaffold", function()
     assert.is_not_nil(prototypes.entity[constants.names.nut_tree_harvested])
     assert.is_not_nil(prototypes.entity[constants.names.nut_sapling])
     assert.is_not_nil(prototypes.entity[constants.names.feeder])
-    assert.is_not_nil(prototypes.entity[constants.names.feeder])
-    assert.is_not_nil(prototypes.entity[constants.names.steel_feeder])
     assert.is_not_nil(prototypes.entity[constants.names.steel_feeder])
     assert.is_not_nil(prototypes.entity[constants.names.stash])
     assert.is_not_nil(prototypes.entity[constants.names.survey_station])
@@ -234,7 +232,7 @@ describe("milestone 0 scaffold", function()
     assert.is_nil(amounts["iron-stick"])
   end)
 
-  it("advertises the feeder protection radius on every feeder variant", function()
+  it("advertises the feeder protection radius on every feeder tier", function()
     for _, feeder_name in ipairs(constants.feeder_entity_names) do
       local prototype = prototypes.entity[feeder_name]
 
@@ -309,7 +307,7 @@ describe("milestone 0 scaffold", function()
     end
   end)
 
-  it("keeps feeder variants sturdier than their chest bases", function()
+  it("keeps both feeder tiers sturdier than their chest bases", function()
     local wooden_chest = surface().create_entity({
       name = "wooden-chest",
       position = {x = 16, y = 8},
@@ -351,19 +349,14 @@ describe("milestone 0 scaffold", function()
     end
   end)
 
-  it("lets the player repair every feeder variant", function()
+  it("lets the player repair every feeder tier", function()
     for _, feeder_name in ipairs(constants.feeder_entity_names) do
       assert.is_false(prototypes.entity[feeder_name].has_flag("not-repairable"))
     end
   end)
 
-  it("disables vanilla chest item overlays on feeder variants", function()
-    for _, name in ipairs({
-      constants.names.feeder,
-      constants.names.feeder,
-      constants.names.steel_feeder,
-      constants.names.steel_feeder
-    }) do
+  it("disables vanilla chest item overlays on feeders", function()
+    for _, name in ipairs(constants.feeder_entity_names) do
       local spec = prototypes.entity[name].icon_draw_specification
       assert.is_not_nil(spec)
       assert.equal(0, spec.scale)
