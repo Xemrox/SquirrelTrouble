@@ -272,12 +272,11 @@ describe("regions refresh queue", function()
     local other_surface ---@type LuaSurface
 
     before_each(function()
-      other_surface = game.create_surface("queue-test-" .. game.tick)
+      other_surface = scene.create_second_surface()
     end)
 
     after_each(function()
       player().teleport(POSITION, surface())
-      game.delete_surface(other_surface)
     end)
 
     it("queues only regions of the surface where the player is", function()

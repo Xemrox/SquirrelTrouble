@@ -444,12 +444,7 @@ describe("squirrels.stash submodule", function()
     local other_surface ---@type LuaSurface
 
     before_each(function()
-      other_surface = game.create_surface("stash-test")
-      other_surface.request_to_generate_chunks({0, 0}, 1)
-      other_surface.force_generate_chunk_requests()
-    end)
-    after_each(function()
-      game.delete_surface(other_surface)
+      other_surface = scene.create_second_surface({x = 0, y = 0})
     end)
 
     ---@return LuaEntity
