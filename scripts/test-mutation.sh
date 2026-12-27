@@ -41,9 +41,11 @@ run_tests() (
     cp tools/factorio-test/*.zip "$data/mods/"
     status=0
     taskset -c "$cpu" node "$REPO/node_modules/factorio-test-cli/cli.js" run --factorio-path "$FACTORIO_PATH" \
-      --data-directory "$data" --no-output-file --bail 1 "$@" 2>&1 | tee "$data/output.txt" || status=$?
+      --data-directory "$data" --no-output-file --bail 1 "$@" > "$data/output.txt" 2>&1 || status=$?
     if ! grep -q 'no test run started within' "$data/output.txt"; then break; fi
   done
+  # Prints everything at once, because lines from slow parts that run at the same time would mix, and check_parts would miss a test.
+  cat "$data/output.txt"
   if grep -q ' 0 passed' "$data/output.txt"; then
     echo "Error: no test passed" >&2
     status=1
