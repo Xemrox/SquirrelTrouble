@@ -252,7 +252,7 @@ describe("milestone 4 squirrel nuisance runtime", function()
     assert.equal(constants.names.squirrel_sitting, reaffirmed.name)
   end)
 
-  it("lets pressured squirrels range outward and raid nearby belts in an active forest-edge region", function()
+  it("lets pressured squirrels range outward and steal from nearby belts in an active forest-edge region", function()
     local coord = regions.position_to_region_coord(BELT_ORIGIN)
     local trees = fill_region_with_forest(coord.x, coord.y, 8)
     -- Squirrels settle at the trees farthest from the player, in the south-east

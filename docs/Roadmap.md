@@ -471,7 +471,7 @@ Squirrels:
 - carried item and carried count should be visible
 - squirrels should retreat with loot toward forest stashes
 
-### Chest Scavenging
+### Chest Theft
 
 - begins only at higher pressure
 - should remain local and readable
@@ -486,7 +486,7 @@ Squirrels:
 ### Ground Dropping And Stashing
 
 - interrupted squirrels may drop items on the ground
-- successful raids should often end in visible forest stashes
+- successful thefts should often end in visible forest stashes
 - lost goods should usually remain recoverable
 
 ## Theft Preference
@@ -816,7 +816,7 @@ First playable version should include:
 - squirrel neutrality toward turrets
 - belt blocking
 - belt theft
-- chest scavenging at higher pressure
+- chest theft at higher pressure
 - visible forest stashes
 - feeders
 - nut trees and nuts
