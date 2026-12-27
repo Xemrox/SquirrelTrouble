@@ -10,6 +10,7 @@ local relocation = require("scripts.relocation")
 local scene = require("tests.scene")
 local selection = require("scripts.selection.module")
 local squirrels = require("scripts.squirrels.module")
+local theft_scene = require("tests.squirrels.theft_scene")
 
 local ORIGIN = {x = 3200, y = 3000}
 local PANEL_NAME = "squirrel_madness_selected_squirrel_panel"
@@ -157,6 +158,7 @@ describe("selection squirrel panel and overlays", function()
     end
 
     local locked = shows("locked")
+    local locked_panel = selection.squirrel.state(player().index)
 
     player().force.technologies[constants.technologies.wildlife_relocation].researched = true
     relocation.find_destination = function()
@@ -180,6 +182,10 @@ describe("selection squirrel panel and overlays", function()
     relocation.find_destination = find_destination
 
     assert.is_not_nil(locked)
+    assert.is_table(locked_panel)
+    assert.is_true(locked_panel.relocation_locked)
+    assert.is_false(locked_panel.relocation_available)
+    assert.equal(0, locked_panel.relocation_candidate_count)
     assert.is_not_nil(none)
     assert.is_not_nil(ready)
     assert.equal("4", tostring(ready[2]))
@@ -246,6 +252,161 @@ describe("selection squirrel panel and overlays", function()
 
     assert.is_nil(shown)
     assert.is_nil(overlay)
+  end)
+
+  it("keeps a clicked squirrel selected when the cursor moves across nearby entities", function()
+    scene.spawn_forest(18, ORIGIN)
+    local belts = theft_scene.create_belt_line({x = ORIGIN.x + 10, y = ORIGIN.y + 6}, 4, "iron-plate", 0)
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y + 6)
+    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local squirrel = surface().find_entities_filtered({
+      position = snapshot.position,
+      name = constants.names.squirrel,
+      limit = 1
+    })[1]
+
+    assert.is_table(snapshot)
+    assert.is_not_nil(squirrel)
+
+    player().update_selected_entity(squirrel.position)
+    assert.is_not_nil(remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick))
+
+    player().selected = nil
+
+    local sat = remote.call(
+      constants.mod_name,
+      "debug_force_belt_sit",
+      surface().index,
+      squirrel_id,
+      belts[1].position.x,
+      belts[1].position.y
+    )
+
+    local restored = remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick + 1)
+
+    assert.is_table(sat)
+    assert.equal(constants.names.squirrel_sitting, sat.entity_name)
+    assert.is_table(restored)
+    assert.equal(constants.names.squirrel_sitting, restored.name)
+    if player().selected then
+      assert.equal(constants.names.squirrel_sitting, player().selected.name)
+    else
+      assert.is_true(restored.via_lock)
+    end
+
+    local chest = surface().create_entity({
+      name = "wooden-chest",
+      position = {x = ORIGIN.x + 14, y = ORIGIN.y + 8},
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(chest)
+
+    player().update_selected_entity(chest.position)
+    local hovered = remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick + 2)
+
+    assert.is_table(hovered)
+    assert.equal(constants.names.squirrel_sitting, hovered.name)
+
+    player().update_selected_entity(chest.position)
+    local reaffirmed = remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick + 3)
+
+    assert.is_table(reaffirmed)
+    assert.equal(constants.names.squirrel_sitting, reaffirmed.name)
+  end)
+
+  it("clears squirrel selection lock after rough handling so fleeing squirrels lose the player marker", function()
+    local _, squirrel_entity = spawn_squirrel_in_forest()
+
+    player().update_selected_entity(squirrel_entity.position)
+    local selected = remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick)
+
+    assert.is_not_nil(selected)
+    assert.equal(squirrel_entity.unit_number, selected.unit_number)
+    assert.is_true(squirrel_entity.damage(1, player().force, nil, player().character, player().character) > 0)
+    assert.is_nil(player().selected)
+    assert.is_nil(remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick))
+  end)
+
+  it("shows relocation preview details on the selected squirrel panel", function()
+    local origin_trees = scene.spawn_forest(18, ORIGIN)
+    local origin_coord = regions.position_to_region_coord(ORIGIN)
+    scene.fill_region_with_forest(origin_coord.x + 2, origin_coord.y, 5)
+    game.forces.player.technologies[constants.technologies.wildlife_relocation].researched = true
+
+    for index = 1, 4 do
+      regions.note_tree_loss(surface().index, origin_trees[index].position, 1, game.tick)
+      origin_trees[index].destroy()
+    end
+
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y)
+    local snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local destination = remote.call(constants.mod_name, "debug_find_relocation_destination", surface().index, ORIGIN.x, ORIGIN.y)
+
+    local rendered = remote.call(
+      constants.mod_name,
+      "debug_show_squirrel_panel",
+      player().index,
+      surface().index,
+      snapshot.position.x,
+      snapshot.position.y
+    )
+    remote.call(
+      constants.mod_name,
+      "debug_show_squirrel_overlay",
+      player().index,
+      surface().index,
+      snapshot.position.x,
+      snapshot.position.y
+    )
+    local panel = remote.call(constants.mod_name, "debug_get_squirrel_panel_state", player().index)
+
+    assert.is_table(rendered)
+    assert.is_table(panel)
+    assert.is_true(panel.relocation_available)
+    assert.is_false(panel.relocation_locked)
+    assert.equal(destination.best.region_x, panel.relocation_region_x)
+    assert.equal(destination.best.region_y, panel.relocation_region_y)
+    assert.equal(destination.best.forest_health, panel.relocation_forest_health)
+    assert.equal(destination.best.squirrel_trust, panel.relocation_squirrel_trust)
+    assert.equal(destination.best.habitat_pressure, panel.relocation_habitat_pressure)
+    assert.equal(destination.best.tree_mass, panel.relocation_tree_mass)
+    assert.equal(#destination.candidates, panel.relocation_candidate_count)
+  end)
+
+  it("clears squirrel selection locks after player deselects and does not keep extending lock expiry", function()
+    local _, squirrel = spawn_squirrel_in_forest()
+    local dummy = surface().create_entity({
+      name = constants.names.feeder,
+      position = {x = ORIGIN.x + 20, y = ORIGIN.y},
+      force = game.forces.player
+    })
+
+    assert.is_not_nil(dummy)
+
+    player().selected = squirrel
+    remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick)
+    local initial_lock = remote.call(constants.mod_name, "debug_get_squirrel_selection_lock", player().index)
+
+    assert.is_table(initial_lock)
+    assert.equal(squirrel.unit_number, initial_lock.squirrel_unit_number)
+
+    player().selected = dummy
+    remote.call(constants.mod_name, "debug_refresh_locked_squirrel_selections", game.tick + 1)
+    local lock_after_tick_refresh = remote.call(constants.mod_name, "debug_get_squirrel_selection_lock", player().index)
+
+    assert.is_table(lock_after_tick_refresh)
+    assert.equal(initial_lock.expires_tick, lock_after_tick_refresh.expires_tick)
+
+    player().selected = nil
+    remote.call(constants.mod_name, "debug_refresh_player_selection", player().index, game.tick + 2)
+    for offset = 3, 25 do
+      remote.call(constants.mod_name, "debug_refresh_locked_squirrel_selections", game.tick + offset)
+    end
+    local cleared_lock = remote.call(constants.mod_name, "debug_get_squirrel_selection_lock", player().index)
+
+    assert.is_nil(cleared_lock)
   end)
 end)
 

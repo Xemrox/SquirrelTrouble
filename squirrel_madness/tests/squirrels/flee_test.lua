@@ -6,6 +6,7 @@ local constants = require("scripts.constants")
 local excursion = require("scripts.squirrels.excursion")
 local flee = require("scripts.squirrels.flee")
 local scene = require("tests.scene")
+local squirrels = require("scripts.squirrels.module")
 local target_ops = require("scripts.squirrels.target")
 
 -- The squirrel stands in the middle of a tile. The tests give all other places in tiles from there.
@@ -542,5 +543,96 @@ describe("squirrels.flee stuck squirrel", function()
     assert.is_false(flee.flee_is_stuck(record, nil, 2000))
     squirrel.destroy()
     assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+  end)
+end)
+
+describe("squirrels.flee after a step or rough handling", function()
+  local function player()
+    return game.players[1]
+  end
+
+  before_each(function()
+    scene.set_up(START)
+    player().teleport({x = 0, y = 0}, surface())
+  end)
+
+  after_each(function()
+    player().teleport({x = 0, y = 0}, surface())
+    scene.tear_down()
+  end)
+
+  it("makes a squirrel flee from the debug command for a step, without an incident or a loss of trust", function()
+    scene.spawn_forest(18, START)
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x + 6, START.y + 2)
+    local before = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, START.x + 6, START.y + 2)
+    local snapshot_before = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.is_number(squirrel_id)
+    assert.is_table(snapshot_before)
+
+    local result = remote.call(
+      constants.mod_name,
+      "debug_handle_player_step",
+      player().index,
+      snapshot_before.position.x,
+      snapshot_before.position.y
+    )
+    local snapshot_after = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local incidents = remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index)
+    local after = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, START.x + 6, START.y + 2)
+
+    assert.is_nil(result)
+    assert.is_table(snapshot_after)
+    assert.same({}, incidents)
+    assert.equal("flee", snapshot_after.mode)
+    assert.equal(player().index, snapshot_after.feared_player_index)
+    assert.is_not_nil(snapshot_after.destination)
+    assert.is_true(snapshot_after.destination.x > snapshot_before.position.x)
+    assert.equal(before.rough_handling_penalty, after.rough_handling_penalty)
+    assert.equal(before.squirrel_trust, after.squirrel_trust)
+    assert.equal(before.squirrel_unrest, after.squirrel_unrest)
+  end)
+
+  it("repaths fleeing squirrels away from the player for thirty seconds after rough handling", function()
+    scene.spawn_forest(18, START)
+    player().teleport(START, surface())
+    local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, START.x + 6, START.y) --[[@as integer]]
+    local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
+    local initial = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.is_not_nil(squirrel_entity)
+    assert.is_table(initial)
+    assert.is_true(squirrel_entity.damage(1, player().force, nil, player().character, player().character) > 0)
+
+    local fleeing = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.equal("flee", fleeing.mode)
+    assert.equal(constants.names.squirrel, fleeing.entity_name)
+    assert.equal(player().index, fleeing.feared_player_index)
+    if fleeing.destination then
+      assert.is_true(fleeing.destination.x > initial.position.x)
+    end
+
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_flee_repath_interval)
+    player().teleport({x = START.x + 24, y = START.y}, surface())
+    remote.call(constants.mod_name, "debug_advance_squirrel_runtime", constants.squirrel_flee_repath_interval)
+
+    local redirected = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+    local player_position = player().position
+
+    assert.equal("flee", redirected.mode)
+    assert.equal(player_position.x, redirected.fear_position.x)
+    assert.equal(player_position.y, redirected.fear_position.y)
+
+    remote.call(
+      constants.mod_name,
+      "debug_advance_squirrel_runtime",
+      constants.squirrel_fear_duration - (constants.squirrel_flee_repath_interval * 2) - 30
+    )
+
+    local almost_expired = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)
+
+    assert.equal("flee", almost_expired.mode)
+    assert.equal(fleeing.fear_until_tick, almost_expired.fear_until_tick)
   end)
 end)
