@@ -45,7 +45,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
    FACTORIO_LINUX_PATH="/home/me/factorio-headless/factorio/bin/x64/factorio"
    ```
 
-4. Run `npm run test:mutation -- squirrel_madness/scripts/util/position.lua`. The setup is done when the output ends with `Mutation score:`.
+4. Run `npm run test:mutation -- squirrel_madness/scripts/util/position.lua`. The setup is done when the output contains `Mutation score:`.
 
 ## Dashboard
 
