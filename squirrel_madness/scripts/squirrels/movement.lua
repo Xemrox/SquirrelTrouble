@@ -1,7 +1,11 @@
+-- With a target, the squirrel walks up to its edge. The game cannot find a way to a position inside a
+-- solid entity such as a chest: the squirrel would wander off at once.
 ---@param entity LuaEntity?
 ---@param destination MapPosition
+---@param target LuaEntity?
+---@param radius number? how near the way must lead to the destination or to the edge of the target
 ---@return boolean
-local function move_entity(entity, destination)
+local function move_entity(entity, destination, target, radius)
   if not (entity and entity.valid) then
     return false
   end
@@ -14,7 +18,8 @@ local function move_entity(entity, destination)
   commandable.set_command({
     type = defines.command.go_to_location,
     destination = destination,
-    radius = 0.8,
+    destination_entity = target,
+    radius = radius or 0.8,
     distraction = defines.distraction.none
   })
 

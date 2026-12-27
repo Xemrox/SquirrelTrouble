@@ -42,6 +42,15 @@ describe("squirrels.movement submodule", function()
     assert.is_true(squirrel.commandable.command.radius < 1)
   end)
 
+  it("sends a squirrel to the edge of a target", function()
+    local chest = new_chest()
+    movement.move_entity(squirrel, DESTINATION, chest, 0.5)
+
+    local command = squirrel.commandable.command
+    assert.equal(chest, command.destination_entity)
+    assert.equal(0.5, command.radius)
+  end)
+
   it("lets no enemy distract a walking squirrel", function()
     movement.move_entity(squirrel, DESTINATION)
 

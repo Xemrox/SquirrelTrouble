@@ -2,12 +2,10 @@
 
 local constants = require("scripts.constants")
 local math2d = require("math2d")
-local belt_ops = require("scripts.squirrels.belt")
-local excursion = require("scripts.squirrels.excursion")
+local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local position_ops = require("scripts.squirrels.position")
 local render_ops = require("scripts.squirrels.render")
-local variant_ops = require("scripts.squirrels.variant")
 
 ---@param record SquirrelRecord?
 ---@param tick integer
@@ -286,17 +284,10 @@ end
 ---@param tick integer
 ---@param avoid_position MapPosition
 local function start_flee(record, entity, tick, avoid_position)
-  entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel) or entity
-  belt_ops.clear_belt_ride(record)
+  entity = modes.begin(record, entity, "flee")
   record.roam_step = (record.roam_step or 0) + 1
-  record.mode = "flee"
-  record.intent = nil
-  record.target = nil
-  excursion.set_excursion_focus(record, nil, nil)
-  record.feeder_nibbles_remaining = nil
   record.destination = flee_destination(record, entity, avoid_position, tick)
   record.arrival_distance = 0.6
-  record.blocking_until_tick = nil
   record.action_due_tick = math.min(
     tick + constants.squirrel_flee_repath_interval,
     record.fear_until_tick or (tick + constants.squirrel_flee_repath_interval)
