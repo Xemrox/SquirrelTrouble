@@ -1,6 +1,6 @@
 -- Behavioral tests for scripts/retaliation/module.lua. A squirrel dies in the
--- real world with a character as the cause, and the test reads the result
--- through retaliation's own state view, not through the debug remote.
+-- real world with a character as the cause. The tests read the queued waves,
+-- the launched waves, the map pins, and the alerts.
 
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
