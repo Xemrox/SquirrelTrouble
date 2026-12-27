@@ -216,53 +216,52 @@ local function cleanup_area()
   }
 end
 
-before_each(function()
-  spawned_entities = {}
-  surface().clear_pollution()
-  clear_retaliation_feedback()
-  clear_chart_tags()
-  reset_runtime_storage()
-  prepare_origin(ORIGIN)
-  player().teleport({x = 0, y = 0}, surface())
-  local inventory = player().get_main_inventory()
-  if inventory then
-    inventory.clear()
-  end
-  game.forces.player.technologies[constants.technologies.wildlife_relocation].researched = true
-end)
-
-after_each(function()
-  surface().clear_pollution()
-  clear_retaliation_feedback()
-  clear_chart_tags()
-  reset_runtime_storage()
-
-  for _, entity in ipairs(spawned_entities or {}) do
-    if entity and entity.valid then
-      entity.destroy()
-    end
-  end
-
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = cleanup_area(),
-    force = game.forces.enemy
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-
-  for _, entity in ipairs(surface().find_entities_filtered({
-    area = cleanup_area(),
-    name = constants.names.squirrel
-  })) do
-    if entity.valid then
-      entity.destroy()
-    end
-  end
-end)
-
 describe("milestone 5 retaliation and relocation foundation", function()
+  before_each(function()
+    spawned_entities = {}
+    surface().clear_pollution()
+    clear_retaliation_feedback()
+    clear_chart_tags()
+    reset_runtime_storage()
+    prepare_origin(ORIGIN)
+    player().teleport({x = 0, y = 0}, surface())
+    local inventory = player().get_main_inventory()
+    if inventory then
+      inventory.clear()
+    end
+  end)
+
+  after_each(function()
+    surface().clear_pollution()
+    clear_retaliation_feedback()
+    clear_chart_tags()
+    reset_runtime_storage()
+
+    for _, entity in ipairs(spawned_entities or {}) do
+      if entity and entity.valid then
+        entity.destroy()
+      end
+    end
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      area = cleanup_area(),
+      force = game.forces.enemy
+    })) do
+      if entity.valid then
+        entity.destroy()
+      end
+    end
+
+    for _, entity in ipairs(surface().find_entities_filtered({
+      area = cleanup_area(),
+      name = constants.names.squirrel
+    })) do
+      if entity.valid then
+        entity.destroy()
+      end
+    end
+  end)
+
   it("keeps squirrels damageable by the player force", function()
     spawn_forest(18, ORIGIN)
     local squirrel_id = remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, ORIGIN.x + 6, ORIGIN.y) --[[@as integer]]

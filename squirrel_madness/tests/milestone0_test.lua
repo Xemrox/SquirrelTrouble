@@ -42,10 +42,10 @@ local function reset_progression()
   force.reset_technology_effects()
 end
 
-before_each(reset_progression)
-after_each(reset_progression)
-
 describe("milestone 0 scaffold", function()
+  before_each(reset_progression)
+  after_each(reset_progression)
+
   it("registers the core item, entity, recipe, technology, and input prototypes", function()
     assert.is_not_nil(prototypes.item[constants.names.nut])
     assert.is_not_nil(prototypes.item[constants.names.nut_sapling_item])
