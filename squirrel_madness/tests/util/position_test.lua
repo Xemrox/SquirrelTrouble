@@ -1,5 +1,6 @@
 -- Behavioral tests for scripts/util/position.lua.
 
+local constants = require("scripts.constants")
 local position_ops = require("scripts.util.position")
 
 describe("util.position submodule", function()
@@ -15,5 +16,13 @@ describe("util.position submodule", function()
 
   it("returns nil when there is no position", function()
     assert.is_nil(position_ops.clone(nil))
+  end)
+
+  it("computes the tile bounding box for a chunk", function()
+    local area = position_ops.chunk_area({x = 2, y = -1})
+    assert.equal(2 * constants.chunk_size, area.left_top.x)
+    assert.equal(-1 * constants.chunk_size, area.left_top.y)
+    assert.equal((2 * constants.chunk_size) + constants.chunk_size, area.right_bottom.x)
+    assert.equal((-1 * constants.chunk_size) + constants.chunk_size, area.right_bottom.y)
   end)
 end)

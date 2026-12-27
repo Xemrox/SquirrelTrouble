@@ -80,6 +80,24 @@ describe("feeders.module tracking", function()
     assert.is_nil(storage.feeders[second_unit])
   end)
 
+  it("tells the region about a new feeder, a removed one, and one that vanished without an event", function()
+    local region = regions.mark_dirty(surface().index, ORIGIN)
+    ---@param change fun()
+    ---@return boolean
+    local function marks_region(change)
+      region.dirty = false
+      change()
+      return region.dirty
+    end
+    local feeder = new_feeder()
+
+    assert.is_true(marks_region(function() feeders.register(feeder) end))
+    assert.is_true(marks_region(function() feeders.unregister(feeder) end))
+    feeders.register(feeder)
+    feeder.destroy()
+    assert.is_true(marks_region(function() feeders.sync_registered(surface().index) end))
+  end)
+
   it("rebuild_tracking drops stale records and re-registers live feeders", function()
     local feeder = new_feeder()
     feeders.register(feeder)

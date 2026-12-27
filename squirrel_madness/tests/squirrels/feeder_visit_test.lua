@@ -194,6 +194,8 @@ describe("squirrels.feeder_visit in the game loop", function()
       }))
 
       player().teleport({x = BELT_ORIGIN.x - 10, y = BELT_ORIGIN.y}, surface())
+      -- All ticks pass in one call, so the squirrel cannot walk there.
+      assert.is_true(storage.squirrels[squirrel_id].entity.teleport({x = feeder.position.x - 1, y = feeder.position.y}))
 
       remote.call(
         constants.mod_name,

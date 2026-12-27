@@ -7,7 +7,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE_DIR="$ROOT_DIR/node_modules/.cache/lua-checks"
 
-FACTORIO_VERSION=2.1.28
+source "$ROOT_DIR/tools/factorio-version.sh"
 LUACHECK_VERSION=1.2.0
 LUACHECK_SHA256=d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc
 EMMYLUA_VERSION=0.25.1

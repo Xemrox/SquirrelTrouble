@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local living_trees = require("scripts.living_trees")
 local regions = require("scripts.regions.module")
+local position_ops = require("scripts.util.position")
 local world = require("scripts.habitat.world")
 
 local M = {}
@@ -179,7 +180,7 @@ function M.seed_chunk(surface, chunk_position, area)
   end
 
   seeded_chunks[key] = true
-  return M.seed_nut_trees_in_area(surface, area or world.chunk_area(chunk_position), nil, false)
+  return M.seed_nut_trees_in_area(surface, area or position_ops.chunk_area(chunk_position), nil, false)
 end
 
 ---@param surface LuaSurface?

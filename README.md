@@ -58,8 +58,9 @@ If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `fac
 
 Notes:
 
-- `npm test` calls `scripts/test-factorio.js`, which uses `scripts/test-factorio.sh` on WSL and Linux
-- when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the wrapper switches to Windows path semantics automatically
+- `npm test` calls `scripts/test-factorio.js`
+- when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the script starts the tests with the Node.js of Windows, so install Node.js there too
+- write the whole path into `.env.local`: the script does not replace variables such as `$HOME`
 - the Factorio test scratch directory is `../.factorio-test`
 
 Run the full suite with:
@@ -82,7 +83,7 @@ npm run test:gui
 3. Set `FACTORIO_PATH` in `.env.local`.
 4. Run `npm test`.
 
-If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test wrapper already handles the WSL-to-Windows launch path once the executable path is correct.
+If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test script already handles the WSL-to-Windows launch path once the executable path is correct.
 
 ### Quality Gates
 

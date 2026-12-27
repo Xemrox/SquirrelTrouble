@@ -71,6 +71,7 @@ function feeders.register(entity)
     return nil
   end
 
+  regions.mark_dirty(entity.surface.index, entity.position)
   return upsert_record(entity, inventory_ops.get_nut_count(entity))
 end
 
@@ -81,9 +82,11 @@ function feeders.unregister(entity)
     unit_number = entity and entity.unit_number or nil
   end
 
-  if unit_number then
-    nut_overlay.remove(storage.feeders[unit_number])
+  local record = unit_number and storage.feeders[unit_number]
+  if record then
+    nut_overlay.remove(record)
     storage.feeders[unit_number] = nil
+    regions.mark_dirty(record.surface_index, record.position)
   end
 end
 

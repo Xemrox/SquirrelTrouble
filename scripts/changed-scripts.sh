@@ -15,7 +15,7 @@ git diff --name-only "$base" HEAD -- squirrel_madness/scripts squirrel_madness/t
   sort -u |
   while IFS= read -r file; do
     # Leaves out deleted files, and tests that belong to no single script. Also leaves out the constants:
-    # the tests calculate with them, so they pass with other values too.
+    # the tests calculate with them, so they pass with other values too. mutation-baseline.js leaves out the same files.
     case "$file" in squirrel_madness/scripts/tests.lua | squirrel_madness/scripts/constants.lua) continue ;; esac
     if [[ -f "$file" ]]; then echo "$file"; fi
   done |

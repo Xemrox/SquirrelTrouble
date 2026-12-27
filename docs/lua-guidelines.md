@@ -22,10 +22,10 @@ Before you write code that runs while the game starts or a save loads, or regist
 - A package lives at `scripts/<name>/`. Its entry point and hub is `module.lua`, and other packages require only this file, for example `require("scripts.regions.module")`. Keep the tick loop in the hub.
 - Split a module by cohesive subsystem. Extract the part with the fewest callers first, and plan the direction of the requires before you start.
 - A submodule requires only modules that do not lead back to it, for example `constants`, `storage` or `scripts.regions.module`. A leaf such as `render` or `stash` is a plain table without `install`.
-- When a submodule needs functions of the hub or of a sibling, break the cycle: move the function to its caller or to a third module, or write `function M.install(deps) ... return {...} end`. The hub then passes the functions in and keeps the result in one local: `local population_ops = population_module.install({...})`.
+- When two modules need each other, break the cycle: move the function to its caller or to a third module. Only when neither is possible, write `function M.install(deps)`, so that the caller passes the function in, as `scripts/runtime.lua` does for `scripts/debug/module.lua`.
 - Reach every function and constant through its module, also as a value: `update_each_squirrel(decisions.update_squirrel, tick)`. Code outside of functions reads the field while the file loads, so the field must already have its value there. Otherwise the value is `nil`, and no error appears until the call.
 - When you move a function, let its callers use the new module directly, and delete a `local X` declaration that only existed for it.
-- Test a submodule with `install` by passing controllable stubs, and run its logic against real prototypes, entities, inventories, and `storage`.
+- Test a submodule against real prototypes, entities, inventories, and `storage`. To reach a case that the real modules never cause, replace one function of a module for that test, and restore it in `after_each`.
 
 ## Events
 
@@ -37,7 +37,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 
 ## Storage
 
-- `ensure()` in `scripts/storage.lua` gives each key its default value: `storage.key = storage.key or default`. `on_init`, `on_configuration_changed`, and the periodic refresh call it. When you remove a key, set it to `nil` there, so that old saves drop it.
+- `scripts/storage.lua` names each stored table and number once, with its first value. For a table, say there how the entries of a deleted surface leave it. `on_init`, `on_configuration_changed`, and the periodic refresh call `ensure()`, which adds what is missing. When you remove a key, add it to `REMOVED`, so that old saves drop it.
 - Before you store a new kind of value, read `auxiliary/storage.html`.
 - Store the `LuaEntity` itself, not its unit number: the game cannot find most entities by it.
 - Before you change the shape of stored data, read [old-saves.md](old-saves.md).

@@ -12,7 +12,6 @@ local render_ops = require("scripts.squirrels.render")
 local state_ops = require("scripts.squirrels.state")
 local target_ops = require("scripts.squirrels.target")
 local targeting = require("scripts.squirrels.targeting")
-local variant_ops = require("scripts.squirrels.variant")
 
 -- Reads record.intent, where nil means "steal", and the item and the line of record.target, so set
 -- them first. Returns the current entity, because the squirrel now has its sitting variant.
@@ -23,14 +22,9 @@ local variant_ops = require("scripts.squirrels.variant")
 ---@return LuaEntity
 local function start_belt_block(record, entity, belt_entity, tick)
   local intent = record.intent or "steal"
-  local line_index = record.target and record.target.line_index or 1
-  modes.stop_activity(record)
-  record.mode = "blocking"
-  record.intent = intent
-  record.target = target_ops.serialize_target(belt_entity, "belt", record.target and record.target.item_name or nil, 1)
-  record.target.line_index = line_index
-  record.destination = nil
-  record.arrival_distance = nil
+  local target = target_ops.serialize_target(belt_entity, "belt", record.target and record.target.item_name or nil, 1) --[[@as SquirrelTarget]]
+  target.line_index = record.target and record.target.line_index or 1
+  entity = modes.begin(record, entity, "blocking", intent, target)
   record.blocking_until_tick = tick + (
     intent == "inspect"
       and constants.squirrel_belt_inspect_duration
@@ -39,7 +33,6 @@ local function start_belt_block(record, entity, belt_entity, tick)
   record.action_due_tick = intent == "inspect" and record.blocking_until_tick or tick
   record.next_decision_tick = tick + constants.squirrel_decision_interval
   belt_ops.begin_belt_ride(record, entity, belt_entity, tick)
-  entity = variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt_entity.direction) or entity
   movement_ops.stop_entity(entity)
   render_ops.sync_render(record, entity)
   return entity

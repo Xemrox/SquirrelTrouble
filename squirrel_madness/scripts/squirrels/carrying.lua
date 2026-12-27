@@ -40,8 +40,8 @@ local function carrying_remaining_capacity(record, item_name)
   return math.max(0, carrying_stack_size(item_name) - carrying_count(record, item_name))
 end
 
--- Puts the loot into the stash. Returns false and keeps the loot when no
--- stash can take it.
+-- Puts the loot into the stash. Returns false when no stash can take all of
+-- it. The squirrel then keeps the rest.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@return boolean
@@ -58,10 +58,13 @@ local function deposit(record, entity)
 
   if stash and stash.valid then
     local inventory = stash.get_inventory(defines.inventory.chest)
-    if inventory and inventory.valid and inventory.can_insert(record.carrying) then
-      inventory.insert(record.carrying)
-      clear_carrying(record, entity)
-      return true
+    if inventory and inventory.valid then
+      record.carrying.count = record.carrying.count - inventory.insert(record.carrying)
+      if record.carrying.count == 0 then
+        clear_carrying(record, entity)
+        return true
+      end
+      render_ops.sync_render(record, entity)
     end
   end
 

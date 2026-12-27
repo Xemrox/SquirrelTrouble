@@ -122,10 +122,6 @@ function M.build_forest_cluster(surface, anchor_position, tick)
   local anchor = store.position_to_region_coord(anchor_position)
   local seed_region = find_cluster_seed(surface, anchor_position, tick)
 
-  if not store.region_is_cluster_candidate(seed_region) then
-    return aggregate_cluster_report(seed_region, anchor.x, anchor.y, {seed_region})
-  end
-
   local members = {}
   local queue = {{
     region_x = seed_region.region_x,
