@@ -305,7 +305,7 @@ local function start_flee(record, entity, tick, avoid_position)
   render_ops.sync_render(record, entity)
 end
 
--- Returns whether the squirrel is afraid. Then it now flees. Can replace the entity.
+-- Returns whether the squirrel is afraid. Then its flight starts or goes on. Can replace the entity.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param tick integer
@@ -320,7 +320,7 @@ local function flee_if_afraid(record, entity, tick)
   return true
 end
 
--- The squirrel starts to fear the player and flees. Can replace the entity.
+-- The squirrel starts to fear the player, and its flight starts. Can replace the entity.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param player LuaPlayer

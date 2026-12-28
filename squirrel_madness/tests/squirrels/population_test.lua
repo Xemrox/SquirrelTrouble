@@ -1,7 +1,8 @@
 -- Behavioral tests for scripts/squirrels/population.lua: the places where squirrels appear, how many
--- live in a region, and the removal of distant squirrels, with real entities, trees, and storage.
+-- live in a region, their relocation, and the removal of distant squirrels, with real entities, trees, and storage.
 -- The tests "in the game" run ensure_population_in_region and seed_chunk_population through the debug remote.
 
+local belt_theft = require("scripts.squirrels.belt_theft")
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local storage_ops = require("scripts.squirrels.storage")
@@ -9,6 +10,7 @@ local population = require("scripts.squirrels.population")
 local position_ops = require("scripts.squirrels.position")
 local record_ops = require("scripts.squirrels.record")
 local scene = require("tests.scene")
+local squirrels = require("scripts.squirrels.module")
 local theft_scene = require("tests.squirrels.theft_scene")
 
 local AREA = {x = 300, y = 300}
@@ -543,10 +545,10 @@ describe("squirrels.population in one region", function()
     assert.equal(1, population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick))
     assert.is_true(population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick, true) >= 3)
 
-    local squirrels = records()
+    local found = records()
     for first = 1, 4 do
       for second = first + 1, 4 do
-        assert.is_true(distance(squirrels[first].home_position, squirrels[second].home_position) > 5)
+        assert.is_true(distance(found[first].home_position, found[second].home_position) > 5)
       end
     end
   end)
@@ -636,6 +638,180 @@ describe("squirrels.population in one region", function()
         assert.equal(0, population.seed_chunk_population(other, {x = 0, y = 0}))
       end
       assert.equal(0, #records())
+    end)
+  end)
+end)
+
+describe("squirrels.population relocation", function()
+  local squirrel_id ---@type integer
+  local record ---@type SquirrelRecord
+
+  before_each(function()
+    theft_scene.set_up()
+    -- The game loop removes a squirrel that is more than one region away from every player.
+    game.players[1].teleport({x = theft_scene.BELT_ORIGIN.x + 3, y = theft_scene.BELT_ORIGIN.y}, surface())
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, theft_scene.BELT_ORIGIN, game.tick) --[[@as integer]]
+    record = storage.squirrels[squirrel_id]
+    assert.is_not_nil(record)
+  end)
+
+  after_each(function()
+    squirrels.debug_clear_surface(surface().index)
+    theft_scene.tear_down()
+  end)
+
+  local function scare_and_relocate()
+    squirrels.on_hurt(record.entity, game.tick, game.players[1])
+    assert.equal("flee", record.mode)
+    -- Only a squirrel that rests during its flight has this value.
+    record.flight_goal_min_distance_squared = 1
+
+    local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
+    assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, game.tick))
+  end
+
+  it("lets a scared squirrel forget its fear and its flight", function()
+    scare_and_relocate()
+
+    assert.is_nil(record.feared_player_index)
+    assert.is_nil(record.fear_until_tick)
+    assert.is_nil(record.fear_position)
+    assert.is_nil(record.flight_goal_position)
+    assert.is_nil(record.flight_nearest_goal_distance)
+    assert.is_nil(record.flight_nearest_goal_tick)
+    assert.is_nil(record.flight_goal_min_distance_squared)
+  end)
+
+  it("ends what the squirrel did before", function()
+    local belt = theft_scene.place("transport-belt", {x = theft_scene.BELT_ORIGIN.x + 2, y = theft_scene.BELT_ORIGIN.y})
+    belt_theft.start_belt_block(record, record.entity, belt, game.tick)
+    record.feeder_nibbles_remaining = 2
+    assert.equal(constants.names.squirrel_sitting, record.entity.name)
+
+    local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
+    assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, game.tick))
+
+    assert.equal("idle", record.mode)
+    assert.equal(constants.names.squirrel, record.entity.name)
+    assert.equal(squirrel_id, squirrels.squirrel_id_for_entity(record.entity))
+    assert.is_nil(record.target)
+    assert.is_nil(record.belt_ride)
+    assert.is_nil(record.blocking_until_tick)
+    assert.is_nil(record.feeder_nibbles_remaining)
+    assert.same({}, storage.squirrel_belt_block_counts)
+  end)
+
+  it("lets a scared squirrel stay calm at its first decision in the new home", function()
+    scare_and_relocate()
+
+    -- Shorter than the fear.
+    squirrels.debug_advance_runtime(constants.squirrel_decision_interval + constants.squirrel_update_interval)
+
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.are_not.equal("idle", record.mode)
+    assert.are_not.equal("flee", record.mode)
+  end)
+
+  -- Farther away than the regions around the player in which other squirrels live.
+  local DISTANT_REGIONS = 3
+
+  ---@return integer region_x
+  ---@return integer region_y
+  local function relocate_far_away()
+    local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
+    local region_x = coord.x + DISTANT_REGIONS
+    surface().request_to_generate_chunks(regions.region_area(region_x, coord.y).left_top, 3)
+    surface().force_generate_chunk_requests()
+    assert.is_table(population.relocate(squirrel_id, region_x, coord.y, game.tick))
+    return region_x, coord.y
+  end
+
+  it("keeps a relocated squirrel although no player is near, and still removes an ordinary one", function()
+    relocate_far_away()
+    local home = record.home_position
+    local ordinary_id = squirrels.debug_spawn_squirrel(surface().index, {x = home.x + 4, y = home.y}, game.tick)
+    assert.is_not_nil(storage.squirrels[ordinary_id])
+
+    squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+
+    assert.equal(record, storage.squirrels[squirrel_id])
+    assert.is_true(record.entity.valid)
+    assert.is_nil(storage.squirrels[ordinary_id])
+  end)
+
+  it("counts a relocated squirrel in its new region when a player comes and goes", function()
+    local region_x, region_y = relocate_far_away()
+    local entry = storage.squirrel_region_index[surface().index][region_x .. "," .. region_y]
+    assert.is_true(entry.ids[squirrel_id])
+    local near = {x = record.home_position.x + 3, y = record.home_position.y}
+    local far = {x = theft_scene.BELT_ORIGIN.x + 3, y = theft_scene.BELT_ORIGIN.y}
+
+    for _, place in ipairs({near, far}) do
+      game.players[1].teleport(place, surface())
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+      assert.equal(record, storage.squirrels[squirrel_id])
+      assert.equal(entry, storage.squirrel_region_index[surface().index][region_x .. "," .. region_y])
+      assert.equal(table_size(entry.ids), entry.count)
+    end
+
+    assert.same({[squirrel_id] = true}, entry.ids)
+  end)
+
+  it("lets a relocated squirrel make its first decision only after the usual interval", function()
+    local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
+    local last_tick_of_rest = theft_scene.TICK + constants.squirrel_decision_interval - 1
+    assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, theft_scene.TICK))
+
+    squirrels.debug_advance_runtime(constants.squirrel_decision_interval - 1, theft_scene.TICK)
+    assert.equal("idle", record.mode)
+
+    squirrels.debug_advance_runtime(constants.squirrel_update_interval, last_tick_of_rest)
+    assert.are_not.equal("idle", record.mode)
+  end)
+
+  describe("into a region under water", function()
+    -- The search for a free place also looks a few tiles outside of the region.
+    local SHORE = 16
+    local dry_tiles ---@type Tile[]
+    local region_x ---@type integer
+    local region_y ---@type integer
+
+    before_each(function()
+      local coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN)
+      region_x, region_y = coord.x, coord.y + DISTANT_REGIONS
+      local area = regions.region_area(region_x, region_y)
+      local flooded = {
+        {area.left_top.x - SHORE, area.left_top.y - SHORE},
+        {area.right_bottom.x + SHORE, area.right_bottom.y + SHORE}
+      }
+      surface().request_to_generate_chunks(area.left_top, 4)
+      surface().force_generate_chunk_requests()
+
+      dry_tiles = {}
+      local water = {}
+      for _, tile in ipairs(surface().find_tiles_filtered({area = flooded})) do
+        dry_tiles[#dry_tiles + 1] = {name = tile.name, position = tile.position}
+        water[#water + 1] = {name = "water", position = tile.position}
+      end
+      surface().set_tiles(water, false)
+    end)
+
+    after_each(function()
+      surface().set_tiles(dry_tiles, false)
+    end)
+
+    it("leaves the squirrel where it is, with its loot and its fear, and the game goes on", function()
+      record.carrying = {name = "iron-plate", count = 4}
+      squirrels.on_hurt(record.entity, game.tick, game.players[1])
+      local before = squirrels.snapshot(squirrel_id)
+
+      assert.is_nil(population.relocate(squirrel_id, region_x, region_y, game.tick))
+
+      assert.same(before, squirrels.snapshot(squirrel_id))
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval)
+      assert.equal(record, storage.squirrels[squirrel_id])
+      assert.equal("flee", record.mode)
+      assert.is_true(record.entity.valid)
     end)
   end)
 end)
