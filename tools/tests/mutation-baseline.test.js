@@ -48,6 +48,19 @@ test("the first run creates the baseline with the score, the survivors, and the 
   assert.deepEqual(Object.keys(read()), [A, B]);
 });
 
+test("a new run keeps why a survivor is harmless, also when its line moved, but not for another change", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  update([results(A, 90)]);
+  const baseline = read();
+  baseline[A].survivors[0].harmless = "It is never nil.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  const moved = { ...SURVIVOR, line: 9 };
+  const other = { ...SURVIVOR, line: 9, replacement: ">" };
+  update([results(A, 90, { commit: LATER, survivors: [moved, other] })]);
+  assert.deepEqual(read()[A].survivors, [{ ...moved, harmless: "It is never nil." }, other]);
+});
+
 test("the results of a single script change only the entry of that script", (t) => {
   const { baselineFile, update, read } = inFolder(t);
   update([results(A, 85), results(B, 90)]);

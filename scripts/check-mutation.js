@@ -4,7 +4,7 @@
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { BASELINE, TARGET, listScripts } = require("./mutation-baseline.js");
+const { BASELINE, TARGET, findHarmless, listScripts } = require("./mutation-baseline.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -40,25 +40,30 @@ function findChanges() {
   return changes;
 }
 
-// `entry` is the entry of the script in the baseline.
+function describe(file, { line, code, original, replacement }) {
+  return `${file}:${line}  ${code}  ${JSON.stringify(original)} -> ${replacement === "" ? "removed" : JSON.stringify(replacement)}`;
+}
+
+// `entry` is the entry of the script in the baseline. Survivors that it calls harmless do not count in the changed lines.
 function judge({ file, score, mutants, noticed, timedOut, survivors, mutantLines }, entry, changedLines = []) {
   const excused = Boolean(entry?.reason) && score >= entry.score;
   const scriptPassed = score >= TARGET || excused;
   const inChange = ({ line }) => changedLines.includes(line);
-  const changeMutants = mutantLines.filter((line) => changedLines.includes(line)).length;
-  const changeNoticed = changeMutants - survivors.filter(inChange).length;
+  const harmless = survivors.filter((survivor) => inChange(survivor) && findHarmless(entry, survivor));
+  const missed = survivors.filter((survivor) => inChange(survivor) && !harmless.includes(survivor));
+  const changeMutants = mutantLines.filter((line) => changedLines.includes(line)).length - harmless.length;
+  const changeNoticed = changeMutants - missed.length;
   const changeScore = changeMutants === 0 ? 100 : Math.floor((changeNoticed * 1000) / changeMutants) / 10;
   const passed = scriptPassed && changeScore >= TARGET;
   const lines = [`${passed ? "PASS" : "FAIL"} ${score} % (${noticed} of ${mutants} changes noticed) ${file}`];
   if (changeMutants > 0) lines.push(`  Your changed lines: ${changeScore} % (${changeNoticed} of ${changeMutants})`);
+  for (const survivor of harmless) lines.push(`  ${describe(file, survivor)}  harmless: ${findHarmless(entry, survivor)}`);
   if (excused && score < TARGET) lines.push(`  Below ${TARGET} %, but the baseline has a reason: ${entry.reason}`);
   if (timedOut > 0) lines.push(`  ${timedOut} changes only ran into the time limit, so the real score can be lower`);
   if (!passed) {
     lines.push("  No test notices these changes:");
     // When only the changed lines are too weak, the other survivors are not part of the problem.
-    for (const { line, code, original, replacement } of scriptPassed ? survivors.filter(inChange) : survivors) {
-      lines.push(`  ${file}:${line}  ${code}  ${JSON.stringify(original)} -> ${replacement === "" ? "removed" : JSON.stringify(replacement)}`);
-    }
+    for (const survivor of scriptPassed ? missed : survivors) lines.push(`  ${describe(file, survivor)}`);
   }
   return { passed, lines };
 }
