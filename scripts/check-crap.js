@@ -81,8 +81,9 @@ function scoreFunctions(functions, coverage) {
       (other) => other !== fn && other.file === fn.file && other.start >= fn.start && other.end <= fn.end
     );
     // The first line of a function runs in the code around it.
+    const firstOwn = fn.start === fn.end ? fn.start : fn.start + 1;
     const isOwn = (line) =>
-      (line > fn.start || fn.start === fn.end) && line <= fn.end &&
+      line >= firstOwn && line <= fn.end &&
       !inner.some((other) => line > other.start && line <= other.end);
     let lines = 0;
     let hit = 0;

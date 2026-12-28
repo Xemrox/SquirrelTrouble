@@ -101,6 +101,10 @@ test("a function in one line counts this line", () => {
   assert.deepEqual(score([fn("M.run", 1, 1, 1)], []).map((f) => [f.hit, f.lines]), [[0, 1]]);
 });
 
+test("a function in one line does not count the lines before it", () => {
+  assert.deepEqual(score([fn("M.run", 1, 3, 3)], [[1, 1], [2, 0], [3, 3], [4, 0]]).map((f) => [f.hit, f.lines]), [[1, 1]]);
+});
+
 test("an empty function that no test calls counts as not covered", () => {
   const [result] = score([fn("M.run", 1, 1, 2)], []);
   assert.deepEqual([result.lines, result.coverage, result.crap], [0, 0, 2]);
