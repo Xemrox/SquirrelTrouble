@@ -90,12 +90,18 @@ local function leave_protected_belt(record, entity, belt_entity, feeder, tick)
   end
 end
 
--- The item is gone from the belt, for example because an inserter took it.
+-- The item is gone from the belt, for example because an inserter took it. The squirrel walks to another belt
+-- and continues there with the full time, unless its time is over and it has loot.
 ---@param record SquirrelRecord
 ---@param entity LuaEntity
 ---@param belt_entity LuaEntity
 ---@param tick integer
 local function look_for_item_nearby(record, entity, belt_entity, tick)
+  if record.carrying and tick >= (record.blocking_until_tick or tick) then
+    finish_theft(record, entity, belt_entity, tick)
+    return
+  end
+
   local report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick)
   local replacement = targeting.find_nearby_belt_target(
     record,
@@ -106,9 +112,11 @@ local function look_for_item_nearby(record, entity, belt_entity, tick)
     record.target.item_name --[[@as string]],
     loot_quality(record)
   )
-  if replacement then
+  if replacement and replacement.entity.type == "underground-belt" then
     record.target = replacement
     wait_for_next_grab(record, entity, tick)
+  elseif replacement then
+    modes.start_target_run(record, entity, replacement, "steal", tick)
   elseif record.carrying then
     finish_theft(record, entity, belt_entity, tick)
   else
