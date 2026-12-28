@@ -10,7 +10,8 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 |---|---|---|---|
 | `npm test`, `npm run check:crap`, `npm run lint:rules` | yes | yes | yes |
 | `npm run lint:lua`, `npm run check:types` | runs on the pull request | yes | yes |
-| `npm run test:mutation`, `npm run check:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
+| `npm run test:mutation` for a [Node script](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
+| `npm run test:mutation` for a Lua script, `npm run check:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
 
 1. Install Node.js 22 and run `npm ci` in the root of the repository. In WSL, `npm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
@@ -93,6 +94,27 @@ The score in the `.json` file and in the output leaves out changes of `nil` to `
 Go through every survivor. If the change makes the mod behave differently, add a test that fails with it. If the behavior stays the same, no test can notice it, so leave it: a score below 100 % is normal.
 
 The target is a score of at least **80 % for each script**. `constants.lua` does not count.
+
+### Mutation tests of the Node scripts
+
+The same command measures the tests of the Node scripts in `scripts/`. It needs no Factorio, and `npm ci` is the only setup step:
+
+```bash
+npm run test:mutation -- scripts/check-crap.js
+npm run test:mutation -- scripts
+```
+
+The second line measures all Node scripts together, which takes a few minutes. No check uses these scores yet.
+
+[Stryker](https://stryker-mutator.io) makes the changes. For each change it runs only the test files in `tools/tests/` that reach the changed code. It uses 4 processes at the same time. To use fewer, set the variable `WORKERS`.
+
+The results go to `mutation-reports-node/`, with one `.json` file for each script. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. The web page has the name of the script, or `index.html` after a run with all scripts. These differences matter when you read the results:
+
+- A change that no test reaches is a survivor too. The web page shows it as "no coverage".
+- Of a change over several lines, the `.json` file holds only the first and the last line.
+- The condition `require.main === module` does not count. With a change there, each test that loads the script would start it, and with it Factorio or Stryker. So start a script only behind this condition, and keep the code there short: no test reaches it.
+- A comment such as `// Stryker disable` in a script makes the run fail, because it would hide a survivor.
+- `asset-paths.test.js` does not run, because it needs an installed Factorio. It tests no script.
 
 ### Mutation check
 
