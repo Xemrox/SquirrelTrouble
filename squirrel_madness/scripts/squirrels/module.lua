@@ -122,9 +122,7 @@ function squirrels.on_squirrel_removed(entity, tick)
     return
   end
 
-  local squirrel_id = entity.unit_number and storage_ops.get_entity_squirrel_index()[entity.unit_number] or nil
-  local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
-
+  local record = record_ops.for_entity(entity)
   if record then
     lifecycle.remove_killed(record, entity)
   end
@@ -139,8 +137,7 @@ end
 ---@param player LuaPlayer
 ---@return LuaEntity?
 local function flee_from_player(entity, tick, player)
-  local squirrel_id = entity.unit_number and storage_ops.get_entity_squirrel_index()[entity.unit_number] or nil
-  local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
+  local record = record_ops.for_entity(entity)
   if not record then
     return nil
   end
@@ -187,7 +184,7 @@ end
 ---@param tick integer
 ---@param player LuaPlayer
 function squirrels.on_step(entity, tick, player)
-  local record = storage_ops.get_squirrel_store()[squirrels.squirrel_id_for_entity(entity)]
+  local record = record_ops.for_entity(entity)
   if record and record.feared_player_index == player.index then
     local scared_tick = record.fear_until_tick - constants.squirrel_fear_duration
     if tick < scared_tick + constants.squirrel_step_reaction_cooldown then
@@ -204,9 +201,8 @@ end
 ---@param tick integer?
 ---@return {position: MapPosition.struct, region_x: integer, region_y: integer}?
 function squirrels.relocate_squirrel(squirrel_id, region_x, region_y, tick)
-  local record = storage_ops.get_squirrel_store()[squirrel_id]
-  local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
-  if not (record and entity and entity.valid) then
+  local record, entity = storage_ops.find_squirrel(squirrel_id)
+  if not (record and entity) then
     return nil
   end
 
@@ -250,12 +246,7 @@ end
 ---@param squirrel_id integer?
 ---@return LuaEntity?
 function squirrels.entity_for_squirrel_id(squirrel_id)
-  local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
-  local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
-  if not (entity and entity.valid) then
-    return nil
-  end
-
+  local _, entity = storage_ops.find_squirrel(squirrel_id)
   return entity
 end
 

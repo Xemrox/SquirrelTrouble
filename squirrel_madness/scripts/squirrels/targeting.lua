@@ -171,7 +171,7 @@ local function scan_targets(search)
     end
   end
 
-  consider_all(surface.find_entities_filtered({area = area, type = {"transport-belt", "underground-belt", "splitter"}}), "belt")
+  consider_all(surface.find_entities_filtered({area = area, type = target_ops.BELT_TYPE_LIST}), "belt")
   consider_all(surface.find_entities_filtered({area = area, name = constants.feeder_entity_names}), "feeder")
   consider_all(surface.find_entities_filtered({area = area, type = {"container", "logistic-container"}}), "chest")
 
@@ -243,7 +243,7 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
   local home_limit = intent_ops.state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius
   local best
 
-  for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = {"transport-belt", "underground-belt", "splitter"}})) do
+  for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = target_ops.BELT_TYPE_LIST})) do
     if entity.valid and not is_left_alone(entity, "belt", tick) then
       local opportunity = item_choice.choose_belt_item(entity, item_name, false, quality)
       if opportunity and opportunity.item_name == item_name then

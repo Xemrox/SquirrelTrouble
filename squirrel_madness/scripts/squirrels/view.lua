@@ -6,7 +6,6 @@ local intent_ops = require("scripts.squirrels.intent")
 local position_ops = require("scripts.squirrels.position")
 local record_ops = require("scripts.squirrels.record")
 local storage_ops = require("scripts.squirrels.storage")
-local target_ops = require("scripts.squirrels.target")
 local state_ops = require("scripts.squirrels.state")
 
 local M = {}
@@ -56,9 +55,8 @@ end
 ---@param squirrel_id integer
 ---@return SquirrelSnapshot?
 function M.snapshot(squirrel_id)
-  local record = storage_ops.get_squirrel_store()[squirrel_id]
-  local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
-  if not (record and entity and entity.valid) then
+  local record, entity = storage_ops.find_squirrel(squirrel_id)
+  if not (record and entity) then
     return nil
   end
 
@@ -88,8 +86,7 @@ end
 ---@param tick integer?
 ---@return SquirrelOverlayState?
 function M.selection_overlay_state(entity, tick)
-  local squirrel_id = record_ops.id_for_entity(entity)
-  local record = squirrel_id and storage_ops.get_squirrel_store()[squirrel_id] or nil
+  local record = record_ops.for_entity(entity)
   if not record then
     return nil
   end

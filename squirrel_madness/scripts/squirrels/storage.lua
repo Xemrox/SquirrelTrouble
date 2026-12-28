@@ -43,6 +43,16 @@ function M.get_squirrel_store()
   return storage.squirrels
 end
 
+-- The record stays while its entity is gone, until the next cleanup. Then the entity is nil.
+---@param squirrel_id integer?
+---@return SquirrelRecord? record
+---@return LuaEntity? entity
+function M.find_squirrel(squirrel_id)
+  local record = squirrel_id and M.get_squirrel_store()[squirrel_id] or nil
+  local entity = record and record.entity or nil
+  return record, entity and entity.valid and entity or nil
+end
+
 ---@return integer
 function M.next_squirrel_id()
   storage.next_squirrel_id = storage.next_squirrel_id or 1
