@@ -406,16 +406,19 @@ describe("squirrels.belt submodule", function()
       assert.same(entrance_position, rider_position())
     end)
 
-    it("leaves a rider where it is when it is not in the tunnel", function()
-      local record = new_record(1)
-      record.entity = rider
-      belt.begin_belt_ride(record, rider, entrance, 100)
-      local before = rider_position()
+    for line_index, lane in ipairs({"left", "right"}) do
+      it("leaves a rider on the " .. lane .. " lane where it is when it is not in the tunnel", function()
+        local record = new_record(1)
+        record.entity = rider
+        record.target.line_index = line_index
+        belt.begin_belt_ride(record, rider, entrance, 100)
+        local before = rider_position()
 
-      belt.clear_belt_ride(record)
+        belt.clear_belt_ride(record)
 
-      assert.same(before, rider_position())
-    end)
+        assert.same(before, rider_position())
+      end)
+    end
 
     it("keeps the rider at an exit that leads nowhere", function()
       local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
@@ -439,6 +442,58 @@ describe("squirrels.belt submodule", function()
     assert.equal(ridden, record.belt_ride.belt.entity)
     local line_end = ridden.get_line_item_position(1 --[[@as defines.transport_line]], constants.squirrel_belt_ride_edge_distance)
     assert.is_true(math2d.position.distance(line_end, rider_position()) < 0.01)
+  end
+
+  it("passes a splitter at the speed of the belt", function()
+    place_eastward("splitter", {x = BELT_POS.x + 1, y = BELT_POS.y + 0.5})
+    place_eastward("transport-belt", {x = BELT_POS.x + 2, y = BELT_POS.y})
+    local record = new_record(1)
+    belt.begin_belt_ride(record, rider, belt_entity, 100)
+    local start = rider_position().x
+
+    belt.advance_belt_ride(record, rider, 100 + ride_ticks(2))
+
+    assert.is_true(math.abs(rider_position().x - start - 2) < 0.02, "moved " .. rider_position().x - start .. " tiles")
+  end)
+
+  it("leaves a squirrel on the right half of a splitter where it is when the ride ends", function()
+    belt_entity.destroy()
+    local record = new_record(1)
+    record.entity = rider
+    record.target.line_index = 3
+    belt.begin_belt_ride(record, rider, place_eastward("splitter", BELT_POS), 100)
+    local before = rider_position()
+
+    belt.clear_belt_ride(record)
+
+    assert.same(before, rider_position())
+  end)
+
+  for name, course in pairs({
+    ["to the east"] = {from = defines.direction.south, to = defines.direction.east, before = {x = 0, y = -1}, behind = {x = -1, y = 0}},
+    ["to the south"] = {from = defines.direction.east, to = defines.direction.south, before = {x = -1, y = 0}, behind = {x = 0, y = -1}}
+  }) do
+    it("enters a belt " .. name .. " from the side near its middle", function()
+      belt_entity.destroy()
+      ---@param offset MapPosition.struct
+      ---@param direction defines.direction
+      ---@return LuaEntity
+      local function place(offset, direction)
+        return surface().create_entity({
+          name = "transport-belt", position = {x = BELT_POS.x + offset.x, y = BELT_POS.y + offset.y}, direction = direction, force = "player"
+        }) --[[@as LuaEntity]]
+      end
+      place(course.behind, course.to)
+      local crossed = place({x = 0, y = 0}, course.to)
+      local record = new_record(1)
+      belt.begin_belt_ride(record, rider, place(course.before, course.from), 100)
+
+      belt.advance_belt_ride(record, rider, 100 + ride_ticks(0.9))
+
+      assert.equal(crossed, record.belt_ride.belt.entity)
+      local remaining = record.belt_ride.remaining
+      assert.is_true(remaining > 0.2 and remaining < 0.8, remaining .. " tiles before the end")
+    end)
   end
 
   it("holds the squirrel near the end of a belt that leads nowhere", function()
