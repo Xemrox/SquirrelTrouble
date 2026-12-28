@@ -104,10 +104,10 @@ constants.squirrel_belt_block_duration = 60 * 6
 constants.squirrel_belt_inspect_duration = 60 * 5
 constants.squirrel_belt_grab_interval = 10
 constants.squirrel_belt_grab_amount = 5
-constants.squirrel_belt_ride_speed = 1 / 32
-constants.squirrel_belt_ride_start_progress = -0.35
-constants.squirrel_belt_ride_end_progress = 0.35
-constants.squirrel_belt_lane_offset = 0.14
+-- How far from the edge of a belt a squirrel sits down, and stops when no belt follows.
+constants.squirrel_belt_ride_edge_distance = 0.15
+-- How many times faster than the belt a squirrel can move to get to its place on the belt.
+constants.squirrel_belt_ride_catch_up = 2
 constants.squirrel_curious_pause_duration = 60
 constants.squirrel_feeder_protection_radius = 12
 constants.squirrel_feeder_visit_duration = 60 * 6

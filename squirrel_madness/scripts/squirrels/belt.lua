@@ -1,90 +1,78 @@
 local constants = require("scripts.constants")
+local math2d = require("math2d")
 local render_ops = require("scripts.squirrels.render")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
 
----@param direction defines.direction
----@return MapPosition.struct
-local function belt_direction_vector(direction)
-  if direction == defines.direction.north then
-    return {x = 0, y = -1}
-  end
-
-  if direction == defines.direction.south then
-    return {x = 0, y = 1}
-  end
-
-  if direction == defines.direction.west then
-    return {x = -1, y = 0}
-  end
-
-  return {x = 1, y = 0}
-end
-
----@param direction defines.direction
----@return MapPosition.struct
-local function belt_perpendicular_vector(direction)
-  local forward = belt_direction_vector(direction)
-  return {x = -forward.y, y = forward.x}
-end
-
----@param line_index integer?
----@param squirrel_id integer?
----@return number
-local function belt_lane_offset(line_index, squirrel_id)
-  local lane_selector = line_index or (((squirrel_id or 1) % 2) + 1)
-  if lane_selector % 2 == 0 then
-    return constants.squirrel_belt_lane_offset
-  end
-
-  return -constants.squirrel_belt_lane_offset
-end
-
--- A splitter is two belts wide. The lines 1, 2, 5, and 6 are on its left half, the others on its right half.
+-- The first lines of a belt begin at its back: two, or four on a splitter, which is two belts wide. The
+-- others are the front lines of a splitter, or the tunnel of an underground belt.
 ---@param belt_entity LuaEntity
----@param line_index integer
----@return number offset to the right of the middle of the entity
-local function splitter_half_offset(belt_entity, line_index)
-  if belt_entity.type ~= "splitter" then
-    return 0
-  end
-
-  return math.floor((line_index - 1) / 2) % 2 == 0 and -0.5 or 0.5
+---@return integer
+local function lines_at_back(belt_entity)
+  return belt_entity.type == "splitter" and 4 or 2
 end
 
--- The half of the next entity that continues the path of a squirrel. Belts feed a splitter only from
--- behind, so both entities have the same direction.
----@param next_belt LuaEntity
----@param belt_entity LuaEntity
----@param half_offset number? the half of belt_entity where the squirrel sits
----@return number offset to the right of the middle of next_belt
-local function continued_half_offset(next_belt, belt_entity, half_offset)
-  if next_belt.type ~= "splitter" then
-    return 0
-  end
-
-  local perpendicular = belt_perpendicular_vector(next_belt.direction)
-  local path_offset = (belt_entity.position.x - next_belt.position.x) * perpendicular.x
-    + (belt_entity.position.y - next_belt.position.y) * perpendicular.y
-    + (half_offset or 0)
-  return path_offset < 0 and -0.5 or 0.5
+-- Where a squirrel enters a line when it comes from the given place: the distance to the end of the line, and
+-- how far beside the line the place is. A line usually begins where the one before ends. But the lines
+-- within a splitter overlap, and a belt can lead into the side of another one.
+---@param line LuaTransportLine
+---@param place MapPosition
+---@return number remaining
+---@return number distance
+local function line_entry(line, place)
+  local front = line.get_line_item_position(0)
+  local along = math2d.position.subtract(line.get_line_item_position(line.line_length), front)
+  local entry = math2d.position.subtract(place, front)
+  local share = (entry.x * along.x + entry.y * along.y) / (along.x * along.x + along.y * along.y)
+  local remaining = line.line_length * math.max(0, math.min(1, share))
+  return remaining, math2d.position.distance(place, line.get_line_item_position(remaining))
 end
 
----@param belt_entity LuaEntity
----@param progress number
----@param line_index integer?
----@param squirrel_id integer?
----@param half_offset number? nil in a ride from a save of an older version
----@return {x: number, y: number}
-local function belt_world_position(belt_entity, progress, line_index, squirrel_id, half_offset)
-  local forward = belt_direction_vector(belt_entity.direction)
-  local perpendicular = belt_perpendicular_vector(belt_entity.direction)
-  local lateral_offset = belt_lane_offset(line_index, squirrel_id) + (half_offset or 0)
+-- The line of the next belts that begins nearest to the end of the given line.
+---@param line LuaTransportLine
+---@param next_belts LuaEntity[]
+---@return LuaTransportLine?
+local function nearest_line(line, next_belts)
+  local place = line.get_line_item_position(0)
+  local nearest ---@type LuaTransportLine?
+  local nearest_distance = math.huge
+  for _, next_belt in ipairs(next_belts) do
+    if target_ops.BELT_TYPES[next_belt.type] then
+      for line_index = 1, lines_at_back(next_belt) do
+        local candidate = next_belt.get_transport_line(line_index --[[@as defines.transport_line]])
+        local _, distance = line_entry(candidate, place)
+        if distance < nearest_distance then
+          nearest, nearest_distance = candidate, distance
+        end
+      end
+    end
+  end
 
-  return {
-    x = belt_entity.position.x + (forward.x * progress) + (perpendicular.x * lateral_offset),
-    y = belt_entity.position.y + (forward.y * progress) + (perpendicular.y * lateral_offset)
-  }
+  return nearest
+end
+
+-- The line that continues the path of a squirrel, or nil at the end of the belts.
+-- LuaTransportLine::output_lines does not help: it is empty as soon as the game has joined the lines of
+-- several belts, about 90 ticks after they were built.
+---@param line LuaTransportLine
+---@return LuaTransportLine?
+local function next_line(line)
+  local belt_entity = line.owner
+  local line_index = line.index --[[@as integer]]
+  local is_at_back = line_index <= lines_at_back(belt_entity)
+  if belt_entity.type == "splitter" and is_at_back then
+    return belt_entity.get_transport_line((line_index + 4) --[[@as defines.transport_line]])
+  end
+
+  if belt_entity.type == "underground-belt" and belt_entity.belt_to_ground_type == "input" then
+    local exit = belt_entity.underground_belt_neighbour --[[@as LuaEntity?]]
+    if exit and is_at_back then
+      return belt_entity.get_transport_line((line_index + 2) --[[@as defines.transport_line]])
+    end
+    return nearest_line(line, {exit})
+  end
+
+  return nearest_line(line, belt_entity.belt_neighbours.outputs)
 end
 
 ---@param record SquirrelRecord?
@@ -159,24 +147,15 @@ local function forget_unused_belt_blocks()
   end
 end
 
----@param belt_entity LuaEntity?
----@return LuaEntity?
-local function belt_output_entity(belt_entity)
-  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
-    return nil
+-- The tunnel of an underground belt can lead under water and buildings, where a squirrel would be stuck.
+-- So a squirrel that leaves the ride there comes out at the entrance.
+---@param record SquirrelRecord
+---@param ride BeltRide
+local function leave_tunnel(record, ride)
+  local entity = target_ops.resolve_entity_reference(record.entity)
+  if entity and prototypes.entity[ride.belt.name].type == "underground-belt" and ride.line_index > 2 then
+    entity.teleport(ride.belt.position)
   end
-
-  local neighbours = belt_entity.belt_neighbours
-  local outputs = neighbours and neighbours.outputs or nil
-  if outputs and outputs[1] and outputs[1].valid then
-    return outputs[1]
-  end
-
-  if belt_entity.type == "underground-belt" and belt_entity.belt_to_ground_type == "input" then
-    return belt_entity.underground_belt_neighbour
-  end
-
-  return nil
 end
 
 ---@param record SquirrelRecord?
@@ -187,6 +166,7 @@ local function clear_belt_ride(record)
 
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.belt_ride.belt)
   release_ridden_belt(record.belt_ride, belt_entity)
+  leave_tunnel(record, record.belt_ride)
 
   record.belt_ride = nil
   set_record_belt_rider(record, false)
@@ -211,10 +191,23 @@ end
 
 ---@class BeltRide
 ---@field belt SquirrelTarget the belt under the squirrel
----@field line_index integer the line of the item on the belt where the ride began
----@field half_offset number? the half of a splitter where the squirrel sits, 0 on other belts
----@field progress number
+---@field line_index integer the transport line of this belt that carries the squirrel
+---@field remaining number the distance to the end of this line
 ---@field last_tick integer
+
+-- For rides from saves of older versions. They stored the line where the ride began, the half of a
+-- splitter, and the distance from the middle of the belt.
+local function convert_old_rides()
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    local ride = record.belt_ride --[[@as {line_index: integer, half_offset: number?, progress: number?, remaining: number}?]]
+    if ride and ride.progress then
+      ride.line_index = (ride.line_index - 1) % 2 + ((ride.half_offset or 0) > 0 and 3 or 1)
+      ride.remaining = 0.5 - ride.progress
+      ride.progress = nil
+      ride.half_offset = nil
+    end
+  end
+end
 
 ---@param record SquirrelRecord?
 ---@param entity LuaEntity?
@@ -227,24 +220,52 @@ local function begin_belt_ride(record, entity, belt_entity, tick)
 
   clear_belt_ride(record)
 
-  local line_index = record.target and record.target.line_index or 1
+  local item_line_index = record.target and record.target.line_index or 1
+  local line_index = (item_line_index - 1) % lines_at_back(belt_entity) + 1
+  local line = belt_entity.get_transport_line(line_index --[[@as defines.transport_line]])
   record.belt_ride = {
     belt = target_ops.serialize_target(belt_entity, "belt", nil, 1) --[[@as SquirrelTarget]],
     line_index = line_index,
-    half_offset = splitter_half_offset(belt_entity, line_index),
-    progress = constants.squirrel_belt_ride_start_progress,
+    remaining = line.line_length - constants.squirrel_belt_ride_edge_distance,
     last_tick = tick
   }
   set_record_belt_rider(record, true)
   set_belt_block_state(belt_entity, true)
-  entity.teleport(belt_world_position(
-    belt_entity,
-    record.belt_ride.progress,
-    record.belt_ride.line_index,
-    record.squirrel_id,
-    record.belt_ride.half_offset
-  ))
+  entity.teleport(line.get_line_item_position(record.belt_ride.remaining))
   refresh_belt_target_from_ride(record, belt_entity)
+end
+
+-- Puts the ride on the next line, which can belong to the same belt.
+---@param record SquirrelRecord
+---@param ride BeltRide
+---@param previous_line LuaTransportLine
+---@param line LuaTransportLine
+local function enter_line(record, ride, previous_line, line)
+  local belt_entity = previous_line.owner
+  ride.line_index = line.index --[[@as integer]]
+  ride.remaining = line_entry(line, previous_line.get_line_item_position(0))
+  if line.owner == belt_entity then
+    return
+  end
+
+  release_ridden_belt(ride, belt_entity)
+  set_belt_block_state(line.owner, true)
+  ride.belt = target_ops.serialize_target(line.owner, "belt", nil, 1) --[[@as SquirrelTarget]]
+  refresh_belt_target_from_ride(record, line.owner)
+end
+
+-- A squirrel that is not at its place on the line glides there: a line can begin beside the end of the
+-- one before, for example when a belt leads into the side of another one.
+---@param entity LuaEntity
+---@param place MapPosition
+---@param reach number
+local function glide_to(entity, place, reach)
+  local offset = math2d.position.subtract(place, entity.position)
+  local distance = math2d.vector.length(offset)
+  if distance > reach then
+    offset = math2d.position.multiply_scalar(offset, reach / distance)
+  end
+  entity.teleport(math2d.position.add(entity.position, offset) --[[@as MapPosition]])
 end
 
 ---@param record SquirrelRecord?
@@ -258,45 +279,37 @@ local function advance_belt_ride(record, entity, tick)
 
   local ride = record.belt_ride ---@type BeltRide
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, ride.belt)
-  if not (belt_entity and belt_entity.valid and target_ops.BELT_TYPES[belt_entity.type]) then
+  if not belt_entity then
     clear_belt_ride(record)
     return false
   end
 
-  ---@type number
-  local delta = math.max(0, tick - (ride.last_tick or tick))
-  local progress = (ride.progress or constants.squirrel_belt_ride_start_progress)
-    + (delta * constants.squirrel_belt_ride_speed)
-
-  while progress > constants.squirrel_belt_ride_end_progress do
-    local overflow = progress - constants.squirrel_belt_ride_end_progress
-    local next_belt = belt_output_entity(belt_entity)
-    if not (next_belt and next_belt.valid and target_ops.BELT_TYPES[next_belt.type]) then
-      progress = constants.squirrel_belt_ride_end_progress
+  local ticks = math.max(0, tick - ride.last_tick)
+  local speed = belt_entity.prototype.belt_speed --[[@as number]]
+  local line = belt_entity.get_transport_line(ride.line_index --[[@as defines.transport_line]])
+  ride.remaining = ride.remaining - ticks * speed
+  while ride.remaining < constants.squirrel_belt_ride_edge_distance do
+    local following = next_line(line)
+    if not following then
+      ride.remaining = constants.squirrel_belt_ride_edge_distance
+      break
+    end
+    if ride.remaining >= 0 then
       break
     end
 
-    release_ridden_belt(ride, belt_entity)
-    -- The line belongs to the belt where the ride began. On the next belts, only its side counts.
-    ride.half_offset = continued_half_offset(next_belt, belt_entity, ride.half_offset)
-    belt_entity = next_belt
-    set_belt_block_state(belt_entity, true)
-    ride.belt = target_ops.serialize_target(belt_entity, "belt", nil, 1)
-    progress = constants.squirrel_belt_ride_start_progress + overflow
-    refresh_belt_target_from_ride(record, belt_entity)
+    local ticks_left = -ride.remaining / speed
+    enter_line(record, ride, line, following)
+    line = following
+    belt_entity = line.owner
+    speed = belt_entity.prototype.belt_speed --[[@as number]]
+    ride.remaining = ride.remaining - ticks_left * speed
   end
 
-  ride.progress = progress
   ride.last_tick = tick
   entity.direction = belt_entity.direction
   entity.orientation = render_ops.direction_to_orientation(belt_entity.direction)
-  entity.teleport(belt_world_position(
-    belt_entity,
-    progress,
-    ride.line_index,
-    record.squirrel_id,
-    ride.half_offset
-  ))
+  glide_to(entity, line.get_line_item_position(ride.remaining), ticks * speed * constants.squirrel_belt_ride_catch_up)
   return true
 end
 
@@ -356,5 +369,6 @@ return {
   advance_belt_ride = advance_belt_ride,
   remove_belt_item = remove_belt_item,
   advance_active_belt_riders = advance_active_belt_riders,
-  forget_unused_belt_blocks = forget_unused_belt_blocks
+  forget_unused_belt_blocks = forget_unused_belt_blocks,
+  convert_old_rides = convert_old_rides
 }
