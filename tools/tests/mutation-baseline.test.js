@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { listScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
+const { listLuaScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -155,7 +155,7 @@ test("results that do not fit into the baseline are an error and change nothing"
 });
 
 test("every script of the mod is measured, except the constants and the list of the test files", () => {
-  const scripts = listScripts();
+  const scripts = listLuaScripts();
 
   assert.ok(scripts.every((file) => file.endsWith(".lua")));
   assert.deepEqual(scripts, [...scripts].sort());

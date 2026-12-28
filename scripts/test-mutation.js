@@ -5,7 +5,7 @@
 //   test-mutation.js scripts                                      all Node scripts
 //
 // For Node scripts, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for Lua.
-// The folder is not the one for Lua, because the baseline and the dashboard hold only Lua scripts.
+// The folder is not the one for Lua, because the dashboard shows only Lua scripts.
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -94,7 +94,7 @@ const webPageOf = (files) => `${RESULTS}/${files.length === 1 ? nameOf(files[0])
 
 const listNodeScripts = () => fs.readdirSync(__dirname).filter((name) => name.endsWith(".js")).sort().map((name) => `scripts/${name}`);
 
-const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
 
 function currentCommit(git = runGit) {
   const changes = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS, "package-lock.json");
@@ -151,6 +151,6 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
   return 0;
 }
 
-module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, strykerPlugins, toLuaReport };
+module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, runGit, strykerPlugins, toLuaReport };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

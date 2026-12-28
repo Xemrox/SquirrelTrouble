@@ -15,7 +15,7 @@ const BASELINE = path.join(ROOT, "tools", "mutation-baseline.json");
 // The tests calculate with the constants, so they pass with other values too.
 const LEFT_OUT = ["constants.lua", "tests.lua"];
 
-function listScripts() {
+function listLuaScripts() {
   return fs
     .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
     .map((name) => name.replaceAll("\\", "/"))
@@ -112,7 +112,7 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
   return output;
 }
 
-module.exports = { BASELINE, TARGET, findHarmless, listScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -120,8 +120,8 @@ if (require.main === module) {
     console.error("Usage: mutation-baseline.js <JSON file or folder>... | --list");
     process.exitCode = 1;
   } else if (args[0] === "--list") {
-    console.log(JSON.stringify(listScripts()));
+    console.log(JSON.stringify(listLuaScripts()));
   } else {
-    console.log(updateBaseline(BASELINE, listScripts(), args, listNodeScripts()).join("\n"));
+    console.log(updateBaseline(BASELINE, listLuaScripts(), args, listNodeScripts()).join("\n"));
   }
 }

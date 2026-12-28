@@ -2,11 +2,11 @@
 // whole script, or of only its changed lines, is below the target: `check-mutation.js [script]...`. Changes that are not committed yet count too, and so do changed test files.
 // With files as arguments, it tests only those. Two options only print scripts as JSON, for GitHub Actions: `--list` the changed
 // Lua scripts, and `--list-node` all Node scripts, or none when the change does not need them.
-const { execFileSync, spawnSync } = require("node:child_process");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { BASELINE, TARGET, findHarmless, listScripts } = require("./mutation-baseline.js");
-const { listNodeScripts, measureNodeScripts, normalize } = require("./test-mutation.js");
+const { BASELINE, TARGET, findHarmless, listLuaScripts } = require("./mutation-baseline.js");
+const { listNodeScripts, measureNodeScripts, normalize, runGit } = require("./test-mutation.js");
 
 const ROOT = path.join(__dirname, "..");
 // A change to one of these files selects all Node scripts, because the name of a Node test does not always say which scripts it tests.
@@ -31,7 +31,6 @@ function parseChangedLines(diff) {
   return changed;
 }
 
-const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
 const readFile = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 // Returns the changed files, each with the numbers of its changed lines.
@@ -100,11 +99,11 @@ function measureScripts(files, { nodeScripts, measure, measureNode, out }) {
 }
 
 // Returns the exit code.
-function check(files, changes, baseline, tools) {
-  const { out } = tools;
+function check(files, changes, baseline, options) {
+  const { out } = options;
   out.log(files.length === 0 ? "Mutation check: no script changed" : `Mutation check of ${files.length} scripts:\n  ${files.join("\n  ")}`);
 
-  const results = measureScripts(files, tools);
+  const results = measureScripts(files, options);
   const verdicts = files.map((file) => {
     if (!results.has(file)) return { passed: false, lines: [`ERROR no result, see the output above: ${file}`] };
     return judge(results.get(file), baseline[file], changes[file]);
@@ -120,10 +119,10 @@ const loadBaseline = () => JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 
 // Returns the exit code.
 function main(named, {
-  changes = findChanges(), scripts = listScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
+  changes = findChanges(), luaScripts = listLuaScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
   measure = measureLuaScript, measureNode = measureNodeScripts, out = console,
 } = {}) {
-  const changedLua = scriptsToTest(Object.keys(changes), scripts);
+  const changedLua = scriptsToTest(Object.keys(changes), luaScripts);
   const changedNode = Object.keys(changes).some((file) => NODE_CODE.test(file)) ? nodeScripts : [];
   const list = { "--list": changedLua, "--list-node": changedNode }[named[0]];
   if (list) {
