@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check } = require("../../scripts/check-crap.js");
+const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check, main } = require("../../scripts/check-crap.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
 
@@ -234,6 +234,29 @@ test("the check alone does not change the baseline", (t) => {
   const { passed, read } = checkWith(t, [scored("M.old", 20)], baseline);
   assert.equal(passed, true);
   assert.equal(read(), JSON.stringify(baseline));
+});
+
+test("the command prints the report, and its exit code says whether the check passed", (t) => {
+  const [root, lcov] = modWith(t, { "a.lua": "function M.bad(x)\n  return x and 1 or 2 or 3 or 4\nend\n" }, `SF:${FILE}\nDA:2,0\n`);
+  const baselineFile = path.join(root, "baseline.json");
+  fs.writeFileSync(baselineFile, JSON.stringify({ [`${FILE}:M.bad`]: 40 }));
+  const run = (args, onGitHub) => {
+    const output = [];
+    const exitCode = main(args, { root, lcov, baselineFile, onGitHub, out: { log: (text) => output.push(text) } });
+    return { exitCode, output: output.join("\n") };
+  };
+
+  const passed = run([]);
+  assert.equal(passed.exitCode, 0);
+  assert.match(passed.output, /^  CRAP .*\n  30\.0 .*M\.bad.*\nCRAP check: 1 functions, 0 new or worse above 15$/);
+  assert.equal(JSON.parse(fs.readFileSync(baselineFile, "utf8"))[`${FILE}:M.bad`], 40);
+
+  assert.equal(run(["--update-baseline"]).exitCode, 0);
+  assert.equal(JSON.parse(fs.readFileSync(baselineFile, "utf8"))[`${FILE}:M.bad`], 30);
+
+  fs.writeFileSync(baselineFile, "{}");
+  assert.equal(run([]).exitCode, 1);
+  assert.match(run([], "true").output, /\n::error file=/);
 });
 
 test("the update writes the lower scores, one in each line", (t) => {

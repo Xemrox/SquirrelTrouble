@@ -7,6 +7,8 @@ const { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsTo
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
+const NODE_A = "scripts/a.js";
+const NODE_B = "scripts/b.js";
 const survivor = { line: 7, code: "if a == nil then", original: "==", replacement: "<=" };
 const result = (score) => ({ file: A, score, mutants: 100, noticed: score, timedOut: 0, survivors: [survivor], mutantLines: [3, 7, 7, 7, 7, 8] });
 
@@ -91,12 +93,16 @@ test("changes count since the branch left main, also in files that are not commi
   // Answers like Git, and any other call is an error.
   const answers = {
     "merge-base HEAD origin/main": "abc\n",
-    "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc": `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n`,
-    "ls-files --others --exclude-standard": `${B}\nnotes.txt\n`,
+    "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc":
+      `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
+    "diff --name-only --no-renames abc -- scripts tools/tests": `${NODE_A}\ntools/tests/deleted.test.js\n`,
+    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nnotes.json\n`,
   };
   const git = (...args) => answers[args.join(" ")] ?? assert.fail(`Unknown call: git ${args.join(" ")}`);
-  const read = (file) => ({ [B]: "local M = {}\nreturn M" })[file] ?? assert.fail(`Must not read ${file}`);
-  assert.deepEqual(findChanges(git, read), { [A]: [5], [B]: [1, 2], "notes.txt": [] });
+  const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();" })[file] ?? assert.fail(`Must not read ${file}`);
+  assert.deepEqual(findChanges(git, read), {
+    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], "tools/tests/deleted.test.js": [], "notes.json": [],
+  });
 });
 
 test("a passed script gets one line, and more only when there is something to know", () => {
@@ -116,6 +122,7 @@ test("a failed script names removed code as removed", () => {
 });
 
 // Runs the check without a real measurement. `results` holds the results of each script.
+// Like the real ones, the run of a Lua script has no result when it fails, and the run of the Node scripts throws an error.
 function runCheck(named, changes, results = {}, baseline = {}) {
   const log = [];
   const measured = [];
@@ -123,7 +130,14 @@ function runCheck(named, changes, results = {}, baseline = {}) {
     measured.push(file);
     return results[file];
   };
-  const exitCode = main(named, { changes, scripts: [A, B], readBaseline: () => baseline, measure, out: { log: (text) => log.push(text) } });
+  const measureNode = (files) => {
+    measured.push(files);
+    if (!files.every((file) => results[file])) throw new Error("Stryker failed");
+    return files.map((file) => results[file]);
+  };
+  const exitCode = main(named, {
+    changes, scripts: [A, B], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: (text) => log.push(text) },
+  });
   return { exitCode, measured, output: log.join("\n") };
 }
 
@@ -165,6 +179,63 @@ test("with files as arguments the check measures only those", () => {
 
 test("--list prints the changed scripts as JSON and measures nothing", () => {
   assert.deepEqual(runCheck(["--list"], { [B]: [1], "README.md": [1] }), { exitCode: 0, measured: [], output: JSON.stringify([B]) });
+});
+
+const nodeResults = { [NODE_A]: { ...result(95), file: NODE_A }, [NODE_B]: { ...result(85), file: NODE_B } };
+
+test("a changed Node script or Node test selects all Node scripts, and one run measures them", () => {
+  for (const file of [NODE_A, "scripts/deleted.js", "tools/tests/any.test.js", "tools/tests/data/example.json"]) {
+    const { exitCode, measured } = runCheck([], { [file]: [] }, nodeResults);
+    assert.deepEqual([exitCode, measured], [0, [[NODE_A, NODE_B]]], file);
+  }
+});
+
+test("other changed files select no Node script", () => {
+  const changes = { "scripts/test-mutation.sh": [1], "tools/dashboard/a.js": [1], "docs/scripts/a.js": [1], "docs/tools/tests/a.js": [1], "scripts/a.json": [1], "package.json": [1] };
+  assert.deepEqual(runCheck([], changes).measured, []);
+});
+
+test("a changed Lua script measures no Node script", () => {
+  assert.deepEqual(runCheck([], { [A]: [8] }, { [A]: result(95) }).measured, [A]);
+});
+
+test("a weak Node script or a weak change in it fails the check and names the survivors", () => {
+  const weakScript = runCheck([], { [NODE_A]: [] }, { ...nodeResults, [NODE_A]: { ...result(79.9), file: NODE_A } });
+  assert.equal(weakScript.exitCode, 1);
+  assert.match(weakScript.output, /FAIL 79\.9 % .* scripts\/a\.js\n.*\n  scripts\/a\.js:7 .*"==" -> "<="\nPASS .* scripts\/b\.js/);
+
+  const weakChange = runCheck([], { [NODE_A]: [7] }, { ...nodeResults, [NODE_A]: { ...result(95), file: NODE_A, mutantLines: [7] } });
+  assert.equal(weakChange.exitCode, 1);
+  assert.match(weakChange.output, /changed lines: 0 % \(0 of 1\)\n.*\n  scripts\/a\.js:7 /);
+});
+
+test("the baseline can excuse a Node script too", () => {
+  const results = { [NODE_A]: { ...result(70), file: NODE_A } };
+  assert.equal(runCheck([NODE_A], {}, results).exitCode, 1);
+  assert.equal(runCheck([NODE_A], {}, results, { [NODE_A]: { score: 70, reason: "Harmless." } }).exitCode, 0);
+});
+
+test("a single Node script can be checked by name, also with a path as Windows completes it", () => {
+  for (const name of [NODE_A, "./scripts/a.js", ".\\scripts\\a.js"]) {
+    const { exitCode, measured } = runCheck([name], { [NODE_B]: [1] }, nodeResults);
+    assert.deepEqual([exitCode, measured], [0, [[NODE_A]]], name);
+  }
+});
+
+test("where no Lua script can be measured, the check still judges the Node scripts, but fails", () => {
+  const { exitCode, output } = runCheck([], { [A]: [], [NODE_A]: [] }, nodeResults);
+  assert.equal(exitCode, 1);
+  assert.match(output, /\nERROR no result, see the output above: .*a\.lua\nPASS .* scripts\/a\.js\nPASS .* scripts\/b\.js\nMutation check: 3 scripts, 1 failed/);
+});
+
+test("when the run of the Node scripts fails, each of them has no result, and the Lua scripts are still judged", () => {
+  const { exitCode, output } = runCheck([], { [A]: [], [NODE_A]: [] }, { [A]: result(95) });
+  assert.equal(exitCode, 1);
+  assert.match(output, /Stryker failed\nPASS .*a\.lua\nERROR no result, .*: scripts\/a\.js\nERROR no result, .*: scripts\/b\.js\nMutation check: 3 scripts, 2 failed/);
+});
+
+test("--list leaves out the Node scripts, because CI starts a job with Factorio for each script in the list", () => {
+  assert.equal(runCheck(["--list"], { [A]: [1], [NODE_A]: [1] }).output, JSON.stringify([A]));
 });
 
 test("a Lua script is measured in bash, and an old result does not count when the run fails", (t) => {

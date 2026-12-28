@@ -1,12 +1,15 @@
 // Runs the mutation tests of each script that changed since the branch left main, and fails when the score of the
-// whole script, or of only its changed lines, is below the target: `check-mutation.js [Lua file]...`. Changes that are not committed yet count too, and so do changed test files.
-// With files as arguments, it tests only those. `check-mutation.js --list` only prints the changed scripts as JSON, for GitHub Actions.
+// whole script, or of only its changed lines, is below the target: `check-mutation.js [script]...`. Changes that are not committed yet count too, and so do changed test files.
+// With files as arguments, it tests only those. `check-mutation.js --list` only prints the changed Lua scripts as JSON, for GitHub Actions.
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { BASELINE, TARGET, findHarmless, listScripts } = require("./mutation-baseline.js");
+const { listNodeScripts, measureNodeScripts, normalize } = require("./test-mutation.js");
 
 const ROOT = path.join(__dirname, "..");
+// A change to one of these files selects all Node scripts, because the name of a Node test does not always say which scripts it tests.
+const NODE_CODE = /^(scripts\/[^/]+\.js$|tools\/tests\/)/;
 
 function scriptsToTest(changed, scripts) {
   const names = changed.map((file) => file.replace(/^squirrel_madness\/tests\/(.*)_test\.lua$/, "squirrel_madness/scripts/$1.lua"));
@@ -36,8 +39,12 @@ function findChanges(git = runGit, read = readFile) {
   // With fixed options, because the settings of the user can change the format.
   const diff = git("diff", "--unified=0", "--find-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base);
   const changes = parseChangedLines(diff);
+  // The diff has no new lines for a deleted or only renamed Node test, but the scripts that it tested can be weaker without it.
+  for (const file of git("diff", "--name-only", "--no-renames", base, "--", "scripts", "tools/tests").split("\n").filter(Boolean)) {
+    changes[file] ??= [];
+  }
   for (const file of git("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean)) {
-    changes[file] = file.endsWith(".lua") ? read(file).split("\n").map((_, i) => i + 1) : [];
+    changes[file] = /\.(lua|js)$/.test(file) ? read(file).split("\n").map((_, i) => i + 1) : [];
   }
   return changes;
 }
@@ -78,14 +85,28 @@ function measureLuaScript(file, { root = ROOT, spawn = spawnSync } = {}) {
   return JSON.parse(fs.readFileSync(path.join(root, "mutation-reports", `${name}.json`), "utf8"));
 }
 
+// Returns the results of each script that has any. One run measures all Node scripts, because this is faster than one run for each.
+function measureScripts(files, { nodeScripts, measure, measureNode, out }) {
+  const nodeFiles = files.filter((file) => nodeScripts.includes(file));
+  const luaFiles = files.filter((file) => !nodeFiles.includes(file));
+  const results = luaFiles.map((file) => measure(file)).filter(Boolean);
+  try {
+    if (nodeFiles.length > 0) results.push(...measureNode(nodeFiles));
+  } catch (error) {
+    out.log(error);
+  }
+  return new Map(results.map((result) => [result.file, result]));
+}
+
 // Returns the exit code.
-function check(files, changes, baseline, measure, out) {
+function check(files, changes, baseline, tools) {
+  const { out } = tools;
   out.log(files.length === 0 ? "Mutation check: no script changed" : `Mutation check of ${files.length} scripts:\n  ${files.join("\n  ")}`);
 
+  const results = measureScripts(files, tools);
   const verdicts = files.map((file) => {
-    const results = measure(file);
-    if (!results) return { passed: false, lines: [`ERROR no result, see the output above: ${file}`] };
-    return judge(results, baseline[file], changes[file]);
+    if (!results.has(file)) return { passed: false, lines: [`ERROR no result, see the output above: ${file}`] };
+    return judge(results.get(file), baseline[file], changes[file]);
   });
   // At the end, because the output of the runs is long.
   for (const { lines } of verdicts) out.log(lines.join("\n"));
@@ -97,13 +118,17 @@ function check(files, changes, baseline, measure, out) {
 const loadBaseline = () => JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 
 // Returns the exit code.
-function main(named, { changes = findChanges(), scripts = listScripts(), readBaseline = loadBaseline, measure = measureLuaScript, out = console } = {}) {
+function main(named, {
+  changes = findChanges(), scripts = listScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
+  measure = measureLuaScript, measureNode = measureNodeScripts, out = console,
+} = {}) {
   const changed = scriptsToTest(Object.keys(changes), scripts);
   if (named[0] === "--list") {
     out.log(JSON.stringify(changed));
     return 0;
   }
-  return check(named.length > 0 ? named : changed, changes, readBaseline(), measure, out);
+  if (Object.keys(changes).some((file) => NODE_CODE.test(file))) changed.push(...nodeScripts);
+  return check(named.length > 0 ? named.map(normalize) : changed, changes, readBaseline(), { nodeScripts, measure, measureNode, out });
 }
 
 module.exports = { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsToTest };
