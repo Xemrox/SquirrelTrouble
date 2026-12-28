@@ -363,7 +363,8 @@ describe("habitat.lifecycle submodule", function()
     end)
 
     it("forgets only the sapling of the given surface", function()
-      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(given, untouched)
+      -- The sapling that stays has the lower id, so its entry would be the first one to go.
+      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(untouched, given)
         lifecycle.unregister_sapling(given.index, ORIGIN)
         assert.equal(1, lifecycle.force_mature_all_saplings(game.tick))
         assert.equal(1, count_entities(constants.names.nut_tree, untouched))
