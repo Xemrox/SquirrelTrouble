@@ -344,90 +344,17 @@ describe("squirrels.belt submodule", function()
     assert.same({[tostring(belts[2].unit_number)] = 1}, storage.squirrel_belt_block_counts)
   end)
 
-  describe("on an underground belt", function()
-    local entrance ---@type LuaEntity?
-    local exit ---@type LuaEntity?
+  it("keeps the rider at the exit of an underground belt that leads nowhere", function()
+    belt_entity.destroy()
+    local exit = surface().create_entity({
+      name = "underground-belt", position = BELT_POS, direction = defines.direction.east, type = "output", force = "player"
+    })
+    local record = new_record(1)
+    belt.begin_belt_ride(record, rider, exit, 100)
 
-    before_each(function()
-      belt_entity.destroy()
-      entrance = surface().create_entity({
-        name = "underground-belt",
-        position = BELT_POS,
-        force = game.forces.player,
-        direction = defines.direction.east,
-        type = "input"
-      })
-      exit = surface().create_entity({
-        name = "underground-belt",
-        position = {x = BELT_POS.x + 4, y = BELT_POS.y},
-        force = game.forces.player,
-        direction = defines.direction.east,
-        type = "output"
-      })
-      assert.is_not_nil(entrance)
-      assert.is_not_nil(exit)
-    end)
+    belt.advance_belt_ride(record, rider, 130)
 
-    it("carries the rider from the entrance to the exit", function()
-      local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-      belt.begin_belt_ride(record, rider, entrance, 100)
-
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(3))
-      assert.equal(entrance, record.belt_ride.belt.entity)
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(4.5))
-
-      assert.equal(exit, record.belt_ride.belt.entity)
-    end)
-
-    it("lets a rider that leaves the tunnel come out at the entrance", function()
-      ---@cast entrance -?
-      local record = new_record(1)
-      record.entity = rider
-      belt.begin_belt_ride(record, rider, entrance, 100)
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(2))
-      assert.is_true(rider_position().x > BELT_POS.x + 1)
-
-      belt.clear_belt_ride(record)
-
-      assert.same(entrance.position, rider_position())
-    end)
-
-    it("lets a rider in the tunnel come out where the entrance was", function()
-      ---@cast entrance -?
-      local record = new_record(1)
-      record.entity = rider
-      belt.begin_belt_ride(record, rider, entrance, 100)
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(2))
-      local entrance_position = entrance.position
-      entrance.destroy()
-
-      assert.is_false(belt.advance_belt_ride(record, rider, 100 + ride_ticks(2.1)))
-
-      assert.same(entrance_position, rider_position())
-    end)
-
-    for line_index, lane in ipairs({"left", "right"}) do
-      it("leaves a rider on the " .. lane .. " lane where it is when it is not in the tunnel", function()
-        local record = new_record(1)
-        record.entity = rider
-        record.target.line_index = line_index
-        belt.begin_belt_ride(record, rider, entrance, 100)
-        local before = rider_position()
-
-        belt.clear_belt_ride(record)
-
-        assert.same(before, rider_position())
-      end)
-    end
-
-    it("keeps the rider at an exit that leads nowhere", function()
-      local record = ({squirrel_id = 1, surface_index = surface().index, target = {line_index = 1}}) --[[@as SquirrelRecord]]
-      belt.begin_belt_ride(record, rider, exit, 100)
-
-      belt.advance_belt_ride(record, rider, 130)
-
-      assert.equal(exit, record.belt_ride.belt.entity)
-    end)
+    assert.equal(exit, record.belt_ride.belt.entity)
   end)
 
   ---@param ridden LuaEntity
@@ -509,11 +436,18 @@ describe("squirrels.belt submodule", function()
     expect_squirrel_stays_at_the_end(belt_entity)
   end)
 
-  it("holds the squirrel at the entrance of an underground belt without an exit", function()
+  it("holds a squirrel that sits on an entrance in front of the tunnel", function()
     belt_entity.destroy()
-    expect_squirrel_stays_at_the_end(surface().create_entity({
+    local entrance = surface().create_entity({
       name = "underground-belt", position = BELT_POS, direction = defines.direction.east, type = "input", force = "player"
-    }) --[[@as LuaEntity]])
+    })
+    local exit = surface().create_entity({
+      name = "underground-belt", position = {x = BELT_POS.x + 4, y = BELT_POS.y}, direction = defines.direction.east,
+      type = "output", force = "player"
+    })
+    assert.equal(exit, entrance.underground_belt_neighbour)
+
+    expect_squirrel_stays_at_the_end(entrance --[[@as LuaEntity]])
   end)
 
   -- Each case is a ride as an older version stored it, and the line that continues it.
@@ -587,9 +521,10 @@ describe("squirrels.belt ride in the game loop", function()
   -- Places the belts and puts a squirrel onto the first one.
   ---@param course CourseBelt[]
   ---@param line_index integer
+  ---@param intent SquirrelIntent?
   ---@return SquirrelRecord
   ---@return LuaEntity[]
-  local function start_ride(course, line_index)
+  local function start_ride(course, line_index, intent)
     local belts = {} ---@type LuaEntity[]
     for index, part in ipairs(course) do
       belts[index] = surface().create_entity({
@@ -602,7 +537,7 @@ describe("squirrels.belt ride in the game loop", function()
     end
     local squirrel_id = squirrels.debug_spawn_squirrel(surface().index, {x = BELT_POS.x, y = BELT_POS.y + 2}, game.tick)
     local record = storage.squirrels[squirrel_id]
-    record.intent = "inspect"
+    record.intent = intent or "inspect"
     record.target = target_ops.serialize_target(belts[1], "belt", "iron-plate", 1) --[[@as SquirrelTarget]]
     record.target.line_index = line_index
     belt_theft.start_belt_block(record, record.entity, belts[1] --[[@as LuaEntity]], game.tick)
@@ -658,10 +593,6 @@ describe("squirrels.belt ride in the game loop", function()
     ["belts that become faster"] = {
       {0, 0, direction = EAST}, {1, 0, direction = EAST},
       {2, 0, direction = EAST, name = "express-transport-belt"}, {3, 0, direction = EAST, name = "express-transport-belt"}
-    },
-    ["an underground belt"] = {
-      {0, 0, direction = EAST}, {1, 0, direction = EAST, name = "underground-belt", type = "input"},
-      {4, 0, direction = EAST, name = "underground-belt", type = "output"}, {5, 0, direction = EAST}
     }
   } --[[@as table<string, CourseBelt[]>]]) do
     for line_index, lane in ipairs({"left", "right"}) do
@@ -723,6 +654,39 @@ describe("squirrels.belt ride in the game loop", function()
         assert.is_true(math2d.position.distance(place, record.entity.position) < ROUNDING)
       end)
     end)
+  end
+
+  local ENTRANCE = {2, 0, direction = EAST, name = "underground-belt", type = "input"}
+  local EXIT = {5, 0, direction = EAST, name = "underground-belt", type = "output"}
+
+  for name, course in pairs({
+    ["a belt"] = {{0, 0, direction = EAST}, {1, 0, direction = EAST}, ENTRANCE, EXIT},
+    ["an express belt"] = {{1, 0, direction = EAST, name = "express-transport-belt"}, ENTRANCE, EXIT},
+    ["a splitter"] = {{0, 0, direction = EAST}, {1, 0.5, direction = EAST, name = "splitter"}, ENTRANCE, EXIT},
+    ["a belt when the tunnel has no exit"] = {{0, 0, direction = EAST}, {1, 0, direction = EAST}, ENTRANCE},
+    ["a belt that leads into the side of an exit"] = {{5, -2, direction = SOUTH}, {5, -1, direction = SOUTH}, EXIT}
+  } --[[@as table<string, CourseBelt[]>]]) do
+    for intent, mode_after in pairs({inspect = "roam", steal = "retreat"} --[[@as table<SquirrelIntent, SquirrelMode>]]) do
+      it("hops off before an underground belt from " .. name .. " with the intent " .. intent, function()
+        local record, belts = start_ride(course, 1, intent)
+        for _, part in ipairs(belts) do
+          for line_index = 1, part.get_max_transport_line_index() do
+            part.get_transport_line(line_index --[[@as defines.transport_line]]).insert_at_back({name = "iron-plate", count = 1})
+          end
+        end
+
+        async(constants.squirrel_belt_inspect_duration - 60)
+        on_tick(function()
+          if record.belt_ride then
+            assert.are_not.equal("underground-belt", record.belt_ride.belt.entity.type)
+            return
+          end
+          assert.equal(mode_after, record.mode)
+          assert.equal(intent == "steal", record.carrying ~= nil)
+          done()
+        end)
+      end)
+    end
   end
 
   it("stops while a circuit condition stops the belt, and rides on without a jump", function()

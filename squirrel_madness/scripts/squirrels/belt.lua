@@ -51,7 +51,8 @@ local function nearest_line(line, next_belts)
   return nearest
 end
 
--- The line that continues the path of a squirrel, or nil at the end of the belts.
+-- The line that continues the path of a squirrel, or nil at the end of the belts. A squirrel does not leave an
+-- underground belt: only a save from an older version or a debug command puts it there.
 -- LuaTransportLine::output_lines does not help: it is empty as soon as the game has joined the lines of
 -- several belts, about 90 ticks after they were built.
 ---@param line LuaTransportLine
@@ -64,12 +65,8 @@ local function next_line(line)
     return belt_entity.get_transport_line((line_index + 4) --[[@as defines.transport_line]])
   end
 
-  if belt_entity.type == "underground-belt" and belt_entity.belt_to_ground_type == "input" then
-    local exit = belt_entity.underground_belt_neighbour --[[@as LuaEntity?]]
-    if exit and is_at_back then
-      return belt_entity.get_transport_line((line_index + 2) --[[@as defines.transport_line]])
-    end
-    return nearest_line(line, {exit})
+  if belt_entity.type == "underground-belt" then
+    return nil
   end
 
   return nearest_line(line, belt_entity.belt_neighbours.outputs)
@@ -147,17 +144,6 @@ local function forget_unused_belt_blocks()
   end
 end
 
--- The tunnel of an underground belt can lead under water and buildings, where a squirrel would be stuck.
--- So a squirrel that leaves the ride there comes out at the entrance.
----@param record SquirrelRecord
----@param ride BeltRide
-local function leave_tunnel(record, ride)
-  local entity = target_ops.resolve_entity_reference(record.entity)
-  if entity and prototypes.entity[ride.belt.name].type == "underground-belt" and ride.line_index > 2 then
-    entity.teleport(ride.belt.position)
-  end
-end
-
 ---@param record SquirrelRecord?
 local function clear_belt_ride(record)
   if not (record and record.belt_ride) then
@@ -166,7 +152,6 @@ local function clear_belt_ride(record)
 
   local belt_entity = target_ops.resolve_target_reference(record.surface_index, record.belt_ride.belt)
   release_ridden_belt(record.belt_ride, belt_entity)
-  leave_tunnel(record, record.belt_ride)
 
   record.belt_ride = nil
   set_record_belt_rider(record, false)
@@ -268,6 +253,15 @@ local function glide_to(entity, place, reach)
   entity.teleport(math2d.position.add(entity.position, offset) --[[@as MapPosition]])
 end
 
+-- A dark tunnel scares a squirrel, so its visit ends in front of an underground belt, at the next update. A
+-- thief grabs once more.
+---@param record SquirrelRecord
+---@param tick integer
+local function end_visit(record, tick)
+  record.blocking_until_tick = tick
+  record.action_due_tick = tick
+end
+
 ---@param record SquirrelRecord?
 ---@param entity LuaEntity?
 ---@param tick integer
@@ -292,6 +286,10 @@ local function advance_belt_ride(record, entity, tick)
   ride.remaining = ride.remaining - ticks * speed
   while ride.remaining < constants.squirrel_belt_ride_edge_distance do
     local following = next_line(line)
+    if following and following.owner.type == "underground-belt" then
+      end_visit(record, tick)
+      following = nil
+    end
     if not following then
       ride.remaining = constants.squirrel_belt_ride_edge_distance
       break
