@@ -112,6 +112,8 @@ When the remaining survivors leave the behavior of the mod unchanged, no test ca
 
 Commit the baseline, and run the check again until it passes.
 
+A person must approve each new `harmless` text and each new `reason`. The job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
+
 Every pull request runs the same check on GitHub, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
 
 On Windows without WSL the check cannot run locally, because it needs a Linux Factorio. Open the pull request as a draft, and use the check there.
