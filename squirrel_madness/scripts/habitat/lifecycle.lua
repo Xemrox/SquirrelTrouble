@@ -27,6 +27,48 @@ local function remove_tracked_entries(entries, surface_index, position)
   end
 end
 
+-- Another mod can move a group of trees one after the other. Then two trees share a place for a moment, and both
+-- entries are still needed.
+---@param entries table<integer, TrackedTree>
+---@param entity LuaEntity a tree that gets a new entry
+local function remove_replaced_entries(entries, entity)
+  for _, other in ipairs(entity.surface.find_entities_filtered({position = entity.position, name = entity.name})) do
+    if other ~= entity and world.positions_equal(other.position, entity.position) then
+      return
+    end
+  end
+
+  remove_tracked_entries(entries, entity.surface.index, entity.position)
+end
+
+-- When two trees share the place, this is the entry of the one that stood there first.
+---@param entries table<integer, TrackedTree>
+---@param surface_index integer
+---@param position MapPosition
+---@return integer?
+local function find_entry_id(entries, surface_index, position)
+  local first_id
+  for entry_id, entry in pairs(entries) do
+    if entry.surface_index == surface_index and world.positions_equal(entry.position, position)
+      and (not first_id or entry_id < first_id)
+    then
+      first_id = entry_id
+    end
+  end
+
+  return first_id
+end
+
+---@param entries table<integer, TrackedTree>
+---@param surface_index integer
+---@param position MapPosition
+local function remove_first_entry(entries, surface_index, position)
+  local entry_id = find_entry_id(entries, surface_index, position)
+  if entry_id then
+    entries[entry_id] = nil
+  end
+end
+
 ---@param entries table<integer, TrackedTree>
 ---@param next_id_key "next_sapling_id"|"next_harvested_nut_tree_id"
 ---@param surface_index integer
@@ -141,7 +183,7 @@ function M.register_sapling(entity, tick)
     return nil
   end
 
-  remove_tracked_entries(storage.saplings, entity.surface.index, entity.position)
+  remove_replaced_entries(storage.saplings, entity)
   local sapling = register_tracked_entry(
     storage.saplings,
     "next_sapling_id",
@@ -157,7 +199,7 @@ end
 ---@param surface_index integer
 ---@param position MapPosition
 function M.unregister_sapling(surface_index, position)
-  remove_tracked_entries(storage.saplings, surface_index, position)
+  remove_first_entry(storage.saplings, surface_index, position)
   regions.mark_dirty(surface_index, position)
 end
 
@@ -195,7 +237,7 @@ function M.register_harvested_nut_tree(entity, tick)
     return nil
   end
 
-  remove_tracked_entries(storage.harvested_nut_trees, entity.surface.index, entity.position)
+  remove_replaced_entries(storage.harvested_nut_trees, entity)
   return register_tracked_entry(
     storage.harvested_nut_trees,
     "next_harvested_nut_tree_id",
@@ -208,7 +250,7 @@ end
 ---@param surface_index integer
 ---@param position MapPosition
 function M.unregister_harvested_nut_tree(surface_index, position)
-  remove_tracked_entries(storage.harvested_nut_trees, surface_index, position)
+  remove_first_entry(storage.harvested_nut_trees, surface_index, position)
 end
 
 ---@param current_tick integer
@@ -235,6 +277,62 @@ function M.force_recover_all_harvested_nut_trees(current_tick, surface_index)
   end
 
   return M.recover_ready_harvested_nut_trees(current_tick, surface_index)
+end
+
+---@param entity LuaEntity?
+---@return boolean?
+---@return_cast entity LuaEntity
+function M.is_tracked_tree(entity)
+  return entity and entity.valid
+    and (entity.name == constants.names.nut_sapling or entity.name == constants.names.nut_tree_harvested)
+end
+
+---@param name string
+---@return table<integer, TrackedTree>
+local function entries_for(name)
+  if name == constants.names.nut_sapling then
+    return storage.saplings
+  end
+
+  return storage.harvested_nut_trees
+end
+
+-- Without known growth, the tree starts from the beginning.
+---@param entity LuaEntity
+---@param tick integer
+---@param known TrackedTree?
+local function register_with_growth(entity, tick, known)
+  local register = entity.name == constants.names.nut_sapling and M.register_sapling or M.register_harvested_nut_tree
+  local entry = register(entity, tick)
+  if entry and known then
+    entry.mature_tick = known.mature_tick
+  end
+  regions.mark_dirty(entity.surface.index, entity.position)
+end
+
+-- For a sapling or harvested nut tree that another mod cloned. It keeps the growth of its source.
+---@param source LuaEntity can be invalid
+---@param clone LuaEntity
+---@param tick integer
+function M.register_cloned_tree(source, clone, tick)
+  local entries = entries_for(clone.name)
+  local source_id = source.valid and find_entry_id(entries, source.surface.index, source.position)
+  register_with_growth(clone, tick, source_id and entries[source_id] or nil)
+end
+
+-- For a sapling or harvested nut tree that another mod moved. It keeps its growth.
+---@param entity LuaEntity
+---@param old_surface_index integer
+---@param old_position MapPosition
+---@param tick integer
+function M.move_tracked_tree(entity, old_surface_index, old_position, tick)
+  local entries = entries_for(entity.name)
+  local old_id = find_entry_id(entries, old_surface_index, old_position)
+  local known = old_id and entries[old_id] or nil
+  if old_id then
+    entries[old_id] = nil
+  end
+  register_with_growth(entity, tick, known)
 end
 
 ---@param entity LuaEntity?
