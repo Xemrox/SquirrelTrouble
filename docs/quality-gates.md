@@ -153,7 +153,7 @@ Commit the baseline, and run the check again until it passes.
 
 A person must approve each new `harmless` text and each new `reason`. The job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
 
-Every pull request runs the same check on GitHub for the Lua scripts, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
+Every pull request runs the same check on GitHub. Each changed Lua script has its own job. The job `Mutation tests of the Node scripts` measures all Node scripts, without Factorio, and runs only when the change needs them, by the rule above. The job `Mutation check` fails when one of these jobs fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
 
 On Windows without WSL the check cannot measure Lua scripts, because it needs a Linux Factorio. It reports each changed Lua script as `ERROR no result` and fails, but it still judges the Node scripts. For the Lua scripts, open the pull request as a draft, and use the check there.
 

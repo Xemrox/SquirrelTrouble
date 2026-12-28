@@ -238,6 +238,23 @@ test("--list leaves out the Node scripts, because CI starts a job with Factorio 
   assert.equal(runCheck(["--list"], { [A]: [1], [NODE_A]: [1] }).output, JSON.stringify([A]));
 });
 
+test("--list-node prints all Node scripts as JSON when one of them or a Node test changed, and measures nothing", () => {
+  for (const file of [NODE_A, "scripts/deleted.js", "tools/tests/any.test.js"]) {
+    assert.deepEqual(runCheck(["--list-node"], { [A]: [1], [file]: [] }), { exitCode: 0, measured: [], output: JSON.stringify([NODE_A, NODE_B]) }, file);
+  }
+});
+
+test("--list-node prints an empty list when only other files changed, so that CI starts no job", () => {
+  assert.deepEqual(runCheck(["--list-node"], { [A]: [1], "package.json": [1] }), { exitCode: 0, measured: [], output: "[]" });
+});
+
+test("the Node scripts from the list are measured in one run, and their changed lines are judged", () => {
+  const { exitCode, measured, output } = runCheck([NODE_A, NODE_B], { [A]: [8], [NODE_A]: [7] }, nodeResults);
+  assert.equal(exitCode, 1);
+  assert.deepEqual(measured, [[NODE_A, NODE_B]]);
+  assert.match(output, /FAIL 95 % .*\n  Your changed lines: 75 % \(3 of 4\)/);
+});
+
 test("a Lua script is measured in bash, and an old result does not count when the run fails", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-mutation-"));
   t.after(() => fs.rmSync(root, { recursive: true }));

@@ -23,6 +23,7 @@ jobs:
     outputs:
       needs-tests: ${{ steps.find.outputs.needs-tests }}
       mutation-files: ${{ steps.mutation.outputs.files }}
+      mutation-node-files: ${{ steps.mutation.outputs.node-files }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,6 +43,8 @@ jobs:
           git update-ref refs/remotes/origin/main HEAD^1
           files="$(node scripts/check-mutation.js --list)"
           echo "files=$files" | tee -a "$GITHUB_OUTPUT"
+          nodeFiles="$(node scripts/check-mutation.js --list-node)"
+          echo "node-files=$nodeFiles" | tee -a "$GITHUB_OUTPUT"
 
   static:
     name: Node tests and luacheck
@@ -147,19 +150,41 @@ jobs:
           FILE: ${{ matrix.file }}
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
 
+  # One job for all Node scripts, because one run measures them together in a few minutes. It needs no Factorio.
+  mutation-node:
+    name: Mutation tests of the Node scripts
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mutation-node-files != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: git update-ref refs/remotes/origin/main HEAD^1
+      - run: jq -r '.[]' <<< "$FILES" | xargs npm run check:mutation --
+        env:
+          FILES: ${{ needs.changes.outputs.mutation-node-files }}
+
   # The names of the jobs above change with the scripts. This job has a fixed name, so that a protection rule can require it.
   mutation:
     name: Mutation check
-    needs: [changes, mutation-script]
+    needs: [changes, mutation-script, mutation-node]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: '[[ "$CHANGES" == success && ( "$RESULT" == success || "$RESULT" == skipped ) ]]'
+      - run: '[[ "$CHANGES" == success && "$LUA" =~ ^(success|skipped)$ && "$NODE" =~ ^(success|skipped)$ ]]'
         shell: bash
         env:
           CHANGES: ${{ needs.changes.result }}
-          RESULT: ${{ needs.mutation-script.result }}
+          LUA: ${{ needs.mutation-script.result }}
+          NODE: ${{ needs.mutation-node.result }}
 
   dashboard:
     name: Publish the dashboard
