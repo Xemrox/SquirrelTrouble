@@ -195,6 +195,44 @@ local function on_entity_created(event)
   end
 end
 
+-- An entity that another mod cloned. No player built it, so no message appears.
+---@param event EventData.on_entity_cloned
+local function on_entity_cloned(event)
+  local clone = event.destination
+  if not (clone and clone.valid) then
+    return
+  end
+
+  if habitat.is_tracked_tree(clone) then
+    habitat.register_cloned_tree(event.source, clone, event.tick)
+  elseif feeders.is_feeder_entity(clone) then
+    feeders.register(clone)
+  elseif clone.name == constants.names.stash then
+    squirrels.register_cloned_stash(clone)
+  elseif squirrels.is_squirrel_entity(clone) then
+    -- The population refills itself. Without raise_destroy, no incident, no grief and no loot follows.
+    clone.destroy()
+  end
+end
+
+-- A sapling, harvested nut tree or feeder that another mod moved. The event filter leaves out squirrels and stashes:
+-- their records hold the entity, so they stay valid.
+---@param event EventData.script_raised_teleported
+local function on_entity_teleported(event)
+  local entity = event.entity
+  if not (entity and entity.valid) then
+    return
+  end
+
+  if habitat.is_tracked_tree(entity) then
+    habitat.move_tracked_tree(entity, event.old_surface_index, event.old_position, event.tick)
+  else
+    feeders.register(entity)
+  end
+
+  regions.mark_dirty(event.old_surface_index, event.old_position)
+end
+
 ---@param event EventData.on_chunk_generated
 local function on_chunk_generated(event)
   storage_lib.ensure()
@@ -338,6 +376,22 @@ function runtime.register()
     defines.events.script_raised_built,
     defines.events.script_raised_revive
   }, on_entity_created)
+  script.on_event(defines.events.on_entity_cloned, on_entity_cloned, {
+    {filter = "name", name = constants.names.nut_sapling},
+    {filter = "name", name = constants.names.nut_tree_harvested},
+    {filter = "name", name = constants.names.feeder},
+    {filter = "name", name = constants.names.steel_feeder},
+    {filter = "name", name = constants.names.stash},
+    {filter = "name", name = constants.names.squirrel},
+    {filter = "name", name = constants.names.squirrel_panicked},
+    {filter = "name", name = constants.names.squirrel_sitting}
+  })
+  script.on_event(defines.events.script_raised_teleported, on_entity_teleported, {
+    {filter = "name", name = constants.names.nut_sapling},
+    {filter = "name", name = constants.names.nut_tree_harvested},
+    {filter = "name", name = constants.names.feeder},
+    {filter = "name", name = constants.names.steel_feeder}
+  })
   script.on_event(defines.events.on_chunk_generated, on_chunk_generated)
   script.on_event({defines.events.on_surface_deleted, defines.events.on_surface_cleared}, on_surface_emptied)
   script.on_event(defines.events.on_player_changed_position, on_player_changed_position)
