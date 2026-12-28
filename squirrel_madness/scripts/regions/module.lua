@@ -1,4 +1,5 @@
 local constants = require("scripts.constants")
+local events = require("scripts.regions.events")
 local factors = require("scripts.regions.factors")
 local store = require("scripts.regions.store")
 local recompute = require("scripts.regions.recompute")
@@ -33,16 +34,14 @@ end
 
 ---@param surface_index integer
 ---@param position MapPosition
+---@param field RegionEventField
 ---@param amount number?
 ---@param tick integer?
 ---@return Region
-function regions.note_tree_loss(surface_index, position, amount, tick)
+local function note_event(surface_index, position, field, amount, tick)
   local coord = store.position_to_region_coord(position)
   local region = store.get_or_create(surface_index, coord.x, coord.y)
-  region.tree_loss_events[#region.tree_loss_events + 1] = {
-    tick = tick or game.tick,
-    amount = amount or 1
-  }
+  events.note(region, field, amount, tick)
   region.dirty = true
   queue.enqueue_if_active(surface_index, position, tick)
   return region
@@ -50,20 +49,11 @@ end
 
 ---@param surface_index integer
 ---@param position MapPosition
----@param field_name "squirrel_death_events"|"rough_handling_events"|"relocation_events"
 ---@param amount number?
 ---@param tick integer?
 ---@return Region
-local function note_recent_region_event(surface_index, position, field_name, amount, tick)
-  local coord = store.position_to_region_coord(position)
-  local region = store.get_or_create(surface_index, coord.x, coord.y)
-  region[field_name][#region[field_name] + 1] = {
-    tick = tick or game.tick,
-    amount = amount or 1
-  }
-  region.dirty = true
-  queue.enqueue_if_active(surface_index, position, tick)
-  return region
+function regions.note_tree_loss(surface_index, position, amount, tick)
+  return note_event(surface_index, position, "tree_loss_events", amount, tick)
 end
 
 ---@param surface_index integer
@@ -72,7 +62,7 @@ end
 ---@param tick integer?
 ---@return Region
 function regions.note_squirrel_death(surface_index, position, amount, tick)
-  return note_recent_region_event(surface_index, position, "squirrel_death_events", amount, tick)
+  return note_event(surface_index, position, "squirrel_death_events", amount, tick)
 end
 
 ---@param surface_index integer
@@ -81,7 +71,7 @@ end
 ---@param tick integer?
 ---@return Region
 function regions.note_rough_handling(surface_index, position, amount, tick)
-  return note_recent_region_event(surface_index, position, "rough_handling_events", amount, tick)
+  return note_event(surface_index, position, "rough_handling_events", amount, tick)
 end
 
 -- Records a relocation in the origin region at position. When
@@ -94,7 +84,7 @@ end
 ---@param destination_position MapPosition?
 ---@return Region
 function regions.note_successful_relocation(surface_index, position, amount, tick, destination_position)
-  local region = note_recent_region_event(surface_index, position, "relocation_events", amount, tick)
+  local region = note_event(surface_index, position, "relocation_events", amount, tick)
   if destination_position then
     queue.enqueue_if_active(surface_index, destination_position, tick)
   end
@@ -112,38 +102,7 @@ function regions.mark_dirty(surface_index, position)
   return region
 end
 
--- A recompute removes old events too, but only regions near a player are recomputed.
--- The first event of a list is the oldest, so a list with a recent first event needs no call. This check runs
--- for every region, so it stands directly in the loop. A region from an old save can lack a list.
----@param tick integer
-function regions.forget_expired_events(tick)
-  local tree_loss_cutoff = tick - constants.recent_tree_loss_window
-  local conflict_cutoff = tick - constants.squirrel_conflict_window
-
-  for _, surface_regions in pairs(storage.regions) do
-    for _, region in pairs(surface_regions) do
-      local events = region.tree_loss_events ---@type RegionEvent[]?
-      if events and events[1] and events[1].tick < tree_loss_cutoff then
-        recompute.prune_recent_events(events, tick, constants.recent_tree_loss_window)
-      end
-
-      events = region.squirrel_death_events
-      if events and events[1] and events[1].tick < conflict_cutoff then
-        recompute.prune_recent_events(events, tick, constants.squirrel_conflict_window)
-      end
-
-      events = region.rough_handling_events
-      if events and events[1] and events[1].tick < conflict_cutoff then
-        recompute.prune_recent_events(events, tick, constants.squirrel_conflict_window)
-      end
-
-      events = region.relocation_events
-      if events and events[1] and events[1].tick < conflict_cutoff then
-        recompute.prune_recent_events(events, tick, constants.squirrel_conflict_window)
-      end
-    end
-  end
-end
+regions.forget_expired_events = events.forget_expired
 
 -- Called from the runtime tick dispatcher: recomputes up to limit queued regions.
 ---@param limit integer?

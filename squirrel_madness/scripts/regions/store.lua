@@ -1,13 +1,10 @@
 local constants = require("scripts.constants")
 local living_trees = require("scripts.living_trees")
 local math_ops = require("scripts.regions.math")
+local events = require("scripts.regions.events")
 local factors = require("scripts.regions.factors")
 
 local M = {}
-
----@class RegionEvent
----@field tick integer
----@field amount number
 
 -- A region as it is stored. Its pollution is called rolling_pollution in the reports.
 ---@class Region : RegionFactors
@@ -98,10 +95,7 @@ function M.ensure_region_shape(region, surface_index, region_x, region_y)
   factors.apply_defaults(region)
   region.last_updated_tick = region.last_updated_tick or 0
   region.dirty = region.dirty ~= false
-  region.tree_loss_events = region.tree_loss_events or {}
-  region.squirrel_death_events = region.squirrel_death_events or {}
-  region.rough_handling_events = region.rough_handling_events or {}
-  region.relocation_events = region.relocation_events or {}
+  events.ensure_lists(region)
   region.pollution_samples = region.pollution_samples or {}
   region.drivers = region.drivers or {}
   return region
@@ -112,18 +106,7 @@ end
 ---@param region_y integer
 ---@return Region
 function M.default_region(surface_index, region_x, region_y)
-  return M.ensure_region_shape({
-    surface_index = surface_index,
-    region_x = region_x,
-    region_y = region_y,
-    dirty = true,
-    tree_loss_events = {},
-    squirrel_death_events = {},
-    rough_handling_events = {},
-    relocation_events = {},
-    pollution_samples = {},
-    drivers = {}
-  }, surface_index, region_x, region_y)
+  return M.ensure_region_shape({}, surface_index, region_x, region_y)
 end
 
 ---@param surface_index integer
