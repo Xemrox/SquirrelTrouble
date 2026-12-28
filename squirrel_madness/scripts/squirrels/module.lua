@@ -22,6 +22,13 @@ squirrels.is_squirrel_entity = record_ops.is_squirrel_entity
 
 squirrels.squirrel_id_for_entity = record_ops.id_for_entity
 
+-- For a stash that another mod cloned. It belongs to the region where it stands.
+---@param entity LuaEntity
+function squirrels.register_cloned_stash(entity)
+  local coord = regions.position_to_region_coord(entity.position)
+  stash_ops.register_stash(entity, coord.x, coord.y)
+end
+
 squirrels.cleanup_empty_stashes = stash_ops.cleanup_empty_stashes
 
 squirrels.forget_expired_targets = cooldowns.forget_expired_targets

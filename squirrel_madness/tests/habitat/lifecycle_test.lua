@@ -363,7 +363,8 @@ describe("habitat.lifecycle submodule", function()
     end)
 
     it("forgets only the sapling of the given surface", function()
-      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(given, untouched)
+      -- The sapling that stays has the lower id, so its entry would be the first one to go.
+      for_each_surface(constants.names.nut_sapling, lifecycle.register_sapling, function(untouched, given)
         lifecycle.unregister_sapling(given.index, ORIGIN)
         assert.equal(1, lifecycle.force_mature_all_saplings(game.tick))
         assert.equal(1, count_entities(constants.names.nut_tree, untouched))
@@ -432,6 +433,87 @@ describe("habitat.lifecycle submodule", function()
     habitat.unregister_sapling(surface().index, ORIGIN)
 
     assert.equal(0, count(storage.saplings))
+  end)
+
+  describe("when another mod moves trees", function()
+    ---@param dx number
+    ---@return MapPosition.struct
+    local function at(dx)
+      return {x = ORIGIN.x + dx, y = ORIGIN.y}
+    end
+
+    ---@param tree LuaEntity
+    ---@param position MapPosition
+    local function move(tree, position)
+      assert.is_true(tree.teleport(position, nil, true))
+    end
+
+    it("keeps the growth of each sapling when a row of them moves by its own spacing", function()
+      local saplings = {}
+      storage.saplings = {}
+      for index = 1, 3 do
+        saplings[index] = new_entity(constants.names.nut_sapling, at(index * 3))
+        -- The first sapling has the highest id, so the ids do not follow the order of the moves.
+        storage.saplings[4 - index] = {
+          surface_index = surface().index, position = at(index * 3), mature_tick = game.tick + index * 1000
+        }
+      end
+      storage.next_sapling_id = 4
+
+      -- For a moment, each one stands on the place of the next one.
+      for index, sapling in ipairs(saplings) do
+        move(sapling, at(index * 3 + 3))
+      end
+
+      local mature_ticks = {}
+      for _, entry in pairs(storage.saplings --[[@as table<integer, TrackedTree>]]) do
+        mature_ticks[entry.position.x - ORIGIN.x] = entry.mature_tick - game.tick
+      end
+      assert.same({[6] = 1000, [9] = 2000, [12] = 3000}, mature_ticks)
+    end)
+
+    it("forgets the growth of a sapling that is gone when another one moves to its place", function()
+      local moved = new_entity(constants.names.nut_sapling, at(0))
+      local gone = new_entity(constants.names.nut_sapling, at(6))
+      lifecycle.register_sapling(moved, 100)
+      lifecycle.register_sapling(gone, 200)
+      gone.destroy()
+
+      move(moved, at(6))
+
+      assert.equal(1, count(storage.saplings))
+      local _, entry = next(storage.saplings --[[@as table<integer, TrackedTree>]])
+      assert.same({
+        surface_index = surface().index, position = at(6), mature_tick = 100 + constants.nut_sapling_growth_time
+      }, entry)
+    end)
+
+    for name, tracking in pairs({
+      [constants.names.nut_sapling] = {
+        entries = "saplings", register = "register_sapling", growth_time = constants.nut_sapling_growth_time
+      },
+      [constants.names.nut_tree_harvested] = {
+        entries = "harvested_nut_trees",
+        register = "register_harvested_nut_tree",
+        growth_time = constants.nut_tree_harvest_regrowth_time
+      }
+    }) do
+      it("keeps the growth of a tree that moves onto another one, which then goes away: " .. name, function()
+        local moved = new_entity(name, at(0))
+        local below = new_entity(name, at(6))
+        lifecycle[tracking.register](moved, 200)
+        lifecycle[tracking.register](below, 100)
+
+        move(moved, at(6))
+        below.destroy({raise_destroy = true})
+
+        assert.equal(1, count(storage[tracking.entries]))
+        local _, entry = next(storage[tracking.entries] --[[@as table<integer, TrackedTree>]])
+        assert.same({
+          surface_index = surface().index, position = at(6), mature_tick = 200 + tracking.growth_time
+        }, entry)
+      end)
+    end
   end)
 
   describe("when the engineer mines nut trees", function()

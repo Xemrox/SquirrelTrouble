@@ -128,6 +128,18 @@ describe("squirrels.item_choice rules", function()
     assert.is_nil(item_choice.choose_item(place_belt({"wood"}), "chest"))
   end)
 
+  it("offers a feeder only when it holds a nut, of any quality", function()
+    local feeder = place(constants.names.steel_feeder)
+    assert.equal(1, feeder.insert({name = "wood", count = 1}))
+    assert.is_nil(item_choice.choose_item(feeder, "feeder"))
+
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    assert.equal(1, feeder.insert({name = constants.names.nut, count = 1, quality = "quality-unknown"}))
+    local target = item_choice.choose_item(feeder, "feeder")
+    assert.equal(feeder, target.entity)
+    assert.equal(constants.names.nut, target.item_name)
+  end)
+
   it("does not treat a forest stash as a chest", function()
     local stash = place(constants.names.stash)
     assert.equal(5, stash.insert({name = "iron-plate", count = 5}))

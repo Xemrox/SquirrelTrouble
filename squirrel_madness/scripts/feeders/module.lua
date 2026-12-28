@@ -96,7 +96,7 @@ function feeders.take_nut(entity)
     return false
   end
 
-  inventory_ops.get_inventory(entity).remove({name = constants.names.nut, count = 1})
+  inventory_ops.remove_nut(entity)
   regions.mark_dirty(entity.surface.index, entity.position)
   return true
 end

@@ -13,6 +13,9 @@ habitat.register_harvested_nut_tree = lifecycle.register_harvested_nut_tree
 habitat.unregister_harvested_nut_tree = lifecycle.unregister_harvested_nut_tree
 habitat.recover_ready_harvested_nut_trees = lifecycle.recover_ready_harvested_nut_trees
 habitat.force_recover_all_harvested_nut_trees = lifecycle.force_recover_all_harvested_nut_trees
+habitat.is_tracked_tree = lifecycle.is_tracked_tree
+habitat.register_cloned_tree = lifecycle.register_cloned_tree
+habitat.move_tracked_tree = lifecycle.move_tracked_tree
 habitat.harvest_nut_tree = lifecycle.harvest_nut_tree
 
 habitat.seed_nut_trees_in_area = seeding.seed_nut_trees_in_area

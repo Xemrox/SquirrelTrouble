@@ -6,6 +6,7 @@ local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local position_ops = require("scripts.squirrels.position")
 local render_ops = require("scripts.squirrels.render")
+local storage_ops = require("scripts.squirrels.storage")
 
 ---@param record SquirrelRecord?
 ---@param tick integer
@@ -16,11 +17,11 @@ end
 
 ---@param record SquirrelRecord
 ---@param goal MapPosition?
-local function set_flee_goal(record, goal)
-  record.flee_goal_position = goal and position_ops.clone(goal) or nil
-  record.flee_nearest_goal_distance = nil
-  record.flee_nearest_goal_tick = nil
-  record.flee_goal_min_distance_squared = nil
+local function set_flight_goal(record, goal)
+  record.flight_goal_position = goal and position_ops.clone(goal) or nil
+  record.flight_nearest_goal_distance = nil
+  record.flight_nearest_goal_tick = nil
+  record.flight_goal_min_distance_squared = nil
 end
 
 ---@param record SquirrelRecord?
@@ -32,7 +33,7 @@ local function clear_squirrel_fear(record)
   record.feared_player_index = nil
   record.fear_until_tick = nil
   record.fear_position = nil
-  set_flee_goal(record, nil)
+  set_flight_goal(record, nil)
 end
 
 ---@param record SquirrelRecord?
@@ -100,10 +101,10 @@ end
 ---@param origin MapPosition
 ---@param direction MapPosition
 ---@return MapPosition.struct
-local function flee_goal_in_direction(origin, direction)
+local function flight_goal_in_direction(origin, direction)
   return {
-    x = origin.x + (direction.x * constants.squirrel_flee_goal_distance),
-    y = origin.y + (direction.y * constants.squirrel_flee_goal_distance)
+    x = origin.x + (direction.x * constants.squirrel_flight_goal_distance),
+    y = origin.y + (direction.y * constants.squirrel_flight_goal_distance)
   }
 end
 
@@ -111,7 +112,7 @@ end
 ---@param entity LuaEntity?
 ---@param avoid_position MapPosition
 ---@return MapPosition.struct
-local function compute_flee_goal_position(record, entity, avoid_position)
+local function compute_flight_goal_position(record, entity, avoid_position)
   local origin = (entity and entity.valid and entity.position) or record.home_position
   local home_direction = normalized_direction(origin, record.home_position)
   local player_away_direction = normalized_direction(avoid_position, origin)
@@ -125,10 +126,10 @@ local function compute_flee_goal_position(record, entity, avoid_position)
     }
   end
 
-  local goal = flee_goal_in_direction(origin, preferred_direction)
+  local goal = flight_goal_in_direction(origin, preferred_direction)
 
   if math2d.position.distance_squared(goal, avoid_position) < (constants.squirrel_flee_min_distance_from_player ^ 2) then
-    goal = flee_goal_in_direction(origin, player_away_direction or preferred_direction)
+    goal = flight_goal_in_direction(origin, player_away_direction or preferred_direction)
   end
 
   return goal
@@ -140,8 +141,8 @@ end
 ---@param origin MapPosition
 ---@param avoid_position MapPosition
 local function rest_in_place(record, origin, avoid_position)
-  set_flee_goal(record, origin)
-  record.flee_goal_min_distance_squared = math.min(
+  set_flight_goal(record, origin)
+  record.flight_goal_min_distance_squared = math.min(
     constants.squirrel_flee_min_distance_from_player ^ 2,
     math2d.position.distance_squared(origin, avoid_position)
   )
@@ -151,10 +152,10 @@ end
 ---@param entity LuaEntity?
 ---@param avoid_position MapPosition
 ---@return MapPosition.struct
-local function flee_goal_position(record, entity, avoid_position)
-  local current_goal = record.flee_goal_position
+local function flight_goal_position(record, entity, avoid_position)
+  local current_goal = record.flight_goal_position
   if current_goal and avoid_position then
-    local min_distance_squared = record.flee_goal_min_distance_squared or (constants.squirrel_flee_min_distance_from_player ^ 2)
+    local min_distance_squared = record.flight_goal_min_distance_squared or (constants.squirrel_flee_min_distance_from_player ^ 2)
     if math2d.position.distance_squared(current_goal, avoid_position) >= min_distance_squared then
       return position_ops.clone(current_goal)
     end
@@ -162,8 +163,8 @@ local function flee_goal_position(record, entity, avoid_position)
     return position_ops.clone(current_goal)
   end
 
-  local computed_goal = compute_flee_goal_position(record, entity, avoid_position)
-  set_flee_goal(record, computed_goal)
+  local computed_goal = compute_flight_goal_position(record, entity, avoid_position)
+  set_flight_goal(record, computed_goal)
   return computed_goal
 end
 
@@ -218,14 +219,14 @@ end
 ---@return boolean
 local function detour_takes_too_long(record, origin, goal, tick)
   local distance = math2d.position.distance(origin, goal)
-  local nearest = record.flee_nearest_goal_distance
+  local nearest = record.flight_nearest_goal_distance
   if not nearest or distance <= nearest - constants.squirrel_flee_progress_distance then
-    record.flee_nearest_goal_distance = distance
-    record.flee_nearest_goal_tick = tick
+    record.flight_nearest_goal_distance = distance
+    record.flight_nearest_goal_tick = tick
     return false
   end
 
-  return tick >= record.flee_nearest_goal_tick + constants.squirrel_flee_detour_ticks
+  return tick >= record.flight_nearest_goal_tick + constants.squirrel_flee_detour_ticks
 end
 
 ---@param record SquirrelRecord
@@ -235,7 +236,7 @@ end
 ---@return MapPosition?
 local function flee_destination(record, entity, avoid_position, tick)
   local origin = (entity and entity.valid and entity.position) or record.home_position
-  local goal = flee_goal_position(record, entity, avoid_position)
+  local goal = flight_goal_position(record, entity, avoid_position)
   if math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2) then
     return nil
   end
@@ -252,8 +253,8 @@ local function flee_destination(record, entity, avoid_position, tick)
   end
 
   -- Every step toward the goal is blocked or leads closer to the engineer.
-  set_flee_goal(record, flee_goal_in_direction(origin, away_direction))
-  return next_flee_step(record, origin, record.flee_goal_position --[[@as MapPosition.struct]], avoid_position)
+  set_flight_goal(record, flight_goal_in_direction(origin, away_direction))
+  return next_flee_step(record, origin, record.flight_goal_position --[[@as MapPosition.struct]], avoid_position)
 end
 
 ---@param record SquirrelRecord?
@@ -342,6 +343,17 @@ local function was_just_scared_by(record, player, tick)
   return tick < scared_tick + constants.squirrel_step_reaction_cooldown
 end
 
+-- For squirrels from saves of older versions, which called the flight goal "flee goal".
+local function rename_flee_goals()
+  for _, record in pairs(storage_ops.get_squirrel_store()) do
+    local old = record --[[@as table<string, any>]]
+    record.flight_goal_position, old.flee_goal_position = old.flee_goal_position, nil
+    record.flight_goal_min_distance_squared, old.flee_goal_min_distance_squared = old.flee_goal_min_distance_squared, nil
+    record.flight_nearest_goal_distance, old.flee_nearest_goal_distance = old.flee_nearest_goal_distance, nil
+    record.flight_nearest_goal_tick, old.flee_nearest_goal_tick = old.flee_nearest_goal_tick, nil
+  end
+end
+
 return {
   scare = scare,
   was_just_scared_by = was_just_scared_by,
@@ -350,5 +362,6 @@ return {
   current_fear_position = current_fear_position,
   set_squirrel_fear = set_squirrel_fear,
   flee_is_stuck = flee_is_stuck,
-  start_flee = start_flee
+  start_flee = start_flee,
+  rename_flee_goals = rename_flee_goals
 }
