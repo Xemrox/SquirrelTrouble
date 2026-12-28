@@ -284,7 +284,9 @@ local function advance_belt_ride(record, entity, tick)
     return false
   end
 
-  local ticks = math.max(0, tick - ride.last_tick)
+  -- A circuit condition can stop a belt. Then the squirrel stays where it is, like the items.
+  local is_stopped = belt_entity.status == defines.entity_status.disabled_by_control_behavior
+  local ticks = is_stopped and 0 or math.max(0, tick - ride.last_tick)
   local speed = belt_entity.prototype.belt_speed --[[@as number]]
   local line = belt_entity.get_transport_line(ride.line_index --[[@as defines.transport_line]])
   ride.remaining = ride.remaining - ticks * speed
