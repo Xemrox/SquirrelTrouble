@@ -1,6 +1,6 @@
 // Runs the mutation tests of each script that changed since the branch left main, and fails when the score of the
 // whole script, or of only its changed lines, is below the target: `check-mutation.js [Lua file]...`. Changes that are not committed yet count too, and so do changed test files.
-// With files as arguments, it tests only those.
+// With files as arguments, it tests only those. `check-mutation.js --list` only prints the changed scripts as JSON, for GitHub Actions.
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -63,12 +63,7 @@ function judge({ file, score, mutants, noticed, timedOut, survivors, mutantLines
   return { passed, lines };
 }
 
-module.exports = { judge, parseChangedLines, scriptsToTest };
-
-if (require.main === module) {
-  const named = process.argv.slice(2);
-  const changes = findChanges();
-  const files = named.length > 0 ? named : scriptsToTest(Object.keys(changes), listScripts());
+function check(files, changes) {
   const baseline = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   console.log(files.length === 0 ? "Mutation check: no script changed" : `Mutation check of ${files.length} scripts:\n  ${files.join("\n  ")}`);
 
@@ -83,4 +78,14 @@ if (require.main === module) {
   const failed = verdicts.filter(({ passed }) => !passed).length;
   if (files.length > 0) console.log(`Mutation check: ${files.length} scripts, ${failed} failed (target: ${TARGET} %)`);
   if (failed > 0) process.exitCode = 1;
+}
+
+module.exports = { judge, parseChangedLines, scriptsToTest };
+
+if (require.main === module) {
+  const named = process.argv.slice(2);
+  const changes = findChanges();
+  const changed = scriptsToTest(Object.keys(changes), listScripts());
+  if (named[0] === "--list") console.log(JSON.stringify(changed));
+  else check(named.length > 0 ? named : changed, changes);
 }
