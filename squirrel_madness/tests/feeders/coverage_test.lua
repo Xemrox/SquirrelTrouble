@@ -72,6 +72,19 @@ describe("feeders coverage", function()
     assert.is_nil(feeders.find_protecting_feeder(surface().index, {x = ORIGIN.x + 2, y = ORIGIN.y}))
   end)
 
+  it("treats a feeder as stocked when its nuts of all qualities reach the stock threshold together", function()
+    local feeder = spawn_feeder(constants.names.steel_feeder, ORIGIN, 1)
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    local others = constants.stocked_feeder_threshold - 1
+    assert.equal(others, feeder.insert({name = constants.names.nut, count = others, quality = "quality-unknown"}))
+
+    assert.equal(feeder, feeders.find_protecting_feeder(surface().index, {x = ORIGIN.x + 2, y = ORIGIN.y}))
+    assert.equal(1, feeders.region_credit(surface(), {
+      left_top = {x = ORIGIN.x - 10, y = ORIGIN.y - 10},
+      right_bottom = {x = ORIGIN.x + 10, y = ORIGIN.y + 10}
+    }).stocked_feeders)
+  end)
+
   it("protects nothing on a surface that does not exist", function()
     assert.is_nil(feeders.find_protecting_feeder(surface().index + 1000, ORIGIN))
   end)

@@ -129,6 +129,32 @@ describe("squirrels.feeder_visit", function()
     assert_went_home(record)
   end)
 
+  it("lets the squirrel eat nuts of every quality, one at a time", function()
+    local feeder, inventory = field.place_filled(constants.names.steel_feeder, constants.names.nut, 1, at(4, 0))
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    assert.equal(2, inventory.insert({name = constants.names.nut, count = 2, quality = "quality-unknown"}))
+    local record = spawn_visitor(feeder, 5)
+
+    for eaten = 1, 3 do
+      perform_step(record)
+      assert.equal(3 - eaten, inventory.get_item_count())
+      assert.equal(5 - eaten, record.feeder_nibbles_remaining)
+    end
+    perform_step(record)
+
+    assert_went_home(record)
+  end)
+
+  it("lets the squirrel eat only the nuts when the feeder also holds another item", function()
+    local feeder, inventory = field.place_filled(constants.names.steel_feeder, "wood", 3, at(4, 0))
+    assert.equal(2, inventory.insert({name = constants.names.nut, count = 2, quality = "quality-unknown"}))
+
+    perform_step(spawn_visitor(feeder, 2))
+
+    assert.equal(3, inventory.get_item_count("wood"))
+    assert.equal(4, inventory.get_item_count())
+  end)
+
   it("ends without eating when the time is over", function()
     local feeder, inventory = place_feeder(10)
     local record = spawn_visitor(feeder, 2)

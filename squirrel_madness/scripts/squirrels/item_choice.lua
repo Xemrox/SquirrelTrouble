@@ -1,6 +1,7 @@
 -- How desirable an item is for a squirrel, and which item it takes from a belt, chest, or feeder.
 
 local constants = require("scripts.constants")
+local feeder_inventory = require("scripts.feeders.inventory")
 local target_ops = require("scripts.squirrels.target")
 
 local CHEST_TYPES = {
@@ -162,9 +163,7 @@ local function choose_feeder_item(entity)
     return nil
   end
 
-  local inventory = entity.get_inventory(defines.inventory.chest)
-  local nut_count = inventory and inventory.valid and inventory.get_item_count(constants.names.nut) or 0
-  if nut_count <= 0 then
+  if feeder_inventory.get_nut_count(entity) <= 0 then
     return nil
   end
 

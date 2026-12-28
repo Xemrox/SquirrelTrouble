@@ -49,7 +49,7 @@ local function perform_feeder_visit(record, entity, tick)
     return
   end
 
-  feeder_inventory.get_inventory(feeder).remove({name = constants.names.nut, count = 1})
+  feeder_inventory.remove_nut(feeder)
   regions.mark_dirty(record.surface_index, feeder.position)
   record.feeder_nibbles_remaining = nibbles - 1
   if nibbles <= 1 then

@@ -14,6 +14,7 @@ function M.get_inventory(entity)
   return entity.get_inventory(defines.inventory.chest)
 end
 
+-- A nut of any quality counts as one nut.
 ---@param entity LuaEntity
 ---@return integer
 function M.get_nut_count(entity)
@@ -22,7 +23,26 @@ function M.get_nut_count(entity)
     return 0
   end
 
-  return inventory.get_item_count(constants.names.nut)
+  local count = 0
+  for _, item in ipairs(inventory.get_contents()) do
+    if item.name == constants.names.nut then
+      count = count + item.count
+    end
+  end
+
+  return count
+end
+
+-- Removes one nut of the first quality that it finds. Call it only for a feeder that has nuts.
+---@param entity LuaEntity
+function M.remove_nut(entity)
+  local inventory = M.get_inventory(entity) --[[@as LuaInventory]]
+  for _, item in ipairs(inventory.get_contents()) do
+    if item.name == constants.names.nut then
+      inventory.remove({name = item.name, count = 1, quality = item.quality})
+      return
+    end
+  end
 end
 
 ---@param nut_count integer
