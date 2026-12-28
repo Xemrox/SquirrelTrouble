@@ -230,6 +230,24 @@ describe("feeders.module tracking", function()
     assert.equal(drawing, storage.feeders[feeder.unit_number].nuts_drawing)
   end)
 
+  it("takes one nut at a time and tells the region, until the feeder is empty", function()
+    local feeder = new_feeder()
+    feeder.get_inventory(defines.inventory.chest).insert({name = constants.names.nut, count = 2})
+    local region = regions.mark_dirty(surface().index, ORIGIN)
+    assert.equal(2, feeders.nut_count(feeder))
+
+    for left = 1, 0, -1 do
+      region.dirty = false
+      assert.is_true(feeders.take_nut(feeder))
+      assert.equal(left, feeders.nut_count(feeder))
+      assert.is_true(region.dirty)
+    end
+
+    region.dirty = false
+    assert.is_false(feeders.take_nut(feeder))
+    assert.is_false(region.dirty)
+  end)
+
   describe("debug_state", function()
     local STEEL_POSITION = {x = ORIGIN.x + 4, y = ORIGIN.y}
     local real_get_inventory = inventory_ops.get_inventory

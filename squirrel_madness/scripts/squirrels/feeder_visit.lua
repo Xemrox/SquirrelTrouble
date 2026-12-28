@@ -1,8 +1,7 @@
 -- A squirrel visits a feeder and eats nuts there. Eating is not theft.
 
 local constants = require("scripts.constants")
-local feeder_inventory = require("scripts.feeders.inventory")
-local regions = require("scripts.regions.module")
+local feeders = require("scripts.feeders.module")
 local modes = require("scripts.squirrels.modes")
 local movement_ops = require("scripts.squirrels.movement")
 local state_ops = require("scripts.squirrels.state")
@@ -42,15 +41,13 @@ local function perform_feeder_visit(record, entity, tick)
   if
     not feeder
     or nibbles <= 0
-    or feeder_inventory.get_nut_count(feeder) <= 0
     or tick >= (record.blocking_until_tick or tick)
+    or not feeders.take_nut(feeder)
   then
     modes.send_home(record, entity, tick)
     return
   end
 
-  feeder_inventory.get_inventory(feeder).remove({name = constants.names.nut, count = 1})
-  regions.mark_dirty(record.surface_index, feeder.position)
   record.feeder_nibbles_remaining = nibbles - 1
   if nibbles <= 1 then
     modes.send_home(record, entity, tick)

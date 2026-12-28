@@ -90,6 +90,25 @@ function feeders.unregister(entity)
   end
 end
 
+---@param entity LuaEntity a feeder
+---@return integer
+function feeders.nut_count(entity)
+  return inventory_ops.get_nut_count(entity)
+end
+
+-- A squirrel eats one nut.
+---@param entity LuaEntity a feeder
+---@return boolean taken false when the feeder has no nut
+function feeders.take_nut(entity)
+  if inventory_ops.get_nut_count(entity) <= 0 then
+    return false
+  end
+
+  inventory_ops.get_inventory(entity).remove({name = constants.names.nut, count = 1})
+  regions.mark_dirty(entity.surface.index, entity.position)
+  return true
+end
+
 ---@param surface_index integer?
 function feeders.rebuild_tracking(surface_index)
   if surface_index then
