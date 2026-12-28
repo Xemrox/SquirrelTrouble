@@ -724,4 +724,38 @@ describe("squirrels.belt ride in the game loop", function()
       end)
     end)
   end
+
+  it("stops while a circuit condition stops the belt, and rides on without a jump", function()
+    local record, belts = start_ride({{0, 0, direction = EAST}, {1, 0, direction = EAST}, {2, 0, direction = EAST}}, 1)
+    local stopped_belt = belts[2] --[[@as LuaEntity]]
+    local combinator = surface().create_entity({
+      name = "constant-combinator", position = {x = BELT_POS.x + 1, y = BELT_POS.y + 3}, force = "player"
+    }) --[[@as LuaEntity]]
+    local red = defines.wire_connector_id.circuit_red
+    local belt_connector = stopped_belt.get_wire_connector(red, true) --[[@as LuaWireConnector]]
+    assert.is_true(belt_connector.connect_to(combinator.get_wire_connector(red, true) --[[@as LuaWireConnector]]))
+    local behavior = stopped_belt.get_or_create_control_behavior() --[[@as LuaTransportBeltControlBehavior]]
+    behavior.circuit_condition = {comparator = ">", first_signal = {type = "virtual", name = "signal-A"}, constant = 0}
+    behavior.circuit_enable_disable = true
+
+    ---@return MapPosition
+    local function squirrel_position()
+      return record.entity.position
+    end
+
+    async(200)
+    after_ticks(60, function()
+      local place = squirrel_position()
+      assert.equal(stopped_belt, record.belt_ride.belt.entity)
+
+      after_ticks(30, function()
+        assert.same(place, squirrel_position())
+        behavior.circuit_enable_disable = false
+
+        watch_ride(record, belts[3] --[[@as LuaEntity]], function(moved)
+          assert.is_true(moved <= stopped_belt.prototype.belt_speed + ROUNDING, "moved " .. moved .. " tiles in one tick")
+        end)
+      end)
+    end)
+  end)
 end)

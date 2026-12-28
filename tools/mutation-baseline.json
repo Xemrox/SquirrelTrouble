@@ -552,10 +552,10 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/belt.lua": {
-    "commit": "2662ec17580f4d15b50ceb986fb8b6ed98ea9184",
-    "score": 91.1,
-    "mutants": 304,
-    "noticed": 277,
+    "commit": "86e2b5129047294376dda27693c598cd53b13ca2",
+    "score": 91.3,
+    "mutants": 311,
+    "noticed": 284,
     "timedOut": 0,
     "survivors": [
       {"line":12,"column":27,"code":"return belt_entity.type == \"splitter\" and 4 or 2","operator":"relational_operator","original":"==","replacement":"<="},
@@ -581,10 +581,10 @@
       {"line":179,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
       {"line":204,"column":42,"code":"ride.line_index = (ride.line_index - 1) % 2 + ((ride.half_offset or 0) > 0 and 3 or 1)","operator":"arithmetic_operator","original":"-","replacement":"+"},
       {"line":248,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":291,"column":24,"code":"while ride.remaining < constants.squirrel_belt_ride_edge_distance do","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":297,"column":23,"code":"if ride.remaining >= 0 then","operator":"relational_operator","original":">=","replacement":">"},
-      {"line":330,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":354,"column":37,"code":"and record.target.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="}
+      {"line":293,"column":24,"code":"while ride.remaining < constants.squirrel_belt_ride_edge_distance do","operator":"relational_operator","original":"<","replacement":"<="},
+      {"line":299,"column":23,"code":"if ride.remaining >= 0 then","operator":"relational_operator","original":">=","replacement":">"},
+      {"line":332,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":356,"column":37,"code":"and record.target.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
   "squirrel_madness/scripts/squirrels/belt_theft.lua": {
