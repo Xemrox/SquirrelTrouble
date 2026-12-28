@@ -294,6 +294,64 @@ local function create_retaliation_command(target_position)
   }
 end
 
+---@param surface LuaSurface
+---@param spawner LuaEntity
+---@param unit_name string
+---@param angle number the direction from the nest, in radians
+---@return MapPosition?
+local function find_wave_spawn_position(surface, spawner, unit_name, angle)
+  local anchor = {
+    x = spawner.position.x + (math.cos(angle) * constants.retaliation_wave_spawn_radius),
+    y = spawner.position.y + (math.sin(angle) * constants.retaliation_wave_spawn_radius)
+  }
+  return surface.find_non_colliding_position(
+    unit_name,
+    anchor,
+    constants.retaliation_wave_spawn_search_radius,
+    0.5,
+    true
+  ) or surface.find_non_colliding_position(
+    unit_name,
+    spawner.position,
+    constants.retaliation_wave_spawn_search_radius,
+    0.5,
+    true
+  )
+end
+
+-- Returns the biter on its way to the target, or nil when there is no place for it.
+---@param surface LuaSurface
+---@param spawner LuaEntity
+---@param unit_name string
+---@param angle number the direction from the nest, in radians
+---@param target_position MapPosition
+---@return LuaEntity?
+local function spawn_wave_member(surface, spawner, unit_name, angle, target_position)
+  local spawn_position = find_wave_spawn_position(surface, spawner, unit_name, angle)
+  if not spawn_position then
+    return nil
+  end
+
+  local unit = surface.create_entity({
+    name = unit_name,
+    position = spawn_position,
+    force = game.forces["enemy"],
+    source = spawner,
+    target = target_position,
+    create_build_effect_smoke = false,
+    raise_built = false
+  })
+
+  if unit and unit.valid and unit.commandable then
+    unit.commandable.set_command(create_retaliation_command(target_position))
+    return unit
+  elseif unit and unit.valid then
+    unit.destroy()
+  end
+
+  return nil
+end
+
 ---@param state RetaliationState
 ---@param tick integer
 ---@return LaunchedWave?
@@ -336,42 +394,10 @@ local function launch_retaliation_wave(state, tick)
 
   for index = 1, member_count do
     local angle = ((index - 1) / member_count) * math.pi * 2
-    local anchor = {
-      x = spawner.position.x + (math.cos(angle) * constants.retaliation_wave_spawn_radius),
-      y = spawner.position.y + (math.sin(angle) * constants.retaliation_wave_spawn_radius)
-    }
-    local spawn_position = surface.find_non_colliding_position(
-      unit_name,
-      anchor,
-      constants.retaliation_wave_spawn_search_radius,
-      0.5,
-      true
-    ) or surface.find_non_colliding_position(
-      unit_name,
-      spawner.position,
-      constants.retaliation_wave_spawn_search_radius,
-      0.5,
-      true
-    )
-
-    if spawn_position then
-      local unit = surface.create_entity({
-        name = unit_name,
-        position = spawn_position,
-        force = enemy_force,
-        source = spawner,
-        target = target_position,
-        create_build_effect_smoke = false,
-        raise_built = false
-      })
-
-      if unit and unit.valid and unit.commandable then
-        unit.commandable.set_command(create_retaliation_command(target_position))
-        launched_wave.unit_count = launched_wave.unit_count + 1
-        launched_wave.unit_positions[#launched_wave.unit_positions + 1] = position_util.clone(unit.position)
-      elseif unit and unit.valid then
-        unit.destroy()
-      end
+    local unit = spawn_wave_member(surface, spawner, unit_name, angle, target_position)
+    if unit then
+      launched_wave.unit_count = launched_wave.unit_count + 1
+      launched_wave.unit_positions[#launched_wave.unit_positions + 1] = position_util.clone(unit.position)
     end
   end
 
@@ -407,6 +433,43 @@ function module.process_waves(tick)
   }
 end
 
+---@param tags LuaCustomChartTag[]
+---@param tag_number integer?
+---@return boolean
+local function destroy_tag_by_number(tags, tag_number)
+  for _, candidate in ipairs(tags) do
+    if candidate.valid and tag_number and candidate.tag_number == tag_number then
+      candidate.destroy()
+      return true
+    end
+  end
+
+  return false
+end
+
+---@param tags LuaCustomChartTag[]
+---@param position MapPosition
+---@param expected_text string?
+---@return boolean
+local function destroy_tags_by_place(tags, position, expected_text)
+  local destroyed = false
+
+  for _, candidate in ipairs(tags) do
+    if candidate.valid then
+      local dx = candidate.position.x - position.x
+      local dy = candidate.position.y - position.y
+      local matches_position = (dx * dx) + (dy * dy) <= 1
+      local matches_text = (not expected_text) or candidate.text == expected_text
+      if matches_position and matches_text then
+        candidate.destroy()
+        destroyed = true
+      end
+    end
+  end
+
+  return destroyed
+end
+
 ---@param entry RetaliationFeedback
 ---@param player LuaPlayer?
 ---@return boolean
@@ -427,31 +490,12 @@ local function destroy_feedback_pin(entry, player)
     return false
   end
 
-  for _, candidate in ipairs(player.force.find_chart_tags(surface)) do
-    if candidate.valid and entry.tag_number and candidate.tag_number == entry.tag_number then
-      candidate.destroy()
-      return true
-    end
+  local tags = player.force.find_chart_tags(surface)
+  if destroy_tag_by_number(tags, entry.tag_number) then
+    return true
   end
 
-  local destroyed = false
-  if entry.position then
-    local expected_text = entry.text
-    for _, candidate in ipairs(player.force.find_chart_tags(surface)) do
-      if candidate.valid then
-        local dx = candidate.position.x - entry.position.x
-        local dy = candidate.position.y - entry.position.y
-        local matches_position = (dx * dx) + (dy * dy) <= 1
-        local matches_text = (not expected_text) or candidate.text == expected_text
-        if matches_position and matches_text then
-          candidate.destroy()
-          destroyed = true
-        end
-      end
-    end
-  end
-
-  return destroyed
+  return entry.position ~= nil and destroy_tags_by_place(tags, entry.position, entry.text)
 end
 
 ---@param tick integer
@@ -491,6 +535,51 @@ function module.process_feedback_expiry(tick)
   return #feedback
 end
 
+---@param force LuaForce
+---@param incident Incident
+local function chart_relocation_destination(force, incident)
+  local surface = game.surfaces[incident.surface_index]
+  local destination = incident.destination_position
+  if not (surface and destination) then
+    return
+  end
+
+  force.chart(surface, {
+    left_top = {x = destination.x - 4, y = destination.y - 4},
+    right_bottom = {x = destination.x + 4, y = destination.y + 4}
+  })
+end
+
+-- Pins the squirrel, or its destination when the squirrel has no entity.
+---@param player LuaPlayer
+---@param squirrel_entity LuaEntity?
+---@param incident Incident
+---@param label string
+---@return LuaPin?
+local function add_relocation_pin(player, squirrel_entity, incident, label)
+  if squirrel_entity and squirrel_entity.valid then
+    return player.add_pin({
+      entity = squirrel_entity,
+      label = label,
+      preview_distance = 256,
+      always_visible = true
+    })
+  end
+
+  local surface = game.surfaces[incident.surface_index]
+  if surface and incident.destination_position then
+    return player.add_pin({
+      surface = surface,
+      position = incident.destination_position,
+      label = label,
+      preview_distance = 256,
+      always_visible = true
+    })
+  end
+
+  return nil
+end
+
 ---@param player LuaPlayer?
 ---@param squirrel_id integer?
 ---@param incident Incident?
@@ -503,44 +592,10 @@ function module.notify_relocation(player, squirrel_id, incident)
   if incident.destination_region_x and incident.destination_region_y then
     label = label .. " (" .. incident.destination_region_x .. ", " .. incident.destination_region_y .. ")"
   end
-  local tag
   local squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)
 
-  if incident.destination_position then
-    local surface = game.surfaces[incident.surface_index]
-    if surface then
-      player.force.chart(surface, {
-        left_top = {
-          x = incident.destination_position.x - 4,
-          y = incident.destination_position.y - 4
-        },
-        right_bottom = {
-          x = incident.destination_position.x + 4,
-          y = incident.destination_position.y + 4
-        }
-      })
-    end
-  end
-
-  if squirrel_entity and squirrel_entity.valid then
-    tag = player.add_pin({
-      entity = squirrel_entity,
-      label = label,
-      preview_distance = 256,
-      always_visible = true
-    })
-  else
-    local surface = game.surfaces[incident.surface_index]
-    if surface and incident.destination_position then
-      tag = player.add_pin({
-        surface = surface,
-        position = incident.destination_position,
-        label = label,
-        preview_distance = 256,
-        always_visible = true
-      })
-    end
-  end
+  chart_relocation_destination(player.force --[[@as LuaForce]], incident)
+  local tag = add_relocation_pin(player, squirrel_entity, incident, label)
 
   if tag then
     local feedback = get_squirrel_retaliation_feedback()
@@ -562,6 +617,73 @@ end
 
 ---@param surface LuaSurface
 ---@param force LuaForce
+---@param incident Incident
+---@param author LuaPlayer?
+---@return LuaCustomChartTag?
+local function mark_death_site(surface, force, incident, author)
+  local death_position = incident.position
+  force.chart(surface, {
+    left_top = {x = death_position.x - 1, y = death_position.y - 1},
+    right_bottom = {x = death_position.x + 1, y = death_position.y + 1}
+  })
+  return force.add_chart_tag(surface, {
+    position = death_position,
+    text = "Squirrel death site",
+    last_user = author
+  })
+end
+
+---@param player LuaPlayer
+---@param surface LuaSurface
+---@param incident Incident
+---@param tag LuaCustomChartTag
+local function remember_death_site(player, surface, incident, tag)
+  local feedback = get_squirrel_retaliation_feedback()
+  feedback[#feedback + 1] = {
+    kind = "death-site-pin",
+    player_index = player.index,
+    incident_id = incident.incident_id,
+    expires_tick = game.tick + constants.retaliation_feedback_duration,
+    surface_index = surface.index,
+    tag = tag,
+    tag_number = tag.valid and tag.tag_number or nil,
+    position = {
+      x = incident.position.x,
+      y = incident.position.y
+    },
+    text = "Squirrel death site"
+  }
+end
+
+---@param player LuaPlayer
+---@param surface LuaSurface
+---@param incident Incident
+---@param message LocalisedString
+local function alert_revenge_source(player, surface, incident, message)
+  local spawner = resolve_revenge_source_entity(surface, incident.revenge_source)
+  if spawner and spawner.valid then
+    player.add_custom_alert(
+      spawner,
+      {type = "item", name = constants.names.nut},
+      message,
+      true
+    )
+
+    local feedback = get_squirrel_retaliation_feedback()
+    feedback[#feedback + 1] = {
+      kind = "revenge-source-alert",
+      player_index = player.index,
+      incident_id = incident.incident_id,
+      expires_tick = game.tick + constants.retaliation_feedback_duration,
+      entity = spawner,
+      entity_unit_number = spawner.unit_number,
+      message = message
+    }
+  end
+end
+
+---@param surface LuaSurface
+---@param force LuaForce
 ---@param player_index integer?
 ---@param incident Incident
 function module.notify(surface, force, player_index, incident)
@@ -574,16 +696,7 @@ function module.notify(surface, force, player_index, incident)
   end
 
   if incident.kind == "death" then
-    local death_position = incident.position
-    force.chart(surface, {
-      left_top = {x = death_position.x - 1, y = death_position.y - 1},
-      right_bottom = {x = death_position.x + 1, y = death_position.y + 1}
-    })
-    death_site_tag = force.add_chart_tag(surface, {
-      position = death_position,
-      text = "Squirrel death site",
-      last_user = direct_player or players[1]
-    })
+    death_site_tag = mark_death_site(surface, force, incident, direct_player or players[1])
   end
 
   for _, player in ipairs(players) do
@@ -596,44 +709,11 @@ function module.notify(surface, force, player_index, incident)
     end
 
     if death_site_tag then
-      local feedback = get_squirrel_retaliation_feedback()
-      feedback[#feedback + 1] = {
-        kind = "death-site-pin",
-        player_index = player.index,
-        incident_id = incident.incident_id,
-        expires_tick = game.tick + constants.retaliation_feedback_duration,
-        surface_index = surface.index,
-        tag = death_site_tag,
-        tag_number = death_site_tag.valid and death_site_tag.tag_number or nil,
-        position = {
-          x = incident.position.x,
-          y = incident.position.y
-        },
-        text = "Squirrel death site"
-      }
+      remember_death_site(player, surface, incident, death_site_tag)
     end
 
     if incident.revenge_source then
-      local spawner = resolve_revenge_source_entity(surface, incident.revenge_source)
-      if spawner and spawner.valid then
-        player.add_custom_alert(
-          spawner,
-          {type = "item", name = constants.names.nut},
-          message,
-          true
-        )
-
-        local feedback = get_squirrel_retaliation_feedback()
-        feedback[#feedback + 1] = {
-          kind = "revenge-source-alert",
-          player_index = player.index,
-          incident_id = incident.incident_id,
-          expires_tick = game.tick + constants.retaliation_feedback_duration,
-          entity = spawner,
-          entity_unit_number = spawner.unit_number,
-          message = message
-        }
-      end
+      alert_revenge_source(player, surface, incident, message)
     end
   end
 end

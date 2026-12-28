@@ -43,6 +43,16 @@ local M = {}
 ---@field habitat_pressure number?
 ---@field home_position MapPosition.struct
 
+---@param record SquirrelRecord
+---@return {name: string, count: integer}?
+local function carried_item(record)
+  if not record.carrying then
+    return nil
+  end
+
+  return {name = record.carrying.name, count = record.carrying.count}
+end
+
 ---@param squirrel_id integer
 ---@return SquirrelSnapshot?
 function M.snapshot(squirrel_id)
@@ -70,10 +80,7 @@ function M.snapshot(squirrel_id)
     fear_position = record.fear_position and position_ops.clone(record.fear_position) or nil,
     render_sprite = record.render_id and record.render_id.valid or false,
     render_count = record.render_count_id and record.render_count_id.valid or false,
-    carrying = record.carrying and {
-      name = record.carrying.name,
-      count = record.carrying.count
-    } or nil
+    carrying = carried_item(record)
   }
 end
 

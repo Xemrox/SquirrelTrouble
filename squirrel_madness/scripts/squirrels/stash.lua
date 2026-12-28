@@ -239,40 +239,12 @@ local function find_stash_position(surface, origin)
   )
 end
 
+---@param surface LuaSurface
 ---@param record SquirrelRecord
----@param item_stack SquirrelLoot?
----@param origin_position MapPosition?
+---@param origin MapPosition
 ---@return LuaEntity?
-local function ensure_stash(record, item_stack, origin_position)
-  local surface = game.surfaces[record.surface_index]
-  if not surface then
-    return nil
-  end
-
-  local preferred = record.stash_id and storage_ops.get_surface_stashes(record.surface_index)[record.stash_id] or nil
-  local preferred_entity = preferred and target_ops.resolve_entity_reference(preferred.entity) or nil
-  if preferred_entity and stash_can_accept(preferred_entity, item_stack) then
-    return preferred_entity
-  end
-
-  for _, stash in ipairs(available_region_stashes(record.surface_index, record.region_x, record.region_y)) do
-    if stash_can_accept(stash.entity, item_stack) then
-      set_record_stash(record, stash.stash_id)
-      return stash.entity
-    end
-  end
-
-  local region_stashes = available_region_stashes(record.surface_index, record.region_x, record.region_y)
-  local allow_overflow = item_stack ~= nil
-  if #region_stashes >= constants.max_stashes_per_region and not allow_overflow then
-    if region_stashes[1] then
-      set_record_stash(record, region_stashes[1].stash_id)
-      return region_stashes[1].entity
-    end
-    return nil
-  end
-
-  local position = find_stash_position(surface, origin_position or record.home_position)
+local function create_stash(surface, record, origin)
+  local position = find_stash_position(surface, origin)
   if not position then
     return nil
   end
@@ -291,6 +263,42 @@ local function ensure_stash(record, item_stack, origin_position)
   end
 
   return nil
+end
+
+---@param record SquirrelRecord
+---@param item_stack SquirrelLoot?
+---@param origin_position MapPosition?
+---@return LuaEntity?
+local function ensure_stash(record, item_stack, origin_position)
+  local surface = game.surfaces[record.surface_index]
+  if not surface then
+    return nil
+  end
+
+  local preferred = record.stash_id and storage_ops.get_surface_stashes(record.surface_index)[record.stash_id] or nil
+  local preferred_entity = preferred and target_ops.resolve_entity_reference(preferred.entity) or nil
+  if preferred_entity and stash_can_accept(preferred_entity, item_stack) then
+    return preferred_entity
+  end
+
+  local region_stashes = available_region_stashes(record.surface_index, record.region_x, record.region_y)
+  for _, stash in ipairs(region_stashes) do
+    if stash_can_accept(stash.entity, item_stack) then
+      set_record_stash(record, stash.stash_id)
+      return stash.entity
+    end
+  end
+
+  local allow_overflow = item_stack ~= nil
+  if #region_stashes >= constants.max_stashes_per_region and not allow_overflow then
+    if region_stashes[1] then
+      set_record_stash(record, region_stashes[1].stash_id)
+      return region_stashes[1].entity
+    end
+    return nil
+  end
+
+  return create_stash(surface, record, origin_position or record.home_position)
 end
 
 ---@param surface_index integer?
