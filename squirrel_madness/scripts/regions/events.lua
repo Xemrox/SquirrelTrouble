@@ -19,6 +19,11 @@ local WINDOWS = {
   relocation_events = constants.squirrel_conflict_window
 }
 
+local FIELDS = {} ---@type RegionEventField[]
+for field in pairs(WINDOWS) do
+  FIELDS[#FIELDS + 1] = field
+end
+
 ---@param events RegionEvent[]
 ---@param cutoff_tick integer
 ---@return number total
@@ -75,13 +80,19 @@ end
 -- for every region, so it stands directly in the loop.
 ---@param tick integer
 function M.forget_expired(tick)
-  for field, window in pairs(WINDOWS) do
-    local cutoff_tick = tick - window
-    for _, surface_regions in pairs(storage.regions) do
-      for _, region in pairs(surface_regions) do
-        local events = region[field] ---@type RegionEvent[]?
-        if events and events[1] and events[1].tick < cutoff_tick then
-          prune(events, cutoff_tick)
+  local cutoff_ticks = {}
+  for index, field in ipairs(FIELDS) do
+    cutoff_ticks[index] = tick - WINDOWS[field]
+  end
+
+  for _, surface_regions in pairs(storage.regions) do
+    for _, region in pairs(surface_regions) do
+      for index = 1, #FIELDS do
+        local events = region[FIELDS[index]] ---@type RegionEvent[]?
+        local oldest = events and events[1]
+        if oldest and oldest.tick < cutoff_ticks[index] then
+          ---@cast events -?
+          prune(events, cutoff_ticks[index])
         end
       end
     end
