@@ -10,8 +10,8 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 |---|---|---|---|
 | `npm test`, `npm run check:crap`, `npm run lint:rules` | yes | yes | yes |
 | `npm run lint:lua`, `npm run check:types` | runs on the pull request | yes | yes |
-| `npm run test:mutation` for a [Node script](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
-| `npm run test:mutation` for a Lua script, `npm run check:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
+| `npm run test:mutation` and `npm run check:mutation` for [Node scripts](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
+| `npm run test:mutation` and `npm run check:mutation` for Lua scripts | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
 
 1. Install Node.js 22 and run `npm ci` in the root of the repository. In WSL, `npm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
@@ -104,7 +104,7 @@ npm run test:mutation -- scripts/check-crap.js
 npm run test:mutation -- scripts
 ```
 
-The second line measures all Node scripts together, which takes a few minutes. No check uses these scores yet.
+The second line measures all Node scripts together, which takes a few minutes. The [mutation check](#mutation-check) uses the same scores.
 
 The [nightly run](#mutation-tests) on GitHub measures all Node scripts in the job `Node scripts`, without Factorio. The summary of the run shows the score of each script, and the artifact `node-mutation` holds the results. The dashboard does not show them. To start this job only, run `gh workflow run mutation.yml -f file=node`, with `--ref <branch>` for a branch. When the job fails in a scheduled run, the run still counts as successful, so that the next night does not repeat all Lua scripts. So look at the jobs of the run, or start the job by hand.
 
@@ -122,14 +122,16 @@ The results go to `mutation-reports-node/`, with one `.json` file for each scrip
 
 Run `npm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each script that changed since your branch left `main`, also when only its test file changed. Uncommitted changes count too. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
 
+The check measures all Node scripts when a `.js` file in `scripts/` or any file in `tools/tests/` changed. This also counts when you deleted or renamed the file. The check does not select single scripts, because the name of a Node test does not always say which scripts it tests. All of them together need a few minutes. A change to `package.json` or `package-lock.json` alone does not start them: when a new version of a package lowers a score, the [nightly run](#mutation-tests-of-the-node-scripts) shows it.
+
 The check fails in two cases:
 
 - The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
 - The whole script scores below 80 %. Then it prints all survivors of the script.
 
-Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <lua file>`.
+Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <script>`, for example with `scripts/check-crap.js`.
 
-When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
+When the remaining survivors leave the behavior of the mod or of the Node script unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
 
 - **Your changed lines score below 80 %:** add `"harmless": "<why>"` to the line of each harmless survivor. The check then leaves it out of the score of your changed lines. The text stays when the survivor moves to another line, but not when its code changes.
 - **The whole script scores below 80 %:** write into the `reason` of the entry why each survivor is harmless. The check then accepts the score in the baseline, but no lower one.
@@ -138,13 +140,13 @@ Commit the baseline, and run the check again until it passes.
 
 A person must approve each new `harmless` text and each new `reason`. The job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
 
-Every pull request runs the same check on GitHub, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
+Every pull request runs the same check on GitHub for the Lua scripts, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
 
-On Windows without WSL the check cannot run locally, because it needs a Linux Factorio. Open the pull request as a draft, and use the check there.
+On Windows without WSL the check cannot measure Lua scripts, because it needs a Linux Factorio. It reports each changed Lua script as `ERROR no result` and fails, but it still judges the Node scripts. For the Lua scripts, open the pull request as a draft, and use the check there.
 
 ### Baseline of the mutation scores
 
-`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. The [mutation check](#mutation-check) uses only the entries with a `reason`. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
+`tools/mutation-baseline.json` shows where tests are missing. For each Lua script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. The [mutation check](#mutation-check) uses only the entries with a `reason`. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
 
 **After you changed a script or its tests:** commit your work, run the mutation tests of the script, and add the results:
 
@@ -152,7 +154,7 @@ On Windows without WSL the check cannot run locally, because it needs a Linux Fa
 node scripts/mutation-baseline.js mutation-reports/squirrels-flee.json
 ```
 
-This changes only the entry of that script. The command refuses results with uncommitted changes, because nobody could repeat such a run. To use a run on GitHub, download its results into a new folder with `gh run download <run id> -D <folder> -p "mutation-*"`, and give the command that folder.
+This changes only the entry of that script. A Node script needs an entry only when you must excuse a survivor. Its results are in `mutation-reports-node/`. The command refuses results with uncommitted changes, because nobody could repeat such a run. To use a run on GitHub, download its results into a new folder with `gh run download <run id> -D <folder> -p "mutation-*"`, and give the command that folder.
 
 **To measure every script on the same commit:**
 
@@ -163,7 +165,7 @@ This changes only the entry of that script. The command refuses results with unc
    ```
 
 2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Only as an exception, measure such a script on your own machine, on the same commit. Then write this into the `reason` of its entry by hand, because the entry does not show where the score comes from.
-3. Download the results of the Lua scripts into a new folder, and update the baseline. The pattern leaves out the results of the Node scripts, which the baseline refuses:
+3. Download the results of the Lua scripts into a new folder, and update the baseline. The pattern leaves out the results of the Node scripts, which need no entry:
 
    ```bash
    gh run download <run id> -D mutation-reports/all -p "mutation-*"
