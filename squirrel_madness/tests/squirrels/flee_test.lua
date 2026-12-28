@@ -103,12 +103,12 @@ describe("squirrels.flee fear", function()
     assert.equal(2800, flee.set_squirrel_fear(record, engineer(), 1000))
     assert_position(at(-2, 1), flee.current_fear_position(record, 2799))
 
-    record.flee_goal_position = at(32, 0)
+    record.flight_goal_position = at(32, 0)
     assert.is_nil(flee.current_fear_position(record, 2800))
     assert.is_nil(record.feared_player_index)
     assert.is_nil(record.fear_until_tick)
     assert.is_nil(record.fear_position)
-    assert.is_nil(record.flee_goal_position)
+    assert.is_nil(record.flight_goal_position)
   end)
 
   it("is over when nobody looked at the squirrel in the moment it ended", function()
@@ -167,7 +167,7 @@ describe("squirrels.flee flight", function()
     record.carrying = {name = "iron-plate", count = 1}
     flee.start_flee(record, squirrel, 1000, at(-3, 0))
 
-    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(32, 0), record.flight_goal_position)
     assert_position(at(4, 0), record.destination)
     assert_walks_to(at(4, 0))
     assert_shows_loot(record, squirrel)
@@ -177,7 +177,7 @@ describe("squirrels.flee flight", function()
     local record = new_record()
     flee.start_flee(record, squirrel, 1000, at(-3, -4))
 
-    assert_position(at(19.2, 25.6), record.flee_goal_position)
+    assert_position(at(19.2, 25.6), record.flight_goal_position)
     assert_position(at(2, 3), record.destination)
   end)
 
@@ -187,7 +187,7 @@ describe("squirrels.flee flight", function()
     flee.start_flee(record, squirrel, 1000, at(0, 0))
 
     -- 10 * 67 + 5 * 31 = 825, which is 105 degrees.
-    assert_position(at(-8.28, 30.91), record.flee_goal_position)
+    assert_position(at(-8.28, 30.91), record.flight_goal_position)
   end)
 
   it("runs past an engineer who blocks the way home, and gets no closer", function()
@@ -211,7 +211,7 @@ describe("squirrels.flee flight", function()
       local record = new_record(at(20, 0))
       flee.start_flee(record, squirrel, 1000, at(distance, 0))
 
-      assert_position(at(-32, 0), record.flee_goal_position)
+      assert_position(at(-32, 0), record.flight_goal_position)
       assert_position(at(-3, 0), record.destination)
       assert_walks_to(at(-3, 0))
     end
@@ -228,13 +228,13 @@ describe("squirrels.flee flight", function()
 
   it("rests when its goal is less than one step away and the next step leads to the engineer", function()
     local record = new_record()
-    record.flee_goal_position = at(3, 0)
+    record.flight_goal_position = at(3, 0)
     flee.start_flee(record, squirrel, 1000, at(20, 0))
     assert.is_nil(record.destination)
     assert_stopped()
-    assert_position(at(3, 0), record.flee_goal_position)
+    assert_position(at(3, 0), record.flight_goal_position)
 
-    record.flee_goal_position = at(4, 0)
+    record.flight_goal_position = at(4, 0)
     flee.start_flee(record, squirrel, 1008, at(20, 0))
     assert_position(at(-3, 0), record.destination)
   end)
@@ -242,27 +242,27 @@ describe("squirrels.flee flight", function()
   it("runs straight away when the way home ends less than 16 tiles from the engineer", function()
     local record = new_record(at(20, 0))
     flee.start_flee(record, squirrel, 1000, at(32, 16))
-    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(32, 0), record.flight_goal_position)
 
-    record.flee_goal_position = nil
+    record.flight_goal_position = nil
     flee.start_flee(record, squirrel, 1000, at(24, 10))
-    assert_position(at(-29.54, -12.31), record.flee_goal_position)
+    assert_position(at(-29.54, -12.31), record.flight_goal_position)
   end)
 
   it("keeps its goal until the engineer comes closer than 16 tiles to it", function()
     local record = new_record()
     flee.start_flee(record, squirrel, 1000, at(-3, 0))
-    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(32, 0), record.flight_goal_position)
 
     flee.start_flee(record, squirrel, 1008, at(32, 16))
-    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(32, 0), record.flight_goal_position)
 
     flee.start_flee(record, squirrel, 1016, at(0, -3))
-    assert_position(at(32, 0), record.flee_goal_position)
+    assert_position(at(32, 0), record.flight_goal_position)
 
     -- A step toward the old goal would still get away from the engineer here.
     flee.start_flee(record, squirrel, 1024, at(20, 6))
-    assert_position(at(-30.65, -9.2), record.flee_goal_position)
+    assert_position(at(-30.65, -9.2), record.flight_goal_position)
   end)
 
   it("takes a side way when walls block the straight one", function()
@@ -316,7 +316,7 @@ describe("squirrels.flee flight", function()
 
   it("stands still when it has reached its goal", function()
     local record = new_record()
-    record.flee_goal_position = at(0, 0)
+    record.flight_goal_position = at(0, 0)
     flee.start_flee(record, squirrel, 1000, at(-20, 0))
 
     assert.is_nil(record.destination)
@@ -436,7 +436,7 @@ describe("squirrels.flee end of the flight", function()
     for _, place in ipairs({at(-4, 0), at(-4, 0.3), at(-4.2, 0.4), at(-3.5, 1)}) do
       squirrel.teleport(place)
       local record = new_record()
-      record.flee_goal_position = at(2, 0)
+      record.flight_goal_position = at(2, 0)
       run(record, at(-20, 0), 80)
       assert_rests(record, at(-20, 0))
       assert_rests(record, at(-14, 0))
@@ -450,7 +450,7 @@ describe("squirrels.flee end of the flight", function()
     build_walls(2, 8, -4, 4)
     squirrel.teleport(at(-4, 0.3))
     local record = new_record()
-    record.flee_goal_position = at(6, 0)
+    record.flight_goal_position = at(6, 0)
     run(record, at(-20, 0), 320)
 
     assert.is_true(squirrel.position.x < at(2, 0).x)
@@ -482,6 +482,35 @@ describe("squirrels.flee end of the flight", function()
         assert.is_not_nil(record.destination)
       end
     end
+  end)
+end)
+
+describe("squirrels.flee flight in an old save", function()
+  before_each(set_up)
+  after_each(scene.tear_down)
+
+  -- What migrations/2026-12-28-rename-flee-goals.lua calls, because a test cannot run a migration.
+  it("keeps its goal under the new names", function()
+    local fleeing, resting = new_record(), new_record()
+    for name, value in pairs({
+      flee_goal_position = at(32, 0),
+      flee_goal_min_distance_squared = 9,
+      flee_nearest_goal_distance = 12,
+      flee_nearest_goal_tick = 100
+    }) do
+      (fleeing --[[@as table<string, any>]])[name] = value
+    end
+    storage.squirrels[10], storage.squirrels[11] = fleeing, resting
+
+    flee.rename_flee_goals()
+
+    local expected = new_record()
+    expected.flight_goal_position = at(32, 0)
+    expected.flight_goal_min_distance_squared = 9
+    expected.flight_nearest_goal_distance = 12
+    expected.flight_nearest_goal_tick = 100
+    assert.same(expected, fleeing)
+    assert.same(new_record(), resting)
   end)
 end)
 
