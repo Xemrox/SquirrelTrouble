@@ -191,8 +191,8 @@ describe("squirrels.targeting search among several targets", function()
         return targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(dx, 0), "iron-plate", "normal")
       end
       -- The far end of the belt beside it, and the near end of the belt after that.
-      assert.equal(underground, next_target_from(1.65).entity)
-      assert.is_nil(next_target_from(1.35))
+      assert.equal(underground, next_target_from(1.52).entity)
+      assert.is_nil(next_target_from(1.48))
     end)
   end
 
@@ -320,6 +320,15 @@ describe("squirrels.targeting search among several targets", function()
     assert.equal(far, next_belt())
     cooldowns.note_target_cooldown(far, TICK)
     assert.is_nil(next_belt())
+  end)
+
+  it("moves on to a splitter", function()
+    local splitter = place("splitter", at(3, 0))
+    assert.is_true(splitter.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+    local target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
+
+    assert.equal(splitter, target.entity)
   end)
 
   it("remembers on which line of the next belt the item lies", function()

@@ -423,6 +423,23 @@ describe("squirrels.belt_theft", function()
     assert.equal(0, plate_count(tunnel))
   end)
 
+  it("reaches once more into a tunnel beside its belt when the time is over", function()
+    local belt = place_plates({})
+    local record = spawn_thief(belt)
+    record.carrying = {name = "iron-plate", count = 1, quality = "normal"}
+    record.blocking_until_tick = FIELD_TICK
+    local tunnel = surface().create_entity({name = "underground-belt", type = "input", position = at(1, 0), force = "player"})
+    ---@cast tunnel -?
+    assert.is_true(tunnel.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+    grab(record)
+    assert_waits_for_next_grab(record)
+    grab(record)
+
+    assert.equal(2, record.carrying.count)
+    assert.equal("retreat", record.mode)
+  end)
+
   it("brings its loot home instead of walking to a near belt when the time is over", function()
     local belt = place_plates({})
     local record = spawn_thief(belt)
