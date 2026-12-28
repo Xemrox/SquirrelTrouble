@@ -55,6 +55,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:node
+      - name: Check complexity and coverage of the Node scripts (CRAP)
+        run: npm run check:crap:node
       - run: npm run lint:lua
         if: ${{ !cancelled() }}
 

@@ -8,7 +8,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 | | Windows without WSL | WSL | Linux |
 |---|---|---|---|
-| `npm test`, `npm run check:crap`, `npm run lint:rules` | yes | yes | yes |
+| `npm test`, `npm run check:crap`, `npm run check:crap:node`, `npm run lint:rules` | yes | yes | yes |
 | `npm run lint:lua`, `npm run check:types` | runs on the pull request | yes | yes |
 | `npm run test:mutation` and `npm run check:mutation` for [Node scripts](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
 | `npm run test:mutation` and `npm run check:mutation` for Lua scripts | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
@@ -28,7 +28,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
    If you use one checkout on Windows and in WSL, leave `FACTORIO_PATH` out of this file, because both systems read it but write paths differently. Set it as an environment variable in each system instead. Do not run the tests on both systems at the same time: they share `../.factorio-test/`.
 
 3. If `../.factorio-test/mods/` contains no `factorio-test_*.zip`, create the folder and copy the zip from `tools/factorio-test/` into it. The automatic download needs a Factorio login.
-4. Run `npm run check:crap`. The setup is done when the output contains `Tests: <n> passed (<n> total)` with two equal numbers, and `CRAP check: <n> functions, 0 new or worse`.
+4. Run `npm run check:crap`. The setup is done when the output contains `Tests: <n> passed (<n> total)` with two equal numbers, and `CRAP check: <n> functions, 0 new or worse above 15` twice: first for the Node scripts, then for the mod.
 
 ### Linux Factorio for mutation tests in WSL
 
@@ -69,10 +69,23 @@ Both kinds of coverage count only code inside functions. A function that no test
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`tools/crap-baseline.json` holds the older functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
+`npm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod.
+
+`tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
 
 - **You moved or renamed a listed function:** edit its key by hand and keep the score. Otherwise the check treats it as new.
 - **You improved a listed function:** after `npm run check:crap`, run `node scripts/check-crap.js --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
+
+### CRAP check of the Node scripts
+
+`npm run check:crap:node` checks only the Node scripts in `scripts/`. It takes a few seconds and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it on every pull request.
+
+[check-crap-node.js](../scripts/check-crap-node.js) runs the tests in `tools/tests/` with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
+
+- There is no baseline: no function may be above the limit.
+- A script that no test loads counts as not covered, and the report names it.
+- A function in a single line counts as covered as soon as a test loads its script, because Node measures whole lines. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that no test calls it.
+- `if`, `? :`, each loop, `catch`, each `case` with a value, `&&`, `||`, `??`, their assignment forms, and `?.` count as one branch each.
 
 ## Mutation tests
 

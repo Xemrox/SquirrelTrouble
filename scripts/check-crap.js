@@ -130,7 +130,7 @@ function scoreMod(root = ROOT, lcov = LCOV) {
 }
 
 // Compares the scores with the baseline, and returns whether the check passed and the lines to print.
-// `update` lowers the baseline.
+// `update` lowers the baseline. The Node scripts have none, so their `baselineFile` is null.
 function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
   const lines = ["  CRAP   CC   Cov  Function"];
   for (const fn of functions.slice(0, 15)) {
@@ -140,14 +140,14 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
     );
   }
 
-  const { regressions, lowered } = compareWithBaseline(functions, JSON.parse(fs.readFileSync(baselineFile, "utf8")));
+  const { regressions, lowered } = compareWithBaseline(functions, baselineFile ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {});
   for (const fn of regressions) {
     const message = `CRAP score of ${fn.name} is ${fn.crap}, limit ${LIMIT}. Add tests or make the function simpler.`;
     lines.push(onGitHub ? `::error file=${fn.file},line=${fn.start}::${message}` : `${fn.file}:${fn.start}: ${message}`);
   }
   lines.push(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
   if (regressions.length > 0) {
-    lines.push("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
+    if (baselineFile) lines.push("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
     if (update) lines.push("The baseline was not changed.");
     return { passed: false, lines };
   }
