@@ -112,8 +112,7 @@ describe("squirrels.population submodule", function()
   it("keeps squirrels whose region is in the active set", function()
     local record, entity = create_squirrel_in_region_9()
 
-    local active_lookup = {[storage_ops.active_region_key(surface().index, 9, 9)] = true}
-    population.remove_distant_squirrels(active_lookup)
+    population.remove_distant_squirrels({{surface_index = surface().index, region_x = 9, region_y = 9}})
 
     assert.equal(record, storage.squirrels[record.squirrel_id])
     assert.is_true(entity.valid)

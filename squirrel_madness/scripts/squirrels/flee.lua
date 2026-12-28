@@ -304,7 +304,48 @@ local function start_flee(record, entity, tick, avoid_position)
   render_ops.sync_render(record, entity)
 end
 
+-- Returns whether the squirrel is afraid. Then it now flees. Can replace the entity.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return boolean
+local function flee_if_afraid(record, entity, tick)
+  local fear_position = current_fear_position(record, tick)
+  if not fear_position then
+    return false
+  end
+
+  start_flee(record, entity, tick, fear_position)
+  return true
+end
+
+-- The squirrel starts to fear the player and flees. Can replace the entity.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param player LuaPlayer
+---@param tick integer
+local function scare(record, entity, player, tick)
+  set_squirrel_fear(record, player, tick)
+  flee_if_afraid(record, entity, tick)
+end
+
+---@param record SquirrelRecord
+---@param player LuaPlayer
+---@param tick integer
+---@return boolean
+local function was_just_scared_by(record, player, tick)
+  if record.feared_player_index ~= player.index then
+    return false
+  end
+
+  local scared_tick = record.fear_until_tick - constants.squirrel_fear_duration
+  return tick < scared_tick + constants.squirrel_step_reaction_cooldown
+end
+
 return {
+  scare = scare,
+  was_just_scared_by = was_just_scared_by,
+  flee_if_afraid = flee_if_afraid,
   clear_squirrel_fear = clear_squirrel_fear,
   current_fear_position = current_fear_position,
   set_squirrel_fear = set_squirrel_fear,

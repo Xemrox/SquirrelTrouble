@@ -20,9 +20,7 @@ local targeting = require("scripts.squirrels.targeting")
 ---@param entity LuaEntity
 ---@param tick integer
 local function process_idle_decision(record, entity, tick)
-  local fear_position = flee.current_fear_position(record, tick)
-  if fear_position then
-    flee.start_flee(record, entity, tick, fear_position)
+  if flee.flee_if_afraid(record, entity, tick) then
     return
   end
 

@@ -29,14 +29,6 @@ function M.parse_region_key(key)
   return tonumber(region_x) --[[@as integer?]], tonumber(region_y) --[[@as integer?]]
 end
 
----@param surface_index integer
----@param region_x integer
----@param region_y integer
----@return string
-function M.active_region_key(surface_index, region_x, region_y)
-  return surface_index .. ":" .. region_x .. ":" .. region_y
-end
-
 ---@return table<integer, SquirrelRecord>
 function M.get_squirrel_store()
   storage.squirrels = storage.squirrels or {}

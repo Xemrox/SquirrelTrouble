@@ -131,8 +131,4 @@ describe("squirrels.storage submodule", function()
     end
     assert.is_nil(storage_ops.parse_region_key(nil))
   end)
-
-  it("builds the key of an active region from the surface and the coordinates", function()
-    assert.equal("2:12:-7", storage_ops.active_region_key(2, 12, -7))
-  end)
 end)
