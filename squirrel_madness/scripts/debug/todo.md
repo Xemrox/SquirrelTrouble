@@ -11,25 +11,13 @@
 
 ### 2. Extract `with_surface` helper to remove boilerplate
 - **Where:** every `game.surfaces[surface_index]` guard in `scripts/debug/module.lua` that returns `nil`; a few guards return `0` and must keep that
-- **Action:** Define `local function with_surface(surface_index, fn) storage_lib.ensure(); local surface = game.surfaces[surface_index]; if not surface then return nil end; return fn(surface) end` at the top of `module.lua` and replace every repeated guard with a call to it.
-- **Why:** The `storage_lib.ensure()` / `game.surfaces[surface_index]` / `if not surface then return nil end` triple appears ~15 times; a single helper eliminates ~30 lines of noise and ensures the guard is applied consistently.
-
-### 3. Move `step_on_squirrel` out of `scripts/runtime.lua`
-- **Where:** Injected dep used by `debug_handle_player_step` in `scripts/debug/module.lua`; local function in `scripts/runtime.lua`
-- **Action:** Move `step_on_squirrel` and `find_squirrel_at_position` into a module that both files can require, then remove the `deps` parameter from `module.install` and replace `deps.step_on_squirrel(...)` with a direct call. The module cannot be `scripts/squirrels/module.lua`, because `step_on_squirrel` also needs `scripts/selection/module.lua`, which requires it.
-- **Why:** The dep-injection seam exists only because the function is private in `runtime.lua`; moving it removes a one-off injection pattern that has no other callers.
+- **Action:** Define a local helper that finds the surface, returns `nil` without one, and otherwise calls a function with it. `install` already calls `storage_lib.ensure()` before every command.
+- **Why:** The guard appears about 15 times.
 
 ### 4. Split into domain sub-modules
 - **Where:** `scripts/debug/module.lua`
 - **Action:** Extract four sub-modules — `debug/regions.lua` (region/survey methods: `get_region_at_position`, `debug_resolve_survey`, `debug_get_survey_*`, `debug_show_survey_*`, `force_recompute_at_position`, `get_region_by_coord`, `debug_enqueue_active_regions`, `debug_process_region_refresh_queue`), `debug/squirrels.lua` (squirrel-state methods: `debug_spawn_squirrel`, `debug_kill_squirrel`, `debug_clear_surface_squirrels`, `debug_get_squirrel_*`, `debug_force_*`, `debug_squirrel_*`, `debug_advance_squirrel_runtime`, `debug_cleanup_empty_stashes`, `debug_refresh_*`), `debug/feeders.lua` (`debug_sync_feeders`, `debug_get_feeder_*`, `debug_show_feeder_*`, `debug_clear_feeder_*`, `seed_nut_trees_in_area`, `ensure_starting_grove`, `force_mature_all_saplings`, `force_recover_all_harvested_nut_trees`), `debug/retaliation.lua` (`debug_handle_player_step`, `debug_get_squirrel_incidents`, `debug_get_retaliation_*`, `debug_process_retaliation_*`). Keep `module.lua` as a thin aggregator that merges the four tables and calls `remote.add_interface`.
 - **Why:** This is the largest extracted sub-module; the four concerns (region/survey, squirrel state, feeders/habitat, retaliation/feedback) have no intra-group coupling and mirror the domain split already used in `selection/`.
-
-## Medium value
-
-### 5. Fix `debug_get_squirrel_incidents` raw storage access
-- **Where:** `scripts/debug/module.lua`, `debug_get_squirrel_incidents` — reads `storage.squirrel_incidents` directly
-- **Action:** Replace with a call to a public `incidents.list(surface_index)` function once the incidents module owns its storage fully.
-- **Why:** Direct `storage.*` access from the debug layer bypasses the incidents module's encapsulation; if the storage key or structure changes, this method silently breaks without any error at the module boundary.
 
 ## Low value / nice-to-have
 

@@ -96,6 +96,24 @@ local function rough_handling_on_cooldown(entity, player_index, tick)
   return false
 end
 
+-- For the debug commands and tests: the incidents of one surface or of all, the oldest first.
+---@param surface_index integer?
+---@return Incident[]
+function module.list(surface_index)
+  local incidents = {}
+  for _, incident in pairs(get_squirrel_incidents()) do
+    if not surface_index or incident.surface_index == surface_index then
+      incidents[#incidents + 1] = incident
+    end
+  end
+
+  table.sort(incidents, function(left, right)
+    return left.incident_id < right.incident_id
+  end)
+
+  return incidents
+end
+
 -- Only the debug commands read old incidents. The retaliation keeps its own list.
 ---@param tick integer
 function module.forget_expired_incidents(tick)
