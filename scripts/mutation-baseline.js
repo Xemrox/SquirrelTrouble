@@ -87,7 +87,9 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
   fs.writeFileSync(baselineFile, format(baseline));
-  output.push(`Updated ${results.size} of ${known.length} scripts`);
+  // A Node script normally has no entry, so it counts only when it has new results.
+  const expected = known.filter((file) => scripts.includes(file) || results.has(file));
+  output.push(`Updated ${results.size} of ${expected.length} scripts`);
 
   const missing = scripts.filter((file) => !baseline[file]);
   if (missing.length > 0) output.push("Not in the baseline yet:", ...missing.map((file) => `  ${file}`));

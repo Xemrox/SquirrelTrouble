@@ -119,14 +119,14 @@ test("a script that no longer exists leaves the baseline", (t) => {
 test("a Node script gets an entry only from its own results, and a later update of Lua scripts keeps its excuses", (t) => {
   const { baselineFile, update, read } = inFolder(t);
   const nodeScripts = ["scripts/a.js", "scripts/b.js"];
-  assert.equal(update([results(A, 85), results(B, 90)], [A, B], nodeScripts), "Updated 2 of 4 scripts");
+  assert.equal(update([results(A, 85), results(B, 90)], [A, B], nodeScripts), "Updated 2 of 2 scripts");
 
-  assert.match(update([results("scripts/a.js", 70)], [A, B], nodeScripts), /^Updated 1 of 4 scripts\nBelow 80 % without a reason:\n  70\.0 %  scripts\/a\.js$/);
+  assert.match(update([results("scripts/a.js", 70)], [A, B], nodeScripts), /^Updated 1 of 3 scripts\nBelow 80 % without a reason:\n  70\.0 %  scripts\/a\.js$/);
   const baseline = read();
   baseline["scripts/a.js"].reason = "Harmless.";
   fs.writeFileSync(baselineFile, JSON.stringify(baseline));
 
-  assert.equal(update([results(A, 95)], [A, B], nodeScripts), "Updated 1 of 4 scripts");
+  assert.equal(update([results(A, 95)], [A, B], nodeScripts), "Updated 1 of 2 scripts");
   assert.deepEqual(read()["scripts/a.js"], baseline["scripts/a.js"]);
   assert.match(update([results(A, 95)], [A, B], ["scripts/b.js"]), /Removed.*scripts\/a\.js/);
 });
