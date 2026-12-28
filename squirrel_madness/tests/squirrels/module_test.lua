@@ -173,7 +173,7 @@ describe("squirrels.module relocation", function()
     squirrels.on_hurt(record.entity, game.tick, player())
     assert.equal("flee", record.mode)
     -- Only a squirrel that rests during its flight has this value.
-    record.flee_goal_min_distance_squared = 1
+    record.flight_goal_min_distance_squared = 1
 
     local coord = regions.position_to_region_coord(BELT_ORIGIN)
     assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick))
@@ -185,10 +185,10 @@ describe("squirrels.module relocation", function()
     assert.is_nil(record.feared_player_index)
     assert.is_nil(record.fear_until_tick)
     assert.is_nil(record.fear_position)
-    assert.is_nil(record.flee_goal_position)
-    assert.is_nil(record.flee_nearest_goal_distance)
-    assert.is_nil(record.flee_nearest_goal_tick)
-    assert.is_nil(record.flee_goal_min_distance_squared)
+    assert.is_nil(record.flight_goal_position)
+    assert.is_nil(record.flight_nearest_goal_distance)
+    assert.is_nil(record.flight_nearest_goal_tick)
+    assert.is_nil(record.flight_goal_min_distance_squared)
   end)
 
   it("ends what the squirrel did before", function()

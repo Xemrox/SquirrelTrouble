@@ -734,7 +734,7 @@
       {"line":222,"column":30,"code":"if not nearest or distance <= nearest - constants.squirrel_flee_progress_distance then","operator":"relational_operator","original":"<=","replacement":"<"},
       {"line":225,"column":5,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
       {"line":225,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":228,"column":15,"code":"return tick >= record.flee_nearest_goal_tick + constants.squirrel_flee_detour_ticks","operator":"relational_operator","original":">=","replacement":">"},
+      {"line":228,"column":15,"code":"return tick >= record.flight_nearest_goal_tick + constants.squirrel_flee_detour_ticks","operator":"relational_operator","original":">=","replacement":">"},
       {"line":239,"column":53,"code":"if math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2) then","operator":"relational_operator","original":"<","replacement":"<="},
       {"line":245,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
       {"line":274,"column":71,"code":"if math2d.position.distance_squared(entity.position, last_position) >= (constants.squirrel_flee_progress_distance ^ 2) then","operator":"relational_operator","original":">=","replacement":">"},
