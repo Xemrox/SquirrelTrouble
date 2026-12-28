@@ -145,15 +145,18 @@ describe("squirrels.feeder_visit", function()
     assert_went_home(record)
   end)
 
-  it("lets the squirrel eat only the nuts when the feeder also holds another item", function()
-    local feeder, inventory = field.place_filled(constants.names.steel_feeder, "wood", 3, at(4, 0))
-    assert.equal(2, inventory.insert({name = constants.names.nut, count = 2, quality = "quality-unknown"}))
+  -- One name sorts before the name of the nut, the other one after it.
+  for _, other_item in ipairs({"coal", "wood"}) do
+    it("lets the squirrel eat only the nuts when the feeder also holds " .. other_item, function()
+      local feeder, inventory = field.place_filled(constants.names.steel_feeder, other_item, 3, at(4, 0))
+      assert.equal(2, inventory.insert({name = constants.names.nut, count = 2, quality = "quality-unknown"}))
 
-    perform_step(spawn_visitor(feeder, 2))
+      perform_step(spawn_visitor(feeder, 2))
 
-    assert.equal(3, inventory.get_item_count("wood"))
-    assert.equal(4, inventory.get_item_count())
-  end)
+      assert.equal(3, inventory.get_item_count(other_item))
+      assert.equal(4, inventory.get_item_count())
+    end)
+  end
 
   it("ends without eating when the time is over", function()
     local feeder, inventory = place_feeder(10)
