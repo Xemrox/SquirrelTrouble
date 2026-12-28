@@ -53,6 +53,23 @@ test("well tested changed lines do not hide a script below 80 %, and a reason fo
   assert.equal(judge({ ...result(70), mutantLines: [7] }, { score: 70, reason: "Harmless." }, [7]).passed, false);
 });
 
+test("a survivor in the changed lines does not count when the baseline says why it is harmless", () => {
+  const measured = { ...result(95), survivors: [{ ...survivor, column: 6 }], mutantLines: [7, 8] };
+  const known = { ...survivor, column: 6, line: 2 };
+  assert.equal(judge(measured, { score: 95, survivors: [known] }, [7, 8]).passed, false);
+  const { passed, lines } = judge(measured, { score: 95, survivors: [{ ...known, harmless: "It is never nil." }] }, [7, 8]);
+  assert.equal(passed, true);
+  assert.match(lines.join("\n"), /changed lines: 100 % \(1 of 1\)/);
+  assert.match(lines.join("\n"), /a\.lua:7 .*harmless: It is never nil\./);
+});
+
+test("a harmless survivor excuses no other change in the same line, and not the score of the whole script", () => {
+  const harmless = { ...survivor, column: 6, harmless: "It is never nil." };
+  const other = { ...survivor, column: 6, replacement: ">" };
+  assert.equal(judge({ ...result(95), survivors: [other], mutantLines: [7] }, { score: 95, survivors: [harmless] }, [7]).passed, false);
+  assert.equal(judge({ ...result(70), survivors: [harmless] }, { score: 70, survivors: [harmless] }, [7]).passed, false);
+});
+
 test("the changed lines come from the new side of the diff, and removed lines count for nothing", () => {
   const diff = [
     `diff --git a/${A} b/${A}`, `--- a/${A}`, `+++ b/${A}`, "@@ -5 +5,2 @@ local x", "-old", "+new", "+new", "@@ -9,2 +10,0 @@", "-gone", "-gone",

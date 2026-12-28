@@ -1,7 +1,7 @@
 // Writes the results of mutation tests into tools/mutation-baseline.json: `mutation-baseline.js <JSON file or folder>...`.
 //
 // It replaces the entry of each script that has new results, and keeps all others. It also keeps the reason that somebody
-// wrote into an entry, until the script reaches the target.
+// wrote into an entry, until the script reaches the target, and the text in `harmless` of a survivor.
 // `--list` prints every script that belongs into the baseline, as a JSON list.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -45,6 +45,12 @@ function readResults(inputs, scripts) {
   return results;
 }
 
+// Returns why a survivor is harmless, or undefined. It compares the code and not the line number, because other changes move the line.
+function findHarmless(entry, survivor) {
+  const isSame = (known) => ["code", "column", "original", "replacement"].every((key) => known[key] === survivor[key]);
+  return entry?.survivors?.find((known) => known.harmless && isSame(known))?.harmless;
+}
+
 // Each survivor gets one line, so that a diff shows which ones came and went.
 function format(baseline) {
   const entries = Object.keys(baseline).sort().map((file) => {
@@ -68,8 +74,12 @@ function updateBaseline(baselineFile, scripts, inputs) {
     output.push(`Removed, because the script no longer exists: ${file}`);
   }
   for (const [file, { commit, score, mutants, noticed, timedOut, survivors }] of results) {
-    const reason = baseline[file]?.reason;
-    baseline[file] = { commit, score, mutants, noticed, timedOut, survivors };
+    const { reason } = baseline[file] ?? {};
+    const explained = survivors.map((survivor) => {
+      const harmless = findHarmless(baseline[file], survivor);
+      return harmless ? { ...survivor, harmless } : survivor;
+    });
+    baseline[file] = { commit, score, mutants, noticed, timedOut, survivors: explained };
     if (reason && score < TARGET) baseline[file].reason = reason;
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
@@ -97,7 +107,7 @@ function updateBaseline(baselineFile, scripts, inputs) {
   return output;
 }
 
-module.exports = { BASELINE, TARGET, listScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, findHarmless, listScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

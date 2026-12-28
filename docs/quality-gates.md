@@ -2,7 +2,7 @@
 
 `npm run lint:lua` runs luacheck and `npm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-Two gates go beyond `npm test`: the **CRAP check** finds complex functions with too few tests and blocks a merge. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them locally for the scripts that you changed. On GitHub they block nothing.
+Two gates go beyond `npm test`: the **CRAP check** finds complex functions with too few tests and blocks a merge. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and on every pull request, and blocks a merge too.
 
 ## Setup
 
@@ -105,9 +105,18 @@ The check fails in two cases:
 
 Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <lua file>`.
 
-When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. If only your changed lines score below 80 %, write in the pull request why each survivor is harmless. The check still fails then. If the whole script scores below 80 %, commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and write into the `reason` of the entry why each survivor is harmless. With a reason, the check accepts the score in the baseline, but no lower one.
+When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
 
-On Windows without WSL the check cannot run, because it needs a Linux Factorio. Use the run on GitHub instead.
+- **Your changed lines score below 80 %:** add `"harmless": "<why>"` to the line of each harmless survivor. The check then leaves it out of the score of your changed lines. The text stays when the survivor moves to another line, but not when its code changes.
+- **The whole script scores below 80 %:** write into the `reason` of the entry why each survivor is harmless. The check then accepts the score in the baseline, but no lower one.
+
+Commit the baseline, and run the check again until it passes.
+
+A person must approve each new `harmless` text and each new `reason`. The job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
+
+Every pull request runs the same check on GitHub, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
+
+On Windows without WSL the check cannot run locally, because it needs a Linux Factorio. Open the pull request as a draft, and use the check there.
 
 ### Baseline of the mutation scores
 
