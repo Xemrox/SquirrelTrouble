@@ -103,6 +103,26 @@ describe("squirrels.storage submodule", function()
     assert.equal(-7, region_y)
   end)
 
+  it("finds the record of a squirrel, and its entity while that is valid", function()
+    local entity = scene.track_entity(scene.surface().create_entity({name = "wooden-chest", position = {x = 0, y = 0}}))
+    local record = {entity = entity}
+    storage_ops.get_squirrel_store()[7] = record --[[@as SquirrelRecord]]
+
+    local found_record, found_entity = storage_ops.find_squirrel(7)
+    assert.equal(record, found_record)
+    assert.equal(entity, found_entity)
+
+    entity.destroy()
+    found_record, found_entity = storage_ops.find_squirrel(7)
+    assert.equal(record, found_record)
+    assert.is_nil(found_entity)
+  end)
+
+  it("finds no squirrel without an id or with an unknown one", function()
+    assert.is_nil(storage_ops.find_squirrel(nil))
+    assert.is_nil(storage_ops.find_squirrel(8))
+  end)
+
   it("reads no coordinates from a text that is not a region key", function()
     for _, key in ipairs({"", "12", "12,", "x12,7", "12,7x", "1:12:7"}) do
       local region_x, region_y = storage_ops.parse_region_key(key)
@@ -110,9 +130,5 @@ describe("squirrels.storage submodule", function()
       assert.is_nil(region_y)
     end
     assert.is_nil(storage_ops.parse_region_key(nil))
-  end)
-
-  it("builds the key of an active region from the surface and the coordinates", function()
-    assert.equal("2:12:-7", storage_ops.active_region_key(2, 12, -7))
   end)
 end)

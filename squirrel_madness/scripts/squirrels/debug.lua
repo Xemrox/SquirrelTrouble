@@ -56,12 +56,6 @@ local M = {}
 ---@field stashes StashReportEntry[]
 ---@field tick integer
 
----@param squirrel_id integer
----@return SquirrelRecord?
-local function get_squirrel_record(squirrel_id)
-  return storage_ops.get_squirrel_store()[squirrel_id]
-end
-
 ---@param target SquirrelTarget?
 ---@return SquirrelDebugTarget?
 local function serialize_debug_target(target)
@@ -92,39 +86,54 @@ function M.debug_clear_surface(surface_index)
 end
 
 ---@param surface_index integer
+---@param position MapPosition
+---@return LuaEntity?
+local function find_belt_at(surface_index, position)
+  local surface = game.surfaces[surface_index]
+  return surface and surface.find_entities_filtered({
+    position = position,
+    type = target_ops.BELT_TYPE_LIST,
+    limit = 1
+  })[1]
+end
+
+-- Puts the squirrel on the belt at position. An empty belt is good enough for an inspection.
+---@param surface_index integer
+---@param squirrel_id integer
+---@param position MapPosition
+---@param tick integer
+---@param inspect boolean
+---@return SquirrelRecord? record nil when nothing happened
+---@return LuaEntity? entity
+local function sit_on_belt(surface_index, squirrel_id, position, tick, inspect)
+  local record, entity = storage_ops.find_squirrel(squirrel_id)
+  local belt = find_belt_at(surface_index, position)
+  if not (record and entity and belt) then
+    return nil, nil
+  end
+
+  record.target = item_choice.choose_belt_item(belt, record.last_loot_name, inspect)
+  if not record.target then
+    return nil, nil
+  end
+
+  if inspect then
+    record.intent = "inspect"
+  end
+  entity.teleport(belt.position)
+  entity = belt_theft.start_belt_block(record, entity, belt, tick)
+  belt_ops.advance_belt_ride(record, entity, tick)
+  return record, entity
+end
+
+---@param surface_index integer
 ---@param squirrel_id integer
 ---@param position MapPosition
 ---@param tick integer?
 ---@return SquirrelSnapshot?
 function M.debug_force_belt_sit(surface_index, squirrel_id, position, tick)
-  local surface = game.surfaces[surface_index]
-  local record = get_squirrel_record(squirrel_id)
-  local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
-  if not (surface and entity and entity.valid and record) then
-    return nil
-  end
-
-  local belt = surface.find_entities_filtered({
-    position = position,
-    type = {"transport-belt", "underground-belt", "splitter"},
-    limit = 1
-  })[1]
-  if not (belt and belt.valid) then
-    return nil
-  end
-
-  local current_tick = tick or game.tick
-  record.target = item_choice.choose_belt_item(belt, record.last_loot_name, true)
-  if not record.target then
-    return nil
-  end
-
-  record.intent = "inspect"
-  entity.teleport(belt.position)
-  entity = belt_theft.start_belt_block(record, entity, belt, current_tick) or target_ops.resolve_entity_reference(record.entity) or entity
-  belt_ops.advance_belt_ride(record, entity, current_tick)
-
-  return view.snapshot(squirrel_id)
+  local record = sit_on_belt(surface_index, squirrel_id, position, tick or game.tick, true)
+  return record and view.snapshot(squirrel_id)
 end
 
 ---@param surface_index integer
@@ -133,33 +142,13 @@ end
 ---@param tick integer?
 ---@return SquirrelSnapshot?
 function M.debug_force_single_belt_grab(surface_index, squirrel_id, position, tick)
-  local surface = game.surfaces[surface_index]
-  local record = get_squirrel_record(squirrel_id)
-  local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
-  if not (surface and entity and entity.valid and record) then
-    return nil
-  end
-
-  local belt = surface.find_entities_filtered({
-    position = position,
-    type = {"transport-belt", "underground-belt", "splitter"},
-    limit = 1
-  })[1]
-  if not (belt and belt.valid) then
-    return nil
-  end
-
   local current_tick = tick or game.tick
-  record.target = item_choice.choose_belt_item(belt, record.last_loot_name)
-  if not record.target then
+  local record, entity = sit_on_belt(surface_index, squirrel_id, position, current_tick, false)
+  if not (record and entity) then
     return nil
   end
 
-  entity.teleport(belt.position)
-  entity = belt_theft.start_belt_block(record, entity, belt, current_tick) or target_ops.resolve_entity_reference(record.entity) or entity
-  belt_ops.advance_belt_ride(record, entity, current_tick)
   belt_theft.perform_belt_theft(record, entity, current_tick)
-
   return view.snapshot(squirrel_id)
 end
 
@@ -167,17 +156,12 @@ end
 ---@param tick integer?
 ---@return SquirrelTargetReport?
 function M.debug_target_for_squirrel(squirrel_id, tick)
-  local record = get_squirrel_record(squirrel_id)
-  if not record then
+  local record, entity = storage_ops.find_squirrel(squirrel_id)
+  if not (record and entity) then
     return nil
   end
 
   local current_tick = tick or game.tick
-  local entity = target_ops.resolve_entity_reference(record.entity)
-  if not (entity and entity.valid) then
-    return nil
-  end
-
   local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, current_tick, true)
   local local_target, local_intent = targeting.find_local_target(record, state, report, current_tick, entity.position)
   local excursion_target, excursion_intent = targeting.find_excursion_target(record, state, report, current_tick, entity.position)
@@ -289,17 +273,8 @@ end
 ---@param position MapPosition
 ---@return integer
 function M.debug_belt_block_count(surface_index, position)
-  local surface = game.surfaces[surface_index]
-  if not surface then
-    return 0
-  end
-
-  local belt = surface.find_entities_filtered({
-    position = position,
-    type = {"transport-belt", "underground-belt", "splitter"},
-    limit = 1
-  })[1]
-  if not (belt and belt.valid) then
+  local belt = find_belt_at(surface_index, position)
+  if not belt then
     return 0
   end
 

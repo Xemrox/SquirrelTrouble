@@ -44,10 +44,10 @@ local target_ops = require("scripts.squirrels.target")
 ---@field feared_player_index integer?
 ---@field fear_until_tick integer?
 ---@field fear_position MapPosition.struct?
----@field flee_goal_position MapPosition.struct?
----@field flee_nearest_goal_distance number? the least distance to the goal so far
----@field flee_nearest_goal_tick integer? when the squirrel reached that distance
----@field flee_goal_min_distance_squared number? how near the engineer can come to the goal; nil means the default distance
+---@field flight_goal_position MapPosition.struct?
+---@field flight_nearest_goal_distance number? the least distance to the goal so far
+---@field flight_nearest_goal_tick integer? when the squirrel reached that distance
+---@field flight_goal_min_distance_squared number? how near the engineer can come to the goal; nil means the default distance
 ---@field flee_last_progress_tick integer?
 ---@field flee_last_progress_position MapPosition.struct?
 
@@ -66,6 +66,12 @@ local function id_for_entity(entity)
   end
 
   return storage_ops.get_entity_squirrel_index()[entity.unit_number]
+end
+
+---@param entity LuaEntity?
+---@return SquirrelRecord?
+local function for_entity(entity)
+  return (storage_ops.find_squirrel(id_for_entity(entity)))
 end
 
 ---@return LuaForce
@@ -234,6 +240,7 @@ local M = {}
 
 M.is_squirrel_entity = is_squirrel_entity
 M.id_for_entity = id_for_entity
+M.for_entity = for_entity
 M.ensure_squirrel_force = ensure_squirrel_force
 M.create_record = create_record
 M.remove_record = remove_record

@@ -11,21 +11,6 @@ local module = {}
 
 ---@alias IncidentKind "death"|"rough-handling"|"relocation"
 
--- What a relocation adds to its incident.
----@class RelocationDetails
----@field destination_region_x integer
----@field destination_region_y integer
----@field destination_position MapPosition.struct
----@field destination_forest_health number
----@field destination_squirrel_trust number
----@field destination_habitat_pressure number
----@field destination_tree_mass number
----@field destination_score number
-
----@class IncidentDetails
----@field entity LuaEntity? the squirrel; needed for rough handling
----@field squirrel_id integer? needed for a relocation
-
 ---@class Incident
 ---@field incident_id integer
 ---@field surface_index integer
@@ -63,20 +48,20 @@ local function next_squirrel_incident_id()
   return incident_id
 end
 
+---@param kind IncidentKind
 ---@param surface LuaSurface
 ---@param position MapPosition
----@param player_index integer
----@param kind IncidentKind
+---@param player LuaPlayer
 ---@param tick integer
----@param extra RelocationDetails?
+---@param values Partial<Incident> the message key, and what only this kind has
 ---@return Incident
-local function record(surface, position, player_index, kind, tick, extra)
+local function record(kind, surface, position, player, tick, values)
   local incident_id = next_squirrel_incident_id()
   local coord = regions.position_to_region_coord(position)
   local incident = {
     incident_id = incident_id,
     surface_index = surface.index,
-    player_index = player_index,
+    player_index = player.index,
     kind = kind,
     tick = tick,
     region_x = coord.x,
@@ -84,24 +69,10 @@ local function record(surface, position, player_index, kind, tick, extra)
     position = position_util.clone(position),
     marker_position = position_util.clone(position)
   }
-
-  -- A relocation needs the destination keys in extra, as relocate builds them.
-  if kind == "relocation" then
-    incident.message_key = "message.squirrel-madness-relocation-success"
-    incident.destination_region_x = extra.destination_region_x
-    incident.destination_region_y = extra.destination_region_y
-    incident.destination_position = position_util.clone(extra.destination_position)
-    incident.destination_forest_health = extra.destination_forest_health
-    incident.destination_squirrel_trust = extra.destination_squirrel_trust
-    incident.destination_habitat_pressure = extra.destination_habitat_pressure
-    incident.destination_tree_mass = extra.destination_tree_mass
-    incident.destination_score = extra.destination_score
-  else
-    incident.severity = kind == "death" and constants.retaliation_death_severity or constants.retaliation_step_severity
-    incident.message_key = kind == "death"
-      and "message.squirrel-madness-squirrel-killed-warning"
-      or "message.squirrel-madness-squirrel-harmed-warning"
+  for name, value in pairs(values --[[@as table<string, any>]]) do
+    incident[name] = value
   end
+  ---@cast incident Incident
 
   get_squirrel_incidents()[incident_id] = incident
   return incident
@@ -123,6 +94,24 @@ local function rough_handling_on_cooldown(entity, player_index, tick)
 
   squirrel_damage_attribution[cooldown_key] = tick
   return false
+end
+
+-- For the debug commands and tests: the incidents of one surface or of all, the oldest first.
+---@param surface_index integer?
+---@return Incident[]
+function module.list(surface_index)
+  local incidents = {}
+  for _, incident in pairs(get_squirrel_incidents()) do
+    if not surface_index or incident.surface_index == surface_index then
+      incidents[#incidents + 1] = incident
+    end
+  end
+
+  table.sort(incidents, function(left, right)
+    return left.incident_id < right.incident_id
+  end)
+
+  return incidents
 end
 
 -- Only the debug commands read old incidents. The retaliation keeps its own list.
@@ -147,35 +136,87 @@ function module.forget_expired_rough_handling(tick)
   end
 end
 
--- Moves the squirrel squirrel_id from position to the best destination region,
--- notes the relocation for the origin and destination regions, records the
--- incident, marks the destination and tells player. Returns the incident, or
--- nil when no destination takes the squirrel.
+-- A kill at position. The region remembers it even without a player, but only a kill by a player is an incident
+-- and calls for revenge.
 ---@param surface LuaSurface
 ---@param position MapPosition
+---@param player LuaPlayer?
+---@param tick integer
+---@return Incident?
+function module.report_death(surface, position, player, tick)
+  regions.note_squirrel_death(surface.index, position, 1, tick)
+  if not (player and player.valid) then
+    return nil
+  end
+
+  local incident = record("death", surface, position, player, tick, {
+    message_key = "message.squirrel-madness-squirrel-killed-warning",
+    severity = constants.retaliation_death_severity
+  })
+  local escalation = retaliation.escalate(incident)
+  incident.retaliation_level = escalation.retaliation_level
+  incident.revenge_source = escalation.revenge_source
+  incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
+
+  retaliation.notify(surface, player.force --[[@as LuaForce]], player.index, incident)
+  return incident
+end
+
+-- The squirrel reacts to the hurt, and the incident is where it is after that. Returns nil when the player hurt the
+-- same squirrel shortly before.
+---@param squirrel LuaEntity?
 ---@param player LuaPlayer
 ---@param tick integer
----@param squirrel_id integer
 ---@return Incident?
-local function relocate(surface, position, player, tick, squirrel_id)
-  local destination, candidates = relocation.find_destination(surface, position, tick)
-  if not destination then
+function module.report_rough_handling(squirrel, player, tick)
+  if not squirrels.is_squirrel_entity(squirrel) or rough_handling_on_cooldown(squirrel, player.index, tick) then
+    return nil
+  end
+
+  regions.note_rough_handling(squirrel.surface.index, squirrel.position, 1, tick)
+  local active_entity = squirrels.on_hurt(squirrel, tick, player)
+  selection.squirrel.clear_player(player)
+
+  local surface = active_entity.surface
+  local incident = record("rough-handling", surface, active_entity.position, player, tick, {
+    message_key = "message.squirrel-madness-squirrel-harmed-warning",
+    severity = constants.retaliation_step_severity
+  })
+  retaliation.notify(surface, player.force --[[@as LuaForce]], player.index, incident)
+  return incident
+end
+
+-- Moves the squirrel to the best destination region and tells the player the result. The regions of the origin and of
+-- the destination remember it. Returns nil when nothing moved: without the player or the squirrel, or when no region
+-- takes the squirrel.
+---@param squirrel_id integer?
+---@param player LuaPlayer?
+---@param tick integer
+---@return Incident?
+function module.relocate(squirrel_id, player, tick)
+  local squirrel = squirrels.entity_for_squirrel_id(squirrel_id)
+  if not (squirrel and player and player.valid) then
+    return nil
+  end
+  ---@cast squirrel_id -?
+
+  local surface = squirrel.surface
+  local origin = position_util.clone(squirrel.position)
+  local destination, candidates = relocation.find_destination(surface, origin, tick)
+  local result = destination
+    and squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
+  if not (destination and result) then
     player.print({"message.squirrel-madness-relocation-no-destination"})
     return nil
   end
 
-  local result = squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick)
-  if not result then
-    player.print({"message.squirrel-madness-relocation-no-destination"})
-    return nil
-  end
+  regions.note_successful_relocation(surface.index, origin, 1, tick, result.position)
 
-  regions.note_successful_relocation(surface.index, position, 1, tick, result.position)
-
-  local incident = record(surface, position, player.index, "relocation", tick, {
+  local incident = record("relocation", surface, origin, player, tick, {
+    message_key = "message.squirrel-madness-relocation-success",
     destination_region_x = destination.region_x,
     destination_region_y = destination.region_y,
-    destination_position = result.position,
+    destination_position = position_util.clone(result.position),
     destination_forest_health = destination.forest_health,
     destination_squirrel_trust = destination.squirrel_trust,
     destination_habitat_pressure = destination.habitat_pressure,
@@ -201,74 +242,6 @@ local function relocate(surface, position, player, tick, squirrel_id)
   return incident
 end
 
--- The incident entry point for kills ("death"), rough handling
--- ("rough-handling") and relocations ("relocation") by player at a surface and
--- position. Notes the region, records the incident, escalates retaliation for a
--- kill and notifies retaliation. Rough handling needs extra.entity, the
--- squirrel: it is ignored inside the cooldown window, and otherwise the
--- squirrel reacts to the hurt and the incident is placed at the squirrel's
--- position after the reaction. A relocation needs extra.squirrel_id and the
--- squirrel's position; it moves the squirrel and tells player the result. A
--- kill is noted in the region even when player is nil, as a kill by a player
--- index without a player; then no incident is recorded.
--- Returns the incident, or nil when nothing was reported.
----@param kind IncidentKind
----@param surface LuaSurface
----@param position MapPosition
----@param player LuaPlayer?
----@param tick integer
----@param extra IncidentDetails?
----@return Incident?
-function module.report(kind, surface, position, player, tick, extra)
-  if kind == "death" then
-    regions.note_squirrel_death(surface.index, position, 1, tick)
-  end
-
-  if not (player and player.valid) then
-    return nil
-  end
-
-  if kind == "relocation" then
-    local squirrel_id = extra and extra.squirrel_id
-    if not squirrel_id then
-      return nil
-    end
-
-    return relocate(surface, position, player, tick, squirrel_id)
-  end
-
-  local player_index = player.index
-
-  if kind == "rough-handling" then
-    local entity = extra and extra.entity
-    if not squirrels.is_squirrel_entity(entity) then
-      return nil
-    end
-
-    if rough_handling_on_cooldown(entity, player_index, tick) then
-      return nil
-    end
-
-    regions.note_rough_handling(surface.index, position, 1, tick)
-    local active_entity = squirrels.on_hurt(entity, tick, player)
-    selection.squirrel.clear_player(player)
-    surface = active_entity.surface
-    position = active_entity.position
-  end
-
-  local incident = record(surface, position, player_index, kind, tick)
-
-  if kind == "death" then
-    local escalation = retaliation.escalate(incident)
-    incident.retaliation_level = escalation.retaliation_level
-    incident.revenge_source = escalation.revenge_source
-    incident.marker_position = incident.revenge_source and incident.revenge_source.position or incident.marker_position
-  end
-
-  retaliation.notify(surface, player.force --[[@as LuaForce]], player_index, incident)
-  return incident
-end
-
 ---@param player LuaPlayer
 ---@param tick integer
 ---@return Incident?
@@ -278,25 +251,13 @@ function module.relocate_selected_squirrel(player, tick)
     return nil
   end
 
-  local squirrel_entity = selection.squirrel.current(player)
-  if not squirrel_entity then
+  local squirrel_id = squirrels.squirrel_id_for_entity(selection.squirrel.current(player))
+  if not squirrels.entity_for_squirrel_id(squirrel_id) then
     player.print({"message.squirrel-madness-relocation-no-selection"})
     return nil
   end
 
-  local squirrel_id = squirrels.squirrel_id_for_entity(squirrel_entity)
-  if not squirrel_id then
-    player.print({"message.squirrel-madness-relocation-no-selection"})
-    return nil
-  end
-
-  local snapshot = squirrels.snapshot(squirrel_id)
-  if not snapshot then
-    player.print({"message.squirrel-madness-relocation-no-selection"})
-    return nil
-  end
-
-  return module.report("relocation", player.surface, snapshot.position, player, tick, {squirrel_id = squirrel_id})
+  return module.relocate(squirrel_id, player, tick)
 end
 
 return module

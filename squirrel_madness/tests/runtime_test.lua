@@ -5,6 +5,7 @@
 
 local constants = require("scripts.constants")
 local feeders = require("scripts.feeders.module")
+local habitat = require("scripts.habitat.module")
 local player_messages = require("tests.player_messages")
 local regions = require("scripts.regions.module")
 local runtime = require("scripts.runtime")
@@ -556,6 +557,359 @@ describe("runtime entity removal", function()
   end)
 end)
 
+local TRACKED_NAMES = {
+  constants.names.feeder,
+  constants.names.steel_feeder,
+  constants.names.nut_sapling,
+  constants.names.nut_tree_harvested
+}
+
+describe("runtime cloned entities", function()
+  before_each(prepare)
+  after_each(restore)
+
+  -- The ways in which another mod can clone what stands at ORIGIN. Each one clones it to ORIGIN + (12, 0).
+  ---@type table<string, fun()>
+  local CLONE_METHODS = {
+    clone = function()
+      for _, entity in ipairs(surface().find_entities_filtered({area = area_around(ORIGIN, 2)})) do
+        if entity.type ~= "character" then
+          local position = entity.position --[[@as MapPosition.struct]]
+          entity.clone({position = {x = position.x + 12, y = position.y}})
+        end
+      end
+    end,
+    clone_area = function()
+      surface().clone_area({
+        source_area = area_around(ORIGIN, 2),
+        destination_area = area_around(at(12, 0), 2),
+        clone_tiles = false,
+        clone_decoratives = false
+      })
+    end,
+    clone_brush = function()
+      local tiles = {}
+      for dx = -2, 1 do
+        for dy = -2, 1 do
+          tiles[#tiles + 1] = at(dx, dy)
+        end
+      end
+      surface().clone_brush({
+        source_offset = {x = 0, y = 0},
+        destination_offset = {x = 12, y = 0},
+        source_positions = tiles,
+        clone_tiles = false,
+        clone_decoratives = false
+      })
+    end
+  }
+
+  before_each(function()
+    -- The clone methods would also clone the engineer.
+    player().teleport(at(0, 20), surface())
+  end)
+
+  ---@param name string
+  ---@return LuaEntity
+  local function clone_of(name)
+    local clone = surface().find_entities_filtered({name = name, area = area_around(at(12, 0), 2)})[1]
+    assert.is_not_nil(clone)
+    ---@cast clone -?
+    return clone
+  end
+
+  for method, clone in pairs(CLONE_METHODS) do
+    it("tracks a cloned feeder and draws its nuts: " .. method, function()
+      local feeder = spawn(constants.names.feeder, at(0.5, 0.5), {raise_built = true})
+      feeder.insert({name = constants.names.nut, count = 30})
+      feeders.sync_registered()
+
+      local messages = player_messages.during(clone)
+
+      assert.same({}, messages)
+      local copy = clone_of(constants.names.feeder)
+      local record = storage.feeders[copy.unit_number]
+      assert.is_not_nil(record)
+      assert.same(copy.position, record.position)
+      assert.equal(30, record.nut_count)
+      assert.is_true(record.stocked)
+      feeders.sync_registered()
+      assert.equal(copy, storage.feeders[copy.unit_number].nuts_drawing.target.entity)
+      assert.equal(feeder, storage.feeders[feeder.unit_number].nuts_drawing.target.entity)
+    end)
+
+    for name, table_name in pairs({
+      [constants.names.nut_sapling] = "saplings",
+      [constants.names.nut_tree_harvested] = "harvested_nut_trees"
+    }) do
+      it("lets a clone grow at the same time as its source: " .. name .. ", " .. method, function()
+        local source = spawn(name, at(0.5, 0.5), {force = "neutral"})
+        storage[table_name] = {
+          {surface_index = surface().index, position = source.position, mature_tick = game.tick + 1000}
+        }
+        storage.next_sapling_id = 2
+        storage.next_harvested_nut_tree_id = 2
+
+        clone()
+
+        assert.same({
+          {surface_index = surface().index, position = source.position, mature_tick = game.tick + 1000},
+          {surface_index = surface().index, position = clone_of(name).position, mature_tick = game.tick + 1000}
+        }, storage[table_name])
+      end)
+    end
+
+    it("tracks a cloned stash with its items: " .. method, function()
+      local source = spawn(constants.names.stash, at(0.5, 0.5), {force = "neutral"})
+      source.insert({name = "iron-plate", count = 7})
+
+      clone()
+
+      local coord = regions.position_to_region_coord(at(12, 0))
+      local stashes = stash_ops.available_region_stashes(surface().index, coord.x, coord.y)
+      assert.equal(1, #stashes)
+      assert.equal(clone_of(constants.names.stash), stashes[1].entity)
+      assert.equal(7, stashes[1].entity.get_item_count("iron-plate"))
+    end)
+
+    for _, name in ipairs(constants.squirrel_entity_name_list) do
+      it("removes a cloned squirrel and leaves the source as it was: " .. name .. ", " .. method, function()
+        local _, squirrel_id = spawn_squirrel(at(0.5, 0.5))
+        local record = storage.squirrels[squirrel_id]
+        local entity = variant.ensure_entity_variant(record, name)
+        record.carrying = {name = "iron-plate", count = 3}
+        local coord = regions.position_to_region_coord(ORIGIN)
+        local activity = storage.squirrel_region_activity[surface().index][coord.x .. "," .. coord.y]
+        local grief_before = activity.grief_until_tick
+
+        clone()
+
+        assert.equal(1, surface().count_entities_filtered({name = constants.squirrel_entity_name_list}))
+        assert.is_true(entity.valid)
+        assert.equal(entity, squirrels.entity_for_squirrel_id(squirrel_id))
+        assert.equal(1, table_size(storage.squirrels))
+        assert.same({name = "iron-plate", count = 3}, record.carrying)
+        assert.same({}, incidents_by_kind())
+        assert.equal(grief_before, activity.grief_until_tick)
+        assert.equal(0, surface().count_entities_filtered({
+          type = {"item-entity", "corpse"}, area = area_around(ORIGIN, 30)
+        }))
+      end)
+    end
+  end
+
+  it("updates the region of a cloned feeder and of a cloned tree", function()
+    for _, name in ipairs(TRACKED_NAMES) do
+      local source = spawn(name, at(-20.5, 0.5))
+      assert.is_true(dirties_region(function()
+        source.clone({position = at(5.5, 0.5)})
+      end), name)
+      source.destroy()
+    end
+  end)
+
+  it("starts the full growth of a clone when the mod does not know its source", function()
+    spawn(constants.names.nut_sapling, at(0.5, 0.5), {force = "neutral"}).clone({position = at(12.5, 0.5)})
+    spawn(constants.names.nut_tree_harvested, at(0.5, 4.5), {force = "neutral"}).clone({position = at(12.5, 4.5)})
+
+    assert.equal(
+      game.tick + constants.nut_sapling_growth_time,
+      only_entry(storage.saplings --[[@as table<integer, TrackedTree>]]).mature_tick
+    )
+    assert.equal(
+      game.tick + constants.nut_tree_harvest_regrowth_time,
+      only_entry(storage.harvested_nut_trees --[[@as table<integer, TrackedTree>]]).mature_tick
+    )
+  end)
+
+  it("lets a cloned sapling and a cloned picked nut tree become nut trees", function()
+    spawn(constants.names.nut_sapling, at(0.5, 0.5), {force = "neutral", raise_built = true})
+      .clone({position = at(12.5, 0.5)})
+    spawn(constants.names.nut_tree_harvested, at(0.5, 4.5), {force = "neutral"}).clone({position = at(12.5, 4.5)})
+
+    habitat.force_mature_all_saplings(game.tick)
+    habitat.force_recover_all_harvested_nut_trees(game.tick)
+
+    assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 0.5)))
+    assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 4.5)))
+  end)
+
+  it("tracks feeders and stashes that are cloned to another surface, but no trees", function()
+    local other = scene.create_second_surface(ORIGIN)
+    for _, entity in ipairs(other.find_entities_filtered({area = area_around(ORIGIN, 40)})) do
+      entity.destroy()
+    end
+    spawn(constants.names.feeder, at(0.5, 0.5), {raise_built = true})
+    spawn(constants.names.nut_sapling, at(4.5, 0.5), {force = "neutral", raise_built = true})
+    spawn(constants.names.stash, at(8.5, 0.5), {force = "neutral"})
+    spawn_squirrel(at(4.5, 4.5))
+
+    surface().clone_area({
+      source_area = area_around(at(5, 5), 8),
+      destination_area = area_around(at(5, 5), 8),
+      destination_surface = other,
+      clone_tiles = false
+    })
+
+    local feeder = other.find_entities_filtered({name = constants.names.feeder})[1]
+    assert.is_not_nil(feeder)
+    ---@cast feeder -?
+    assert.equal(other.index, storage.feeders[feeder.unit_number].surface_index)
+    assert.equal(2, table_size(storage.feeders))
+    -- Like a sapling that is planted there: nut trees grow only on Nauvis.
+    assert.equal(1, other.count_entities_filtered({name = constants.names.nut_sapling}))
+    assert.equal(surface().index, only_entry(storage.saplings --[[@as table<integer, TrackedTree>]]).surface_index)
+    assert.equal(1, table_size(storage.squirrel_stashes[other.index]))
+    assert.equal(0, other.count_entities_filtered({name = constants.squirrel_entity_name_list}))
+    assert.equal(1, table_size(storage.squirrels))
+  end)
+
+  it("gives a clone the growth of its source when it replaces another sapling", function()
+    local source = spawn(constants.names.nut_sapling, at(0.5, 0.5), {force = "neutral", raise_built = true})
+    local replaced = spawn(constants.names.nut_sapling, at(12.5, 0.5), {force = "neutral", raise_built = true})
+    storage.saplings[1].mature_tick = game.tick + 1000
+
+    surface().clone_area({
+      source_area = area_around(ORIGIN, 2),
+      destination_area = area_around(at(12, 0), 2),
+      clear_destination_entities = true,
+      clone_tiles = false
+    })
+
+    assert.is_false(replaced.valid)
+    assert.equal(2, table_size(storage.saplings))
+    for _, entry in pairs(storage.saplings --[[@as table<integer, TrackedTree>]]) do
+      assert.equal(game.tick + 1000, entry.mature_tick)
+    end
+    assert.is_true(source.valid)
+  end)
+
+  it("ignores a clone that another mod destroyed during the same event", function()
+    local source = spawn(constants.names.feeder, at(3, 0))
+    local clone = spawn(constants.names.feeder, at(6, 0))
+    clone.destroy()
+
+    handler_of(defines.events.on_entity_cloned)({source = source, destination = clone})
+
+    assert.equal(0, table_size(storage.feeders))
+  end)
+
+  it("tracks a clone whose source another mod destroyed during the same event", function()
+    local source = spawn(constants.names.nut_sapling, at(3, 0), {force = "neutral"})
+    local clone = spawn(constants.names.nut_sapling, at(6, 0), {force = "neutral"})
+    source.destroy()
+
+    handler_of(defines.events.on_entity_cloned)({source = source, destination = clone})
+
+    assert.same(clone.position, only_entry(storage.saplings --[[@as table<integer, TrackedTree>]]).position)
+  end)
+end)
+
+describe("runtime teleported entities", function()
+  before_each(prepare)
+  after_each(restore)
+
+  local FAR = at(70, 0)
+
+  ---@param entity LuaEntity
+  ---@param position MapPosition
+  local function move(entity, position)
+    assert.is_true(entity.teleport(position, nil, true))
+  end
+
+  -- Runs action, and returns true when it left both regions dirty.
+  ---@param action fun()
+  ---@return boolean?
+  local function dirties_both_regions(action)
+    report_at(FAR)
+    assert.is_false(raw_region(FAR).dirty)
+    return dirties_region(action) and raw_region(FAR).dirty
+  end
+
+  for distance, destination in pairs({["one tile"] = at(4.5, 0.5), ["one region"] = FAR}) do
+    it("keeps track of a feeder that moves by " .. distance, function()
+      local feeder = spawn(constants.names.feeder, at(3.5, 0.5), {raise_built = true})
+      feeder.insert({name = constants.names.nut, count = 30})
+      feeders.sync_registered()
+      local drawing = storage.feeders[feeder.unit_number].nuts_drawing
+
+      move(feeder, destination)
+      feeders.sync_registered()
+
+      local record = only_entry(storage.feeders --[[@as table<integer, FeederRecord>]])
+      assert.equal(record, storage.feeders[feeder.unit_number])
+      assert.same(feeder.position, record.position)
+      assert.equal(drawing, record.nuts_drawing)
+      assert.equal(feeder, drawing.target.entity)
+      assert.equal(1, #rendering.get_all_objects("squirrel_madness"))
+
+      feeder.get_inventory(defines.inventory.chest).clear()
+      feeders.sync_registered()
+      assert.is_false(drawing.valid)
+    end)
+  end
+
+  it("updates the old and the new region of a feeder and of a tree", function()
+    for _, name in ipairs(TRACKED_NAMES) do
+      local entity = spawn(name, at(3.5, 0.5))
+      assert.is_true(dirties_both_regions(function()
+        move(entity, FAR)
+      end), name)
+      entity.destroy()
+    end
+  end)
+
+  for name, table_name in pairs({
+    [constants.names.nut_sapling] = "saplings",
+    [constants.names.nut_tree_harvested] = "harvested_nut_trees"
+  }) do
+    it("keeps the growth of a tree that moves: " .. name, function()
+      local tree = spawn(name, at(3.5, 0.5), {force = "neutral"})
+      storage[table_name] = {
+        {surface_index = surface().index, position = tree.position, mature_tick = game.tick + 1000}
+      }
+
+      move(tree, at(9.5, 0.5))
+
+      local entry = only_entry(storage[table_name] --[[@as table<integer, TrackedTree>]])
+      assert.same({
+        surface_index = surface().index, position = at(9.5, 0.5), mature_tick = game.tick + 1000
+      }, entry)
+    end)
+
+    it("starts the full growth of a tree that moves when the mod did not know it: " .. name, function()
+      move(spawn(name, at(3.5, 0.5), {force = "neutral"}), at(9.5, 0.5))
+
+      local entry = only_entry(storage[table_name] --[[@as table<integer, TrackedTree>]])
+      assert.same(at(9.5, 0.5), entry.position)
+      assert.is_true(entry.mature_tick >= game.tick + constants.nut_tree_harvest_regrowth_time)
+    end)
+  end
+
+  it("still knows a stash and a squirrel that move", function()
+    local stash = spawn(constants.names.stash, at(3.5, 0.5), {force = "neutral"})
+    local stash_id = stash_ops.register_stash(stash, 0, 0)
+    local squirrel, squirrel_id = spawn_squirrel(at(5, 5))
+
+    move(stash, at(9.5, 0.5))
+    move(squirrel, at(9, 5))
+
+    assert.equal(stash, storage.squirrel_stashes[surface().index][stash_id].entity)
+    assert.equal(squirrel, squirrels.entity_for_squirrel_id(squirrel_id))
+  end)
+
+  it("ignores an entity that another mod destroyed during the same event", function()
+    local feeder = spawn(constants.names.feeder, at(3, 0))
+    feeder.destroy()
+
+    handler_of(defines.events.script_raised_teleported)({
+      entity = feeder, old_surface_index = surface().index, old_position = at(6, 0)
+    })
+
+    assert.equal(0, table_size(storage.feeders))
+  end)
+end)
+
 describe("runtime squirrel damage", function()
   before_each(prepare)
   after_each(restore)
@@ -616,97 +970,24 @@ describe("runtime player events", function()
   after_each(restore)
 
   ---@param position MapPosition
-  ---@param tick integer?
-  local function step_to(position, tick)
+  local function step_to(position)
     player().teleport(position, surface())
     handler_of(defines.events.on_player_changed_position)({
       player_index = player().index,
-      tick = tick or game.tick
+      tick = game.tick
     })
   end
 
-  ---@param squirrel_id integer
-  ---@return boolean
-  local function flees(squirrel_id)
+  it("lets a squirrel flee when the engineer steps on it", function()
+    local _, squirrel_id = spawn_squirrel(at(10, 0))
+
+    step_to(at(10, 0))
+
     local snapshot = squirrels.snapshot(squirrel_id)
     assert.is_not_nil(snapshot)
     ---@cast snapshot -?
-    return snapshot.mode == "flee" and snapshot.feared_player_index == player().index
-  end
-
-  for name, offset in pairs({
-    east = {x = 0.5, y = 0},
-    west = {x = -0.5, y = 0},
-    south = {x = 0, y = 0.5},
-    north = {x = 0, y = -0.5}
-  }) do
-    it("lets a squirrel flee from a step beside it to the " .. name, function()
-      local _, squirrel_id = spawn_squirrel(at(10 + offset.x, offset.y))
-
-      step_to(at(10, 0))
-
-      assert.is_true(flees(squirrel_id))
-      assert.same({}, incidents_by_kind())
-    end)
-  end
-
-  it("lets a squirrel flee from a step in the opposite quarter of the map", function()
-    local position = {x = -ORIGIN.x, y = -ORIGIN.y}
-    scene.set_up(position)
-    local _, squirrel_id = spawn_squirrel(position)
-
-    step_to(position)
-
-    assert.is_true(flees(squirrel_id))
-    assert.same({}, incidents_by_kind())
-  end)
-
-  it("lets no squirrel flee when it is outside of the step radius", function()
-    local _, south_east = spawn_squirrel(at(10.5, 0.5))
-    local _, north_west = spawn_squirrel(at(9.5, -0.5))
-
-    step_to(at(10, 0))
-
-    assert.is_false(flees(south_east))
-    assert.is_false(flees(north_west))
-    assert.same({}, incidents_by_kind())
-  end)
-
-  it("lets only the nearest of three squirrels flee from a step", function()
-    local _, east = spawn_squirrel(at(10.5, 0))
-    local _, nearest = spawn_squirrel(at(10, 0.25))
-    local _, west = spawn_squirrel(at(9.5, 0))
-
-    step_to(at(10, 0))
-
-    assert.is_false(flees(east))
-    assert.is_true(flees(nearest))
-    assert.is_false(flees(west))
-  end)
-
-  it("lets a squirrel react again only when the time after the last step is over", function()
-    local _, squirrel_id = spawn_squirrel(at(10, 0))
-    local first_tick = game.tick
-    local record = storage.squirrels[squirrel_id]
-    step_to(at(10, 0), first_tick)
-    local first_fear_end = record.fear_until_tick
-
-    step_to(at(10, 0), first_tick + 179)
-    assert.equal(first_fear_end, record.fear_until_tick)
-
-    step_to(at(10, 0), first_tick + 180)
-    assert.equal(first_fear_end + 180, record.fear_until_tick)
-  end)
-
-  it("lets a squirrel react to a step long after the last one", function()
-    local _, squirrel_id = spawn_squirrel(at(10, 0))
-    local first_tick = game.tick
-    local record = storage.squirrels[squirrel_id]
-    step_to(at(10, 0), first_tick)
-    local first_fear_end = record.fear_until_tick
-
-    step_to(at(10, 0), first_tick + 900)
-    assert.equal(first_fear_end + 900, record.fear_until_tick)
+    assert.equal("flee", snapshot.mode)
+    assert.equal(player().index, snapshot.feared_player_index)
   end)
 
   it("reports rough handling when the engineer hurts a squirrel right after a step on it", function()

@@ -62,6 +62,19 @@ describe("feeders.inventory submodule", function()
     assert.equal(13, inventory_ops.get_nut_count(feeder))
   end)
 
+  it("counts a nut of any quality as one nut, but no other item", function()
+    local feeder = new_feeder(constants.names.steel_feeder)
+    local inventory = inventory_ops.get_inventory(feeder)
+    -- The base game has this quality besides "normal", so the test needs no other mod.
+    assert.equal(4, inventory.insert({name = constants.names.nut, count = 4, quality = "quality-unknown"}))
+    assert.equal(3, inventory.insert({name = constants.names.nut, count = 3}))
+    assert.equal(7, inventory_ops.get_nut_count(feeder))
+
+    inventory.clear()
+    assert.equal(2, inventory.insert({name = "wood", count = 2}))
+    assert.equal(0, inventory_ops.get_nut_count(feeder))
+  end)
+
   it("gives steel feeders double the nut capacity of the wooden feeder", function()
     local wooden = new_feeder(constants.names.feeder)
     local steel = new_feeder(constants.names.steel_feeder, {x = ORIGIN.x + 4, y = ORIGIN.y})

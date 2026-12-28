@@ -29,18 +29,20 @@ function M.parse_region_key(key)
   return tonumber(region_x) --[[@as integer?]], tonumber(region_y) --[[@as integer?]]
 end
 
----@param surface_index integer
----@param region_x integer
----@param region_y integer
----@return string
-function M.active_region_key(surface_index, region_x, region_y)
-  return surface_index .. ":" .. region_x .. ":" .. region_y
-end
-
 ---@return table<integer, SquirrelRecord>
 function M.get_squirrel_store()
   storage.squirrels = storage.squirrels or {}
   return storage.squirrels
+end
+
+-- The record stays while its entity is gone, until the next cleanup. Then the entity is nil.
+---@param squirrel_id integer?
+---@return SquirrelRecord? record
+---@return LuaEntity? entity
+function M.find_squirrel(squirrel_id)
+  local record = squirrel_id and M.get_squirrel_store()[squirrel_id] or nil
+  local entity = record and record.entity or nil
+  return record, entity and entity.valid and entity or nil
 end
 
 ---@return integer

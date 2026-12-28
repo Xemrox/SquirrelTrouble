@@ -461,6 +461,8 @@ Squirrels:
 ### Belt Blocking
 
 - squirrels can move onto belt tiles and visibly ride them
+- a dark tunnel scares squirrels: they never sit on an underground belt, and hop off before they reach one
+- a thief on the belt in front can still take items from an underground belt
 - passive belt sitting should remain readable for several seconds
 - stocked feeders should suppress belt sitting locally
 - squirrels should reach belts by wandering outward from habitat, not by snapping to distant targets

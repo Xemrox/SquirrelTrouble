@@ -10,6 +10,7 @@
     "test:coverage": "node scripts/test-coverage.js",
     "test:branches": "node scripts/test-branches.js",
     "test:mutation": "bash scripts/test-mutation.sh",
+    "check:mutation": "node scripts/check-mutation.js",
     "check:crap": "npm run test:coverage && node scripts/check-crap.js"
   },
   "dependencies": {

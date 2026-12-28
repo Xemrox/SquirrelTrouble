@@ -2,11 +2,13 @@ local position_ops = require("scripts.squirrels.position")
 
 local M = {}
 
-M.BELT_TYPES = {
-  ["transport-belt"] = true,
-  ["underground-belt"] = true,
-  splitter = true
-}
+-- For the filter of a search.
+M.BELT_TYPE_LIST = {"transport-belt", "underground-belt", "splitter"}
+
+M.BELT_TYPES = {} ---@type table<string, true>
+for _, belt_type in ipairs(M.BELT_TYPE_LIST) do
+  M.BELT_TYPES[belt_type] = true
+end
 
 -- The storage key of a target entity, for target cooldowns and belt block counts.
 ---@param entity LuaEntity

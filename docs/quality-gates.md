@@ -2,7 +2,7 @@
 
 `npm run lint:lua` runs luacheck and `npm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-Two gates go beyond `npm test`: the **CRAP check** finds complex functions with too few tests and blocks a merge. **Mutation tests** find tests that do not notice wrong code, and block nothing.
+Two gates go beyond `npm test`: the **CRAP check** finds complex functions with too few tests and blocks a merge. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and on every pull request, and blocks a merge too.
 
 ## Setup
 
@@ -10,7 +10,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 |---|---|---|---|
 | `npm test`, `npm run check:crap`, `npm run lint:rules` | yes | yes | yes |
 | `npm run lint:lua`, `npm run check:types` | runs on the pull request | yes | yes |
-| `npm run test:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
+| `npm run test:mutation`, `npm run check:mutation` | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
 
 1. Install Node.js 22 and run `npm ci` in the root of the repository. In WSL, `npm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
@@ -94,9 +94,33 @@ Go through every survivor. If the change makes the mod behave differently, add a
 
 The target is a score of at least **80 % for each script**. `constants.lua` does not count.
 
+### Mutation check
+
+Run `npm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each script that changed since your branch left `main`, also when only its test file changed. Uncommitted changes count too. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
+
+The check fails in two cases:
+
+- The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
+- The whole script scores below 80 %. Then it prints all survivors of the script.
+
+Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <lua file>`.
+
+When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
+
+- **Your changed lines score below 80 %:** add `"harmless": "<why>"` to the line of each harmless survivor. The check then leaves it out of the score of your changed lines. The text stays when the survivor moves to another line, but not when its code changes.
+- **The whole script scores below 80 %:** write into the `reason` of the entry why each survivor is harmless. The check then accepts the score in the baseline, but no lower one.
+
+Commit the baseline, and run the check again until it passes.
+
+A person must approve each new `harmless` text and each new `reason`. The job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
+
+Every pull request runs the same check on GitHub, with one job for each changed script. The job `Mutation check` fails when one of them fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
+
+On Windows without WSL the check cannot run locally, because it needs a Linux Factorio. Open the pull request as a draft, and use the check there.
+
 ### Baseline of the mutation scores
 
-`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. No check fails because of it. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
+`tools/mutation-baseline.json` shows where tests are missing. For each script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. The [mutation check](#mutation-check) uses only the entries with a `reason`. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
 
 **After you changed a script or its tests:** commit your work, run the mutation tests of the script, and add the results:
 

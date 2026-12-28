@@ -5,6 +5,7 @@
 
 local constants = require("scripts.constants")
 local inventory_ops = require("scripts.feeders.inventory")
+local position_util = require("scripts.util.position")
 
 local M = {}
 
@@ -48,16 +49,6 @@ function M.region_credit(surface, area)
   }
 end
 
----@param position MapPosition
----@param radius number
----@return Area
-local function square_around(position, radius)
-  return {
-    left_top = {x = position.x - radius, y = position.y - radius},
-    right_bottom = {x = position.x + radius, y = position.y + radius}
-  }
-end
-
 ---@param a BoundingBox
 ---@param b BoundingBox
 ---@return boolean
@@ -89,12 +80,12 @@ function M.find_protecting_feeder(surface_index, position)
   end
 
   local candidates = surface.find_entities_filtered({
-    area = square_around(position, largest_protection_radius()),
+    area = position_util.square_around(position, largest_protection_radius()),
     name = constants.feeder_entity_names
   })
 
   for _, feeder in ipairs(candidates) do
-    local own_area = square_around(position, M.protection_radius(feeder.name))
+    local own_area = position_util.square_around(position, M.protection_radius(feeder.name))
     if boxes_overlap(own_area, feeder.bounding_box) and inventory_ops.is_stocked(inventory_ops.get_nut_count(feeder)) then
       return feeder
     end

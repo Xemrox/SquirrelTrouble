@@ -1,13 +1,10 @@
 local math2d = require("math2d")
 local player_places = require("scripts.util.player_places")
+local position_util = require("scripts.util.position")
 
 local M = {}
 
----@param position MapPosition
----@return MapPosition.struct
-function M.clone(position)
-  return {x = position.x, y = position.y} --[[@as MapPosition.struct]]
-end
+M.clone = position_util.clone
 
 ---@param position MapPosition
 ---@return string

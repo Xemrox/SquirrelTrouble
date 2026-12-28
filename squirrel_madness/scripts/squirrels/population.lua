@@ -1,7 +1,11 @@
 local constants = require("scripts.constants")
+local carrying_ops = require("scripts.squirrels.carrying")
 local decisions = require("scripts.squirrels.decisions")
+local flee = require("scripts.squirrels.flee")
 local lifecycle = require("scripts.squirrels.lifecycle")
 local living_trees = require("scripts.living_trees")
+local modes = require("scripts.squirrels.modes")
+local movement_ops = require("scripts.squirrels.movement")
 local regions = require("scripts.regions.module")
 local player_places = require("scripts.util.player_places")
 local util_position = require("scripts.util.position")
@@ -37,26 +41,12 @@ end
 ---@param minimum_player_distance number?
 ---@return MapPosition?
 local function spawn_position_near_anchor(surface, anchor, radius, force, minimum_player_distance)
-  if can_spawn_at(surface, anchor, force, minimum_player_distance) then
-    return position_ops.clone(anchor)
-  end
-
   local max_radius = radius or 8
-
-  for current_radius = 0.5, max_radius, 0.5 do
-    local samples = math.max(8, math.floor((current_radius * math.pi * 2) / 0.5))
-
-    for sample = 1, samples do
-      local angle = (sample / samples) * math.pi * 2
-      local candidate = {
-        x = anchor.x + (math.cos(angle) * current_radius),
-        y = anchor.y + (math.sin(angle) * current_radius)
-      }
-
-      if can_spawn_at(surface, candidate, force, minimum_player_distance) then
-        return candidate
-      end
-    end
+  local found = util_position.first_in_rings(anchor, max_radius, function(position)
+    return can_spawn_at(surface, position, force, minimum_player_distance)
+  end)
+  if found then
+    return found
   end
 
   local fallback = surface.find_non_colliding_position(constants.names.squirrel, anchor, max_radius, 0.5, false)
@@ -238,6 +228,14 @@ local function eligible_spawn_position(surface, region_x, region_y, existing_cou
   )
 end
 
+---@param surface_index integer
+---@param region_x integer
+---@param region_y integer
+---@return string
+local function active_region_key(surface_index, region_x, region_y)
+  return surface_index .. ":" .. region_x .. ":" .. region_y
+end
+
 ---@return ActiveRegionCoord[]
 local function active_region_coords()
   local seen = {}
@@ -250,7 +248,7 @@ local function active_region_coords()
       for dy = -constants.squirrel_active_region_radius, constants.squirrel_active_region_radius do
         local region_x = center.x + dx
         local region_y = center.y + dy
-        local key = place.surface.index .. ":" .. region_x .. ":" .. region_y
+        local key = active_region_key(place.surface.index, region_x, region_y)
         if not seen[key] then
           seen[key] = true
           coords[#coords + 1] = {
@@ -355,12 +353,17 @@ local function seed_chunk_population(surface, chunk_position, area, tick)
   return lifecycle.spawn(surface, position, coord.x, coord.y, tick or game.tick) and 1 or 0
 end
 
----@param active_lookup table<string, true>
-local function remove_distant_squirrels(active_lookup)
+---@param active_coords ActiveRegionCoord[]
+local function remove_distant_squirrels(active_coords)
+  local is_active = {}
+  for _, coord in ipairs(active_coords) do
+    is_active[active_region_key(coord.surface_index, coord.region_x, coord.region_y)] = true
+  end
+
   for surface_index, regions_with_squirrels in pairs(storage.squirrel_region_index or {}) do
     for current_region_key, region_entry in pairs(regions_with_squirrels) do
       local region_x, region_y = storage_ops.parse_region_key(current_region_key)
-      if region_x and region_y and not active_lookup[storage_ops.active_region_key(surface_index, region_x, region_y)] then
+      if region_x and region_y and not is_active[active_region_key(surface_index, region_x, region_y)] then
         local squirrel_ids = {}
 
         for squirrel_id in pairs(region_entry.ids or {}) do
@@ -382,11 +385,77 @@ local function remove_distant_squirrels(active_lookup)
   end
 end
 
+-- Puts away the squirrels that are far from every player, and then adds some to the regions around the players.
+---@param tick integer
+local function update(tick)
+  local active_coords = active_region_coords()
+  remove_distant_squirrels(active_coords)
+
+  for _, coord in ipairs(active_coords) do
+    local surface = game.surfaces[coord.surface_index]
+    if surface then
+      ensure_population_in_region(surface, coord.region_x, coord.region_y, tick)
+    end
+  end
+end
+
+-- The squirrel leaves its loot behind and lives in the other region from now on. Returns nil when nothing moved.
+---@param squirrel_id integer
+---@param region_x integer
+---@param region_y integer
+---@param tick integer?
+---@return {position: MapPosition.struct, region_x: integer, region_y: integer}?
+local function relocate(squirrel_id, region_x, region_y, tick)
+  local record, entity = storage_ops.find_squirrel(squirrel_id)
+  if not (record and entity) then
+    return nil
+  end
+
+  local surface = entity.surface
+  local squirrel_force = record_ops.ensure_squirrel_force()
+  local existing = count_region_squirrels(surface.index, region_x, region_y)
+  local destination = eligible_spawn_position(surface, region_x, region_y, existing, squirrel_force)
+  if not destination then
+    return nil
+  end
+
+  carrying_ops.spill(record, surface, entity.position)
+
+  record_ops.unindex_record(record)
+
+  if not entity.teleport(destination) then
+    record_ops.index_record(record)
+    return nil
+  end
+
+  record.surface_index = surface.index
+  record.region_x = region_x
+  record.region_y = region_y
+  record.home_position = position_ops.clone(destination)
+  record.relocated = true
+  flee.clear_squirrel_fear(record)
+  record.state = "calm"
+  entity = modes.begin(record, entity, "idle")
+  record.action_due_tick = tick or game.tick
+  record.next_decision_tick = (tick or game.tick) + constants.squirrel_decision_interval
+  record.last_action_tick = tick or game.tick
+  record_ops.index_record(record)
+  movement_ops.stop_entity(entity)
+
+  return {
+    position = position_ops.clone(destination),
+    region_x = region_x,
+    region_y = region_y
+  }
+end
+
 return {
   spawn_position_near_anchor = spawn_position_near_anchor,
   eligible_spawn_position = eligible_spawn_position,
   count_region_squirrels = count_region_squirrels,
   active_region_coords = active_region_coords,
+  update = update,
+  relocate = relocate,
   remove_distant_squirrels = remove_distant_squirrels,
   ensure_population_in_region = ensure_population_in_region,
   seed_chunk_population = seed_chunk_population

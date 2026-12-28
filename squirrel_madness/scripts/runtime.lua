@@ -4,10 +4,10 @@ local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
 local living_trees = require("scripts.living_trees")
-local math2d = require("math2d")
 local regions = require("scripts.regions.module")
 local retaliation = require("scripts.retaliation.module")
 local selection = require("scripts.selection.module")
+local squirrel_steps = require("scripts.squirrel_steps")
 local squirrels = require("scripts.squirrels.module")
 local storage_lib = require("scripts.storage")
 local surface_data = require("scripts.surface_data")
@@ -122,7 +122,7 @@ local function on_entity_removed(event)
     if event.name == defines.events.on_entity_died then
       local player_index = player_index_from_actor(event.cause)
       if player_index then
-        incidents.report("death", entity.surface, entity.position, game.get_player(player_index), game.tick)
+        incidents.report_death(entity.surface, entity.position, game.get_player(player_index), game.tick)
       end
     end
 
@@ -195,6 +195,44 @@ local function on_entity_created(event)
   end
 end
 
+-- An entity that another mod cloned. No player built it, so no message appears.
+---@param event EventData.on_entity_cloned
+local function on_entity_cloned(event)
+  local clone = event.destination
+  if not (clone and clone.valid) then
+    return
+  end
+
+  if habitat.is_tracked_tree(clone) then
+    habitat.register_cloned_tree(event.source, clone, event.tick)
+  elseif feeders.is_feeder_entity(clone) then
+    feeders.register(clone)
+  elseif clone.name == constants.names.stash then
+    squirrels.register_cloned_stash(clone)
+  elseif squirrels.is_squirrel_entity(clone) then
+    -- The population refills itself. Without raise_destroy, no incident, no grief and no loot follows.
+    clone.destroy()
+  end
+end
+
+-- A sapling, harvested nut tree or feeder that another mod moved. The event filter leaves out squirrels and stashes:
+-- their records hold the entity, so they stay valid.
+---@param event EventData.script_raised_teleported
+local function on_entity_teleported(event)
+  local entity = event.entity
+  if not (entity and entity.valid) then
+    return
+  end
+
+  if habitat.is_tracked_tree(entity) then
+    habitat.move_tracked_tree(entity, event.old_surface_index, event.old_position, event.tick)
+  else
+    feeders.register(entity)
+  end
+
+  regions.mark_dirty(event.old_surface_index, event.old_position)
+end
+
 ---@param event EventData.on_chunk_generated
 local function on_chunk_generated(event)
   storage_lib.ensure()
@@ -212,47 +250,6 @@ end
 local function on_research_finished(event)
   storage_lib.ensure()
   habitat.on_research_finished(event.research)
-end
-
----@param surface LuaSurface
----@param position MapPosition
----@return LuaEntity?
-local function find_squirrel_at_position(surface, position)
-  local nearest
-  local nearest_distance
-
-  for _, entity in ipairs(surface.find_entities_filtered({
-    area = {
-      {position.x - constants.squirrel_step_trigger_radius, position.y - constants.squirrel_step_trigger_radius},
-      {position.x + constants.squirrel_step_trigger_radius, position.y + constants.squirrel_step_trigger_radius}
-    },
-    name = constants.squirrel_entity_name_list
-  })) do
-    if entity.valid then
-      local distance = math2d.position.distance_squared(position, entity.position)
-      if distance <= (constants.squirrel_step_trigger_radius * constants.squirrel_step_trigger_radius)
-        and (not nearest or distance < nearest_distance)
-      then
-        nearest = entity
-        nearest_distance = distance
-      end
-    end
-  end
-
-  return nearest
-end
-
--- A step of player at position scares the squirrel there, if there is one. It is not rough handling.
----@param player LuaPlayer
----@param surface LuaSurface
----@param position MapPosition
----@param tick integer
-local function step_on_squirrel(player, surface, position, tick)
-  local squirrel = find_squirrel_at_position(surface, position)
-  if squirrel then
-    squirrels.on_step(squirrel, tick, player)
-    selection.squirrel.clear_player(player)
-  end
 end
 
 ---@param event EventData.on_entity_damaged
@@ -276,7 +273,7 @@ local function on_squirrel_damaged(event)
     return
   end
 
-  incidents.report("rough-handling", entity.surface, entity.position, player, event.tick, {entity = entity})
+  incidents.report_rough_handling(entity, player, event.tick)
 end
 
 ---@param event EventData.on_player_changed_position
@@ -287,7 +284,7 @@ local function on_player_changed_position(event)
   end
 
   -- In remote view, position and surface are those of the map view.
-  step_on_squirrel(player, player.physical_surface, player.physical_position, event.tick)
+  squirrel_steps.step(player, player.physical_surface, player.physical_position, event.tick)
 end
 
 ---@param event EventData.CustomInputEvent
@@ -314,9 +311,7 @@ local function register_events(events, handler)
 end
 
 function runtime.register()
-  debug.install({
-    step_on_squirrel = step_on_squirrel
-  })
+  debug.install()
 
   script.on_init(on_init)
   script.on_event(defines.events.on_tick, on_tick)
@@ -338,6 +333,22 @@ function runtime.register()
     defines.events.script_raised_built,
     defines.events.script_raised_revive
   }, on_entity_created)
+  script.on_event(defines.events.on_entity_cloned, on_entity_cloned, {
+    {filter = "name", name = constants.names.nut_sapling},
+    {filter = "name", name = constants.names.nut_tree_harvested},
+    {filter = "name", name = constants.names.feeder},
+    {filter = "name", name = constants.names.steel_feeder},
+    {filter = "name", name = constants.names.stash},
+    {filter = "name", name = constants.names.squirrel},
+    {filter = "name", name = constants.names.squirrel_panicked},
+    {filter = "name", name = constants.names.squirrel_sitting}
+  })
+  script.on_event(defines.events.script_raised_teleported, on_entity_teleported, {
+    {filter = "name", name = constants.names.nut_sapling},
+    {filter = "name", name = constants.names.nut_tree_harvested},
+    {filter = "name", name = constants.names.feeder},
+    {filter = "name", name = constants.names.steel_feeder}
+  })
   script.on_event(defines.events.on_chunk_generated, on_chunk_generated)
   script.on_event({defines.events.on_surface_deleted, defines.events.on_surface_cleared}, on_surface_emptied)
   script.on_event(defines.events.on_player_changed_position, on_player_changed_position)
