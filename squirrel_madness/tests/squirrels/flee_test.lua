@@ -1,5 +1,5 @@
 -- Behavioral tests for scripts/squirrels/flee.lua. A real squirrel chooses its way on the real surface:
--- how long the fear lasts, where the squirrel runs, and when it is stuck.
+-- how long the fear lasts, where the squirrel runs, and when it makes no progress.
 
 local belt_ops = require("scripts.squirrels.belt")
 local constants = require("scripts.constants")
@@ -569,7 +569,7 @@ describe("squirrels.flee flight in an old save", function()
   end)
 end)
 
-describe("squirrels.flee stuck squirrel", function()
+describe("squirrels.flee flight without progress", function()
   before_each(set_up)
   after_each(scene.tear_down)
 
@@ -579,55 +579,55 @@ describe("squirrels.flee stuck squirrel", function()
     return record
   end
 
-  it("is stuck after 8 ticks without progress", function()
+  it("needs a new step after 8 ticks without progress", function()
     local record = fleeing_record()
 
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1007))
-    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
-    assert.is_true(flee.flee_is_stuck(record, squirrel, 1020))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1007))
+    assert.is_true(flee.makes_no_progress(record, squirrel, 1008))
+    assert.is_true(flee.makes_no_progress(record, squirrel, 1020))
   end)
 
-  it("is stuck when it only moves less than 0.2 tiles", function()
+  it("counts a move of less than 0.2 tiles as no progress", function()
     local record = fleeing_record()
     squirrel.teleport(at(0.19, 0))
 
-    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
+    assert.is_true(flee.makes_no_progress(record, squirrel, 1008))
   end)
 
   it("gets another 8 ticks after each move of 0.2 tiles", function()
     local record = fleeing_record()
 
     squirrel.teleport(at(0.21, 0))
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1008))
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1015))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1008))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1015))
 
     squirrel.teleport(at(0.42, 0))
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1016))
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1023))
-    assert.is_true(flee.flee_is_stuck(record, squirrel, 1024))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1016))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1023))
+    assert.is_true(flee.makes_no_progress(record, squirrel, 1024))
   end)
 
   it("starts to measure when a fleeing squirrel has no last place", function()
     local record = new_record()
     record.mode = "flee"
 
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1000))
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 1007))
-    assert.is_true(flee.flee_is_stuck(record, squirrel, 1008))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1000))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 1007))
+    assert.is_true(flee.makes_no_progress(record, squirrel, 1008))
   end)
 
-  it("is never stuck when it does not flee or no longer exists", function()
+  it("counts only for a squirrel that flees and still exists", function()
     local record = fleeing_record()
     for _, mode in ipairs({"approach", "roam"}) do
       record.mode = mode
-      assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+      assert.is_false(flee.makes_no_progress(record, squirrel, 2000))
     end
 
     record.mode = "flee"
-    assert.is_false(flee.flee_is_stuck(nil, squirrel, 2000))
-    assert.is_false(flee.flee_is_stuck(record, nil, 2000))
+    assert.is_false(flee.makes_no_progress(nil, squirrel, 2000))
+    assert.is_false(flee.makes_no_progress(record, nil, 2000))
     squirrel.destroy()
-    assert.is_false(flee.flee_is_stuck(record, squirrel, 2000))
+    assert.is_false(flee.makes_no_progress(record, squirrel, 2000))
   end)
 end)
 

@@ -257,11 +257,13 @@ local function flee_destination(record, entity, avoid_position, tick)
   return next_flee_step(record, origin, record.flight_goal_position --[[@as MapPosition.struct]], avoid_position)
 end
 
+-- Returns whether a fleeing squirrel needs a new step because it has hardly moved for some ticks. Its flight goes on,
+-- so this is not yet a blocked flight.
 ---@param record SquirrelRecord?
 ---@param entity LuaEntity?
 ---@param tick integer
 ---@return boolean
-local function flee_is_stuck(record, entity, tick)
+local function makes_no_progress(record, entity, tick)
   if not (record and entity and entity.valid and record.mode == "flee") then
     return false
   end
@@ -277,7 +279,7 @@ local function flee_is_stuck(record, entity, tick)
     return false
   end
 
-  return tick >= ((record.flee_last_progress_tick or tick) + constants.squirrel_flee_stuck_ticks)
+  return tick >= ((record.flee_last_progress_tick or tick) + constants.squirrel_flee_no_progress_ticks)
 end
 
 ---@param record SquirrelRecord
@@ -361,7 +363,7 @@ return {
   clear_squirrel_fear = clear_squirrel_fear,
   current_fear_position = current_fear_position,
   set_squirrel_fear = set_squirrel_fear,
-  flee_is_stuck = flee_is_stuck,
+  makes_no_progress = makes_no_progress,
   start_flee = start_flee,
   rename_flee_goals = rename_flee_goals
 }
