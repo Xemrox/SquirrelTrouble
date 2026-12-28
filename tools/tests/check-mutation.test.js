@@ -1,11 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { judge, scriptsToTest } = require("../../scripts/check-mutation.js");
+const { judge, parseChangedLines, scriptsToTest } = require("../../scripts/check-mutation.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
 const survivor = { line: 7, code: "if a == nil then", original: "==", replacement: "<=" };
-const result = (score) => ({ file: A, score, mutants: 100, noticed: score, timedOut: 0, survivors: [survivor] });
+const result = (score) => ({ file: A, score, mutants: 100, noticed: score, timedOut: 0, survivors: [survivor], mutantLines: [3, 7, 7, 7, 7, 8] });
 
 test("a changed script and a changed test file both select the script, but only once", () => {
   const changed = [B, "squirrel_madness/tests/b/module_test.lua", "squirrel_madness/tests/a_test.lua"];
@@ -31,4 +31,32 @@ test("a script below 80 % passes only with a reason in the baseline, and only wh
 
 test("a failed script names each change that no test notices", () => {
   assert.match(judge(result(50)).lines.join("\n"), /a\.lua:7 +if a == nil then +"==" -> "<="/);
+});
+
+test("new code without tests fails also in a script with a high score, and only its own survivors are named", () => {
+  const old = { ...survivor, line: 3, code: "old code" };
+  const { passed, lines } = judge({ ...result(95), survivors: [old, survivor], mutantLines: [3, 7, 7, 8] }, undefined, [7, 8]);
+  assert.equal(passed, false);
+  assert.match(lines.join("\n"), /changed lines: 66\.6 % \(2 of 3\)/);
+  assert.match(lines.join("\n"), /a\.lua:7/);
+  assert.doesNotMatch(lines.join("\n"), /old code/);
+});
+
+test("changed lines pass from 80 % on, and also when the mutation tests change nothing in them", () => {
+  assert.equal(judge(result(95), undefined, [7, 8]).passed, true);
+  assert.equal(judge(result(95), undefined, [1, 2]).passed, true);
+});
+
+test("well tested changed lines do not hide a script below 80 %, and a reason for the script does not excuse them", () => {
+  assert.equal(judge(result(70), undefined, [8]).passed, false);
+  assert.equal(judge(result(70), { score: 70, reason: "Harmless." }, [8]).passed, true);
+  assert.equal(judge({ ...result(70), mutantLines: [7] }, { score: 70, reason: "Harmless." }, [7]).passed, false);
+});
+
+test("the changed lines come from the new side of the diff, and removed lines count for nothing", () => {
+  const diff = [
+    `diff --git a/${A} b/${A}`, `--- a/${A}`, `+++ b/${A}`, "@@ -5 +5,2 @@ local x", "-old", "+new", "+new", "@@ -9,2 +10,0 @@", "-gone", "-gone",
+    `diff --git a/${B} b/${B}`, `--- a/${B}`, `+++ b/${B}`, "@@ -0,0 +3 @@", "+new",
+  ].join("\n");
+  assert.deepEqual(parseChangedLines(diff), { [A]: [5, 6], [B]: [3] });
 });

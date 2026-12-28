@@ -20,7 +20,9 @@ function summarize(report, code, file, commit) {
   const noticed = mutants.length - survivors.length;
   // Rounded down, so that 79.96 % does not look like 80 %.
   const score = mutants.length === 0 ? 100 : Math.floor((noticed * 1000) / mutants.length) / 10;
-  return { file, commit, score, mutants: mutants.length, noticed, timedOut, survivors };
+  // One line number for each change, so that the mutation check can score a part of the script.
+  const mutantLines = mutants.map(({ line }) => line).sort((a, b) => a - b);
+  return { file, commit, score, mutants: mutants.length, noticed, timedOut, survivors, mutantLines };
 }
 
 module.exports = { summarize };

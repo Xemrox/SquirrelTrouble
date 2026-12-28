@@ -98,9 +98,14 @@ The target is a score of at least **80 % for each script**. `constants.lua` does
 
 Run `npm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each script that changed since your branch left `main`, also when only its test file changed. Uncommitted changes count too. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
 
-The check fails when a script scores below 80 %. It then prints each survivor. Add tests for them, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <lua file>`.
+The check fails in two cases:
 
-When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and write into the `reason` of the entry why each survivor is harmless. With a reason, the check accepts the score in the baseline, but no lower one.
+- The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
+- The whole script scores below 80 %. Then it prints all survivors of the script.
+
+Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `npm run check:mutation -- <lua file>`.
+
+When the remaining survivors leave the behavior of the mod unchanged, no test can bring the score to 80 %. If only your changed lines score below 80 %, write in the pull request why each survivor is harmless. The check still fails then. If the whole script scores below 80 %, commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and write into the `reason` of the entry why each survivor is harmless. With a reason, the check accepts the score in the baseline, but no lower one.
 
 On Windows without WSL the check cannot run, because it needs a Linux Factorio. Use the run on GitHub instead.
 
