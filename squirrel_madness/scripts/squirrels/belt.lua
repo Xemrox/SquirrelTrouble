@@ -51,8 +51,7 @@ local function nearest_line(line, next_belts)
   return nearest
 end
 
--- The line that continues the path of a squirrel, or nil at the end of the belts. A squirrel does not leave an
--- underground belt: only a save from an older version or a debug command puts it there.
+-- The line that continues the path of a squirrel, or nil at the end of the belts.
 -- LuaTransportLine::output_lines does not help: it is empty as soon as the game has joined the lines of
 -- several belts, about 90 ticks after they were built.
 ---@param line LuaTransportLine
@@ -63,10 +62,6 @@ local function next_line(line)
   local is_at_back = line_index <= lines_at_back(belt_entity)
   if belt_entity.type == "splitter" and is_at_back then
     return belt_entity.get_transport_line((line_index + 4) --[[@as defines.transport_line]])
-  end
-
-  if belt_entity.type == "underground-belt" then
-    return nil
   end
 
   return nearest_line(line, belt_entity.belt_neighbours.outputs)
