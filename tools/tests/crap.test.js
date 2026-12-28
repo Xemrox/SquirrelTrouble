@@ -221,6 +221,14 @@ test("GitHub Actions gets a message that it shows at the line of the function", 
   );
 });
 
+test("without a baseline, every function above the limit fails, and nothing points to the baseline", () => {
+  const { passed, lines } = check([scored("run", 15.1), scored("main", 15)], { baselineFile: null });
+  assert.equal(passed, false);
+  assert.equal(lines.length, 5);
+  assert.match(lines[3], /CRAP score of run is 15\.1/);
+  assert.equal(lines[4], "CRAP check: 2 functions, 1 new or worse above 15");
+});
+
 test("the check alone does not change the baseline", (t) => {
   const baseline = { [`${FILE}:M.old`]: 40 };
   const { passed, read } = checkWith(t, [scored("M.old", 20)], baseline);
