@@ -69,7 +69,7 @@ Both kinds of coverage count only code inside functions. A function that no test
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`npm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod.
+`npm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod. On GitHub, two jobs check the two languages, so a pull request always shows the results of both.
 
 `tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
 
@@ -84,7 +84,8 @@ The score of a function rises with its complexity and falls with its line covera
 
 - There is no baseline: no function may be above the limit.
 - A script that no test loads counts as not covered, and the report names it.
-- A function in a single line counts as covered as soon as a test loads its script, because Node measures whole lines. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that no test calls it.
+- A function that no test calls counts as not covered. When several functions start in the same line and Node does not name them clearly, they count as covered only when the tests call all of them.
+- Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that.
 - `if`, `? :`, each loop, `catch`, each `case` with a value, `&&`, `||`, `??`, their assignment forms, and `?.` count as one branch each.
 
 ## Mutation tests

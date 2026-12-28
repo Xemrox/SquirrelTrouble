@@ -53,7 +53,30 @@ function measureNodeFunctions(file, code) {
   return functions;
 }
 
-// Runs all Node tests and returns the coverage of the scripts that they load, or undefined when a test fails.
+// Returns {file: [{line, name, hits}]} with the calls of each function. For each file, Node writes all FN rows and then all
+// FNDA rows in the same order. Names are not unique.
+function parseCalls(report) {
+  const calls = {};
+  for (const part of report.split("end_of_record")) {
+    const hits = [...part.matchAll(/^FNDA:(\d+)/gm)].map((row) => Number(row[1]));
+    const functions = [...part.matchAll(/^FN:(\d+),(.*)$/gm)];
+    calls[/^SF:(.*)$/m.exec(part)?.[1]] = functions.map(([, line, name], index) => ({ line: Number(line), name, hits: hits[index] }));
+  }
+  return calls;
+}
+
+// Returns whether the tests call the function. `calls` are those in its file. Node names some functions in another way, for
+// example a constructor after its class. Then all calls in the line that belong to no other name must have hits.
+// Node leaves out a function inside a function that no test calls.
+function isCalled(fn, functions, calls) {
+  const onLine = calls.filter(({ line }) => line === fn.start);
+  const names = functions.filter(({ file, start }) => file === fn.file && start === fn.start).map(({ name }) => name);
+  const sameName = onLine.filter(({ name }) => name === fn.name);
+  const own = sameName.length > 0 ? sameName : onLine.filter(({ name }) => !names.includes(name));
+  return own.length > 0 && own.every(({ hits }) => hits > 0);
+}
+
+// Runs all Node tests and returns their coverage report, or undefined when a test fails.
 function measureCoverage(root, start) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
   try {
@@ -67,7 +90,7 @@ function measureCoverage(root, start) {
       "tools/tests/*.test.js",
     ], { cwd: root, stdio: "inherit" });
     // On Windows, the report has paths with backslashes.
-    return status === 0 ? parseLcov(fs.readFileSync(lcov, "utf8").replaceAll("\\", "/")) : undefined;
+    return status === 0 ? fs.readFileSync(lcov, "utf8").replaceAll("\\", "/") : undefined;
   } finally {
     fs.rmSync(folder, { recursive: true });
   }
@@ -75,15 +98,23 @@ function measureCoverage(root, start) {
 
 // Returns the exit code.
 function main({ root = ROOT, files = listNodeScripts(), start = spawnSync, env = process.env, out = console } = {}) {
-  const coverage = measureCoverage(root, start);
-  if (!coverage) {
+  const report = measureCoverage(root, start);
+  if (report === undefined) {
     out.error("Error: the Node tests failed, so there is no coverage for the CRAP check");
     return 1;
   }
+  const coverage = parseLcov(report);
+  const calls = parseCalls(report);
   for (const file of files.filter((name) => !coverage[name])) out.log(`No test loads ${file}, so its functions count as not covered.`);
 
   const measured = files.flatMap((file) => measureNodeFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
-  const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
+  // Node says that lines of a function ran when they also hold other code, for example the `;` after an arrow function.
+  // So a function that no test calls gets its score without the coverage.
+  const covered = scoreFunctions(measured, coverage);
+  const notCovered = scoreFunctions(measured, {});
+  const functions = measured
+    .map((fn, index) => (isCalled(fn, measured, calls[fn.file] ?? []) ? covered : notCovered)[index])
+    .sort((a, b) => b.crap - a.crap);
   const { passed, lines } = check(functions, { onGitHub: env.GITHUB_ACTIONS, baselineFile: null });
   out.log(lines.join("\n"));
   return passed ? 0 : 1;

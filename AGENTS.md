@@ -29,11 +29,11 @@
 ## Testing
 
 - Write and test the mod and its behavior in Lua. Write and test tools and checks of files in Node.
-- Every new behavior gets a runtime test that goes red without the change. Report missing tests you notice; add them when the task touches that feature.
-- Verify behavior through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
+- Every new behavior of the mod gets a runtime test that goes red without the change. Report missing tests you notice; add them when the task touches that feature.
+- Verify the behavior of the mod through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
 - Run the smallest command that covers the change:
   - mod change: `npm test` (Node static tests, then Factorio integration tests through [scripts/test-factorio.js](scripts/test-factorio.js))
-  - change to only sprite files, locale files, or `tools/tests/`: `npm run test:node`
+  - change to only sprite files, locale files, Node scripts in the root folder `scripts/`, or `tools/tests/`: `npm run test:node`
   - one group of tests while you work: `node scripts/test-factorio.js run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space)
   - watch mode: `npm run test:watch`
   - with a game window: `npm run test:gui`
@@ -42,7 +42,7 @@
 - After a change to Lua code in `scripts/`, or to the tests of a script, finish with `npm run check:mutation`, once the implementation is complete and all other checks pass. It measures whether the tests notice wrong code in the lines that you changed, and in the whole script. This takes a few minutes for each script, so run it in the background. While your changed lines or the whole script score below 80 %, add tests for the survivors that it prints, and run it again. Never change the target, and never change code only to raise the score. When the remaining survivors are harmless, follow the [mutation check](docs/quality-gates.md#mutation-check), and tell the user the reason that you wrote. Leave the label `harmless-approved` to the user: it says that a person checked your reasons.
 - After a change to a Node script in the root folder `scripts/`, or to its test in `tools/tests/`, run `npm run check:crap:node` (a few seconds, on every system, without Factorio). It is the part of `npm run check:crap` for the Node scripts. There is no baseline for them, so when it fails, add tests or split the function.
 - To find missing tests of a Node script, run `npm run test:mutation -- scripts/<name>.js` (about 1 minute, on every system, without Factorio). [Mutation tests of the Node scripts](docs/quality-gates.md#mutation-tests-of-the-node-scripts) explains the results.
-- After a change to a Node script in `scripts/`, or to a file in `tools/tests/`, finish with `npm run check:mutation` too, with the same rules as for Lua code. It measures all Node scripts in one run, which takes a few minutes, on every system and without Factorio.
+- After a change to a Node script in the root folder `scripts/`, or to a file in `tools/tests/`, finish with `npm run check:mutation` too, with the same rules as for Lua code. It measures all Node scripts in one run, which takes a few minutes, on every system and without Factorio.
 - Open a pull request only when every check above that your change needs is green for the code that you push: the check has ended, and you have read its result. While one still runs in the background, wait for it. Do the same before you push more code to an open pull request. Only when a check cannot run on this machine, open the pull request as a draft, say so there, and wait for the result on GitHub.
 - GitHub Actions runs the Node tests, both Lua checks, all runtime tests, the CRAP check of both languages, and the mutation check of the changed scripts on every pull request ([.github/workflows/checks.yml](.github/workflows/checks.yml)). A failure blocks the merge into `main`. When only documentation changed, it runs just the Node tests, the CRAP check of the Node scripts, and luacheck ([needs-tests.js](scripts/needs-tests.js) decides that). Keep the zip in `tools/factorio-test/`: it is the FactorioTest mod that this job installs, not a release of our mod, and [its README](tools/factorio-test/README.md) says why it is committed.
 - Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.

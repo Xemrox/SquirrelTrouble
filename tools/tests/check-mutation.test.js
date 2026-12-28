@@ -136,7 +136,7 @@ function runCheck(named, changes, results = {}, baseline = {}) {
     return files.map((file) => results[file]);
   };
   const exitCode = main(named, {
-    changes, scripts: [A, B], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: (text) => log.push(text) },
+    changes, luaScripts: [A, B], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: (text) => log.push(text) },
   });
   return { exitCode, measured, output: log.join("\n") };
 }
