@@ -381,15 +381,7 @@ function module.install(deps)
     ---@return Incident?
     debug_relocate_squirrel = function(squirrel_id, player_index)
       storage_lib.ensure()
-      local snapshot = squirrels.snapshot(squirrel_id)
-      if not snapshot then
-        return nil
-      end
-
-      local player = player_index and game.get_player(player_index)
-      return incidents.report("relocation", game.surfaces[snapshot.surface_index], snapshot.position, player, game.tick, {
-        squirrel_id = squirrel_id
-      })
+      return incidents.relocate(squirrel_id, player_index and game.get_player(player_index), game.tick)
     end,
     ---@param squirrel_id integer
     ---@return boolean
@@ -405,7 +397,7 @@ function module.install(deps)
       -- entity dies, in the same order as the runtime dispatch: the region
       -- notes one death and no incident is recorded. The death then starts
       -- grief through the removal handler.
-      incidents.report("death", entity.surface, entity.position, nil, game.tick)
+      incidents.report_death(entity.surface, entity.position, nil, game.tick)
       return entity.die(game.forces["player"])
     end,
     ---@param surface_index integer?

@@ -122,7 +122,7 @@ local function on_entity_removed(event)
     if event.name == defines.events.on_entity_died then
       local player_index = player_index_from_actor(event.cause)
       if player_index then
-        incidents.report("death", entity.surface, entity.position, game.get_player(player_index), game.tick)
+        incidents.report_death(entity.surface, entity.position, game.get_player(player_index), game.tick)
       end
     end
 
@@ -276,7 +276,7 @@ local function on_squirrel_damaged(event)
     return
   end
 
-  incidents.report("rough-handling", entity.surface, entity.position, player, event.tick, {entity = entity})
+  incidents.report_rough_handling(entity, player, event.tick)
 end
 
 ---@param event EventData.on_player_changed_position
