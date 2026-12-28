@@ -49,6 +49,11 @@ test("a change that could not be tested is an error", () => {
   assert.throws(() => run(mutant("error", 3, 12, "+", "-")), /line 3: no result/);
 });
 
+test("the results hold the line of each change that counts", () => {
+  const { mutantLines } = run(mutant("killed", 3, 12, "+", "-"), mutant("survived", 2, 8, "==", "<="), mutant("survived", 2, 27, "nil", "nil"));
+  assert.deepEqual(mutantLines, [2, 3]);
+});
+
 test("the results name the file and the commit", () => {
   const { file, commit } = run(mutant("killed", 3, 12, "+", "-"));
   assert.deepEqual([file, commit], [FILE, "abc"]);
