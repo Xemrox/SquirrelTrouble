@@ -1,7 +1,7 @@
 -- How desirable an item is for a squirrel, and which item it takes from a belt, chest, or feeder.
 
 local constants = require("scripts.constants")
-local feeder_inventory = require("scripts.feeders.inventory")
+local feeders = require("scripts.feeders.module")
 local target_ops = require("scripts.squirrels.target")
 
 local CHEST_TYPES = {
@@ -159,11 +159,7 @@ end
 ---@param entity LuaEntity
 ---@return SquirrelTarget?
 local function choose_feeder_item(entity)
-  if not constants.is_feeder_name[entity.name] then
-    return nil
-  end
-
-  if feeder_inventory.get_nut_count(entity) <= 0 then
+  if not feeders.is_feeder_entity(entity) or feeders.nut_count(entity) <= 0 then
     return nil
   end
 

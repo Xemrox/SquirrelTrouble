@@ -4,10 +4,10 @@ local feeders = require("scripts.feeders.module")
 local habitat = require("scripts.habitat.module")
 local incidents = require("scripts.incidents.module")
 local living_trees = require("scripts.living_trees")
-local math2d = require("math2d")
 local regions = require("scripts.regions.module")
 local retaliation = require("scripts.retaliation.module")
 local selection = require("scripts.selection.module")
+local squirrel_steps = require("scripts.squirrel_steps")
 local squirrels = require("scripts.squirrels.module")
 local storage_lib = require("scripts.storage")
 local surface_data = require("scripts.surface_data")
@@ -122,7 +122,7 @@ local function on_entity_removed(event)
     if event.name == defines.events.on_entity_died then
       local player_index = player_index_from_actor(event.cause)
       if player_index then
-        incidents.report("death", entity.surface, entity.position, game.get_player(player_index), game.tick)
+        incidents.report_death(entity.surface, entity.position, game.get_player(player_index), game.tick)
       end
     end
 
@@ -252,47 +252,6 @@ local function on_research_finished(event)
   habitat.on_research_finished(event.research)
 end
 
----@param surface LuaSurface
----@param position MapPosition
----@return LuaEntity?
-local function find_squirrel_at_position(surface, position)
-  local nearest
-  local nearest_distance
-
-  for _, entity in ipairs(surface.find_entities_filtered({
-    area = {
-      {position.x - constants.squirrel_step_trigger_radius, position.y - constants.squirrel_step_trigger_radius},
-      {position.x + constants.squirrel_step_trigger_radius, position.y + constants.squirrel_step_trigger_radius}
-    },
-    name = constants.squirrel_entity_name_list
-  })) do
-    if entity.valid then
-      local distance = math2d.position.distance_squared(position, entity.position)
-      if distance <= (constants.squirrel_step_trigger_radius * constants.squirrel_step_trigger_radius)
-        and (not nearest or distance < nearest_distance)
-      then
-        nearest = entity
-        nearest_distance = distance
-      end
-    end
-  end
-
-  return nearest
-end
-
--- A step of player at position scares the squirrel there, if there is one. It is not rough handling.
----@param player LuaPlayer
----@param surface LuaSurface
----@param position MapPosition
----@param tick integer
-local function step_on_squirrel(player, surface, position, tick)
-  local squirrel = find_squirrel_at_position(surface, position)
-  if squirrel then
-    squirrels.on_step(squirrel, tick, player)
-    selection.squirrel.clear_player(player)
-  end
-end
-
 ---@param event EventData.on_entity_damaged
 local function on_squirrel_damaged(event)
   local entity = event.entity
@@ -314,7 +273,7 @@ local function on_squirrel_damaged(event)
     return
   end
 
-  incidents.report("rough-handling", entity.surface, entity.position, player, event.tick, {entity = entity})
+  incidents.report_rough_handling(entity, player, event.tick)
 end
 
 ---@param event EventData.on_player_changed_position
@@ -325,7 +284,7 @@ local function on_player_changed_position(event)
   end
 
   -- In remote view, position and surface are those of the map view.
-  step_on_squirrel(player, player.physical_surface, player.physical_position, event.tick)
+  squirrel_steps.step(player, player.physical_surface, player.physical_position, event.tick)
 end
 
 ---@param event EventData.CustomInputEvent
@@ -352,9 +311,7 @@ local function register_events(events, handler)
 end
 
 function runtime.register()
-  debug.install({
-    step_on_squirrel = step_on_squirrel
-  })
+  debug.install()
 
   script.on_init(on_init)
   script.on_event(defines.events.on_tick, on_tick)

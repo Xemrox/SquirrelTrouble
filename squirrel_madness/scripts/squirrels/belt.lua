@@ -337,13 +337,11 @@ end
 ---@param tick integer
 local function advance_active_belt_riders(tick)
   for squirrel_id in pairs(storage_ops.get_active_belt_riders()) do
-    local record = storage_ops.get_squirrel_store()[squirrel_id]
-    local entity = record and target_ops.resolve_entity_reference(record.entity) or nil
+    local record, entity = storage_ops.find_squirrel(squirrel_id)
 
     if
       record
       and entity
-      and entity.valid
       and record.mode == "blocking"
       and record.target
       and record.target.target_type == "belt"

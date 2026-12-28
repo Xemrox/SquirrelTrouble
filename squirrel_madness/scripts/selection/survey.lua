@@ -1,7 +1,7 @@
 local constants = require("scripts.constants")
 local lifecycle = require("scripts.selection.lifecycle")
-local math2d = require("math2d")
 local regions = require("scripts.regions.module")
+local nearest = require("scripts.util.nearest")
 local technologies = require("scripts.util.technologies")
 
 ---@class SurveySelectionState : SelectionState
@@ -229,28 +229,7 @@ survey.is_powered_station = is_powered_station
 ---@param radius number
 ---@return LuaEntity?
 function survey.find_nearest_station(surface, position, radius)
-  local stations = surface.find_entities_filtered({
-    area = {
-      {position.x - radius, position.y - radius},
-      {position.x + radius, position.y + radius}
-    },
-    name = constants.names.survey_station
-  })
-
-  local nearest
-  local nearest_distance
-
-  for _, station in ipairs(stations) do
-    if station.valid then
-      local distance = math2d.position.distance_squared(position, station.position)
-      if not nearest or distance < nearest_distance then
-        nearest = station
-        nearest_distance = distance
-      end
-    end
-  end
-
-  return nearest
+  return (nearest.find(surface, position, radius, {name = constants.names.survey_station}))
 end
 
 ---@param force LuaForce

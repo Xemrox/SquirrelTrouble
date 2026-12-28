@@ -118,9 +118,7 @@ describe("incidents", function()
   it("forgets the rough handling of a squirrel when the cooldown window is over", function()
     local _, squirrel_entity = spawn_squirrel()
     local tick = game.tick
-    assert.is_table(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), tick, {
-      entity = squirrel_entity
-    }))
+    assert.is_table(incidents.report_rough_handling(squirrel_entity, player(), tick))
 
     incidents.forget_expired_rough_handling(tick + constants.squirrel_damage_attribution_cooldown - 1)
     assert.equal(1, table_size(storage.squirrel_damage_attribution))
@@ -160,9 +158,7 @@ describe("incidents", function()
   it("returns the incident from the entry point and makes the hurt squirrel flee", function()
     local squirrel_id, squirrel_entity = spawn_squirrel()
 
-    local incident = incidents.report("rough-handling", surface(), squirrel_entity.position, player(), game.tick, {
-      entity = squirrel_entity
-    })
+    local incident = incidents.report_rough_handling(squirrel_entity, player(), game.tick)
 
     assert.is_table(incident)
     assert.equal("rough-handling", incident.kind)
@@ -170,9 +166,7 @@ describe("incidents", function()
     assert.equal(surface().index, incident.surface_index)
     assert.same({incident}, recorded_incidents())
     assert.equal("flee", squirrels.snapshot(squirrel_id).mode)
-    assert.is_nil(incidents.report("rough-handling", surface(), squirrel_entity.position, player(), game.tick, {
-      entity = squirrels.entity_for_squirrel_id(squirrel_id)
-    }))
+    assert.is_nil(incidents.report_rough_handling(squirrels.entity_for_squirrel_id(squirrel_id), player(), game.tick))
   end)
 
   it("raises origin trust and returns a relocation incident when the relocation handler moves the selected squirrel", function()
@@ -198,9 +192,7 @@ describe("incidents", function()
     local before = fresh_region_report(ORIGIN)
     local destination = remote.call(constants.mod_name, "debug_find_relocation_destination", surface().index, ORIGIN.x, ORIGIN.y)
 
-    local incident = incidents.report("relocation", surface(), squirrels.snapshot(squirrel_id).position, player(), game.tick, {
-      squirrel_id = squirrel_id
-    })
+    local incident = incidents.relocate(squirrel_id, player(), game.tick)
     track_relocated_squirrel(squirrel_id)
     local after = fresh_region_report(ORIGIN)
     local feedback = remote.call(constants.mod_name, "debug_get_retaliation_feedback", player().index)
@@ -230,17 +222,28 @@ describe("incidents", function()
   it("notes the squirrel death in the region but records no incident when the killer has no player", function()
     local position = {x = ORIGIN.x + 6, y = ORIGIN.y} --[[@as MapPosition]]
 
-    assert.is_nil(incidents.report("death", surface(), position, nil, game.tick))
+    assert.is_nil(incidents.report_death(surface(), position, nil, game.tick))
 
     assert.equal(0, #recorded_incidents())
     assert.equal(1, fresh_region_report(position).recent_squirrel_deaths)
   end)
 
-  it("returns nil and moves nothing when a relocation has no squirrel id", function()
+  it("reports no rough handling of an entity that is not a squirrel", function()
+    local chest = track_entity(surface().create_entity({name = "wooden-chest", position = ORIGIN, force = player().force}))
+
+    assert.is_nil(incidents.report_rough_handling(chest, player(), game.tick))
+
+    assert.equal(0, #recorded_incidents())
+    assert.equal(0, fresh_region_report(ORIGIN).recent_rough_handling)
+  end)
+
+  it("returns nil and moves nothing when a relocation lacks the squirrel or the player", function()
     local squirrel_id = spawn_squirrel_for_relocation()
     local before = squirrels.snapshot(squirrel_id)
 
-    assert.is_nil(incidents.report("relocation", surface(), before.position, player(), game.tick, nil))
+    assert.is_nil(incidents.relocate(nil, player(), game.tick))
+    assert.is_nil(incidents.relocate(squirrel_id + 1, player(), game.tick))
+    assert.is_nil(incidents.relocate(squirrel_id, nil, game.tick))
 
     assert.equal(0, #recorded_incidents())
     local after = squirrels.snapshot(squirrel_id)
@@ -264,13 +267,11 @@ describe("incidents", function()
   end)
 
   it("charts the destination of a relocation", function()
-    local squirrel_id, squirrel_entity = spawn_squirrel_for_relocation()
+    local squirrel_id = spawn_squirrel_for_relocation()
     local force = player().force
     force.clear_chart(surface())
 
-    local incident = incidents.report(
-      "relocation", surface(), squirrel_entity.position, player(), game.tick, {squirrel_id = squirrel_id}
-    )
+    local incident = incidents.relocate(squirrel_id, player(), game.tick)
     track_relocated_squirrel(squirrel_id)
 
     assert.is_table(incident)

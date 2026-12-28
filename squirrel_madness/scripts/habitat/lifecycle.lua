@@ -1,6 +1,7 @@
 local constants = require("scripts.constants")
 local regions = require("scripts.regions.module")
 local world = require("scripts.habitat.world")
+local position_util = require("scripts.util.position")
 
 local M = {}
 
@@ -80,7 +81,7 @@ local function register_tracked_entry(entries, next_id_key, surface_index, posit
   storage[next_id_key] = entry_id + 1
   entries[entry_id] = {
     surface_index = surface_index,
-    position = world.clone_position(position),
+    position = position_util.clone(position),
     mature_tick = mature_tick
   }
   return entries[entry_id]
@@ -101,7 +102,7 @@ local function mature_tracked_entries(entries, current_tick, surface_index, curr
       if surface then
         local entity = world.find_named_entity(surface, current_name, entry.position)
         if entity and entity.valid then
-          local position = world.clone_position(entity.position)
+          local position = position_util.clone(entity.position)
           entity.destroy()
 
           local replacement = world.create_neutral_entity(surface, next_name, position, false)
@@ -126,7 +127,7 @@ end
 local function schedule_entity_replacement(surface_index, position, name, due_tick)
   storage.pending_entity_replacements[#storage.pending_entity_replacements + 1] = {
     surface_index = surface_index,
-    position = world.clone_position(position),
+    position = position_util.clone(position),
     name = name,
     due_tick = due_tick
   }

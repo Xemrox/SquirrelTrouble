@@ -70,6 +70,14 @@ describe("squirrels.view", function()
     assert.same(snapshot.home_position, overlay.home_position)
   end)
 
+  it("returns no snapshot for a squirrel that is gone but still has a record", function()
+    local squirrel_id, entity = spawn_squirrel_in_forest()
+    entity.destroy()
+    assert.is_not_nil(storage.squirrels[squirrel_id])
+
+    assert.is_nil(squirrels.snapshot(squirrel_id))
+  end)
+
   it("returns no overlay state and no snapshot for things that are not squirrels", function()
     local tree = surface().create_entity({name = "tree-01", position = ORIGIN})
 

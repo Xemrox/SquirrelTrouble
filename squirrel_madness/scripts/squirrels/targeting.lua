@@ -5,6 +5,7 @@ local cooldowns = require("scripts.squirrels.cooldowns")
 local intent_ops = require("scripts.squirrels.intent")
 local item_choice = require("scripts.squirrels.item_choice")
 local target_ops = require("scripts.squirrels.target")
+local position_util = require("scripts.util.position")
 
 ---@class TargetSearch
 ---@field record SquirrelRecord
@@ -16,16 +17,6 @@ local target_ops = require("scripts.squirrels.target")
 ---@field max_distance_from_origin number?
 ---@field max_distance_from_home number
 ---@field inspect_bonus number added to the score of a target that the squirrel only inspects
-
----@param origin MapPosition
----@param radius number
----@return Area
-local function target_area(origin, radius)
-  return {
-    left_top = {x = origin.x - radius, y = origin.y - radius},
-    right_bottom = {x = origin.x + radius, y = origin.y + radius}
-  }
-end
 
 -- Squirrels come back to a target only after a while, and a stocked feeder keeps them off a belt.
 ---@param entity LuaEntity
@@ -156,7 +147,7 @@ local function scan_targets(search)
     return nil, nil
   end
 
-  local area = target_area(search.origin_position, search.radius)
+  local area = position_util.square_around(search.origin_position, search.radius)
   local best
   local best_intent
 
@@ -244,7 +235,7 @@ local function find_nearby_belt_target(record, state, report, tick, origin_posit
   local home_limit = intent_ops.state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius
   local best
 
-  for _, entity in ipairs(surface.find_entities_filtered({area = target_area(origin_position, constants.squirrel_belt_handoff_radius), type = {"transport-belt", "underground-belt", "splitter"}})) do
+  for _, entity in ipairs(surface.find_entities_filtered({area = position_util.square_around(origin_position, constants.squirrel_belt_handoff_radius), type = target_ops.BELT_TYPE_LIST})) do
     if entity.valid and not is_left_alone(entity, "belt", tick) then
       local opportunity = item_choice.choose_belt_item(entity, item_name, false, quality)
       if opportunity and opportunity.item_name == item_name then

@@ -68,6 +68,12 @@ local function id_for_entity(entity)
   return storage_ops.get_entity_squirrel_index()[entity.unit_number]
 end
 
+---@param entity LuaEntity?
+---@return SquirrelRecord?
+local function for_entity(entity)
+  return (storage_ops.find_squirrel(id_for_entity(entity)))
+end
+
 ---@return LuaForce
 local function ensure_squirrel_force()
   local force = game.forces[constants.squirrel_force_name]
@@ -234,6 +240,7 @@ local M = {}
 
 M.is_squirrel_entity = is_squirrel_entity
 M.id_for_entity = id_for_entity
+M.for_entity = for_entity
 M.ensure_squirrel_force = ensure_squirrel_force
 M.create_record = create_record
 M.remove_record = remove_record

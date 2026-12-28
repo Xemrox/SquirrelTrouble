@@ -257,11 +257,13 @@ local function flee_destination(record, entity, avoid_position, tick)
   return next_flee_step(record, origin, record.flight_goal_position --[[@as MapPosition.struct]], avoid_position)
 end
 
+-- Returns whether a fleeing squirrel needs a new step because it has hardly moved for some ticks. Its flight goes on,
+-- so this is not yet a blocked flight.
 ---@param record SquirrelRecord?
 ---@param entity LuaEntity?
 ---@param tick integer
 ---@return boolean
-local function flee_is_stuck(record, entity, tick)
+local function makes_no_progress(record, entity, tick)
   if not (record and entity and entity.valid and record.mode == "flee") then
     return false
   end
@@ -277,7 +279,7 @@ local function flee_is_stuck(record, entity, tick)
     return false
   end
 
-  return tick >= ((record.flee_last_progress_tick or tick) + constants.squirrel_flee_stuck_ticks)
+  return tick >= ((record.flee_last_progress_tick or tick) + constants.squirrel_flee_no_progress_ticks)
 end
 
 ---@param record SquirrelRecord
@@ -305,6 +307,44 @@ local function start_flee(record, entity, tick, avoid_position)
   render_ops.sync_render(record, entity)
 end
 
+-- Returns whether the squirrel is afraid. Then its flight starts or goes on. Can replace the entity.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param tick integer
+---@return boolean
+local function flee_if_afraid(record, entity, tick)
+  local fear_position = current_fear_position(record, tick)
+  if not fear_position then
+    return false
+  end
+
+  start_flee(record, entity, tick, fear_position)
+  return true
+end
+
+-- The squirrel starts to fear the player, and its flight starts. Can replace the entity.
+---@param record SquirrelRecord
+---@param entity LuaEntity
+---@param player LuaPlayer
+---@param tick integer
+local function scare(record, entity, player, tick)
+  set_squirrel_fear(record, player, tick)
+  flee_if_afraid(record, entity, tick)
+end
+
+---@param record SquirrelRecord
+---@param player LuaPlayer
+---@param tick integer
+---@return boolean
+local function was_just_scared_by(record, player, tick)
+  if record.feared_player_index ~= player.index then
+    return false
+  end
+
+  local scared_tick = record.fear_until_tick - constants.squirrel_fear_duration
+  return tick < scared_tick + constants.squirrel_step_reaction_cooldown
+end
+
 -- For squirrels from saves of older versions, which called the flight goal "flee goal".
 local function rename_flee_goals()
   for _, record in pairs(storage_ops.get_squirrel_store()) do
@@ -317,10 +357,13 @@ local function rename_flee_goals()
 end
 
 return {
+  scare = scare,
+  was_just_scared_by = was_just_scared_by,
+  flee_if_afraid = flee_if_afraid,
   clear_squirrel_fear = clear_squirrel_fear,
   current_fear_position = current_fear_position,
   set_squirrel_fear = set_squirrel_fear,
-  flee_is_stuck = flee_is_stuck,
+  makes_no_progress = makes_no_progress,
   start_flee = start_flee,
   rename_flee_goals = rename_flee_goals
 }

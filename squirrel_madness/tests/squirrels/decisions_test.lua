@@ -604,11 +604,11 @@ describe("squirrels.decisions of a fleeing squirrel", function()
     assert.is_true(takes_step(TICK + 5))
   end)
 
-  it("lets it take the next step when it is stuck", function()
+  it("lets it take the next step when it makes no progress", function()
     spawn_fleeing_squirrel()
 
-    assert.is_false(takes_step(TICK + constants.squirrel_flee_stuck_ticks - 1))
-    assert.is_true(takes_step(TICK + constants.squirrel_flee_stuck_ticks))
+    assert.is_false(takes_step(TICK + constants.squirrel_flee_no_progress_ticks - 1))
+    assert.is_true(takes_step(TICK + constants.squirrel_flee_no_progress_ticks))
   end)
 
   it("leaves it to the update of the flight", function()

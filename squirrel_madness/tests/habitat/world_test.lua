@@ -1,7 +1,6 @@
 -- Behavioral tests for scripts/habitat/world.lua. These are pure world/geometry
--- helpers with no storage dependency. clone_position must return a copy (the
--- lifecycle code relies on storing detached position copies), positions_equal /
--- chunk_key / chunk_area back the tracked-entry bookkeeping, and
+-- helpers with no storage dependency. positions_equal and
+-- chunk_key back the tracked-entry bookkeeping, and
 -- is_supported_surface gates every habitat mutation to the primary surface.
 
 local world = require("scripts.habitat.world")
@@ -10,17 +9,6 @@ local scene = require("tests.scene")
 local surface = scene.surface
 
 describe("habitat.world submodule", function()
-  it("clones a position into a detached copy", function()
-    local source = {x = 5, y = 9}
-    local copy = world.clone_position(source)
-
-    assert.same({x = 5, y = 9}, copy)
-    assert.is_not.equal(source, copy)
-
-    copy.x = 100
-    assert.equal(5, source.x)
-  end)
-
   it("compares positions by value", function()
     assert.is_true(world.positions_equal({x = 1, y = 2}, {x = 1, y = 2}))
     assert.is_falsy(world.positions_equal({x = 1, y = 2}, {x = 1, y = 3}))

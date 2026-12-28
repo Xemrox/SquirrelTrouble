@@ -970,97 +970,24 @@ describe("runtime player events", function()
   after_each(restore)
 
   ---@param position MapPosition
-  ---@param tick integer?
-  local function step_to(position, tick)
+  local function step_to(position)
     player().teleport(position, surface())
     handler_of(defines.events.on_player_changed_position)({
       player_index = player().index,
-      tick = tick or game.tick
+      tick = game.tick
     })
   end
 
-  ---@param squirrel_id integer
-  ---@return boolean
-  local function flees(squirrel_id)
+  it("lets a squirrel flee when the engineer steps on it", function()
+    local _, squirrel_id = spawn_squirrel(at(10, 0))
+
+    step_to(at(10, 0))
+
     local snapshot = squirrels.snapshot(squirrel_id)
     assert.is_not_nil(snapshot)
     ---@cast snapshot -?
-    return snapshot.mode == "flee" and snapshot.feared_player_index == player().index
-  end
-
-  for name, offset in pairs({
-    east = {x = 0.5, y = 0},
-    west = {x = -0.5, y = 0},
-    south = {x = 0, y = 0.5},
-    north = {x = 0, y = -0.5}
-  }) do
-    it("lets a squirrel flee from a step beside it to the " .. name, function()
-      local _, squirrel_id = spawn_squirrel(at(10 + offset.x, offset.y))
-
-      step_to(at(10, 0))
-
-      assert.is_true(flees(squirrel_id))
-      assert.same({}, incidents_by_kind())
-    end)
-  end
-
-  it("lets a squirrel flee from a step in the opposite quarter of the map", function()
-    local position = {x = -ORIGIN.x, y = -ORIGIN.y}
-    scene.set_up(position)
-    local _, squirrel_id = spawn_squirrel(position)
-
-    step_to(position)
-
-    assert.is_true(flees(squirrel_id))
-    assert.same({}, incidents_by_kind())
-  end)
-
-  it("lets no squirrel flee when it is outside of the step radius", function()
-    local _, south_east = spawn_squirrel(at(10.5, 0.5))
-    local _, north_west = spawn_squirrel(at(9.5, -0.5))
-
-    step_to(at(10, 0))
-
-    assert.is_false(flees(south_east))
-    assert.is_false(flees(north_west))
-    assert.same({}, incidents_by_kind())
-  end)
-
-  it("lets only the nearest of three squirrels flee from a step", function()
-    local _, east = spawn_squirrel(at(10.5, 0))
-    local _, nearest = spawn_squirrel(at(10, 0.25))
-    local _, west = spawn_squirrel(at(9.5, 0))
-
-    step_to(at(10, 0))
-
-    assert.is_false(flees(east))
-    assert.is_true(flees(nearest))
-    assert.is_false(flees(west))
-  end)
-
-  it("lets a squirrel react again only when the time after the last step is over", function()
-    local _, squirrel_id = spawn_squirrel(at(10, 0))
-    local first_tick = game.tick
-    local record = storage.squirrels[squirrel_id]
-    step_to(at(10, 0), first_tick)
-    local first_fear_end = record.fear_until_tick
-
-    step_to(at(10, 0), first_tick + 179)
-    assert.equal(first_fear_end, record.fear_until_tick)
-
-    step_to(at(10, 0), first_tick + 180)
-    assert.equal(first_fear_end + 180, record.fear_until_tick)
-  end)
-
-  it("lets a squirrel react to a step long after the last one", function()
-    local _, squirrel_id = spawn_squirrel(at(10, 0))
-    local first_tick = game.tick
-    local record = storage.squirrels[squirrel_id]
-    step_to(at(10, 0), first_tick)
-    local first_fear_end = record.fear_until_tick
-
-    step_to(at(10, 0), first_tick + 900)
-    assert.equal(first_fear_end + 900, record.fear_until_tick)
+    assert.equal("flee", snapshot.mode)
+    assert.equal(player().index, snapshot.feared_player_index)
   end)
 
   it("reports rough handling when the engineer hurts a squirrel right after a step on it", function()

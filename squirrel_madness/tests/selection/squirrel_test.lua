@@ -566,9 +566,7 @@ describe("selection squirrel with an open window", function()
       window.open()
       assert_open()
 
-      local incident = incidents.report("rough-handling", surface(), squirrel.position, player(), game.tick, {
-        entity = squirrel
-      })
+      local incident = incidents.report_rough_handling(squirrel, player(), game.tick)
 
       assert.is_not_nil(incident)
       ---@cast incident -?

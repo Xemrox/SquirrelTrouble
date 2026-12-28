@@ -2,6 +2,7 @@ local constants = require("scripts.constants")
 local position_ops = require("scripts.squirrels.position")
 local storage_ops = require("scripts.squirrels.storage")
 local target_ops = require("scripts.squirrels.target")
+local position_util = require("scripts.util.position")
 
 ---@class ForestStash
 ---@field stash_id integer
@@ -192,40 +193,20 @@ local function find_stash_position(surface, origin)
 
   local fallback = nil
 
-  ---@param position MapPosition
-  ---@return MapPosition?
-  local function consider(position)
+  local visible = position_util.first_in_rings(origin, constants.squirrel_stash_search_radius, function(position)
     if not placeable(position) then
-      return nil
+      return false
     end
 
-    if not is_canopy_occluded(surface, position) then
-      return position
+    if is_canopy_occluded(surface, position) then
+      fallback = fallback or position
+      return false
     end
 
-    fallback = fallback or position
-    return nil
-  end
-
-  local visible_origin = consider(position_ops.clone(origin))
-  if visible_origin then
-    return visible_origin
-  end
-
-  for current_radius = 0.5, constants.squirrel_stash_search_radius, 0.5 do
-    local samples = math.max(8, math.floor((current_radius * math.pi * 2) / 0.5))
-
-    for sample = 1, samples do
-      local angle = (sample / samples) * math.pi * 2
-      local candidate = consider({
-        x = origin.x + (math.cos(angle) * current_radius),
-        y = origin.y + (math.sin(angle) * current_radius)
-      })
-
-      if candidate then
-        return candidate
-      end
-    end
+    return true
+  end)
+  if visible then
+    return visible
   end
 
   -- Deep forest can leave no unoccluded spot at all. A hidden stash still beats no stash, so fall
