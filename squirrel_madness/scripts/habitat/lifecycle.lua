@@ -41,6 +41,34 @@ local function remove_replaced_entries(entries, entity)
   remove_tracked_entries(entries, entity.surface.index, entity.position)
 end
 
+-- When two trees share the place, this is the entry of the one that stood there first.
+---@param entries table<integer, TrackedTree>
+---@param surface_index integer
+---@param position MapPosition
+---@return integer?
+local function find_entry_id(entries, surface_index, position)
+  local first_id
+  for entry_id, entry in pairs(entries) do
+    if entry.surface_index == surface_index and world.positions_equal(entry.position, position)
+      and (not first_id or entry_id < first_id)
+    then
+      first_id = entry_id
+    end
+  end
+
+  return first_id
+end
+
+---@param entries table<integer, TrackedTree>
+---@param surface_index integer
+---@param position MapPosition
+local function remove_first_entry(entries, surface_index, position)
+  local entry_id = find_entry_id(entries, surface_index, position)
+  if entry_id then
+    entries[entry_id] = nil
+  end
+end
+
 ---@param entries table<integer, TrackedTree>
 ---@param next_id_key "next_sapling_id"|"next_harvested_nut_tree_id"
 ---@param surface_index integer
@@ -171,7 +199,7 @@ end
 ---@param surface_index integer
 ---@param position MapPosition
 function M.unregister_sapling(surface_index, position)
-  remove_tracked_entries(storage.saplings, surface_index, position)
+  remove_first_entry(storage.saplings, surface_index, position)
   regions.mark_dirty(surface_index, position)
 end
 
@@ -222,7 +250,7 @@ end
 ---@param surface_index integer
 ---@param position MapPosition
 function M.unregister_harvested_nut_tree(surface_index, position)
-  remove_tracked_entries(storage.harvested_nut_trees, surface_index, position)
+  remove_first_entry(storage.harvested_nut_trees, surface_index, position)
 end
 
 ---@param current_tick integer
@@ -267,24 +295,6 @@ local function entries_for(name)
   end
 
   return storage.harvested_nut_trees
-end
-
--- When two trees share the place, this is the entry of the one that stood there first.
----@param entries table<integer, TrackedTree>
----@param surface_index integer
----@param position MapPosition
----@return integer?
-local function find_entry_id(entries, surface_index, position)
-  local first_id
-  for entry_id, entry in pairs(entries) do
-    if entry.surface_index == surface_index and world.positions_equal(entry.position, position)
-      and (not first_id or entry_id < first_id)
-    then
-      first_id = entry_id
-    end
-  end
-
-  return first_id
 end
 
 -- Without known growth, the tree starts from the beginning.

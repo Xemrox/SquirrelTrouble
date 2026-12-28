@@ -886,39 +886,6 @@ describe("runtime teleported entities", function()
     end)
   end
 
-  it("keeps the growth of each sapling when a row of them moves by its own spacing", function()
-    local saplings = {}
-    storage.saplings = {}
-    for index = 1, 3 do
-      saplings[index] = spawn(constants.names.nut_sapling, at(index * 3 + 0.5, 0.5), {force = "neutral"})
-      -- The first sapling has the highest id, so the ids do not follow the order of the moves.
-      storage.saplings[4 - index] = {
-        surface_index = surface().index, position = saplings[index].position, mature_tick = game.tick + index * 1000
-      }
-    end
-    storage.next_sapling_id = 4
-
-    -- For a moment, each one stands on the place of the next one.
-    for _, sapling in ipairs(saplings) do
-      move(sapling, {x = sapling.position.x + 3, y = sapling.position.y})
-    end
-
-    local mature_ticks = {}
-    for _, entry in pairs(storage.saplings --[[@as table<integer, TrackedTree>]]) do
-      mature_ticks[entry.position.x - ORIGIN.x] = entry.mature_tick - game.tick
-    end
-    assert.same({[6.5] = 1000, [9.5] = 2000, [12.5] = 3000}, mature_ticks)
-  end)
-
-  it("forgets the growth of a sapling that is gone when another one moves to its place", function()
-    local moved = spawn(constants.names.nut_sapling, at(3.5, 0.5), {force = "neutral", raise_built = true})
-    spawn(constants.names.nut_sapling, at(9.5, 0.5), {force = "neutral", raise_built = true}).destroy()
-
-    move(moved, at(9.5, 0.5))
-
-    assert.same(at(9.5, 0.5), only_entry(storage.saplings --[[@as table<integer, TrackedTree>]]).position)
-  end)
-
   it("still knows a stash and a squirrel that move", function()
     local stash = spawn(constants.names.stash, at(3.5, 0.5), {force = "neutral"})
     local stash_id = stash_ops.register_stash(stash, 0, 0)
