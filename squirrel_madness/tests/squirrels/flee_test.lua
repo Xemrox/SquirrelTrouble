@@ -760,17 +760,22 @@ describe("squirrels.flee after a step or rough handling", function()
       game.delete_surface(other_surface)
     end)
 
-    -- Runs until the last tick of the fear, and then one tick more.
+    -- Runs until the last tick of the fear, and then one tick more. Returns the tick after that.
+    -- The fear must not end in a tick that updates all squirrels: a squirrel near its stash would start its retreat and
+    -- bring the loot there in the same tick. So the player hurts it one tick after such an update.
+    ---@return integer
     local function hurt_and_leave_until_calm()
       local last_seen = player().physical_position
-      squirrels.on_hurt(record.entity, game.tick, player())
+      local hurt_tick = game.tick - game.tick % constants.squirrel_update_interval + constants.squirrel_update_interval + 1
+      squirrels.on_hurt(record.entity, hurt_tick, player())
       assert.is_true(player().teleport({x = 0, y = 0}, other_surface))
 
-      squirrels.debug_advance_runtime(constants.squirrel_fear_duration - 1)
+      squirrels.debug_advance_runtime(constants.squirrel_fear_duration - 1, hurt_tick)
       assert.equal("flee", record.mode)
       assert.same(last_seen, record.fear_position)
 
-      squirrels.debug_advance_runtime(1, game.tick + constants.squirrel_fear_duration - 1)
+      squirrels.debug_advance_runtime(1, hurt_tick + constants.squirrel_fear_duration - 1)
+      return hurt_tick + constants.squirrel_fear_duration
     end
 
     it("lets the squirrel flee from the place where it last saw the player, and then roam", function()
@@ -782,12 +787,12 @@ describe("squirrels.flee after a step or rough handling", function()
 
     it("lets the squirrel flee from that place with its loot, and then bring it to its stash", function()
       record.carrying = {name = "iron-plate", count = 4}
-      hurt_and_leave_until_calm()
+      local calm_tick = hurt_and_leave_until_calm()
 
       assert.equal("retreat", record.mode)
       local stash_entity = record.target.entity
 
-      squirrels.debug_advance_runtime(constants.squirrel_update_interval, game.tick + constants.squirrel_fear_duration)
+      squirrels.debug_advance_runtime(constants.squirrel_update_interval, calm_tick)
       assert.is_nil(record.carrying)
       assert.equal(4, stash_entity.get_inventory(defines.inventory.chest).get_item_count("iron-plate"))
     end)
