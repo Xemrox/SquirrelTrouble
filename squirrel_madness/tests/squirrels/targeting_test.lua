@@ -175,6 +175,21 @@ describe("squirrels.targeting search among several targets", function()
     assert.equal(far, local_target(resident(), "calm").entity)
   end)
 
+  for _, end_type in ipairs({"input", "output"}) do
+    it("sits on no underground belt, but takes items from it when it sits near: " .. end_type, function()
+      local underground = surface().create_entity({name = "underground-belt", type = end_type, position = at(3, 0), force = "player"})
+      ---@cast underground -?
+      assert.is_true(underground.get_transport_line(defines.transport_line.left_line).insert_at_back({name = "iron-plate", count = 1}))
+
+      assert.is_nil(local_target(resident(), "calm"))
+      assert.is_nil(local_target(resident(), "agitated", HIGH))
+      assert.is_nil(targeting.find_excursion_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0)))
+
+      local next_target = targeting.find_nearby_belt_target(resident(), "agitated", field.report(HIGH), TICK, at(0, 0), "iron-plate", "normal")
+      assert.equal(underground, next_target.entity)
+    end)
+  end
+
   it("does not look at a belt that a stocked feeder protects", function()
     belt_at(3, 0)
     local _, inventory = place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(-5, 0))

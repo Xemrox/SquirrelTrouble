@@ -162,7 +162,8 @@ local function scan_targets(search)
     end
   end
 
-  consider_all(surface.find_entities_filtered({area = area, type = target_ops.BELT_TYPE_LIST}), "belt")
+  -- A dark tunnel scares squirrels, so they do not sit on underground belts.
+  consider_all(surface.find_entities_filtered({area = area, type = {"transport-belt", "splitter"}}), "belt")
   consider_all(surface.find_entities_filtered({area = area, name = constants.feeder_entity_names}), "feeder")
   consider_all(surface.find_entities_filtered({area = area, type = {"container", "logistic-container"}}), "chest")
 
