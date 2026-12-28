@@ -69,7 +69,7 @@ Both kinds of coverage count only code inside functions. A function that no test
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`npm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod.
+`npm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod. On GitHub, two jobs check the two languages, so a pull request always shows the results of both.
 
 `tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
 
