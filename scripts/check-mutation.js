@@ -27,15 +27,17 @@ function parseChangedLines(diff) {
   return changed;
 }
 
+const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
+const readFile = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+
 // Returns the changed files, each with the numbers of its changed lines.
-function findChanges() {
-  const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
+function findChanges(git = runGit, read = readFile) {
   const base = git("merge-base", "HEAD", "origin/main").trim();
   // With fixed options, because the settings of the user can change the format.
   const diff = git("diff", "--unified=0", "--find-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base);
   const changes = parseChangedLines(diff);
   for (const file of git("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean)) {
-    changes[file] = file.endsWith(".lua") ? fs.readFileSync(path.join(ROOT, file), "utf8").split("\n").map((_, i) => i + 1) : [];
+    changes[file] = file.endsWith(".lua") ? read(file).split("\n").map((_, i) => i + 1) : [];
   }
   return changes;
 }
@@ -68,29 +70,42 @@ function judge({ file, score, mutants, noticed, timedOut, survivors, mutantLines
   return { passed, lines };
 }
 
-function check(files, changes) {
-  const baseline = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
-  console.log(files.length === 0 ? "Mutation check: no script changed" : `Mutation check of ${files.length} scripts:\n  ${files.join("\n  ")}`);
+// Runs the mutation tests of a Lua script and returns its results, or undefined when the run failed.
+function measureLuaScript(file, { root = ROOT, spawn = spawnSync } = {}) {
+  const { status } = spawn("bash", ["scripts/test-mutation.sh", file], { cwd: root, stdio: "inherit" });
+  if (status !== 0) return undefined;
+  const name = file.replace("squirrel_madness/scripts/", "").replace(/\.lua$/, "").replaceAll("/", "-");
+  return JSON.parse(fs.readFileSync(path.join(root, "mutation-reports", `${name}.json`), "utf8"));
+}
+
+// Returns the exit code.
+function check(files, changes, baseline, measure, out) {
+  out.log(files.length === 0 ? "Mutation check: no script changed" : `Mutation check of ${files.length} scripts:\n  ${files.join("\n  ")}`);
 
   const verdicts = files.map((file) => {
-    const { status } = spawnSync("bash", ["scripts/test-mutation.sh", file], { cwd: ROOT, stdio: "inherit" });
-    if (status !== 0) return { passed: false, lines: [`ERROR no result, see the output above: ${file}`] };
-    const name = file.replace("squirrel_madness/scripts/", "").replace(/\.lua$/, "").replaceAll("/", "-");
-    return judge(JSON.parse(fs.readFileSync(path.join(ROOT, "mutation-reports", `${name}.json`), "utf8")), baseline[file], changes[file]);
+    const results = measure(file);
+    if (!results) return { passed: false, lines: [`ERROR no result, see the output above: ${file}`] };
+    return judge(results, baseline[file], changes[file]);
   });
   // At the end, because the output of the runs is long.
-  for (const { lines } of verdicts) console.log(lines.join("\n"));
+  for (const { lines } of verdicts) out.log(lines.join("\n"));
   const failed = verdicts.filter(({ passed }) => !passed).length;
-  if (files.length > 0) console.log(`Mutation check: ${files.length} scripts, ${failed} failed (target: ${TARGET} %)`);
-  if (failed > 0) process.exitCode = 1;
+  if (files.length > 0) out.log(`Mutation check: ${files.length} scripts, ${failed} failed (target: ${TARGET} %)`);
+  return failed > 0 ? 1 : 0;
 }
 
-module.exports = { judge, parseChangedLines, scriptsToTest };
+const loadBaseline = () => JSON.parse(fs.readFileSync(BASELINE, "utf8"));
 
-if (require.main === module) {
-  const named = process.argv.slice(2);
-  const changes = findChanges();
-  const changed = scriptsToTest(Object.keys(changes), listScripts());
-  if (named[0] === "--list") console.log(JSON.stringify(changed));
-  else check(named.length > 0 ? named : changed, changes);
+// Returns the exit code.
+function main(named, { changes = findChanges(), scripts = listScripts(), readBaseline = loadBaseline, measure = measureLuaScript, out = console } = {}) {
+  const changed = scriptsToTest(Object.keys(changes), scripts);
+  if (named[0] === "--list") {
+    out.log(JSON.stringify(changed));
+    return 0;
+  }
+  return check(named.length > 0 ? named : changed, changes, readBaseline(), measure, out);
 }
+
+module.exports = { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsToTest };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
