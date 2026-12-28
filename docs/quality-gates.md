@@ -84,7 +84,8 @@ The score of a function rises with its complexity and falls with its line covera
 
 - There is no baseline: no function may be above the limit.
 - A script that no test loads counts as not covered, and the report names it.
-- A function in a single line counts as covered as soon as a test loads its script, because Node measures whole lines. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that no test calls it.
+- A function that no test calls counts as not covered. When several functions start in the same line and Node does not name them clearly, they count as covered only when the tests call all of them.
+- Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that.
 - `if`, `? :`, each loop, `catch`, each `case` with a value, `&&`, `||`, `??`, their assignment forms, and `?.` count as one branch each.
 
 ## Mutation tests
