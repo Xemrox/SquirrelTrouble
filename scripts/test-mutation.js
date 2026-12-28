@@ -127,6 +127,9 @@ function measureNodeScripts(files, { root = ROOT, spawn = spawnSync, commit = cu
   }
 }
 
+// Returns the path of a script as our lists name it, also from a path as Windows completes it.
+const normalize = (file) => path.posix.join(file.replaceAll("\\", "/"), ".");
+
 // Returns the exit code.
 function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, spawn = spawnSync, out = console } = {}) {
   const [target = ""] = args;
@@ -136,7 +139,7 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
     return status ?? 1;
   }
 
-  const name = path.posix.join(target.replaceAll("\\", "/"), ".");
+  const name = normalize(target);
   const files = scripts.filter((file) => name === "scripts" || file === name);
   if (args.length !== 1 || files.length === 0) {
     out.error(USAGE);
@@ -148,6 +151,6 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
   return 0;
 }
 
-module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, strykerPlugins, toLuaReport };
+module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, strykerPlugins, toLuaReport };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
