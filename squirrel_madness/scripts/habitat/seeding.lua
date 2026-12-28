@@ -76,7 +76,7 @@ local function replace_with_nut_tree(tree)
   end
 
   local surface = tree.surface
-  local position = world.clone_position(tree.position)
+  local position = position_ops.clone(tree.position)
 
   if not tree.destroy() then
     return nil

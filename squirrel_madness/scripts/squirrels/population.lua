@@ -41,26 +41,12 @@ end
 ---@param minimum_player_distance number?
 ---@return MapPosition?
 local function spawn_position_near_anchor(surface, anchor, radius, force, minimum_player_distance)
-  if can_spawn_at(surface, anchor, force, minimum_player_distance) then
-    return position_ops.clone(anchor)
-  end
-
   local max_radius = radius or 8
-
-  for current_radius = 0.5, max_radius, 0.5 do
-    local samples = math.max(8, math.floor((current_radius * math.pi * 2) / 0.5))
-
-    for sample = 1, samples do
-      local angle = (sample / samples) * math.pi * 2
-      local candidate = {
-        x = anchor.x + (math.cos(angle) * current_radius),
-        y = anchor.y + (math.sin(angle) * current_radius)
-      }
-
-      if can_spawn_at(surface, candidate, force, minimum_player_distance) then
-        return candidate
-      end
-    end
+  local found = util_position.first_in_rings(anchor, max_radius, function(position)
+    return can_spawn_at(surface, position, force, minimum_player_distance)
+  end)
+  if found then
+    return found
   end
 
   local fallback = surface.find_non_colliding_position(constants.names.squirrel, anchor, max_radius, 0.5, false)

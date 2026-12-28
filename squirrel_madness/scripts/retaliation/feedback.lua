@@ -72,10 +72,7 @@ local function resolve_revenge_source_entity(surface, revenge_source)
 
   if revenge_source.position then
     local candidates = surface.find_entities_filtered({
-      area = {
-        {revenge_source.position.x - 1, revenge_source.position.y - 1},
-        {revenge_source.position.x + 1, revenge_source.position.y + 1}
-      },
+      area = position_util.square_around(revenge_source.position, 1),
       type = "unit-spawner",
       force = "enemy"
     })

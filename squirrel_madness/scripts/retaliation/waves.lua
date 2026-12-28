@@ -1,7 +1,7 @@
 -- The incidents that the biters remember, and the waves with which they take revenge.
 
 local constants = require("scripts.constants")
-local math2d = require("math2d")
+local nearest = require("scripts.util.nearest")
 local position_util = require("scripts.util.position")
 
 local M = {}
@@ -106,27 +106,7 @@ end
 ---@param position MapPosition
 ---@return LuaEntity?
 local function find_revenge_spawner(surface, position)
-  local nearest
-  local nearest_distance
-
-  for _, spawner in ipairs(surface.find_entities_filtered({
-    area = {
-      {position.x - constants.retaliation_spawner_search_radius, position.y - constants.retaliation_spawner_search_radius},
-      {position.x + constants.retaliation_spawner_search_radius, position.y + constants.retaliation_spawner_search_radius}
-    },
-    type = "unit-spawner",
-    force = "enemy"
-  })) do
-    if spawner.valid then
-      local distance = math2d.position.distance_squared(position, spawner.position)
-      if not nearest or distance < nearest_distance then
-        nearest = spawner
-        nearest_distance = distance
-      end
-    end
-  end
-
-  return nearest
+  return (nearest.find(surface, position, constants.retaliation_spawner_search_radius, {type = "unit-spawner", force = "enemy"}))
 end
 
 -- For tests and the debug remote. Gets or creates the retaliation entry for

@@ -2,12 +2,6 @@ local constants = require("scripts.constants")
 
 local M = {}
 
----@param position MapPosition
----@return MapPosition.struct
-function M.clone_position(position)
-  return {x = position.x, y = position.y} --[[@as MapPosition.struct]]
-end
-
 ---@param left MapPosition
 ---@param right MapPosition
 ---@return boolean

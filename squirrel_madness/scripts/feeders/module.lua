@@ -3,6 +3,7 @@ local regions = require("scripts.regions.module")
 local inventory_ops = require("scripts.feeders.inventory")
 local coverage = require("scripts.feeders.coverage")
 local nut_overlay = require("scripts.feeders.nut_overlay")
+local position_util = require("scripts.util.position")
 
 local feeders = {}
 
@@ -10,21 +11,12 @@ feeders.region_credit = coverage.region_credit
 feeders.find_protecting_feeder = coverage.find_protecting_feeder
 feeders.protection_radius = coverage.protection_radius
 
----@param position MapPosition
----@return MapPosition.struct
-local function clone_position(position)
-  return {x = position.x, y = position.y} --[[@as MapPosition.struct]]
-end
-
 ---@param surface LuaSurface
 ---@param position MapPosition
 ---@return LuaEntity?
 local function find_feeder_at(surface, position)
   return surface.find_entities_filtered({
-    area = {
-      {position.x - 0.2, position.y - 0.2},
-      {position.x + 0.2, position.y + 0.2}
-    },
+    area = position_util.square_around(position, 0.2),
     name = constants.feeder_entity_names,
     limit = 1
   })[1]
@@ -48,7 +40,7 @@ local function upsert_record(entity, nut_count)
   local previous = storage.feeders[entity.unit_number]
   storage.feeders[entity.unit_number] = {
     surface_index = entity.surface.index,
-    position = clone_position(entity.position),
+    position = position_util.clone(entity.position),
     nut_count = nut_count,
     stocked = inventory_ops.is_stocked(nut_count),
     nuts_drawing = previous and previous.nuts_drawing
