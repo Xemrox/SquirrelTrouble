@@ -1,6 +1,7 @@
 // Runs the mutation tests of each script that changed since the branch left main, and fails when the score of the
 // whole script, or of only its changed lines, is below the target: `check-mutation.js [script]...`. Changes that are not committed yet count too, and so do changed test files.
-// With files as arguments, it tests only those. `check-mutation.js --list` only prints the changed Lua scripts as JSON, for GitHub Actions.
+// With files as arguments, it tests only those. Two options only print scripts as JSON, for GitHub Actions: `--list` the changed
+// Lua scripts, and `--list-node` all Node scripts, or none when the change does not need them.
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -122,13 +123,14 @@ function main(named, {
   changes = findChanges(), scripts = listScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
   measure = measureLuaScript, measureNode = measureNodeScripts, out = console,
 } = {}) {
-  const changed = scriptsToTest(Object.keys(changes), scripts);
-  if (named[0] === "--list") {
-    out.log(JSON.stringify(changed));
+  const changedLua = scriptsToTest(Object.keys(changes), scripts);
+  const changedNode = Object.keys(changes).some((file) => NODE_CODE.test(file)) ? nodeScripts : [];
+  const list = { "--list": changedLua, "--list-node": changedNode }[named[0]];
+  if (list) {
+    out.log(JSON.stringify(list));
     return 0;
   }
-  if (Object.keys(changes).some((file) => NODE_CODE.test(file))) changed.push(...nodeScripts);
-  return check(named.length > 0 ? named.map(normalize) : changed, changes, readBaseline(), { nodeScripts, measure, measureNode, out });
+  return check(named.length > 0 ? named.map(normalize) : [...changedLua, ...changedNode], changes, readBaseline(), { nodeScripts, measure, measureNode, out });
 }
 
 module.exports = { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsToTest };
