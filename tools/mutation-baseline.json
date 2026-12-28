@@ -17,7 +17,7 @@
     ]
   },
   "squirrel_madness/scripts/feeders/coverage.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
+    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
     "score": 98.3,
     "mutants": 62,
     "noticed": 61,
@@ -27,10 +27,10 @@
     ]
   },
   "squirrel_madness/scripts/feeders/inventory.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
+    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
     "score": 100,
-    "mutants": 31,
-    "noticed": 31,
+    "mutants": 47,
+    "noticed": 47,
     "timedOut": 0,
     "survivors": []
   },
@@ -700,7 +700,7 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/feeder_visit.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
+    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
     "score": 90.5,
     "mutants": 53,
     "noticed": 48,
@@ -766,28 +766,28 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/item_choice.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 90.1,
-    "mutants": 163,
-    "noticed": 147,
+    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
+    "score": 90,
+    "mutants": 160,
+    "noticed": 144,
     "timedOut": 0,
     "survivors": [
-      {"line":29,"column":3,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
-      {"line":29,"column":10,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":53,"column":52,"code":"if prototype.fuel_value and prototype.fuel_value > 0 then","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":95,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":101,"column":32,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":126,"column":21,"code":"and entity.name ~= constants.names.stash","operator":"relational_operator","original":"~=","replacement":">"},
-      {"line":138,"column":21,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":138,"column":41,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":139,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":147,"column":26,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":167,"column":16,"code":"if nut_count <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":182,"column":18,"code":"if target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":184,"column":22,"code":"elseif target_type == \"chest\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":186,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":186,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":190,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
+      {"line":30,"column":3,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
+      {"line":30,"column":10,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
+      {"line":54,"column":52,"code":"if prototype.fuel_value and prototype.fuel_value > 0 then","operator":"relational_operator","original":">","replacement":"~="},
+      {"line":96,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":102,"column":32,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":127,"column":21,"code":"and entity.name ~= constants.names.stash","operator":"relational_operator","original":"~=","replacement":">"},
+      {"line":139,"column":21,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":139,"column":41,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
+      {"line":140,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
+      {"line":148,"column":26,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
+      {"line":166,"column":45,"code":"if feeder_inventory.get_nut_count(entity) <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
+      {"line":181,"column":18,"code":"if target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":183,"column":22,"code":"elseif target_type == \"chest\" then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":185,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
+      {"line":185,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
+      {"line":189,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
     ]
   },
   "squirrel_madness/scripts/squirrels/lifecycle.lua": {
