@@ -158,6 +158,61 @@ describe("squirrels.flee fear", function()
   end)
 end)
 
+describe("squirrels.flee reaction to the player", function()
+  local TICK = 1000
+
+  before_each(set_up)
+  after_each(scene.tear_down)
+
+  ---@return SquirrelRecord
+  local function indexed_record()
+    local record = new_record()
+    record.entity = squirrel
+    record.entity_unit_number = squirrel.unit_number
+    return record
+  end
+
+  it("scares the squirrel, which flees at once", function()
+    local record = indexed_record()
+
+    flee.scare(record, squirrel, game.players[1], TICK)
+
+    assert.equal("flee", record.mode)
+    assert.equal(game.players[1].index, record.feared_player_index)
+    assert.equal(TICK + constants.squirrel_fear_duration, record.fear_until_tick)
+  end)
+
+  it("flees only while the squirrel is afraid", function()
+    local record = indexed_record()
+    assert.is_false(flee.flee_if_afraid(record, squirrel, TICK))
+    assert.equal("idle", record.mode)
+
+    flee.set_squirrel_fear(record, game.players[1], TICK)
+    assert.is_true(flee.flee_if_afraid(record, squirrel, TICK))
+    assert.equal("flee", record.mode)
+
+    record.mode = "idle"
+    assert.is_false(flee.flee_if_afraid(record, squirrel, TICK + constants.squirrel_fear_duration))
+    assert.equal("idle", record.mode)
+  end)
+
+  it("knows for a while which player scared the squirrel", function()
+    local record = indexed_record()
+    local scarer = game.players[1]
+    assert.is_false(flee.was_just_scared_by(record, scarer, TICK))
+
+    flee.set_squirrel_fear(record, scarer, TICK)
+
+    local last_tick = TICK + constants.squirrel_step_reaction_cooldown - 1
+    assert.is_true(flee.was_just_scared_by(record, scarer, last_tick))
+    assert.is_false(flee.was_just_scared_by(record, scarer, last_tick + 1))
+
+    -- Now another player scared the squirrel.
+    record.feared_player_index = scarer.index + 1
+    assert.is_false(flee.was_just_scared_by(record, scarer, last_tick))
+  end)
+end)
+
 describe("squirrels.flee flight", function()
   before_each(set_up)
   after_each(scene.tear_down)

@@ -517,6 +517,21 @@ describe("squirrels.population in one region", function()
     end)
   end)
 
+  it("fills the regions around the player in an update, and puts distant squirrels away", function()
+    move_player(CENTER)
+    plant(from_center(-10, 0))
+    scene.set_region_values(REGION_X, REGION_Y, {tree_count = DENSE_TREES, forest_health = 100})
+    local distant = record_ops.create_record(surface().create_entity({
+      name = constants.names.squirrel, position = from_center(10, 10), force = "neutral"
+    }), CENTER, REGION_X + constants.squirrel_active_region_radius + 1, REGION_Y, game.tick) --[[@as SquirrelRecord]]
+
+    population.update(game.tick)
+
+    assert.is_nil(storage.squirrels[distant.squirrel_id])
+    assert.is_false(distant.entity.valid)
+    assert.equal(1, population.count_region_squirrels(surface().index, REGION_X, REGION_Y))
+  end)
+
   it("adds one squirrel in an update, and a full region uses different trees", function()
     for _, dx in ipairs({-25, -15, -5, 5, 15, 25}) do
       for _, dy in ipairs({-20, 0, 20}) do

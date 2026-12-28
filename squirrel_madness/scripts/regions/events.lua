@@ -1,4 +1,4 @@
--- The events that a region remembers, and how long each kind counts. A new kind needs only one line here.
+-- The events that a region remembers, and how long each kind counts.
 
 local constants = require("scripts.constants")
 local math_ops = require("scripts.regions.math")
