@@ -58,3 +58,12 @@ test("the results name the file and the commit", () => {
   const { file, commit } = run(mutant("killed", 3, 12, "+", "-"));
   assert.deepEqual([file, commit], [FILE, "abc"]);
 });
+
+test("survivors in the same line are sorted by their column, and then by their id", () => {
+  const survivors = [[12, "c"], [8, "b"], [12, "a"], [12, "b"]].map(([column, id]) => ({ ...mutant("survived", 3, column, "+", id), id }));
+  assert.deepEqual(run(...survivors).survivors.map(({ column, replacement }) => [column, replacement]), [[8, "b"], [12, "a"], [12, "b"], [12, "c"]]);
+});
+
+test("a script without anything to change has the full score", () => {
+  assert.equal(run().score, 100);
+});

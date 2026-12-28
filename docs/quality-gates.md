@@ -52,7 +52,7 @@ Two gates go beyond `npm test`: the **CRAP check** finds complex functions with 
 
 <https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested. Every merge into `main` that passes all checks adds one point, so after a failed run the page shows the last good merge. A merge that changes only documentation adds no point, because it is not measured.
 
-The mutation scores come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
+The mutation scores are those of the Lua scripts. They come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
 
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `npm run check:crap` and `npm run test:branches`. It also runs on pull requests, where the `metrics` artifact of the run holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
@@ -81,8 +81,8 @@ The script changes one Lua file in many small ways. For each change it runs the 
 Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
 
 - **Local:** `npm run test:mutation -- <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
-- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every script, each in its own job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
-- **Every night:** the same workflow tests every script on `main` and publishes the scores on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the test of a script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`. The run leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too.
+- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every Lua script, each in its own job, and all [Node scripts](#mutation-tests-of-the-node-scripts) in one job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
+- **Every night:** the same workflow tests every script on `main` and publishes the scores of the Lua scripts on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a Lua script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`. The run leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too.
 
 Each run writes two files with the name of the script, for example `squirrels-flee`:
 
@@ -105,6 +105,8 @@ npm run test:mutation -- scripts
 ```
 
 The second line measures all Node scripts together, which takes a few minutes. No check uses these scores yet.
+
+The [nightly run](#mutation-tests) on GitHub measures all Node scripts in the job `Node scripts`, without Factorio. The summary of the run shows the score of each script, and the artifact `node-mutation` holds the results. The dashboard does not show them. To start this job only, run `gh workflow run mutation.yml -f file=node`, with `--ref <branch>` for a branch. When the job fails in a scheduled run, the run still counts as successful, so that the next night does not repeat all Lua scripts. So look at the jobs of the run, or start the job by hand.
 
 [Stryker](https://stryker-mutator.io) makes the changes. For each change it runs only the test files in `tools/tests/` that reach the changed code. It uses 4 processes at the same time. To use fewer, set the variable `WORKERS`.
 
@@ -150,7 +152,7 @@ On Windows without WSL the check cannot run locally, because it needs a Linux Fa
 node scripts/mutation-baseline.js mutation-reports/squirrels-flee.json
 ```
 
-This changes only the entry of that script. The command refuses results with uncommitted changes, because nobody could repeat such a run. To use a run on GitHub, download its results into a new folder with `gh run download <run id> -D <folder>`, and give the command that folder.
+This changes only the entry of that script. The command refuses results with uncommitted changes, because nobody could repeat such a run. To use a run on GitHub, download its results into a new folder with `gh run download <run id> -D <folder> -p "mutation-*"`, and give the command that folder.
 
 **To measure every script on the same commit:**
 
@@ -161,10 +163,10 @@ This changes only the entry of that script. The command refuses results with unc
    ```
 
 2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Only as an exception, measure such a script on your own machine, on the same commit. Then write this into the `reason` of its entry by hand, because the entry does not show where the score comes from.
-3. Download all results into a new folder, and update the baseline:
+3. Download the results of the Lua scripts into a new folder, and update the baseline. The pattern leaves out the results of the Node scripts, which the baseline refuses:
 
    ```bash
-   gh run download <run id> -D mutation-reports/all
+   gh run download <run id> -D mutation-reports/all -p "mutation-*"
    node scripts/mutation-baseline.js mutation-reports/all
    ```
 
