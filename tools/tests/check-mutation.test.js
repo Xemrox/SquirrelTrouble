@@ -96,12 +96,12 @@ test("changes count since the branch left main, also in files that are not commi
     "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc":
       `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
     "diff --name-only --no-renames abc -- scripts tools/tests": `${NODE_A}\ntools/tests/deleted.test.js\n`,
-    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nnotes.txt\n`,
+    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nnotes.json\n`,
   };
   const git = (...args) => answers[args.join(" ")] ?? assert.fail(`Unknown call: git ${args.join(" ")}`);
   const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();" })[file] ?? assert.fail(`Must not read ${file}`);
   assert.deepEqual(findChanges(git, read), {
-    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], "tools/tests/deleted.test.js": [], "notes.txt": [],
+    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], "tools/tests/deleted.test.js": [], "notes.json": [],
   });
 });
 
@@ -191,7 +191,7 @@ test("a changed Node script or Node test selects all Node scripts, and one run m
 });
 
 test("other changed files select no Node script", () => {
-  const changes = { "scripts/test-mutation.sh": [1], "tools/dashboard/a.js": [1], "docs/scripts/a.js": [1], "docs/tools/tests/a.js": [1], "package.json": [1] };
+  const changes = { "scripts/test-mutation.sh": [1], "tools/dashboard/a.js": [1], "docs/scripts/a.js": [1], "docs/tools/tests/a.js": [1], "scripts/a.json": [1], "package.json": [1] };
   assert.deepEqual(runCheck([], changes).measured, []);
 });
 

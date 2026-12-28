@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize } = require("../../scripts/mutation-results.js");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { main, summarize } = require("../../scripts/mutation-results.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
 const CODE = "local function f(a)\n  if a == nil then return nil end\n  return a + 1\nend\n";
@@ -52,6 +55,20 @@ test("a change that could not be tested is an error", () => {
 test("the results hold the line of each change that counts", () => {
   const { mutantLines } = run(mutant("killed", 3, 12, "+", "-"), mutant("survived", 2, 8, "==", "<="), mutant("survived", 2, 27, "nil", "nil"));
   assert.deepEqual(mutantLines, [2, 3]);
+});
+
+test("the command writes the results to a file and prints the score", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-results-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const [report, file, results] = ["report.json", "a.lua", "results.json"].map((name) => path.join(folder, name));
+  const mutants = [mutant("killed", 3, 12, "+", "-"), mutant("survived", 2, 8, "==", "<=")];
+  fs.writeFileSync(report, JSON.stringify({ results: mutants }));
+  fs.writeFileSync(file, CODE);
+  const output = [];
+  main([report, file, "abc", results], { log: (text) => output.push(text) });
+
+  assert.deepEqual(output, ["Mutation score: 50 % (1 of 2 changes noticed, 0 by a timeout)"]);
+  assert.equal(fs.readFileSync(results, "utf8"), `${JSON.stringify(summarize({ results: mutants }, CODE, file, "abc"), null, 2)}\n`);
 });
 
 test("the results name the file and the commit", () => {

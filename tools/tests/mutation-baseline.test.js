@@ -24,7 +24,7 @@ function inFolder(t) {
   return {
     baselineFile,
     read: () => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
-    update(list, scripts = [A, B], nodeScripts = []) {
+    update(list, scripts = [A, B], nodeScripts) {
       const run = path.join(folder, `run-${(runs += 1)}`);
       fs.mkdirSync(run);
       list.forEach((result, index) => {

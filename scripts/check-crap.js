@@ -159,11 +159,13 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
   return { passed: true, lines };
 }
 
-module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check };
-
-if (require.main === module) {
-  const update = process.argv.includes("--update-baseline");
-  const { passed, lines } = check(scoreMod(), { update, onGitHub: process.env.GITHUB_ACTIONS });
-  console.log(lines.join("\n"));
-  if (!passed) process.exitCode = 1;
+// Returns the exit code.
+function main(args, { root, lcov, baselineFile, onGitHub = process.env.GITHUB_ACTIONS, out = console } = {}) {
+  const { passed, lines } = check(scoreMod(root, lcov), { update: args.includes("--update-baseline"), onGitHub, baselineFile });
+  out.log(lines.join("\n"));
+  return passed ? 0 : 1;
 }
+
+module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check, main };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
