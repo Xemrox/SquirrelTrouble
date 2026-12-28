@@ -12,6 +12,18 @@ _Avoid_: Schreckhaft-Score, fear level, shyness score
 The distance a squirrel keeps from the engineer when it can.
 _Avoid_: fear radius, avoidance radius, flee distance
 
+**Flight**:
+A scared squirrel's run away from the engineer. It ends when the squirrel rests at its flight goal, when the flight is blocked, or when the squirrel is no longer afraid.
+_Avoid_: escape, panic, retreat
+
+**Flight goal**:
+The place a squirrel runs to during its flight. It changes when the engineer comes too close to it.
+_Avoid_: flee goal, flee target, safe spot, destination
+
+**Blocked flight**:
+A flight in which the squirrel cannot get to its flight goal, for example because a lake is in the way. It stops and rests where it is.
+_Avoid_: stuck, trapped, cornered
+
 **Incident**:
 Something between the engineer and a squirrel that the region remembers: a squirrel killed, hurt by rough handling, or relocated. Kills and rough handling lower trust and can start retaliation. A relocation raises trust.
 _Avoid_: conflict event, offence
