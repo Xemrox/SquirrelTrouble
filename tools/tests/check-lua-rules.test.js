@@ -219,6 +219,10 @@ test("fails and prints the findings", () => {
   assert.equal(out.rows[1], "lua rules: 1 finding(s) in 2 files");
 });
 
+test("does not pass when it read no file, for example after a wrong path", () => {
+  assert.throws(() => main({ sources: {}, out: output() }), /Cannot find scripts\/storage\.lua/);
+});
+
 test("reads the Lua files of the mod, sorted and with forward slashes", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lua-rules-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
