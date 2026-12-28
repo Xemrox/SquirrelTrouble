@@ -785,14 +785,12 @@
     ]
   },
   "squirrel_madness/scripts/squirrels/lifecycle.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 92.8,
+    "commit": "168780c0801357e58074c326263d86cb2f0bbe58",
+    "score": 100,
     "mutants": 14,
-    "noticed": 13,
+    "noticed": 14,
     "timedOut": 0,
-    "survivors": [
-      {"line":50,"column":14,"code":"if surface and surface.valid then","operator":"logical_operator","original":"and","replacement":"or"}
-    ]
+    "survivors": []
   },
   "squirrel_madness/scripts/squirrels/modes.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
