@@ -7,6 +7,7 @@ const { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsTo
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
+const A_TEST = "squirrel_madness/tests/a_test.lua";
 const NODE_A = "scripts/a.js";
 const NODE_B = "scripts/b.js";
 const survivor = { line: 7, code: "if a == nil then", original: "==", replacement: "<=" };
@@ -95,13 +96,13 @@ test("changes count since the branch left main, also in files that are not commi
     "merge-base HEAD origin/main": "abc\n",
     "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc":
       `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
-    "diff --name-only --no-renames abc -- scripts tools/tests": `${NODE_A}\ntools/tests/deleted.test.js\n`,
+    "diff --name-only --no-renames abc": `${NODE_A}\n${A_TEST}\ntools/tests/deleted.test.js\n`,
     "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nnotes.json\n`,
   };
   const git = (...args) => answers[args.join(" ")] ?? assert.fail(`Unknown call: git ${args.join(" ")}`);
   const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();" })[file] ?? assert.fail(`Must not read ${file}`);
   assert.deepEqual(findChanges(git, read), {
-    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], "tools/tests/deleted.test.js": [], "notes.json": [],
+    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], [A_TEST]: [], "tools/tests/deleted.test.js": [], "notes.json": [],
   });
 });
 

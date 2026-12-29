@@ -39,8 +39,8 @@ function findChanges(git = runGit, read = readFile) {
   // With fixed options, because the settings of the user can change the format.
   const diff = git("diff", "--unified=0", "--find-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base);
   const changes = parseChangedLines(diff);
-  // The diff has no new lines for a deleted or only renamed Node test, but the scripts that it tested can be weaker without it.
-  for (const file of git("diff", "--name-only", "--no-renames", base, "--", "scripts", "tools/tests").split("\n").filter(Boolean)) {
+  // The diff has no new lines for a deleted or only renamed file, but the scripts that a deleted test covered can be weaker without it.
+  for (const file of git("diff", "--name-only", "--no-renames", base).split("\n").filter(Boolean)) {
     changes[file] ??= [];
   }
   for (const file of git("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean)) {
