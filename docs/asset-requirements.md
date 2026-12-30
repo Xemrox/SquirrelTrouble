@@ -37,6 +37,7 @@ Before you add graphics or sounds from someone else, check that the license allo
 | --- | --- | --- |
 | [Krastorio 2 Assets](https://mods.factorio.com/mod/Krastorio2Assets) | GNU LGPLv3 | Allowed. Look here first for building graphics. |
 | [Hurricane046](https://mods.factorio.com/user/Hurricane046) | CC BY | Allowed with credit. The forest survey station comes from here. |
+| [Unused Renders](https://github.com/malcolmriley/unused-renders) by Malcolm Riley | CC BY 4.0 | Allowed with credit. The nuts come from here, and `assets/` holds copies of some renders. |
 | [Free graphics for modders](https://github.com/snouz/factorio_free_graphics_for_modders) | see each entry | Check the license of the single asset. |
 | Space Exploration, Alien Biomes | Limited Distribution Only | Do not copy. |
 | T-Re(e)plant | No Public Derivatives | Do not copy graphics or code. |

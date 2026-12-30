@@ -14,3 +14,12 @@
 - Asset: `empty-*-feeder.png`, `*-feeder-nuts.png` and `*-feeder-shadow.png` in `graphics/entities/structures/`, and `*-feeder-icon.png` in `graphics/icons/`
 - Based on: the wooden chest and the steel chest of the base game, by Wube Software. The shadows are unchanged copies
 - Source: `graphics/entity/wooden-chest/`, `graphics/entity/steel-chest/`, `graphics/icons/wooden-chest.png` and `graphics/icons/steel-chest.png` in the folder `data/base/` of Factorio
+
+### Nuts
+
+- Asset: the nuts in `graphics/icons/nut.png`, `graphics/entities/structures/stash.png`, `*-feeder-nuts.png` in `graphics/entities/structures/`, and `*-feeder-icon.png` in `graphics/icons/`
+- Author: Malcolm Riley
+- Based on: `nuts-3.png` from "Unused Renders"
+- Source: https://github.com/malcolmriley/unused-renders
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- Changes: cut out, made smaller, and combined with other graphics
