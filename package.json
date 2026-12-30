@@ -1,7 +1,7 @@
 {
   "packageManager": "pnpm@12.31.0",
   "scripts": {
-    "test": "pnpm run test:node && node scripts/test-factorio.js run",
+    "test": "pnpm run test:node && node scripts/test-factorio.js run && pnpm run check:test-names",
     "build": "node tooling/build-mod.ts",
     "build:watch": "node tooling/build-mod.ts --watch",
     "package": "node tooling/package-mod.ts",
@@ -11,6 +11,8 @@
     "format": "oxfmt src tooling",
     "format:check": "oxfmt --check src tooling",
     "test:tooling": "node --test tooling/tests/*.test.ts",
+    "check:test-names": "node tooling/check-test-names.ts",
+    "record:lua": "node tooling/lua-record.ts",
     "test:watch": "node scripts/test-factorio.js run -w",
     "test:gui": "node scripts/test-factorio.js run -g",
     "test:node": "node --test tools/tests/*.test.js",

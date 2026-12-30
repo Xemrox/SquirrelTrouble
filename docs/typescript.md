@@ -16,7 +16,9 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run check:ts` | Checks types, lint rules, and format |
 | `pnpm run format` | Formats the TypeScript code |
 | `pnpm run test:tooling` | Tests the tools in `tooling/` |
-| `pnpm test` | Runs the Node tests, builds the mod, and runs all runtime tests with the built mod |
+| `pnpm test` | Runs the Node tests, builds the mod, runs all runtime tests with the built mod, and runs `check:test-names` |
+| `pnpm run check:test-names` | Checks that the last run of all tests [lost no test](#compare-the-names-of-the-tests) |
+| `pnpm run record:lua` | Measures the [Lua version](#record-of-the-lua-version) again (about 2 minutes) |
 | `node scripts/test-factorio.js run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
@@ -45,7 +47,7 @@ The example is [position.ts](../src/scripts/util/position.ts) with [its test](..
 1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
 2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
 3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts` or `lua-test-helpers.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries.
-4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. Compare the names of the passed tests before and after: none may be missing.
+4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. `pnpm test` [compares the names of the tests](#compare-the-names-of-the-tests): none may be missing.
 
 Where the types do not fit the Lua code:
 
@@ -53,6 +55,24 @@ Where the types do not fit the Lua code:
 - **Several results:** return `$multi(…)` with the type `LuaMultiReturn<[…]>`. A caller writes `const [first] = f()`, also when it needs only the first result.
 - **Stand-ins for game objects in tests:** create them in one small function with `as`, and turn off the lint rule `no-unsafe-type-assertion` for that line, as [technologies_test.ts](../src/tests/util/technologies_test.ts) does.
 - **Integers:** write `uint32`, not `uint`. Both type checks know it.
+
+### Compare the names of the tests
+
+`pnpm test` ends with `pnpm run check:test-names`. It fails when a test of the [Lua version](#record-of-the-lua-version) is missing, or passed there and does not pass now. The name consists of the texts of `describe` and `it`. The file does not count, so a ported test with the same texts needs no entry.
+
+When another test replaces an old one, for example after modules were merged, add both names to `tools/replaced-tests.json`. The new test must cover the same behavior, exist, and pass:
+
+```json
+{ "old describe > old test": "new describe > new test" }
+```
+
+The check refuses a run of selected tests, a run with a game window, and a run that started before the last change in `src/` or `squirrel_madness/`. Run `pnpm test` again then.
+
+### Record of the Lua version
+
+`tools/lua-record.json` describes the commit `c6a10cc` (tag `lua-final`), the last one in which all utility modules were Lua. It holds the result of each runtime test. For each module and package it also holds the numbers of lines, branches and functions, how many of them the tests covered, and the CRAP scores: their sum, the highest one, and how many are above the limit. Only lines inside functions count, as in the [CRAP check](quality-gates.md#crap-check). A file directly in `scripts/` counts as a module without a package. To compare merged modules, add up their numbers. Never average percentages.
+
+`pnpm run record:lua` creates the file again, with the commands of that commit in two new checkouts in `../.lua-version/`. When something fails, it changes nothing and keeps the checkouts, so that you can look at them. Never edit the file by hand.
 
 ### Types for the Lua code
 

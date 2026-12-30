@@ -106,6 +106,7 @@ jobs:
       - run: node scripts/test-factorio.js run
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+      - run: pnpm run check:test-names
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
       # The job `static` checks the Node scripts, so that a finding there does not hide the results for Lua.
       - name: Check complexity and coverage of the mod (CRAP)

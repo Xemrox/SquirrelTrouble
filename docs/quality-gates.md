@@ -2,7 +2,7 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure only the Lua code in `squirrel_madness/scripts/`, and results always name these files, not those in `dist/`. No gate measures the TypeScript code yet.
+The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure only the Lua code in `squirrel_madness/scripts/`, and results always name these files, not those in `dist/`. No gate measures the TypeScript code yet. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
