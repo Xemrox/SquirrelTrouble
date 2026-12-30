@@ -250,6 +250,11 @@ for (const [what, code] of Object.entries({
   "the type any": "export function f(a: any): void {}",
   "a type with arguments": "export function f(a: LuaTable<string, number>): void {}",
   "a type of a namespace": "export function f(a: b.C): void {}",
+  "a type of a defines of our own":
+    "declare namespace defines { type direction = string }export function f(a: defines.direction): void {}",
+  "a type of an imported defines": 'import * as defines from "./b";export function f(a: defines.direction): void {}',
+  "a type of another import with the name defines":
+    'import type { defines } from "./b";export function f(a: defines.direction): void {}',
   "a type deeper inside of defines": "export function f(a: defines.b.C): void {}",
   "a part of a type from defines": "export function f(a: Partial<defines.direction>): void {}",
   "a part of a type without a name": "export function f(a: Partial<{ b: number }>): void {}",
@@ -429,6 +434,30 @@ test("keeps all old files when it refuses a module", (t) => {
 
   assert.deepEqual(listFiles(output).toSorted(), ["a.lua", "old.lua"]);
   assert.equal(fs.readFileSync(path.join(output, "a.lua"), "utf8"), "old");
+});
+
+test("refuses a part of a type without fields from another module", (t) => {
+  const { source, output } = createFolders(t, {
+    "src/a.ts": "export interface B { b: number }export interface C { c: number }export type D = B | C;",
+    "src/d.ts": 'import type { D } from "./a";export function f(a: Partial<D>): void {}',
+    "types/old.lua": "",
+  });
+
+  assert.throws(() => writeLuaTypes(source, output), /src\/d\.ts: .*Partial<D>/);
+
+  assert.deepEqual(listFiles(output), ["old.lua"]);
+});
+
+test("accepts a part of a type with fields from another module", (t) => {
+  const { source, output } = createFolders(t, {
+    "src/a.ts": "export interface B { b: number }export type C = { c: number };export type D = B | C;",
+    "src/d.ts": 'import type { B, C } from "./a";export function f(a: Partial<B>, b: Partial<C>): void {}',
+    "types/old.lua": "",
+  });
+
+  writeLuaTypes(source, output);
+
+  assert.deepEqual(listFiles(output).toSorted(), ["a.lua", "d.lua"]);
 });
 
 test("compares the names of all modules with the types of Factorio", (t) => {

@@ -42,6 +42,16 @@ const isFromDefines = (type: ts.TypeNode): type is ts.TypeReferenceNode =>
   type.typeName.left.text === "defines" &&
   !type.typeArguments;
 
+/** The file has a `defines` of its own, which is not the one of Factorio. */
+const hidesDefines = (file: ts.SourceFile): boolean =>
+  file.statements.some((node) => {
+    if (ts.isModuleDeclaration(node) || ts.isEnumDeclaration(node)) return node.name.text === "defines";
+    if (!ts.isImportDeclaration(node)) return false;
+    const bindings = node.importClause?.namedBindings;
+    const names = bindings === undefined ? [] : ts.isNamespaceImport(bindings) ? [bindings] : bindings.elements;
+    return [node.importClause, ...names].some((named) => named?.name?.text === "defines");
+  });
+
 /** EmmyLua knows a type only by the name of its declaration, and reports a name that it does not know in the written file. */
 function nameOfType(name: ts.Identifier): string {
   const isRenamed = name
@@ -53,7 +63,7 @@ function nameOfType(name: ts.Identifier): string {
   return isRenamed ? refuse(name, "import the type without another name") : name.text;
 }
 
-/** EmmyLua gives the wrong fields for a part of anything but a type with fields. An imported type is not checked here. */
+/** EmmyLua gives the wrong fields for a part of anything but a type with fields. checkParts() finds an imported one. */
 function hasFields({ typeName }: { typeName: ts.Identifier }): boolean {
   const alias = typeName
     .getSourceFile()
@@ -83,7 +93,7 @@ function describeType(type: ts.TypeNode, fromLua: boolean): string {
     const name = nameOfType(type.typeName);
     return TABLES_OR_LISTS.has(name) && !fromLua ? `${name}.struct` : name;
   }
-  if (isFromDefines(type)) return type.getText();
+  if (isFromDefines(type) && !hidesDefines(type.getSourceFile())) return type.getText();
   return refuse(type, "Lua code cannot use this type yet, see tooling/lua-types.ts");
 }
 
@@ -412,6 +422,18 @@ function readIfExists(file: string): string | undefined {
   }
 }
 
+/** Like hasFields(), for the types that a module imports from another one. */
+function checkParts(modules: ReadonlyMap<string, string>): void {
+  const aliases = [...modules.values()].flatMap((content) => [...content.matchAll(/^---@alias (\w+) (?!\{)/gm)]);
+  const withoutFields = new Set(aliases.map(([, name]) => name));
+  for (const [file, content] of modules) {
+    for (const [text, name] of content.matchAll(/\bPartial<(\w+)>/g)) {
+      if (withoutFields.has(name))
+        throw new Error(`src/${file}: Lua code cannot use a part of a type without fields: ${text}`);
+    }
+  }
+}
+
 /** Another run can do the same at the same time. So each file is complete at each moment, and a refused module changes nothing. */
 export function writeLuaTypes(
   source = path.join(ROOT, "src"),
@@ -419,14 +441,15 @@ export function writeLuaTypes(
   library?: string,
 ): void {
   const factorioNames = library === undefined ? undefined : readFactorioNames(library);
-  const modules = new Map(
+  const described = new Map(
     listCode(source)
       // Nothing loads a file with tests.
       .filter((file) => !file.endsWith("_test.ts"))
-      .map((file) => [
-        path.join(output, file.replace(/\.ts$/, ".lua")),
-        describeForLua(file, fs.readFileSync(path.join(source, file), "utf8"), factorioNames),
-      ]),
+      .map((file) => [file, describeForLua(file, fs.readFileSync(path.join(source, file), "utf8"), factorioNames)]),
+  );
+  checkParts(described);
+  const modules = new Map(
+    [...described].map(([file, content]) => [path.join(output, file.replace(/\.ts$/, ".lua")), content]),
   );
 
   fs.mkdirSync(output, { recursive: true });
