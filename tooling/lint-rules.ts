@@ -1,6 +1,8 @@
 // The lint rules for the TypeScript code of the mod that oxlint does not have. `.oxlintrc.json` loads this file as the
 // plugin `mod` and turns the rules on for `src/`. A rule here cannot see types, so prefer a type error where one is
 // possible. docs/typescript.md lists the mistakes, and lint-rules.test.ts tests all rules through oxlint.
+import fs from "node:fs";
+import path from "node:path";
 import type { RuleTester } from "oxlint/plugins-dev";
 
 // oxlint does not export these types by name.
@@ -202,14 +204,114 @@ const oneStorageType: Rule = {
   }),
 };
 
+/** The modules that `scripts/util/` holds. They have no common interface, so they are not a package. */
+const SINGLE_MODULES = "util";
+
+/**
+ * The files that may import the inside of another package. A `from` with a slash at the end means every file in the folder.
+ * lint-rules.test.ts fails when the Lua code does this in another place, and when an entry is not needed any more.
+ */
+export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
+  // Only the coverage of the feeders, which needs no regions. So there is no circle between modules.
+  { from: "scripts/regions/", to: "scripts/feeders/coverage", spec: "#6" },
+  // The entry point for migrations replaces these.
+  { from: "migrations/2026-12-27-one-feeder-entity", to: "scripts/squirrels/target", spec: "#7" },
+  { from: "migrations/2026-12-28-belt-rides-follow-lines", to: "scripts/squirrels/belt", spec: "#7" },
+  { from: "migrations/2026-12-28-rename-flee-goals", to: "scripts/squirrels/flee", spec: "#7" },
+  // The Lua code does this, and the first step of a port keeps the structure: rule 3 of #2. The second step of the
+  // package that is imported removes its entries: rule 5 of #2.
+  { from: "tests/scene", to: "scripts/regions/math", spec: "#2" },
+  { from: "tests/scene", to: "scripts/regions/store", spec: "#2" },
+  { from: "tests/runtime_test", to: "scripts/squirrels/stash", spec: "#2" },
+  { from: "tests/runtime_test", to: "scripts/squirrels/storage", spec: "#2" },
+  { from: "tests/runtime_test", to: "scripts/squirrels/variant", spec: "#2" },
+  { from: "tests/surface_data_test", to: "scripts/squirrels/stash", spec: "#2" },
+];
+
+/** The module that an import names, as a path from `src/` without ending. Other libraries give undefined. */
+function importedModule(source: string, file: string, name: string): string | undefined {
+  const text = name.replaceAll("\\", "/");
+  if (!/^\.\.?(\/|$)/.test(text)) return /^(scripts|tests)[./]/.test(text) ? text.replaceAll(".", "/") : undefined;
+  const target = path.posix.join(source, path.posix.dirname(file), text).replace(/(\/|(\.d)?\.ts|\.js)$/, "");
+  if (!target.startsWith(source)) return undefined;
+  return fs.existsSync(`${target}/index.ts`) ? `${target.slice(source.length)}/index` : target.slice(source.length);
+}
+
+const packageInterface: Rule = {
+  create(context) {
+    const [, source = "", file = ""] = /^(.*\/src\/)(.*)\.ts$/.exec(context.filename.replaceAll("\\", "/")) ?? [];
+    // The tests of a package are in the folder with its name.
+    const own = /^(?:scripts|tests)\/([^/]+)\//.exec(file)?.[1];
+
+    function check(node: Node | null): void {
+      const name = node && textOf(node);
+      const target = name && importedModule(source, file, name);
+      if (!name || !target) return;
+      const [, folder = "", inner = ""] = /^scripts\/([^/]+)\/(.+)$/.exec(target) ?? [];
+      const isInside = inner !== "" && !/^(module|debug)$/.test(inner) && folder !== own && folder !== SINGLE_MODULES;
+      const isAllowed = INNER_IMPORTS.some(
+        ({ from, to }) => to === target && (from.endsWith("/") ? file.startsWith(from) : file === from),
+      );
+      const isLuaName = !name.startsWith(".");
+      const isPorted = fs.existsSync(`${source}${target}.ts`);
+      // A module that is still Lua can be imported as in the Lua code.
+      if (isInside && !isAllowed && (isPorted || !isLuaName)) {
+        context.report({
+          node,
+          message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
+        });
+      } else if (isLuaName && isPorted) {
+        context.report({
+          node,
+          message: `Import src/${target}.ts by its relative path, and delete the declaration of ${name} in src/types/. The module is TypeScript now, so the compiler can check its real types.`,
+        });
+      }
+    }
+
+    return {
+      ImportDeclaration: ({ source: name }) => check(name),
+      ExportNamedDeclaration: ({ source: name }) => check(name),
+      ExportAllDeclaration: ({ source: name }) => check(name),
+      ImportExpression: ({ source: name }) => check(name),
+      TSImportType: ({ source: name }) => check(name),
+      TSExternalModuleReference: ({ expression }) => check(expression),
+    };
+  },
+};
+
+const EXTEND_ADVICE =
+  "Write data.extend<RecipePrototype>([…]) with the type of your prototypes. Without the type, the compiler accepts a misspelled field.";
+
+const extendNamesType: Rule = {
+  create: (context) => ({
+    MemberExpression(node) {
+      if (nameOf(node) !== "extend") return;
+      let outer: Node = node;
+      while (outer.parent && unwrap(outer.parent) === node) outer = outer.parent;
+      const call = outer.parent;
+      if (call?.type === "CallExpression" && call.callee === outer && call.typeArguments) return;
+      context.report({ node, message: EXTEND_ADVICE });
+    },
+    // Under another name, no rule sees the call.
+    ObjectPattern(node) {
+      for (const property of node.properties) {
+        if (property.type !== "Property" || (nameOf(property.key) ?? textOf(property.key)) !== "extend") continue;
+        context.report({ node: property, message: EXTEND_ADVICE });
+      }
+    },
+  }),
+};
+
 export default {
   meta: { name: "mod" },
   rules: {
     "contents-are-a-list": contentsAreAList,
+    "extend-names-type": extendNamesType,
     "no-game-while-loading": noGameWhileLoading,
     "no-late-import": noLateImport,
     "no-ts-nocheck": noTsNocheck,
     "one-storage-type": oneStorageType,
+    "package-interface": packageInterface,
     "spill-names-belts": spillNamesBelts,
   } satisfies Record<string, Rule>,
 };

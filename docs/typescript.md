@@ -70,6 +70,7 @@ When the line is hard to find, or moves with each change, write a temporary `deb
 - Import a module that is still Lua by its Lua name, for example `scripts.regions.math`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
+- Import another package only through `scripts/<name>/module`, or `scripts/<name>/debug` for its debug functions. [Imports of packages](#imports-of-packages) has the exceptions.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
 
 ## Port a module
@@ -119,7 +120,8 @@ Lua code that uses a ported module is still checked. `pnpm run check:types` firs
 
 The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src/tests/prototypes/recipes_test.ts). The steps are the same, with one difference:
 
-- Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
+- Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field, so the linter reports it. For a list with several types, write `<RecipePrototype | ItemPrototype>`.
+- Write the prototypes directly in this list, or give each variable and each result of a function its type: `const recipe: RecipePrototype = {…}`. The compiler accepts a misspelled field in an object from elsewhere, for example from `map()`, and in `{…} as RecipePrototype`. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
 
 ## Checked mistakes
 
@@ -140,6 +142,13 @@ Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the pr
 A comment that hides findings must be exact: `// @ts-expect-error` with a reason, or `// oxlint-disable-next-line` with the name of the rule. `@ts-ignore`, `@ts-nocheck`, and a comment without the name of a rule are errors.
 
 No check finds these forms, so avoid them: a method of `script` or `game` through a variable (`script[name]`), a function that runs while the file loads and uses the game inside, also in `pcall` or `sort`, and an entity in a variable whose type has `active` without `readonly`.
+
+### Imports of packages
+
+A package is a folder in `scripts/`, except `util/`, which holds single modules. The rule `mod/package-interface` allows an import of the inside of a package only in the package itself and in its tests in `tests/<name>/`. This also applies to `import type`. So declare a type that other packages need in `module.ts`, and let the inner modules read it with `import type`.
+
+- **A module that is still Lua** can be imported by its Lua name as before, also an inner one. Once it is TypeScript, the rule refuses the Lua name, and the import needs a relative path.
+- **The exceptions** are in `INNER_IMPORTS` in [lint-rules.ts](../tooling/lint-rules.ts), each with its spec. Most of them are places where the Lua code uses the inside of another package today, so that the first step of a port can keep them. The second step of the imported package removes them. `pnpm run test:tooling` fails when Lua code has a place that is not in the list, and when an entry is not used any more. Add an entry only when a spec names it.
 
 ### Types of the storage
 

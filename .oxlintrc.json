@@ -55,9 +55,11 @@
           }
         ],
         "mod/contents-are-a-list": "error",
+        "mod/extend-names-type": "error",
         "mod/no-game-while-loading": "error",
         "mod/no-late-import": "error",
         "mod/one-storage-type": "error",
+        "mod/package-interface": "error",
         "mod/spill-names-belts": "error",
         // The other module can keep the old value, because the Lua code copies it during the import.
         "import/no-mutable-exports": "error",

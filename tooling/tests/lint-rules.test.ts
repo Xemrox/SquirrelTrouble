@@ -5,6 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
+import { listFiles } from "../build-mod.ts";
+import { INNER_IMPORTS } from "../lint-rules.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 // The settings and arguments of `pnpm run lint:ts`, without the folders at the end.
@@ -244,6 +246,103 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     good: ["declare const storage: { squirrels: number }; print(storage.squirrels);"],
   },
   {
+    name: "another package uses only the interface of a package",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/regions\/module instead, or scripts\/regions\/debug for a debug function/,
+    file: "src/scripts/habitat/world.ts",
+    bad: [
+      'import { a } from "../regions/queue";',
+      'import * as b from "../regions/queue";',
+      'import type { C } from "../regions/queue";',
+      'import { type D } from "../regions/queue";',
+      'import "../regions/queue";',
+      'export { e } from "../regions/queue";',
+      'export type { F } from "../regions/queue";',
+      'export * from "../regions/queue";',
+      'export * as g from "../regions/queue";',
+      'type H = import("../regions/queue").H;',
+      'void import("../regions/queue");',
+      'import i = require("../regions/queue");',
+      'import j from "./../regions/queue";',
+      'import k from "../habitat/../regions/queue";',
+      'import l from "../../../src/scripts/regions/queue";',
+      'import m from "../regions/queue.ts";',
+      'import n from "../regions/queue/index";',
+      'import o from "../regions/index";',
+      'import p from "..\\\\regions\\\\queue";',
+      'import q from "../regions/debug/report";',
+    ],
+    good: [
+      'import * as a from "../regions/module";',
+      'export type { B } from "../regions/module";',
+      'import * as c from "../regions/debug";',
+      'import * as d from "./seeding";',
+      'import * as e from "../habitat/seeding";',
+      'import * as f from "../util/nearest";',
+      'import * as g from "../storage";',
+      'import type { LuaEntity } from "factorio:runtime";',
+      'import { position } from "math2d";',
+      // These are still Lua.
+      'import * as h from "scripts.regions.queue";',
+      'import * as i from "scripts.constants";',
+      'export const j = "../regions/queue";',
+    ],
+  },
+  {
+    name: "a test uses the inside of its own package, but not of another one",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/feeders\/module instead/,
+    file: "src/tests/regions/recompute_test.ts",
+    // The regions may use the coverage, but their tests may not.
+    bad: ['import a from "../../scripts/feeders/coverage";'],
+    good: ['import b from "../../scripts/regions/queue";', 'import c from "../../scripts/feeders/module";'],
+  },
+  {
+    name: "a test of no package uses only the interfaces",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/\w+\/module instead/,
+    file: "src/tests/scene.ts",
+    bad: ['import a from "../scripts/regions/queue";', 'import b from "../scripts/squirrels/stash";'],
+    // The Lua code does this too.
+    good: ['import c from "../scripts/regions/store";', 'import d from "../scripts/regions/module";'],
+  },
+  {
+    name: "the regions use the coverage of the feeders, as #6 says",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/feeders\/module instead/,
+    file: "src/scripts/regions/recompute.ts",
+    bad: ['import a from "../feeders/inventory";'],
+    good: ['import b from "../feeders/coverage";'],
+  },
+  {
+    name: "new prototypes name their type",
+    rule: "mod(extend-names-type)",
+    advice: /Write data\.extend<RecipePrototype>\(\[…\]\)/,
+    file: "src/prototypes/a.ts",
+    bad: [
+      "data.extend([{}]);",
+      "data.extend([{}] as RecipePrototype[]);",
+      'data["extend"]([{}]);',
+      "data[`extend`]([{}]);",
+      "data?.extend([{}]);",
+      "data!.extend([{}]);",
+      "(data as Data).extend([{}]);",
+      "(data.extend)([{}]);",
+      "const all = data; all.extend([{}]);",
+      "const { extend } = data;",
+      "const { extend: add } = data;",
+      "const add_all = data.extend;",
+      "f(data.extend<RecipePrototype>);",
+    ],
+    good: [
+      "data.extend<RecipePrototype>([{}]);",
+      "data.extend<RecipePrototype | ItemPrototype>([{}]);",
+      'data["extend"]<RecipePrototype>([{}]);',
+      "data!.extend<RecipePrototype>([{}]);",
+      "const extend = 1; f({ extend });",
+    ],
+  },
+  {
     name: "a comment that hides type errors is an error, except an expected error with a reason",
     rule: "typescript(ban-ts-comment)",
     advice: /@ts-expect-error/,
@@ -298,6 +397,71 @@ test("the rules check every folder of the mod, and leave the tools alone", (t) =
     places.map(() => 3),
   );
   assert.equal(found.length, 3 * places.length);
+});
+
+test("a ported module is imported by its path, and its package keeps its inside", (t) => {
+  const files = {
+    "src/scripts/regions/queue.ts": "export const a = 1;",
+    "src/scripts/constants.ts": "export const a = 1;",
+    "src/scripts/regions/own.ts": 'import { a } from "scripts.regions.queue";\nprint(a);',
+    "src/scripts/other.ts": 'import { a } from "scripts.regions.queue";\nprint(a);',
+    "src/scripts/user.ts": 'import { a } from "scripts.constants";\nprint(a);',
+  };
+
+  const found = findings(t, files).filter(({ code }) => code === "mod(package-interface)");
+
+  const messages = found.map(({ filename, message }) => `${filename.replaceAll("\\", "/")}: ${message}`).toSorted();
+  assert.equal(messages.length, 3);
+  assert.match(String(messages[0]), /^src\/scripts\/other\.ts: Import scripts\/regions\/module instead/);
+  assert.match(String(messages[1]), /^src\/scripts\/regions\/own\.ts: Import src\/scripts\/regions\/queue\.ts by its /);
+  assert.match(String(messages[2]), /^src\/scripts\/user\.ts: Import src\/scripts\/constants\.ts by its relative path/);
+});
+
+test("the folder of a package is not a second interface", (t) => {
+  const files = {
+    "src/scripts/regions/index.ts": "export const a = 1;",
+    "src/scripts/other.ts": 'import { a } from "./regions";\nprint(a);',
+  };
+
+  assert.deepEqual(lint(t, files), ["mod(package-interface)"]);
+});
+
+/** The uses of the inside of another package in our code, as `<file> -> <module>`. */
+function innerUses(folder: string, ending: string, imports: RegExp): string[] {
+  return listFiles(path.join(ROOT, folder))
+    .filter((name) => name.endsWith(ending))
+    .flatMap((name) => {
+      const file = name.slice(0, -ending.length);
+      const code = fs.readFileSync(path.join(ROOT, folder, name), "utf8");
+      return [...code.matchAll(imports)].map(([, target = ""]) => [
+        file,
+        target.startsWith(".")
+          ? path.posix.join(path.posix.dirname(file), target)
+          : target.replaceAll(/__squirrel_madness__[./]/g, "").replaceAll(".", "/"),
+      ]);
+    })
+    .filter(([file = "", target = ""]) => {
+      const inner = /^scripts\/((?!util\/)[^/]+)\/(?!(module|debug)$)/.exec(target)?.[1];
+      return inner !== undefined && /^(?:scripts|tests)\/([^/]+)\//.exec(file)?.[1] !== inner;
+    })
+    .map(([file, target]) => `${file} -> ${target}`);
+}
+
+const permits = ({ from, to }: (typeof INNER_IMPORTS)[number], use: string): boolean =>
+  from.endsWith("/") ? use.startsWith(from) && use.endsWith(` -> ${to}`) : use === `${from} -> ${to}`;
+
+// Otherwise the linter stops the translation of a package in the middle of the work.
+test("the rule for packages lists each place where Lua code uses the inside of another package", () => {
+  const lua = innerUses("squirrel_madness", ".lua", /\brequire\s*\(?\s*["']([^"']+)["']/g);
+  const typescript = innerUses("src", ".ts", /\bfrom "([^"]+)"/g);
+
+  assert.deepEqual(
+    lua.filter((use) => !INNER_IMPORTS.some((entry) => permits(entry, use))),
+    [],
+  );
+  // An entry without a use would allow a new one. Delete it.
+  const unused = INNER_IMPORTS.filter((entry) => ![...lua, ...typescript].some((use) => permits(entry, use)));
+  assert.deepEqual(unused, []);
 });
 
 test("a migration can use the game at once, because it runs when the game is ready", (t) => {
