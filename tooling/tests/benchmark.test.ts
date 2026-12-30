@@ -17,6 +17,7 @@ import {
   main,
   median,
   report,
+  type Verdict,
 } from "../benchmark.ts";
 import type { Contents } from "../busy-save.ts";
 import type { runIn } from "../lua-version.ts";
@@ -166,6 +167,10 @@ test("finds games with different work", () => {
   assert.deepEqual(findOther({ belt_rides: 41 }), ["belt rides 20 and 41"]);
   assert.deepEqual(findOther({ modes: {} }), ["idle squirrels 60 and 0"]);
   assert.deepEqual(findOther({}, 20), ["queued regions 25 and 20"]);
+  assert.deepEqual(findOther({ biters: 3 }), ["biters 5 and 3"]);
+  assert.deepEqual(findOther({ regions: 8 }), ["regions 9 and 8"]);
+  // The last count that is still the same work.
+  assert.deepEqual(findOther({ squirrels: 90, belt_rides: 10, modes: { idle: 45 } }, 23), []);
 });
 
 test("finds another game in the list of programs", () => {
@@ -484,4 +489,163 @@ test("compares only versions with the same number of games", () => {
   ] as const) {
     assert.throws(() => compare([versions[0]!, versions[1]!], []), /each version needs the same number of games/);
   }
+});
+
+/** Puts programs with these names and outputs in front of the real ones, and hides the .env.local of this machine. */
+function replacePrograms(t: TestContext, outputs: Record<string, string>): void {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "benchmark-"));
+  for (const [name, output] of Object.entries(outputs)) {
+    fs.writeFileSync(path.join(folder, name), `#!/bin/sh\nprintf '%s\\n' '${output}'\n`, { mode: 0o755 });
+  }
+  const before = { PATH: process.env["PATH"], FACTORIO_PATH: process.env["FACTORIO_PATH"] };
+  process.env["PATH"] = `${folder}${path.delimiter}${before.PATH}`;
+  process.env["FACTORIO_PATH"] = "factorio";
+  const exists = fs.existsSync;
+  t.mock.method(fs, "existsSync", (file: string) => !file.endsWith(".env.local") && exists(file));
+  t.after(() => {
+    Object.assign(process.env, before);
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+}
+
+const NO_SCRIPTS = { skip: process.platform === "win32" && "Windows cannot start such a script" };
+
+test("with a game of Windows, the programs are those of Windows", NO_SCRIPTS, (t) => {
+  replacePrograms(t, { ps: "of Linux", "tasklist.exe": "of Windows" });
+  process.env["FACTORIO_PATH"] = "/opt/factorio.exe/factorio";
+  assert.equal(listPrograms(), "of Linux\n");
+  process.env["FACTORIO_PATH"] = "/mnt/c/factorio.exe";
+  assert.equal(listPrograms(), "of Windows\n");
+});
+
+test("does not start while another game runs", NO_SCRIPTS, async (t) => {
+  replacePrograms(t, { ps: "factorio" });
+  const options = createOptions(t);
+  await assert.rejects(main({ ...options, look: undefined }), /another Factorio runs on this machine/);
+  assert.equal(options.games.length, 0);
+});
+
+test("counts the processors that other programs use", NO_SCRIPTS, async (t) => {
+  replacePrograms(t, { ps: "bash" });
+  // Of three processors, the first is busy the whole time, the second three quarters of it, and the third not at all.
+  let [idle, reads] = [0, 0];
+  t.mock.method(os, "cpus", () => {
+    reads += 1;
+    if (reads % 2 === 0) idle += 100;
+    return [0, 0.25, 1].map((share) => ({
+      model: "",
+      speed: 1,
+      times: { user: 7 + idle * (1 - share), nice: 0, sys: 0, irq: 0, idle: 5 + idle * share },
+    }));
+  });
+  t.mock.method(globalThis, "setTimeout", (resolve: () => void) => setImmediate(resolve));
+  const { warnings, verdict } = await main({ ...createOptions(t), look: undefined, rounds: 6 });
+  assert.equal(verdict, "undecided");
+  assert.deepEqual(warnings, ["other programs used 1.8 processors between the games, so this cannot be a pass."]);
+});
+
+test("a machine that is only a little busy can still give a pass", async (t) => {
+  const { warnings, verdict } = await main({ ...createOptions(t), rounds: 6, look: async () => 0.5 });
+  assert.deepEqual([warnings, verdict], [[], "fast enough"]);
+});
+
+const failToLook = async () => assert.fail("it starts");
+
+test("accepts the smallest and the largest number of rounds", async (t) => {
+  for (const rounds of [6, 100]) {
+    await assert.rejects(main({ ...createOptions(t), rounds, delay: 1, look: failToLook }), /it starts/);
+  }
+});
+
+test("a folder that cannot be deleted is only a warning", async (t) => {
+  const options = createOptions(t);
+  const { parent } = await options.prepare();
+  const remove = fs.rmSync;
+  t.mock.method(fs, "rmSync", (target: string, how?: fs.RmOptions) => {
+    if (target === parent) throw new Error("another program has it open");
+    remove(target, how);
+  });
+  const warn = t.mock.method(console, "warn", () => {});
+  assert.equal((await main({ ...options, rounds: 6 })).verdict, "fast enough");
+  assert.deepEqual(
+    warn.mock.calls.map(({ arguments: [text] }) => text),
+    [`Could not delete ${parent}: Error: another program has it open`],
+  );
+});
+
+test("says that creating the save takes time, but only then", async (t) => {
+  const log = t.mock.method(console, "log", () => {});
+  const options = createOptions(t);
+  await main({ ...options, rounds: 6 });
+  assert.equal(log.mock.callCount(), 0);
+  fs.rmSync(options.save);
+  const { parent, repo } = await options.prepare();
+  writeMod(path.join(repo, "squirrel_madness"), "-- lua");
+  assert.ok(fs.existsSync(parent));
+  await main({ ...options, rounds: 6 });
+  assert.match(String(log.mock.calls[0]?.arguments[0]), /no busy save yet/);
+});
+
+/** The report about games with these times per tick, in ms. The refresh always takes 2 ms. */
+function reportTimes(first: number[], second: number[], verdict: Verdict = "fast enough", warnings: string[] = []) {
+  const [one, two] = [first, second].map((times, index) => ({
+    name: ["one", "two"][index]!,
+    folder: "",
+    code: ["c1", "c2"][index]!,
+    games: times.map((time) => ({
+      code: "",
+      mods: {},
+      ticks: 2,
+      times: [time - 0.5, time + 0.5],
+      refresh: 2,
+      queued: 1,
+      before: CONTENTS,
+      after: CONTENTS,
+    })),
+  }));
+  const result = compare([one!, two!], [0]);
+  return report({ ...result, verdict, warnings }).split("\n");
+}
+
+test("the output names the faster version, and says when none is", () => {
+  const rows = reportTimes([1, 1, 1, 1, 1, 1], [0.5, 0.75, 0.75, 0.75, 0.75, 0.9]);
+  assert.deepEqual(rows, [
+    "Script time in ms per tick, median of 6 games (lowest to highest):",
+    "  1.000  (1.000 to 1.000)  one, mod c1",
+    "  0.750  (0.500 to 0.900)  two, mod c2",
+    "  Difference: -25.0 %, the median of the differences in each round.",
+    "  With a certainty of 96 %, the true difference is from -50.0 % to -10.0 %. So the second one is faster.",
+    "Periodic refresh in ms per call, median of 6 games (lowest to highest):",
+    "  2.000  (2.000 to 2.000)  one, mod c1",
+    "  2.000  (2.000 to 2.000)  two, mod c2",
+    "  Difference: +0.0 %, the median of the differences in each round.",
+    "  With a certainty of 96 %, the true difference is from +0.0 % to +0.0 %. This does not show which one is faster.",
+    "Result: at most 10 % slower than Lua.",
+  ]);
+});
+
+test("the output ends with the warnings and the result", () => {
+  const same = [1, 1, 1, 1, 1, 1];
+  assert.deepEqual(reportTimes(same, same, "undecided", ["first", "second"]).slice(-4), [
+    "Warning: first",
+    "Warning: second",
+    "Result: UNDECIDED, which is no pass. These times cannot tell whether the limit of 10 % is kept.",
+    "End all other programs, and measure longer, for example with --rounds 30.",
+  ]);
+  assert.equal(
+    reportTimes(same, same, "too slow").at(-1),
+    "Result: TOO SLOW. A whole range is above the limit of 10 %.",
+  );
+});
+
+test("the command passes its options on, and shows any error", () => {
+  const start = `(options) => { console.log(JSON.stringify(options)); throw "no Error"; }`;
+  const run = (...args: string[]) => {
+    const program = writeProgram(start).replace("runCommand([]", `runCommand(${JSON.stringify(args)}`);
+    return spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8" });
+  };
+  const all = run("--same", "--delay", "500", "--rounds", "8");
+  assert.deepEqual(JSON.parse(all.stdout), { same: true, delay: 500, rounds: 8 });
+  assert.deepEqual([all.status, all.stderr], [2, "Error: nothing was compared. no Error\n"]);
+  assert.deepEqual(JSON.parse(run().stdout), {});
 });

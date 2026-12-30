@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
+import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { JsxEmit, ModuleKind, ScriptTarget } from "typescript";
 import { LuaLibImportKind, LuaTarget, transpileString } from "typescript-to-lua";
 import { instrument } from "../mutation/instrument.ts";
@@ -39,6 +40,119 @@ const idOf = ({ changes }: { changes: { id: string; replacement: string }[] }, r
 };
 
 const lines = (lua: string) => lua.split("\n").map((line) => line.trim());
+
+// These tests need no compiler of Lua, so they are fast. They come first, because a mutation test ends at the first failure.
+
+/** The code with all changes, without line breaks and indents. */
+const writeAll = async (source: string, prefix?: string) =>
+  (await instrument(source, prefix)).write(NONE).replaceAll(/\s+/g, " ").trim();
+
+// The form of each change decides which types the compiler still sees, see the top of instrument.ts.
+const FORMS: Record<string, [string, string]> = {
+  "an expression with several changes": [
+    "const a = b > c;",
+    'const a = (__changes("3", b <= c, "2", b >= c, "1", false, "0", true), b > c);',
+  ],
+  "a statement, and one in braces": [
+    "if (a()) b(); else { c(); }",
+    `if ((__changes("1", false, "0", true), a())) { if (false) { __change("2"); ; } else { b(); } }
+     else { if (false) { __change("3"); { } } else { if (false) { __change("4"); ; } else { c(); } } }`,
+  ],
+  "a text after typeof, which stands directly there": [
+    "const a = typeof b === `c` ? 1 : 2;",
+    'const a = ((__changes("2", typeof b !== `c`, "1", false, "0", true), (__changes("3", typeof b === ``), typeof b === `c`))) ? 1 : 2;',
+  ],
+  "a comparison of a type with something else than a text": [
+    'const a = typeof b === (c ? "d" : e);',
+    'const a = (__changes("2", typeof b !== (c ? "d" : e), "1", false, "0", true), typeof b === (c ? (__changes("3", ""), "d") : e));',
+  ],
+  "a function without the name that Stryker gives it": [
+    "const a = () => 1;",
+    'const a = (__changes("0", () => undefined), () => 1);',
+  ],
+  "functions of ours that look almost like those of Stryker": [
+    "const a = (() => { const f = 1; return f; })(), b = (() => { const f = () => g; return h; })();",
+    `const a = (() => { if (false) { __change("0"); { } } else { const f = 1; return f; } })(),
+     b = (() => { if (false) { __change("1"); { } } else { const f = (__changes("2", () => undefined), () => g); return h; } })();`,
+  ],
+  "a function whose name is almost one of Stryker": [
+    "stryNS_9(); function stryX() {}",
+    'if (false) { __change("0"); ; } else { stryNS_9(); } function stryX() { }',
+  ],
+  "each kind of literal under `as const`": [
+    "const a = [true, `b`, { c: false }, (`d${1}`)] as const;",
+    `const a = ((__changes("0", []), ([(__changes("1", false), (true) as const), (__changes("2", \`\`), (\`b\`) as const),
+     (__changes("3", {}), ({ c: (__changes("4", true), (false) as const) }) as const),
+     (__changes("5", \`\`), (\`d\${1}\`) as const)]) as const)) as const;`,
+  ],
+  "something else than a literal under `as const`": [
+    'const a = [b("c"), d + 1] as const;',
+    `const a = ((__changes("0", []), ([b((__changes("1", ""), "c")), (__changes("2", d - 1), d + 1)]) as const)) as const;`,
+  ],
+  "literals under a cast to another type": [
+    'const a = ["b"] as C;',
+    'const a = ((__changes("0", []), [(__changes("1", ""), "b")])) as C;',
+  ],
+  "several casts, each with its own type": [
+    "const a = (b as C | undefined)?.d, e = [f as const, (g as H[])];",
+    `const a = (__changes("0", ((b) as C | undefined).d), ((b) as C | undefined)?.d),
+     e = (__changes("1", []), [(f) as const, (g) as H[]]);`,
+  ],
+};
+for (const [name, [source, expected]] of Object.entries(FORMS)) {
+  test(`writes ${name}`, async () => {
+    assert.equal(await writeAll(source), `// @ts-nocheck ${expected.replaceAll(/\s+/g, " ")}`);
+  });
+}
+
+test("the place of a change is that in the source, also after casts in several lines", async () => {
+  const source = `const a = [
+  (b as
+    Long).c + 1,
+  (d as E) + (e as F), 3 + 4
+];
+const z = 5 - 6;`;
+  const { changes } = await instrument(source);
+  const rows = source.split("\n");
+  const cut = ({ location: { start, end } }: (typeof changes)[number]) =>
+    rows
+      .slice(start.line - 1, end.line)
+      .map((row, index, all) => (index === all.length - 1 ? row.slice(0, end.column - 1) : row))
+      .join("\n")
+      .slice(start.column - 1);
+  assert.deepEqual(
+    changes.map((change) => [cut(change), change.replacement]),
+    [
+      [source.slice(source.indexOf("["), source.indexOf(";")), "[]"],
+      ["(b as\n    Long).c + 1", "((b) as Long).c - 1"],
+      ["(d as E) + (e as F)", "((d) as E) - ((e) as F)"],
+      ["3 + 4", "3 - 4"],
+      ["5 - 6", "5 + 6"],
+    ],
+  );
+});
+
+test("fails when a new version of Stryker writes other code", async (t) => {
+  const outputs = {
+    'const a = stryMutAct_9fa48("0") ? 1 : 2;': "2",
+    "const a = stryMutAct_9fa48(0) ? 1 : 2;": "0",
+    "const a = stryMutAct_9fa48() ? 1 : 2;": "undefined",
+    'if (stryMutAct_9fa48("0")) {} else b();': "b();",
+    'if (stryMutAct_9fa48("0")) {}': "undefined",
+    'if (stryMutAct_9fa48("0")) b(); else { c; }': "b();",
+  };
+  for (const [content, unknown] of Object.entries(outputs)) {
+    const mock = t.mock.method(Instrumenter.prototype, "instrument", async () => ({
+      files: [{ name: "module.ts", mutate: true, content }],
+      mutants: [],
+    }));
+    const { write } = await instrument("");
+    assert.throws(() => write(NONE), {
+      message: `Stryker wrote code that this tool does not know: ${unknown}`,
+    });
+    mock.mock.restore();
+  }
+});
 
 test("the game chooses between an expression and its change", async () => {
   const module = await translate("export function f(a: number, b: number) { return a + b; }");

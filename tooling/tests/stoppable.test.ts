@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { getEventListeners } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -87,11 +88,104 @@ test("a program gives its exit code, and a missing one an error", async () => {
   assert.match(String(error), /ENOENT/);
 });
 
+/** Runs a program with this task for `runStoppable`. */
+function runTask(task: string) {
+  const program = `import { runStoppable } from ${JSON.stringify(pathToFileURL(MODULE).href)};
+await runStoppable(${task}, "stopped");`;
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", program], {
+    encoding: "utf8",
+  });
+  return { status, stdout, stderr };
+}
+
 test("a signal while the task calculates at its end counts too", { skip: NO_SIGNALS }, () => {
   // The task ends before Node looks for signals again.
-  const program = `import { runStoppable } from ${JSON.stringify(pathToFileURL(MODULE).href)};
-const task = async () => { process.kill(process.pid, "SIGTERM"); return 0; };
-await runStoppable(task, "stopped");`;
-  const { status, stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8" });
+  const { status, stdout } = runTask(`async () => { process.kill(process.pid, "SIGTERM"); return 0; }`);
   assert.deepEqual([status, stdout], [1, "stopped\n"]);
+});
+
+test("without a signal, the command ends with the exit code of its task, and does not say that it stopped", () => {
+  assert.deepEqual(runTask("async () => 3"), { status: 3, stdout: "", stderr: "" });
+  assert.deepEqual(runTask("async () => 0"), { status: 0, stdout: "", stderr: "" });
+});
+
+test("an error of the task stays visible", () => {
+  const { status, stdout, stderr } = runTask(`async () => { throw new Error("the disk is full"); }`);
+  assert.deepEqual([status, stdout], [1, ""]);
+  assert.match(stderr, /the disk is full/);
+});
+
+test(
+  "an error that follows from the signal is not shown, but the reason reaches the task",
+  { skip: NO_SIGNALS },
+  () => {
+    const { status, stdout, stderr } = runTask(`async (signal) => {
+  const timer = setTimeout(() => {}, 60_000);
+  process.kill(process.pid, "SIGHUP");
+  await new Promise((resolve) => signal.addEventListener("abort", resolve));
+  console.log(signal.reason.message);
+  clearTimeout(timer);
+  throw new Error("the build failed");
+}`);
+    assert.deepEqual([status, stdout, stderr], [1, "Stopped by SIGHUP\nstopped\n", ""]);
+  },
+);
+
+const WAIT = ["-e", "setTimeout(() => {}, 60_000)"];
+
+test("a program does not start after the stop", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "stoppable-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const ended = await runChild(
+    process.execPath,
+    ["-e", "fs.writeFileSync('started', '')"],
+    { cwd: folder },
+    AbortSignal.abort(),
+  );
+  assert.deepEqual(ended, { status: null });
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test("after its end, a stop does not reach a program any more", async () => {
+  // Its number can belong to another program then.
+  const stop = new AbortController();
+  const running = runChild(process.execPath, ["-e", ""], { stdio: "ignore" }, stop.signal);
+  assert.equal(getEventListeners(stop.signal, "abort").length, 1);
+  assert.deepEqual(await running, { status: 0 });
+  assert.equal(getEventListeners(stop.signal, "abort").length, 0);
+});
+
+test("a stop of a program that could not start does no harm", async () => {
+  const stop = new AbortController();
+  const running = runChild("this-program-does-not-exist", [], {}, stop.signal);
+  stop.abort();
+  assert.match(String((await running).error), /ENOENT/);
+});
+
+test("a system without ps still ends the program itself", { skip: NO_SIGNALS }, async (t) => {
+  const before = process.env["PATH"];
+  t.after(() => (process.env["PATH"] = before));
+  const stop = new AbortController();
+  const running = runChild(process.execPath, WAIT, { stdio: "ignore" }, stop.signal);
+  process.env["PATH"] = "/this-folder-does-not-exist";
+  stop.abort();
+  assert.deepEqual(await running, { status: null });
+});
+
+test("on Windows, only the program itself gets the stop", { skip: NO_SIGNALS }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "stoppable-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const inner = path.join(folder, "inner");
+  const stop = new AbortController();
+  const running = runChild("bash", ["-c", `sleep 60 & echo $! > ${inner}; wait`], { stdio: "ignore" }, stop.signal);
+  await waitFor(() => fs.existsSync(inner) && fs.readFileSync(inner, "utf8").endsWith("\n"), "the inner one started");
+  const pid = Number(fs.readFileSync(inner, "utf8"));
+  t.after(() => process.kill(pid, "SIGKILL"));
+
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  stop.abort();
+  assert.deepEqual(await running, { status: null });
+  assert.ok(isRunning(pid), "Ctrl+C reaches the others there");
 });

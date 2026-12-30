@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import luaparse from "luaparse";
 import ts from "typescript";
-import type * as tstl from "typescript-to-lua";
+import * as tstl from "typescript-to-lua";
 import recorder from "../branch-recorder.ts";
 import { findUnrecorded, readModules } from "../branches.ts";
 import { compile } from "../build-mod.ts";
@@ -206,4 +206,59 @@ test("an assignment that cannot be recorded, or a missing option, stops the buil
   assert.throws(() => visit({ rootDir: path.join(root, "src") }), {
     message: `${FILE}:2: the branch coverage cannot record this assignment`,
   });
+});
+
+/** Records an assignment that the compiler translated to these statements, and returns them as Lua code. */
+function recordAs(code: string, ...statements: tstl.Statement[]): string {
+  const source = ts.createSourceFile(path.join(root, FILE), code, ts.ScriptTarget.ESNext, true);
+  const options = { rootDir: path.join(root, "src") };
+  const visitor = recorder.visitors?.[ts.SyntaxKind.ExpressionStatement];
+  assert.ok(typeof visitor === "function");
+  const context = { sourceFile: source, options, superTransformStatements: () => statements };
+  Reflect.apply(visitor, undefined, [source.statements[0], context]);
+  const printer = new tstl.LuaPrinter(ts.sys, ts.createProgram([], options), "");
+  const lua = statements.map((statement) => printer.printStatement(statement).toString()).join("; ");
+  return lua.replaceAll(/\s+/g, " ").replaceAll(/"[^"]*[+-]", /g, "");
+}
+
+const a = tstl.createIdentifier("a");
+const b = tstl.createIdentifier("b");
+const { SyntaxKind } = tstl;
+const assign = (value: tstl.Expression) => tstl.createAssignmentStatement(a, value);
+const either = () => tstl.createBinaryExpression(a, b, SyntaxKind.OrOperator);
+const createIf = (condition: tstl.Expression) => tstl.createIfStatement(condition, tstl.createBlock([]));
+
+test("records the test of an assignment in each form that the compiler writes", () => {
+  assert.equal(recordAs("a ||= b;", assign(either())), "a = __condition(a) or b");
+  assert.equal(recordAs("a &&= b;", createIf(a)), "if __condition(a) then end");
+  const negated = tstl.createUnaryExpression(a, SyntaxKind.NotOperator);
+  assert.equal(recordAs("a ||= b;", createIf(negated)), "if not __condition(a) then end");
+  const missing = tstl.createBinaryExpression(a, tstl.createNilLiteral(), SyntaxKind.EqualityOperator);
+  assert.equal(recordAs("a ??= b;", createIf(missing)), "if __present(a) == nil then end");
+});
+
+test("another operator in the test of an assignment is a part of the value", () => {
+  const length = tstl.createUnaryExpression(a, SyntaxKind.LengthOperator);
+  assert.equal(recordAs("a &&= b;", createIf(length)), "if __condition(#a) then end");
+  const equal = tstl.createBinaryExpression(a, b, SyntaxKind.EqualityOperator);
+  assert.equal(recordAs("a &&= b;", createIf(equal)), "if __condition(a == b) then end");
+});
+
+test("records only the last test, because the code before it belongs to the parts of the assignment", () => {
+  assert.equal(
+    recordAs("a ||= b;", createIf(b), assign(either()), assign(b)),
+    "if b then end; a = __condition(a) or b; a = b",
+  );
+  assert.equal(recordAs("a &&= b;", assign(either()), createIf(b)), "a = a or b; if __condition(b) then end");
+});
+
+test("an assignment without a test in its Lua code stops the build", () => {
+  const message = `${FILE}:1: the branch coverage cannot record this assignment`;
+  const local = tstl.createVariableDeclarationStatement(a, either());
+  for (const statement of [assign(b), local]) assert.throws(() => recordAs("a ||= b;", statement), { message });
+});
+
+test("an assignment without a condition stays as it is", () => {
+  assert.equal(recordAs("a = b;", assign(either())), "a = a or b");
+  assert.equal(recordAs("a += b;", assign(either())), "a = a or b");
 });
