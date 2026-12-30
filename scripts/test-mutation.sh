@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mutation test: changes one Lua file in many small ways and checks that the tests notice.
 #
-#   test-mutation.sh squirrel_madness/scripts/squirrels/module.lua
+#   test-mutation.sh squirrel_madness/scripts/<path>.lua
 #
 # It builds the mod once, and puts each change into a copy of the built mod.
 # For each change it runs the tests of that file first, then all fast tests, and then the slow ones. It stops at the first failure.

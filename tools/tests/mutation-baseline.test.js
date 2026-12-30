@@ -160,13 +160,21 @@ test("results that do not fit into the baseline are an error and change nothing"
   assert.equal(fs.readFileSync(baselineFile, "utf8"), before);
 });
 
-test("every script of the mod is measured, except the list of the test files", () => {
-  const scripts = listLuaScripts();
+// Returns the Lua files in a folder of the repository and in its folders, without the functions of the script.
+function findLua(folder) {
+  return fs.readdirSync(path.join(__dirname, "../..", folder), { withFileTypes: true }).flatMap((entry) => {
+    const file = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return findLua(file);
+    return file.endsWith(".lua") ? [file] : [];
+  });
+}
 
-  assert.ok(scripts.every((file) => file.endsWith(".lua")));
-  assert.deepEqual(scripts, [...scripts].sort());
-  assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/debug.lua"));
-  assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
+test("every script of the mod is measured, except the list of the test files", () => {
+  const found = findLua("squirrel_madness/scripts");
+
+  // The list stays also when no script is Lua any more, so the search cannot be empty by mistake.
+  assert.ok(found.includes("squirrel_madness/scripts/tests.lua"));
+  assert.deepEqual(listLuaScripts(), found.filter((file) => file !== "squirrel_madness/scripts/tests.lua").sort());
 });
 
 test("every TypeScript module is measured, except the constants, because the tests calculate with them", () => {

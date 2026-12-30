@@ -51,7 +51,7 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
    FACTORIO_LINUX_PATH="/home/me/factorio-headless/factorio/bin/x64/factorio"
    ```
 
-4. Run `pnpm run test:mutation squirrel_madness/scripts/squirrels/debug.lua`. The setup is done when the output contains `Mutation score:`.
+4. Run `pnpm run test:mutation src/scripts/squirrels/cooldowns.ts`. The setup is done when the output contains `Mutation score:`.
 
 ## Dashboard
 
