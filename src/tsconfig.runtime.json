@@ -6,5 +6,13 @@
   },
   // Every file that belongs to no other stage, so that no file escapes the check.
   "include": ["."],
-  "exclude": ["settings*.ts", "data*.ts", "prototypes", "tests", "types/lua-test-helpers.d.ts", "types/luassert.d.ts"]
+  "exclude": [
+    "settings*.ts",
+    "data*.ts",
+    "prototypes",
+    "tests",
+    "types/data-globals.d.ts",
+    "types/lua-test-helpers.d.ts",
+    "types/luassert.d.ts"
+  ]
 }

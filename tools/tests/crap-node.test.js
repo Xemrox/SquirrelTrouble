@@ -8,7 +8,7 @@ const { main } = require("../../scripts/check-crap-node.js");
 const COMPLEX = "function run(a) {\n  return a.b ? a?.c || a?.d || 1 : 2;\n}\n";
 
 // Checks the given scripts. Stands in for the run of the Node tests: it returns `status`, and writes the coverage `report`.
-function checkScripts(t, scripts, { report = "", status = 0, env = {} } = {}) {
+function checkScripts(t, scripts, { report = "", status = 0, buildStatus = 0, env = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
   fs.mkdirSync(path.join(root, "scripts"));
@@ -23,7 +23,11 @@ function checkScripts(t, scripts, { report = "", status = 0, env = {} } = {}) {
     fs.writeFileSync(destinations[0], report);
     return { status };
   };
-  const exitCode = main({ root, files: Object.keys(scripts), start, env, out: { log: print, error: print } });
+  const build = () => {
+    runs.push("build");
+    return buildStatus;
+  };
+  const exitCode = main({ root, files: Object.keys(scripts), build, start, env, out: { log: print, error: print } });
   return { exitCode, lines, runs, root };
 }
 
@@ -72,8 +76,14 @@ test("the check fails without scores when a Node test fails, because the coverag
   assert.deepEqual(lines, ["Error: the Node tests failed, so there is no coverage for the CRAP check"]);
 });
 
+test("no test runs after a build that failed, because some tests would read an old mod", (t) => {
+  const { exitCode, runs, lines } = checkScripts(t, { "scripts/a.js": "" }, { buildStatus: 2 });
+  assert.deepEqual([exitCode, runs, lines], [1, ["build"], []]);
+});
+
 test("the coverage comes from all Node tests, and covers scripts named test-*.js too", (t) => {
-  const { runs: [{ command, args, options, lcov }], root } = checkScripts(t, { "scripts/a.js": "" });
+  const { runs: [first, { command, args, options, lcov }], root } = checkScripts(t, { "scripts/a.js": "" });
+  assert.equal(first, "build", "some tests read the built mod");
   assert.equal(command, process.execPath);
   assert.deepEqual(args, [
     "--test", "--experimental-test-coverage", "--test-coverage-exclude=tools/tests/**",

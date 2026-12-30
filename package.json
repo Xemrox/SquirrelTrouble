@@ -17,7 +17,7 @@
     "create:busy-save": "node tooling/busy-save.ts",
     "test:watch": "node scripts/test-factorio.js run -w",
     "test:gui": "node scripts/test-factorio.js run -g",
-    "test:node": "node --test tools/tests/*.test.js",
+    "test:node": "node tooling/build-mod.ts --tests && node --test tools/tests/*.test.js",
     "lint:lua": "node scripts/lint-lua.js",
     "lint:rules": "node scripts/check-lua-rules.js",
     "check:types": "bash scripts/check-lua.sh types",

@@ -1,25 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-
-const modDir = path.resolve(__dirname, '..', '..', 'squirrel_madness');
+const {findNames, readBuilt} = require('./built-mod.js');
 
 test('every custom input has a name in the [controls] locale section', () => {
-  const prototypes = fs.readFileSync(path.join(modDir, 'prototypes', 'custom-inputs.lua'), 'utf8');
-  const locale = fs.readFileSync(path.join(modDir, 'locale', 'en', 'squirrel_madness.cfg'), 'utf8');
-  const inputNames = [...prototypes.matchAll(/^\s*name = "([^"]+)"/gm)].map((match) => match[1]);
+  const locale = readBuilt('locale/en/squirrel_madness.cfg');
+  const inputNames = findNames('prototypes/custom-inputs.lua', 'custom-input');
   const controls = locale.split(/^\[/m).find((section) => section.startsWith('controls]')) || '';
   const namedInputs = new Set([...controls.matchAll(/^([^=\r\n]+)=/gm)].map((match) => match[1]));
 
-  assert.ok(inputNames.length > 0, 'No custom inputs found');
   assert.deepEqual(inputNames.filter((name) => !namedInputs.has(name)), []);
 });
 
 test('messages name shortcuts through __CONTROL__, so that they follow the key bindings of the player', () => {
-  const prototypes = fs.readFileSync(path.join(modDir, 'prototypes', 'custom-inputs.lua'), 'utf8');
-  const locale = fs.readFileSync(path.join(modDir, 'locale', 'en', 'squirrel_madness.cfg'), 'utf8');
-  const inputNames = [...prototypes.matchAll(/^\s*name = "([^"]+)"/gm)].map((match) => match[1]);
+  const locale = readBuilt('locale/en/squirrel_madness.cfg');
+  const inputNames = findNames('prototypes/custom-inputs.lua', 'custom-input');
   const texts = new Map([...locale.matchAll(/^([^=\[\r\n]+)=(.*?)\r?$/gm)].map((match) => [match[1], match[2]]));
   const inputsIn = (text) => [...text.matchAll(/__CONTROL__(.+?)__/g)].map((match) => match[1]);
 

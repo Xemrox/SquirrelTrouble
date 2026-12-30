@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {DATA, readEnv} = require('../../scripts/test-factorio.js');
+const {BUILT_MOD} = require('./built-mod.js');
 
 const rootDir = path.resolve(__dirname, '..', '..');
-const modDir = path.join(rootDir, 'squirrel_madness');
 const assetPathPattern = /__([A-Za-z0-9_-]+)__\/([A-Za-z0-9_./-]+)/g;
 const sourceExtensions = new Set(['.lua', '.json']);
 const assetExtensions = new Set([
@@ -98,7 +98,7 @@ function findDependencyModRoot(modName) {
 
 function resolveModRoot(modName, factorioRoot) {
   if (modName === 'squirrel_madness') {
-    return modDir;
+    return BUILT_MOD;
   }
 
   if (factorioRoot) {
@@ -114,7 +114,7 @@ function resolveModRoot(modName, factorioRoot) {
 function collectAssetReferences() {
   const references = [];
 
-  for (const filePath of walkFiles(modDir)) {
+  for (const filePath of walkFiles(BUILT_MOD)) {
     const text = fs.readFileSync(filePath, 'utf8');
     const relativePath = path.relative(rootDir, filePath);
 
@@ -136,6 +136,7 @@ function collectAssetReferences() {
 }
 
 function checkAssetReferences(references, factorioRoot) {
+  assert.ok(references.length > 0, 'No asset references found');
   const unresolvedRoots = [];
   const missingFiles = [];
 

@@ -50,7 +50,7 @@ const uses = (names: string[]) => names.map((name) => `print(${name});`);
 
 test("a global of another stage is an error in every file of the stage", (t) => {
   const RUNTIME = ["commands", "game", "prototypes", "rcon", "remote", "rendering", "script", "storage"];
-  const DATA = ["data", "mods"];
+  const DATA = ["data", "grams", "mods"];
   const wrong = {
     "settings.ts": [...RUNTIME, "settings"],
     "data.ts": RUNTIME,

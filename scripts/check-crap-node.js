@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { measureFunctions } = require("../tooling/functions.ts");
 const { check, parseLcov, scoreFunctions } = require("./check-crap.js");
+const { buildMod } = require("./test-factorio.js");
 const { listNodeScripts } = require("./test-mutation.js");
 
 const ROOT = path.join(__dirname, "..");
@@ -56,7 +57,9 @@ function measureCoverage(root, start) {
 }
 
 // Returns the exit code.
-function main({ root = ROOT, files = listNodeScripts(), start = spawnSync, env = process.env, out = console } = {}) {
+function main({ root = ROOT, files = listNodeScripts(), build = buildMod, start = spawnSync, env = process.env, out = console } = {}) {
+  // Some of the Node tests read the built mod.
+  if (build() !== 0) return 1;
   const report = measureCoverage(root, start);
   if (report === undefined) {
     out.error("Error: the Node tests failed, so there is no coverage for the CRAP check");

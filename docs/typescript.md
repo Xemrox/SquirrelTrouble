@@ -17,7 +17,8 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run check:ts` | Checks types, lint rules, and format |
 | `pnpm run format` | Formats the TypeScript code |
 | `pnpm run test:tooling` | Tests the tools in `tooling/` |
-| `pnpm test` | Runs the Node tests, builds the mod, runs all runtime tests with the built mod, and runs `check:test-names` |
+| `pnpm run test:node` | Builds the mod, and runs the [Node tests](#node-tests-of-the-built-mod). It stops when the build fails |
+| `pnpm test` | Runs `test:node`, runs all runtime tests with the built mod, and runs `check:test-names` |
 | `pnpm run check:test-names` | Checks that the last run of all tests [lost no test](#compare-the-names-of-the-tests) |
 | `pnpm run record:lua` | Measures the [Lua version](#record-of-the-lua-version) again (about 2 minutes) |
 | `pnpm run create:busy-save` | Creates [a save in which the mod has much to do](#busy-save) (under 1 minute) |
@@ -51,6 +52,14 @@ The command uses the build that is in `dist/squirrel_madness/` now, so translate
 The build uses one plugin of TypeScriptToLua, [line-printer.ts](../tooling/line-printer.ts). It starts a new Lua line at each operand of `&&`, `||`, and `? :` that is on another TypeScript line, so an error there and the [coverage](quality-gates.md#typescript-code) name the right line.
 
 When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too. The CRAP check [measures both languages](quality-gates.md#typescript-code), the other two only the Lua code.
+
+### Node tests of the built mod
+
+Some tests in `tools/tests/` check our files without the game, for example that each tip has a text. They read the built mod through [built-mod.js](../tools/tests/built-mod.js), so it does not matter whether a prototype is written in Lua or TypeScript. `pnpm run test:node`, `pnpm run check:crap:node`, and the mutation tests of the Node scripts build the mod first. In WSL with a Windows `factorio.exe`, the last two build with the Node.js of Windows.
+
+A single test file does not build: `node --test tools/tests/tips-locale.test.js` reads the last build, and stops only when there is none. It does not notice an old build, so run `pnpm run build` before it.
+
+Write `name` directly after `type` in a prototype. A test that searches for names stops when it finds another order.
 
 ### Debug TypeScript code
 
@@ -136,6 +145,7 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 
 - Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field, so the linter reports it. For a list with several types, write `<RecipePrototype | ItemPrototype>`.
 - Write the prototypes directly in this list, or give each variable and each result of a function its type: `const recipe: RecipePrototype = {…}`. The compiler accepts a misspelled field in an object from elsewhere, for example from `map()`, and in `{…} as RecipePrototype`. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
+- Declare a global that the game has only in the data stage, such as `grams`, in [data-globals.d.ts](../src/types/data-globals.d.ts), when `typed-factorio` does not know it.
 
 ## Checked mistakes
 

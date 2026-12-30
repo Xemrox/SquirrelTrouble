@@ -103,7 +103,7 @@ Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: 
 
 `pnpm run check:crap:node` checks only the Node scripts in `scripts/`. It takes a few seconds and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it after every push.
 
-[check-crap-node.js](../scripts/check-crap-node.js) runs the tests in `tools/tests/` with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
+[check-crap-node.js](../scripts/check-crap-node.js) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
 
 - There is no baseline: no function may be above the limit.
 - A script that no test loads counts as not covered, and the report names it.
@@ -147,7 +147,7 @@ The second line measures all Node scripts together, which takes a few minutes. T
 
 The [nightly run](#mutation-tests) on GitHub measures all Node scripts in the job `Node scripts`, without Factorio. The summary of the run shows the score of each script, and the artifact `node-mutation` holds the results. The dashboard does not show them. To start this job only, run `gh workflow run mutation.yml -f file=node`, with `--ref <branch>` for a branch. When the job fails in a scheduled run, the run still counts as successful, so that the next night does not repeat all Lua scripts. So look at the jobs of the run, or start the job by hand.
 
-[Stryker](https://stryker-mutator.io) makes the changes. For each change it runs only the test files in `tools/tests/` that reach the changed code. It uses 4 processes at the same time. To use fewer, set the variable `WORKERS`.
+[Stryker](https://stryker-mutator.io) makes the changes. For each change it runs only the test files in `tools/tests/` that reach the changed code. The tests run in a copy that also contains the built mod, so the script builds the mod first, and stops when the build fails. Stryker uses 4 processes at the same time. To use fewer, set the variable `WORKERS`.
 
 The results go to `mutation-reports-node/`, with one `.json` file for each script. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. The web page has the name of the script, or `index.html` after a run with all scripts. These differences matter when you read the results:
 

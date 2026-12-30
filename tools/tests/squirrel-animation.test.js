@@ -2,16 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-
-const rootDir = path.resolve(__dirname, '..', '..');
-const entitiesPath = path.join(rootDir, 'squirrel_madness', 'prototypes', 'entities.lua');
+const {BUILT_MOD, readBuilt} = require('./built-mod.js');
 
 test('squirrel prototype uses paired body and shadow sprite sheets', () => {
-  const source = fs.readFileSync(entitiesPath, 'utf8');
+  const source = readBuilt('prototypes/entities.lua');
   const bodyRelativePath = 'graphics/entities/squirrel/sq.png';
   const shadowRelativePath = 'graphics/entities/squirrel/sq_shadow.png';
-  const bodyAbsolutePath = path.join(rootDir, 'squirrel_madness', bodyRelativePath);
-  const shadowAbsolutePath = path.join(rootDir, 'squirrel_madness', shadowRelativePath);
+  const bodyAbsolutePath = path.join(BUILT_MOD, bodyRelativePath);
+  const shadowAbsolutePath = path.join(BUILT_MOD, shadowRelativePath);
 
   assert.match(source, /graphics\/entities\/squirrel\/sq\.png/);
   assert.match(source, /graphics\/entities\/squirrel\/sq_shadow\.png/);

@@ -73,10 +73,10 @@ test("a change that a comment in the script hides is an error", () => {
 });
 
 // Stands in for Stryker: it finds its settings in the file from the command line, and writes its report where they say.
-function setUp(t, mutants, status = 0) {
+function setUp(t, mutants, status = 0, buildStatus = 0) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-node-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  const runs = [];
+  const runs = [], runsBeforeBuild = [];
   const spawn = (command, args, options) => {
     const config = JSON.parse(fs.readFileSync(args.at(-1), "utf8"));
     runs.push({ command, args, options, config });
@@ -84,8 +84,12 @@ function setUp(t, mutants, status = 0) {
     if (status === 0) fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ files }));
     return { status };
   };
+  const build = () => {
+    runsBeforeBuild.push(runs.length);
+    return buildStatus;
+  };
   const read = (name) => JSON.parse(fs.readFileSync(path.join(root, "mutation-reports-node", name), "utf8"));
-  return { root, runs, read, measure: (files) => measureNodeScripts(files, { root, spawn, commit: "abc", workers: 2 }) };
+  return { root, runs, runsBeforeBuild, read, measure: (files) => measureNodeScripts(files, { root, build, spawn, commit: "abc", workers: 2 }) };
 }
 
 test("each measured script gets its own results, stored and returned", (t) => {
@@ -101,6 +105,18 @@ test("a survivor over several lines is stored with its first and last line only"
   const [{ survivors: [long, short] }] = measure(["scripts/a.js"]);
   assert.deepEqual([long.original, long.replacement], ["{ … }", "{ … }"]);
   assert.deepEqual([short.original, short.replacement], ["a + b", "a - b"]);
+});
+
+test("the mod is built once before Stryker starts, because some tests read the built mod", (t) => {
+  const { measure, runs, runsBeforeBuild } = setUp(t, [plus("Killed")]);
+  measure(["scripts/a.js", "scripts/b.js"]);
+  assert.deepEqual([runsBeforeBuild, runs.length], [[0], 1]);
+});
+
+test("Stryker does not start after a build that failed", (t) => {
+  const { measure, runs } = setUp(t, [plus("Killed")], 0, 2);
+  assert.throws(() => measure(["scripts/a.js"]), /The build of the mod failed/);
+  assert.deepEqual(runs, []);
 });
 
 test("Stryker changes only the given scripts, and runs the tests that need no Factorio", (t) => {
@@ -124,6 +140,7 @@ test("Stryker copies only the files that the tests read", (t) => {
   assert.deepEqual(runs[0].config.ignorePatterns, [
     "**", "!factorio-test.json", "!factorio-test.json/**", "!scripts", "!scripts/**",
     "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tooling", "!tooling/**", "!tools", "!tools/**",
+    "!dist/squirrel_madness", "!dist/squirrel_madness/**",
   ]);
 });
 
@@ -157,7 +174,7 @@ test("a commit is marked when a file that the tests can read has uncommitted cha
     return args.slice(args.indexOf("--") + 1).includes(changed) ? ` M ${changed}\n` : "";
   };
   assert.equal(currentCommit(git("docs")), "abc");
-  for (const input of ["scripts", "src", "tooling", "tools", "squirrel_madness", "factorio-test.json", "pnpm-lock.yaml"]) {
+  for (const input of ["scripts", "src", "tooling", "tools", "squirrel_madness", "factorio-test.json", "tsconfig.base.json", "pnpm-lock.yaml"]) {
     assert.equal(currentCommit(git(input)), "abc-dirty", input);
   }
 });

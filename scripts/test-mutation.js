@@ -11,12 +11,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { scoreLine, summarize } = require("./mutation-results.js");
+const { buildMod } = require("./test-factorio.js");
 
 const ROOT = path.join(__dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
 const RESULTS = "mutation-reports-node";
 // Everything that the Node tests read. Stryker runs them in a copy of these files.
-const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "tooling", "tools"];
+const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "tooling", "tools", "dist/squirrel_madness"];
+// Git ignores dist/. The build reads this file, and the others are above.
+const BUILD_SOURCES = ["tsconfig.base.json"];
 const USAGE = `Usage: test-mutation.js <script>
   squirrel_madness/scripts/<path of the Lua file>
   scripts/<name>.js
@@ -97,13 +100,14 @@ const listNodeScripts = () => fs.readdirSync(__dirname).filter((name) => name.en
 const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
 
 function currentCommit(git = runGit) {
-  const changes = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS, "pnpm-lock.yaml");
+  const changes = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS, ...BUILD_SOURCES, "pnpm-lock.yaml");
   return git("rev-parse", "HEAD").trim() + (changes === "" ? "" : "-dirty");
 }
 
 // Measures the given Node scripts together, for example ["scripts/check-crap.js"], and returns the results of each.
 // It also stores them in mutation-reports-node/<name>.json.
-function measureNodeScripts(files, { root = ROOT, spawn = spawnSync, commit = currentCommit(), workers = Number(process.env.WORKERS ?? 4) } = {}) {
+function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = spawnSync, commit = currentCommit(), workers = Number(process.env.WORKERS ?? 4) } = {}) {
+  if (build() !== 0) throw new Error("The build of the mod failed, see the output above");
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "stryker-"));
   try {
     const report = path.join(folder, "report.json");

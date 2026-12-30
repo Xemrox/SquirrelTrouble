@@ -66,7 +66,7 @@ If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `fac
 
 Notes:
 
-- `pnpm test` runs the Node tests and then calls `scripts/test-factorio.js`, which builds the mod in `dist/` and tests the built mod. Then it checks that no test of the Lua version is lost
+- `pnpm test` builds the mod, runs the Node tests, and then calls `scripts/test-factorio.js`, which builds the mod in `dist/` and tests the built mod. Then it checks that no test of the Lua version is lost
 - when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the script starts the build and the tests with the Node.js of Windows, so install Node.js there too
 - write the whole path into `.env.local`: the script does not replace variables such as `$HOME`
 - the Factorio test scratch directory is `../.factorio-test`
