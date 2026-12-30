@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "eqeqeq": "error",
+    "typescript/no-explicit-any": "error"
+  },
+  "overrides": [
+    {
+      // node:test waits for each test on its own.
+      "files": ["tooling/tests/**"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    },
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        // In Lua, 0 and "" count as true. So a condition on a number or a text does not mean what it says.
+        "typescript/strict-boolean-expressions": [
+          "error",
+          { "allowNumber": false, "allowString": false, "allowNullableObject": true, "allowNullableBoolean": true }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  // For the editor and for the build of the whole mod. It knows the globals of all stages, so only the
+  // tsconfig files of the single stages find a global in the wrong stage: `npm run check:ts`.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../dist/squirrel_madness",
+    "sourceMap": true,
+    "noEmitOnError": true,
+    "types": [
+      "@typescript-to-lua/language-extensions",
+      "typed-factorio/prototype",
+      "typed-factorio/runtime",
+      "factorio-test"
+    ]
+  },
+  "tstl": {
+    "luaTarget": "5.2",
+    "luaLibImport": "require-minimal",
+    "noImplicitSelf": true,
+    "noHeader": true,
+    // Modules that are still Lua. Their types are in src/types/lua-modules.d.ts.
+    "noResolvePaths": ["scripts.*", "scripts.**"]
+  },
+  "include": ["."]
+}

@@ -1,6 +1,6 @@
 # Plan: port the mod and its tooling to TypeScript
 
-Snapshot of 2026-12-30, based on commit `6ca768b`. Status: waiting for approval. No code has changed yet.
+Snapshot of 2026-12-30, based on commit `6ca768b`. Status: the setup exists, and no module is ported yet. See [the results of the setup](#results-of-the-setup).
 
 ## Decisions
 
@@ -139,11 +139,23 @@ Done when the full suite, all gates, the old saves and the benchmark pass, and n
 ## Points to know about the fork
 
 - The mod keeps the name `squirrel_madness`. Saves and sprite paths depend on it. Two mods with this name cannot be installed together or both be on the mod portal, so a public release needs a new name and an answer for old saves.
-- The repository has no license file. Before you publish the fork outside of GitHub, get the permission of the other authors.
+- The user works with yulivee, so the missing license file is no problem.
 
-## Not verified
+## Results of the setup
 
-Only the Lua baseline was run: 1,212 tests passed and 6 were skipped, in 31 s. Statements about `tsrs` and TypeScriptToLua come from their documentation and npm. The trial in step 0 was not run yet.
+Measured on Linux with 4 CPUs, before any module was ported:
+
+| Question from step 0 | Result |
+|---|---|
+| Does `tsrs` accept the types of Factorio, TypeScriptToLua and FactorioTest? | Yes. In the trial it reported the same errors as TypeScript 6. A check of one project takes about 0.06 s, but there is hardly any code yet. |
+| Do Lua and generated files work in one mod? | Yes. All 1,212 Lua tests and 4 new TypeScript tests pass in the built mod. |
+| Can the Rust linter run our own rules? | Yes, shown with one rule: events only in `runtime.ts`. |
+| Can Stryker put all changes of a file into one build? | Not tested yet. |
+| Do the tools run on Windows and WSL? | Not tested yet. CI has a Windows job. Nobody tested WSL. |
+
+Still open from steps 0 to 2: the trial port of `scripts/util/`, old saves, the benchmark, the debugger, and the release zip.
+
+`assert` has no types in FactorioTest, so ours are in `src/types/luassert.d.ts`. Node stays on 22 for now, because it already runs TypeScript files.
 
 ## Sources
 

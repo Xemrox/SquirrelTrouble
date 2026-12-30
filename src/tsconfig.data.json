@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["@typescript-to-lua/language-extensions", "typed-factorio/prototype"]
+  },
+  "include": ["data*.ts", "prototypes", "types/lua-modules.d.ts"]
+}
