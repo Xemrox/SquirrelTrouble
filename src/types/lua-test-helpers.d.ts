@@ -11,11 +11,21 @@ declare module "tests.player_messages" {
 }
 
 declare module "tests.scene" {
-  import type { LuaEntity, LuaSurface, MapPosition } from "factorio:runtime";
+  import type { int32, LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 
   export function surface(): LuaSurface;
   export function set_up(...places: MapPosition[]): void;
   export function tear_down(): void;
+  /** Creates a surface that `tear_down` deletes, with chunks around the position if there is one. */
+  export function create_second_surface(position?: MapPosition): LuaSurface;
+  /** Plants rows of six trees, from the origin to the east and south. */
+  export function spawn_forest(count: uint32, origin: MapPosition): LuaEntity[];
+  /** Every value that is not named gets its default. The region counts as just calculated. */
+  export function set_region_values(
+    region_x: int32,
+    region_y: int32,
+    values: Partial<import("../scripts/storage").Region>,
+  ): void;
   /** Lets `tear_down` remove an entity that can be outside of the places, and returns it. */
   export function track_entity<T extends LuaEntity | undefined>(entity: T): T;
 }

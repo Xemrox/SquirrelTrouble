@@ -77,16 +77,16 @@ export interface Region extends RegionFactors {
   relocation_events: RegionEvent[];
 }
 
-interface QueuedRegion {
+export interface QueuedRegion {
   surface_index: uint32;
-  region_x: number;
-  region_y: number;
+  region_x: int32;
+  region_y: int32;
 }
 
-interface PlayerRegionCenter {
+export interface PlayerRegionCenter {
   surface_index: uint32;
-  x: number;
-  y: number;
+  x: int32;
+  y: int32;
 }
 
 // From scripts/habitat/: lifecycle and tutorials.

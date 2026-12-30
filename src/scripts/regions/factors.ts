@@ -1,7 +1,7 @@
 // Everything that a region measures, listed once. The default value, the region
 // report, the cluster report and the main factors in the survey all follow from
 // these lists. How the factors change health, unrest, trust and pressure is in
-// recompute.lua.
+// recompute.ts.
 
 import type { int32, uint32 } from "factorio:runtime";
 import type { Region, RegionFactors } from "../storage";
