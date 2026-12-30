@@ -976,6 +976,97 @@
       {"line":62,"column":49,"code":"if (left.region_x !== right.region_x) return left.region_x < right.region_x;","operator":"EqualityOperator","original":"left.region_x < right.region_x","replacement":"left.region_x <= right.region_x"}
     ]
   },
+  "src/scripts/selection/feeder.ts": {
+    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "score": 95.2,
+    "mutants": 21,
+    "noticed": 20,
+    "timedOut": 0,
+    "survivors": [
+      {"line":22,"column":8,"code":"if (!feeder_state) return undefined;","operator":"ConditionalExpression","original":"!feeder_state","replacement":"false"}
+    ]
+  },
+  "src/scripts/selection/lifecycle.ts": {
+    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "score": 86.7,
+    "mutants": 113,
+    "noticed": 98,
+    "timedOut": 0,
+    "survivors": [
+      {"line":96,"column":47,"code":"for (const render_id of record.render_ids ?? []) {","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":98,"column":8,"code":"if (render_object && render_object.valid) render_object.destroy();","operator":"ConditionalExpression","original":"render_object && render_object.valid","replacement":"true"},
+      {"line":98,"column":8,"code":"if (render_object && render_object.valid) render_object.destroy();","operator":"LogicalOperator","original":"render_object && render_object.valid","replacement":"render_object || render_object.valid"},
+      {"line":107,"column":21,"code":"params.players = [player.index];","operator":"ArrayDeclaration","original":"[player.index]","replacement":"[]"},
+      {"line":136,"column":11,"code":"return frame && frame.valid ? frame : undefined;","operator":"ConditionalExpression","original":"frame && frame.valid","replacement":"true"},
+      {"line":160,"column":23,"code":"const selected = player && player.valid ? player.selected : undefined;","operator":"ConditionalExpression","original":"player && player.valid","replacement":"true"},
+      {"line":160,"column":23,"code":"const selected = player && player.valid ? player.selected : undefined;","operator":"LogicalOperator","original":"player && player.valid","replacement":"player || player.valid"},
+      {"line":173,"column":20,"code":"const frame = player && player.valid ? find_frame(player) : undefined;","operator":"ConditionalExpression","original":"player && player.valid","replacement":"true"},
+      {"line":173,"column":20,"code":"const frame = player && player.valid ? find_frame(player) : undefined;","operator":"LogicalOperator","original":"player && player.valid","replacement":"player || player.valid"},
+      {"line":182,"column":63,"code":"record && record.unit_number === entity.unit_number && record.surface_index === entity.surface.index;","operator":"ConditionalExpression","original":"record.surface_index === entity.surface.index","replacement":"true"},
+      {"line":187,"column":8,"code":"view.clear(player.index);","operator":"CallExpression","original":"view.clear(player.index);","replacement":";"},
+      {"line":207,"column":39,"code":"const player_indices: uint32[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":214,"column":13,"code":"else view.clear(player_index);","operator":"CallExpression","original":"view.clear(player_index);","replacement":";"},
+      {"line":219,"column":39,"code":"const player_indices: uint32[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":221,"column":57,"code":"if (record.unit_number === entity.unit_number && record.surface_index === entity.surface.index)","operator":"ConditionalExpression","original":"record.surface_index === entity.surface.index","replacement":"true"}
+    ]
+  },
+  "src/scripts/selection/module.ts": {
+    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "score": 96.1,
+    "mutants": 26,
+    "noticed": 25,
+    "timedOut": 0,
+    "survivors": [
+      {"line":26,"column":9,"code":"else view.clear(player.index);","operator":"CallExpression","original":"view.clear(player.index);","replacement":";"}
+    ]
+  },
+  "src/scripts/selection/squirrel.ts": {
+    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "score": 92.8,
+    "mutants": 251,
+    "noticed": 233,
+    "timedOut": 0,
+    "survivors": [
+      {"line":34,"column":58,"code":"return [`gui.squirrel-madness-squirrel-state-${state ?? \"unknown\"}`];","operator":"StringLiteral","original":"\"unknown\"","replacement":"\"\""},
+      {"line":44,"column":101,"code":"const [destination, candidates] = relocation.find_destination(squirrel.surface, squirrel.position, tick ?? game.tick);","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
+      {"line":121,"column":15,"code":"color: { r: 0.95, g: 0.49, b: 0.12, a: 0.11 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.49, b: 0.12, a: 0.11 }","replacement":"{}"},
+      {"line":130,"column":15,"code":"color: { r: 0.95, g: 0.18, b: 0.12, a: 0.95 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.18, b: 0.12, a: 0.95 }","replacement":"{}"},
+      {"line":147,"column":15,"code":"storage_key: \"squirrel_selection_overlays\",","operator":"StringLiteral","original":"\"squirrel_selection_overlays\"","replacement":"\"\""},
+      {"line":201,"column":6,"code":"if (squirrels.is_squirrel_entity(opened_entity(player))) player.opened = undefined;","operator":"ConditionalExpression","original":"squirrels.is_squirrel_entity(opened_entity(player))","replacement":"false"},
+      {"line":218,"column":4,"code":"lock.squirrel_id === squirrel_id &&","operator":"ConditionalExpression","original":"lock.squirrel_id === squirrel_id","replacement":"true"},
+      {"line":220,"column":4,"code":"lock.surface_index === squirrel.surface.index","operator":"ConditionalExpression","original":"lock.surface_index === squirrel.surface.index","replacement":"true"},
+      {"line":243,"column":4,"code":"selected &&","operator":"ConditionalExpression","original":"selected && … selected.valid #8300ebcb","replacement":"true"},
+      {"line":243,"column":4,"code":"selected &&","operator":"LogicalOperator","original":"selected && … selected.valid #8300ebcb","replacement":"selected || selected.valid"},
+      {"line":247,"column":4,"code":"opened.unit_number !== undefined &&","operator":"ConditionalExpression","original":"opened.unit_number !== undefined","replacement":"true"},
+      {"line":254,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","replacement":"true"},
+      {"line":254,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"LogicalOperator","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked)","replacement":"locked && locked.valid || squirrels.is_squirrel_entity(locked)"},
+      {"line":254,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid","replacement":"true"},
+      {"line":254,"column":75,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked.surface.index === lock.surface_index","replacement":"true"},
+      {"line":291,"column":13,"code":"} else if (!squirrels.is_squirrel_entity(opened_entity(player))) {","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(opened_entity(player))","replacement":"true"},
+      {"line":313,"column":74,"code":"selected && selected.unit_number === lock.squirrel_unit_number && selected.surface.index === lock.surface_index;","operator":"ConditionalExpression","original":"selected.surface.index === lock.surface_index","replacement":"true"},
+      {"line":316,"column":30,"code":"refresh(player, tick, true);","operator":"BooleanLiteral","original":"true","replacement":"false"}
+    ]
+  },
+  "src/scripts/selection/survey.ts": {
+    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "score": 94.1,
+    "mutants": 187,
+    "noticed": 176,
+    "timedOut": 0,
+    "survivors": [
+      {"line":47,"column":41,"code":"for (const driver of region.drivers ?? []) driver_labels.push(localized_driver(driver));","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":99,"column":42,"code":"for (const driver of cluster.drivers ?? []) labels.push(localized_driver(driver));","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":117,"column":49,"code":"for (const member of cluster.member_regions ?? []) {","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":123,"column":15,"code":"color: { r: 0.18, g: 0.42, b: 0.22, a: 0.1 },","operator":"ObjectLiteral","original":"{ r: 0.18, g: 0.42, b: 0.22, a: 0.1 }","replacement":"{}"},
+      {"line":124,"column":16,"code":"filled: true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":132,"column":15,"code":"color: { r: 0.52, g: 0.86, b: 0.68, a: 0.55 },","operator":"ObjectLiteral","original":"{ r: 0.52, g: 0.86, b: 0.68, a: 0.55 }","replacement":"{}"},
+      {"line":134,"column":16,"code":"filled: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":144,"column":13,"code":"color: { r: 0.82, g: 0.94, b: 0.28, a: 0.95 },","operator":"ObjectLiteral","original":"{ r: 0.82, g: 0.94, b: 0.28, a: 0.95 }","replacement":"{}"},
+      {"line":147,"column":14,"code":"filled: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":167,"column":16,"code":"caption: [\"entity-name.forest-survey-station\"],","operator":"StringLiteral","original":"\"entity-name.forest-survey-station\"","replacement":"\"\""},
+      {"line":255,"column":60,"code":"mode: is_powered_station(selected_entity) ? \"exact\" : \"power-required\",","operator":"StringLiteral","original":"\"power-required\"","replacement":"\"\""}
+    ]
+  },
   "src/scripts/storage.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
     "score": 100,
