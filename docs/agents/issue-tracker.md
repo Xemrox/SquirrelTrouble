@@ -4,7 +4,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --type <Bug|Feature|Refactor|Task> --title "..." --body "..."`. Every issue gets a type, sub-issues included. The type is a field of its own: the label `bug` leaves it empty, so set both for a bug. Use a heredoc for multi-line bodies.
+- **Create an issue**: `gh issue create --type <Bug|Feature|Refactor|Task> --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
@@ -16,16 +16,16 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Issue types
 
-The type says what kind of work an issue is:
+Every issue gets a type, sub-issues included. Take the first one that fits:
 
 | Type | Use it when |
 |---|---|
-| `Bug` | Something behaves wrongly |
+| `Bug` | The mod or a tool behaves wrongly. Also set the label `bug`, because the type does not set it |
 | `Feature` | Players get new or changed behavior |
-| `Refactor` | The structure of the code changes, but its behavior stays the same |
-| `Task` | Everything else: checks, tooling, research, docs, and decisions |
+| `Refactor` | Code of the mod or a tool gets a new structure or language, and does the same as before |
+| `Task` | None of the above fits, for example a new check, research, docs, or a decision |
 
-A spec is a format and not a type: it gets the type of the work that it describes, and `Spec:` in front of its title.
+A spec gets the type of the work that it describes, and `Spec:` in front of its title.
 
 ## Pull requests as a triage surface
 
