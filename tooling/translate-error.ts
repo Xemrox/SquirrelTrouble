@@ -84,22 +84,26 @@ export function translate(text: string, { source, output }: Folders, started?: n
     }
   }
 
+  /** The file of the built mod with this name, which can be shortened. Without one, it notes the reason if it is a problem. */
+  function findBuilt(name: string): string | undefined {
+    const files = built.filter((entry) => shorten(MOD + entry) === name);
+    // A shortened path of another mod, or one that fits to several files.
+    if (name.startsWith("...") && files.length !== 1) return undefined;
+    if (built.length === 0) problems.add(`There is no built mod in ${show(output)}. ${REPEAT}`);
+    else if (files.length === 0) {
+      problems.add(
+        `${name.slice(MOD.length)} is not in the built mod, so the error comes from another build. ${REPEAT}`,
+      );
+    }
+    return files[0];
+  }
+
   const translated = text.replace(
     /(?:__squirrel_madness__\/|\.\.\.)[^\s:"'<>]*\.lua:(\d+)/g,
     (place: string, digits: string) => {
       const [name, line] = [place.slice(0, place.lastIndexOf(":")), Number(digits)];
-      const files = built.filter((entry) => shorten(MOD + entry) === name);
-      // A shortened path of another mod, or one that fits to several files.
-      if (name.startsWith("...") && files.length !== 1) return place;
-      const file = files[0] ?? name.slice(MOD.length);
-      if (built.length === 0) {
-        problems.add(`There is no built mod in ${show(output)}. ${REPEAT}`);
-        return place;
-      }
-      if (files.length === 0) {
-        problems.add(`${file} is not in the built mod, so the error comes from another build. ${REPEAT}`);
-        return place;
-      }
+      const file = findBuilt(name);
+      if (file === undefined) return place;
 
       const lua = path.join(output, file);
       const code = read(lua, String);
@@ -146,6 +150,8 @@ export function translate(text: string, { source, output }: Folders, started?: n
   return { text: translated, problems, notes };
 }
 
+const PASTED = "the text";
+
 /** `>` in Windows PowerShell 5.1 writes UTF-16, and other programs put a BOM before UTF-8. TextDecoder removes both. */
 const decode = (bytes: Buffer): string =>
   new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(bytes);
@@ -171,48 +177,62 @@ const findErrors = (log: string): string[] =>
     .split(/^(?= *\d+\.\d{3} )/m)
     .filter((entry) => /^ *\d+\.\d{3} Error /.test(entry) || entry.includes("stack traceback:"));
 
+/** Returns the file that the argument names, or undefined for `-`, which means the terminal. */
+function findInput(argument: string | undefined, lastLog: string): string | undefined {
+  if (argument === "-") return undefined;
+  // pnpm changes to the root of the repo, and INIT_CWD names the folder of the terminal.
+  return argument === undefined ? lastLog : path.resolve(process.env.INIT_CWD ?? "", argument);
+}
+
+/** Returns the text of the file, or of the terminal without a file. When there is none, it says so and returns undefined. */
+async function readInput(file: string | undefined, hint: string): Promise<string | undefined> {
+  if (file === undefined && process.stdin.isTTY) {
+    const keys = process.platform === "win32" ? "Ctrl+Z and Enter" : "Ctrl+D";
+    console.error(`Paste the message. Then press Enter, and ${keys}.`);
+  }
+  if (file !== undefined && !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+    console.error(`Error: there is no file ${file}.${hint}`);
+    return undefined;
+  }
+  const input = decode(file === undefined ? await readAll(process.stdin) : fs.readFileSync(file));
+  if (input.trim() !== "") return input;
+  console.error(`Error: ${file ?? PASTED} is empty.`);
+  return undefined;
+}
+
+/**
+ * Returns the last errors of a log and the time when the game started, or undefined when the log has no error. Any other input
+ * is a message, and all of it matters.
+ */
+function findMessage(input: string, file: string | undefined): { message: string; started?: number } | undefined {
+  // Only a whole log has this first line.
+  const start = /^ *\d+\.\d{3} (\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d); Factorio /.exec(input);
+  if (!start) return { message: input };
+  const errors = findErrors(input);
+  console.log(`Log: ${file ?? PASTED}\nThe game started at ${start[1]} ${start[2]}.\n`);
+  if (errors.length === 0) {
+    console.log("The log has no error. If a test failed, its output names the TypeScript line already.");
+    return undefined;
+  }
+  if (errors.length > MOST_ERRORS) console.log(`Only the last ${MOST_ERRORS} of ${errors.length} errors:\n`);
+  // The log has no fractions of the second. The game cannot start after its last entry, whatever time zone the log uses.
+  const latest = file === undefined ? undefined : modifiedAt(file);
+  const started = Math.min(Date.parse(`${start[1]}T${start[2]}`) + 1000, latest ?? Infinity);
+  return { message: errors.slice(-MOST_ERRORS).join(""), started };
+}
+
 /** Returns the exit code: 1 when there is nothing to read, or when a line that belongs to TypeScript is not translated. */
 export async function main(
   [argument]: string[],
   folders: Folders = FOLDERS,
   lastLog = path.resolve(ROOT, readConfig().dataDirectory, "factorio-current.log"),
 ): Promise<number> {
-  const pasted = argument === "-";
-  // pnpm changes to the root of the repo, and INIT_CWD names the folder of the terminal.
-  const file = argument === undefined ? lastLog : path.resolve(process.env.INIT_CWD ?? "", argument);
-  if (pasted && process.stdin.isTTY) {
-    const keys = process.platform === "win32" ? "Ctrl+Z and Enter" : "Ctrl+D";
-    console.error(`Paste the message. Then press Enter, and ${keys}.`);
-  }
-  if (!pasted && !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
-    console.error(`Error: there is no file ${file}.${argument ? "" : " Run a test first, or name a log."}`);
-    return 1;
-  }
-  const input = decode(pasted ? await readAll(process.stdin) : fs.readFileSync(file));
-  const name = pasted ? "the text" : file;
-  if (input.trim() === "") {
-    console.error(`Error: ${name} is empty.`);
-    return 1;
-  }
-
-  // Only a whole log has this first line. Everything else is a message, and all of it matters.
-  const start = /^ *\d+\.\d{3} (\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d); Factorio /.exec(input);
-  let [message, started]: [string, number | undefined] = [input, undefined];
-  if (start) {
-    const errors = findErrors(input);
-    console.log(`Log: ${name}\nThe game started at ${start[1]} ${start[2]}.\n`);
-    if (errors.length === 0) {
-      console.log("The log has no error. If a test failed, its output names the TypeScript line already.");
-      return 0;
-    }
-    if (errors.length > MOST_ERRORS) console.log(`Only the last ${MOST_ERRORS} of ${errors.length} errors:\n`);
-    message = errors.slice(-MOST_ERRORS).join("");
-    // The log has no fractions of the second. The game cannot start after its last entry, whatever time zone the log uses.
-    started = Math.min(
-      Date.parse(`${start[1]}T${start[2]}`) + 1000,
-      (pasted ? undefined : modifiedAt(file)) ?? Infinity,
-    );
-  }
+  const file = findInput(argument, lastLog);
+  const input = await readInput(file, argument ? "" : " Run a test first, or name a log.");
+  if (input === undefined) return 1;
+  const found = findMessage(input, file);
+  if (!found) return 0;
+  const { message, started } = found;
 
   // The last run can have tested another build than the one in dist/, for example that of the branch coverage.
   // FactorioTest links the mod that it tests into this folder. When that build is gone, translate() says so.

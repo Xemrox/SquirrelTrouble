@@ -71,18 +71,19 @@ export const isLogicalAssignment = (node: ts.Node): node is ts.BinaryExpression 
 
 type Found = { node: ts.Expression; second: Condition["second"] };
 
+function conditionOfOperator({ operatorToken: { kind }, left }: ts.BinaryExpression): Found | undefined {
+  if (kind === ts.SyntaxKind.QuestionQuestionToken || kind === ts.SyntaxKind.QuestionQuestionEqualsToken)
+    return { node: left, second: "nil" };
+  return LOGICAL.has(kind) || LOGICAL_ASSIGNMENT.has(kind) ? { node: left, second: "false" } : undefined;
+}
+
 /** Returns the condition that decides what the node does. */
 function conditionOf(node: ts.Node): Found | undefined {
   if (ts.isIfStatement(node) || ts.isWhileStatement(node) || ts.isDoStatement(node))
     return { node: node.expression, second: "false" };
   if (ts.isForStatement(node)) return node.condition && { node: node.condition, second: "false" };
   if (ts.isConditionalExpression(node)) return { node: node.condition, second: "false" };
-  if (ts.isBinaryExpression(node)) {
-    const { kind } = node.operatorToken;
-    if (kind === ts.SyntaxKind.QuestionQuestionToken || kind === ts.SyntaxKind.QuestionQuestionEqualsToken)
-      return { node: node.left, second: "nil" };
-    return LOGICAL.has(kind) || LOGICAL_ASSIGNMENT.has(kind) ? { node: node.left, second: "false" } : undefined;
-  }
+  if (ts.isBinaryExpression(node)) return conditionOfOperator(node);
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
     return node.questionDotToken && { node: node.expression, second: "nil" };
   // Not for `a.b?.()`: TypeScriptToLua reads `a` and `b` one by one there, to pass `a` along.

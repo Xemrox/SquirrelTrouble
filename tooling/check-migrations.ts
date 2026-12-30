@@ -210,12 +210,14 @@ function requiredModule(code: Code, node: Node): string | undefined {
   return isGlobal(code, node.base, "require") && argument?.type === "StringLiteral" ? argument.value : undefined;
 }
 
+const joinNames = (table: string, field: string): string => (table === "" ? field : `${table}.${field}`);
+
 function readField(base: Value, field: string): Value {
   if (base.kind === "problem" || base.kind === "unknown") return base;
-  if (base.kind === "unclear") return { ...base, name: `${base.name}.${field}` };
+  if (base.kind === "unclear") return { ...base, name: joinNames(base.name, field) };
   if (base.kind !== "table") return OTHER;
   const { file, fields } = base;
-  const name = base.name === "" ? field : `${base.name}.${field}`;
+  const name = joinNames(base.name, field);
   const value = fields.get(field)?.() ?? { kind: "nil" };
   // A write to an unknown name can also replace or remove this field.
   if (value.kind === "unknown" || [...fields.keys()].some((key) => typeof key === "object")) {
@@ -314,6 +316,14 @@ function canFollow(node: Node, parent: Node | undefined): boolean {
   return "base" in parent && parent.base === node && (isCall(parent) || fieldName(parent) !== undefined);
 }
 
+/** Returns what is wrong when the call does not surely reach a function of a module. */
+function checkCall(code: Code, base: Node): string | undefined {
+  const called = evaluate(code, base);
+  if ((called.kind !== "table" && called.kind !== "unclear") || called.file === code.file) return undefined;
+  const name = called.name === "" ? called.file : `${called.name} of ${called.file}`;
+  return `cannot see that ${name} is a function`;
+}
+
 /** Returns what is wrong with this node of a migration, without the nodes inside it. */
 function checkNode(code: Code, node: Node, parent: Node | undefined): string | undefined {
   if (node.type === "Identifier" && DYNAMIC.has(node.name) && isGlobal(code, node, node.name)) {
@@ -328,11 +338,7 @@ function checkNode(code: Code, node: Node, parent: Node | undefined): string | u
   if (value.kind === "problem" && value.file !== code.file) return value.text;
   if (mustFollow(code, value) && !canFollow(node, parent)) return cannotFollow(value);
 
-  if (!isCall(node)) return undefined;
-  const called = evaluate(code, node.base);
-  if ((called.kind !== "table" && called.kind !== "unclear") || called.file === code.file) return undefined;
-  const name = called.name === "" ? called.file : `${called.name} of ${called.file}`;
-  return `cannot see that ${name} is a function`;
+  return isCall(node) ? checkCall(code, node.base) : undefined;
 }
 
 function checkMigration(code: Code): string[] {
