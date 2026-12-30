@@ -1,6 +1,6 @@
 {
   // For the editor and for the build of the whole mod. It knows the globals of all stages, so only the
-  // tsconfig files of the single stages find a global in the wrong stage: `npm run check:ts`.
+  // tsconfig files of the single stages find a global in the wrong stage: `pnpm run check:ts`.
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": ".",
