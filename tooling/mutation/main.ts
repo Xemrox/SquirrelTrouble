@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scripts have no types
 const { scoreLine, summarize } = require("../../scripts/mutation-results.js") as {
   scoreLine: (results: Results) => string;
-  summarize: (report: object, code: string, file: string, commit: string) => Results;
+  summarize: (report: object, code: string, file: string, commit: string) => Omit<Results, "untranslatable">;
 };
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 const { currentCommit, shorten, toLuaReport } = require("../../scripts/test-mutation.js") as {
@@ -32,6 +32,8 @@ export interface Results {
   timedOut: number;
   survivors: { line: number; column: number; code: string; operator: string; original: string; replacement: string }[];
   mutantLines: number[];
+  /** Changes that do not count, because TypeScriptToLua cannot translate them. */
+  untranslatable: { line: number; column: number; operator: string; replacement: string; reason: string }[];
 }
 
 /** The name of a Lua script contains no dot, so `util-position.ts` never replaces its results. */
@@ -44,15 +46,24 @@ export function toResults(measured: Measured, file: string, commit: string): Res
     original: shorten(survivor.original),
     replacement: shorten(survivor.replacement),
   }));
-  return { ...results, survivors };
+  // Columns start with 0, like those of the survivors.
+  const untranslatable = measured.leftOut.map(({ location, mutatorName, replacement, reason }) => ({
+    line: location.start.line,
+    column: location.start.column - 1,
+    operator: mutatorName,
+    replacement: shorten(replacement),
+    reason,
+  }));
+  return { ...results, survivors, untranslatable };
 }
 
 /** The page of Stryker, which shows each change in the code. */
-export function toWebPage({ source, mutants }: Measured, file: string): string {
+export function toWebPage({ source, mutants, leftOut }: Measured, file: string): string {
+  const errors = leftOut.map(({ reason, ...change }) => ({ ...change, status: "CompileError", statusReason: reason }));
   const report = {
     schemaVersion: "1",
     thresholds: { high: 80, low: 80 },
-    files: { [file]: { language: "typescript", source, mutants } },
+    files: { [file]: { language: "typescript", source, mutants: [...mutants, ...errors] } },
   };
   const script = fs.readFileSync(require.resolve("mutation-testing-elements/dist/mutation-test-elements.js"), "utf8");
   return `<!DOCTYPE html>
@@ -78,28 +89,37 @@ export function findFactorio(env: NodeJS.ProcessEnv, platform: NodeJS.Platform =
   return factorio;
 }
 
+export function readWorkers(value = "4"): number {
+  const workers = Number(value);
+  if (!Number.isInteger(workers) || workers < 1) {
+    throw new Error(`WORKERS must be the number of games at the same time, for example 4, and not "${value}"`);
+  }
+  return workers;
+}
+
 const log = (message: string) => console.log(message);
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** Returns the exit code. */
 export async function main(file: string): Promise<number> {
+  const report = path.join(ROOT, RESULTS, nameOf(file));
   const stop = new AbortController();
   const interrupt = (signal: NodeJS.Signals) => stop.abort(new Error(`Stopped by ${signal}`));
   for (const signal of SIGNALS) process.on(signal, interrupt);
   try {
+    // First, so that nobody reads old results after a run that stops.
+    for (const type of ["json", "html"]) fs.rmSync(`${report}.${type}`, { force: true });
     if (!fs.existsSync(path.join(ROOT, file))) throw new Error(`${file} does not exist`);
     const commit = currentCommit();
-    const workers = Number(process.env["WORKERS"] ?? 4);
     const measured = await measureModule(file, {
       factorio: findFactorio(readEnv()),
-      workers,
+      workers: readWorkers(process.env["WORKERS"]),
       signal: stop.signal,
       log,
     });
 
     const results = toResults(measured, file, commit);
-    const report = path.join(ROOT, RESULTS, nameOf(file));
     fs.mkdirSync(path.dirname(report), { recursive: true });
     fs.writeFileSync(`${report}.html`, toWebPage(measured, file));
     fs.writeFileSync(`${report}.json`, `${JSON.stringify(results, null, 2)}\n`);

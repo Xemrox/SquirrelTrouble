@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { findFactorio, toResults, toWebPage } from "../mutation/main.ts";
+import { findFactorio, readWorkers, toResults, toWebPage } from "../mutation/main.ts";
 import type { TestedChange } from "../mutation/measure.ts";
 
 const FILE = "src/scripts/util/a.ts";
@@ -19,7 +19,9 @@ const change = (status: TestedChange["status"], replacement = "a - 1"): TestedCh
 
 test("the results have the format of a Lua script", () => {
   const mutants = [change("Killed"), change("Timeout"), change("Survived"), change("NoCoverage", "{\n  b;\n}")];
-  assert.deepEqual(toResults({ source: SOURCE, mutants }, FILE, "abc"), {
+  const { id, mutatorName, replacement, location } = change("Killed", "a / /x/");
+  const leftOut = [{ id, mutatorName, replacement, location, reason: "Unsupported" }];
+  assert.deepEqual(toResults({ source: SOURCE, mutants, leftOut }, FILE, "abc"), {
     file: FILE,
     commit: "abc",
     score: 50,
@@ -31,15 +33,28 @@ test("the results have the format of a Lua script", () => {
       { line: 2, column: 2, code: "a + 1;", operator: "ArithmeticOperator", original: "a + 1", replacement: "{ … }" },
     ],
     mutantLines: [2, 2, 2, 2],
+    untranslatable: [
+      { line: 2, column: 2, operator: "ArithmeticOperator", replacement: "a / /x/", reason: "Unsupported" },
+    ],
   });
 });
 
 test("the web page holds the code and the changes, also when the code contains HTML", () => {
-  const page = toWebPage({ source: 'const a = "</script>";', mutants: [change("Survived")] }, FILE);
+  const page = toWebPage(
+    {
+      source: 'const a = "</script>";',
+      mutants: [change("Survived")],
+      leftOut: [{ ...change("Killed"), reason: "Bad" }],
+    },
+    FILE,
+  );
   const data = /\.report = (.*);<\/script>/.exec(page)?.[1] ?? "";
   const report: { files: Record<string, { source: string; mutants: { status: string }[] }> } = JSON.parse(data);
   assert.equal(report.files[FILE]?.source, 'const a = "</script>";');
-  assert.equal(report.files[FILE]?.mutants[0]?.status, "Survived");
+  assert.deepEqual(
+    report.files[FILE]?.mutants.map(({ status }) => status),
+    ["Survived", "CompileError"],
+  );
   assert.doesNotMatch(data, /</);
 });
 
@@ -57,4 +72,9 @@ test("a Factorio of Windows works only on Windows", (t) => {
   fs.writeFileSync(factorio, "");
   assert.equal(findFactorio({ FACTORIO_PATH: factorio }, "win32"), factorio);
   assert.throws(() => findFactorio({ FACTORIO_PATH: factorio }, "linux"), /in WSL FACTORIO_LINUX_PATH/);
+});
+
+test("the number of games at the same time must be a positive integer", () => {
+  assert.deepEqual([readWorkers(), readWorkers("2")], [4, 2]);
+  for (const value of ["0", "-1", "1.5", "many", ""]) assert.throws(() => readWorkers(value), /WORKERS must be/, value);
 });

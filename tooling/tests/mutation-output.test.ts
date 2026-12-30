@@ -11,6 +11,8 @@ const leave = (path: string) => event("describeBlockFinished", { block: { path }
 const reach = (id: string) => `MUTATION:reached ${id}`;
 const steps = (count: number) => `MUTATION:steps ${count}`;
 
+const SUCCESS = "  36.268 Info RunTest.cpp:105: Test passed at tick 78686";
+
 function read(...lines: string[]) {
   let time = 0;
   const reader = new OutputReader(() => (time += 5));
@@ -47,6 +49,19 @@ test("a change belongs to the test in which it was reached", () => {
     step: ["A > 2"],
     after: ["A"],
   });
+});
+
+test("a change that is reached only after the last test belongs to all tests", () => {
+  const { reached } = read(
+    start("A > 1"),
+    reach("both"),
+    pass("A > 1"),
+    event("testRunFinished"),
+    reach("both"),
+    reach("x"),
+    SUCCESS,
+  );
+  assert.deepEqual([[...reached.get("both")!], [...reached.get("x")!]], [["A > 1"], [ALL]]);
 });
 
 test("skipped tests do not hide which tests come before and after the tick", () => {
@@ -88,15 +103,27 @@ test("failures of tests, of hooks, and while the tests load are all found", () =
   assert.equal(finished, false);
 });
 
-const SUCCESS = "  36.268 Info RunTest.cpp:105: Test passed at tick 78686";
-
 test("only a run whose result is `passed`, and that Factorio ends without an error, is finished", () => {
   assert.equal(read("FACTORIO-TEST-RESULT:passed", SUCCESS).finished, true);
   assert.equal(read("FACTORIO-TEST-RESULT:passed").finished, false);
   assert.equal(read(SUCCESS).finished, false);
+  const error = OUR_ERRORS["in an event"].split("\n");
+  const after = read("FACTORIO-TEST-RESULT:passed", ...error);
+  assert.equal(after.finished, false);
+  assert.match(after.error ?? "", /non-recoverable/);
   for (const result of ["failed", "bailed:failed", "loadError", "passed:focused", "could not auto start"]) {
     assert.equal(read(`FACTORIO-TEST-RESULT:${result}`, SUCCESS).finished, false, result);
   }
+});
+
+test("only a crash of Factorio itself is a crash", () => {
+  // Real output of Factorio 2.1.28 after SIGSEGV, and after SIGTERM.
+  const crash = [
+    "   3.991 Error CrashHandler.cpp:614: Received SIGSEGV",
+    "Factorio crashed. Generating symbolized stacktrace",
+  ];
+  assert.equal(read(...crash).crashed, true);
+  assert.equal(read("   3.993 Error RunTest.cpp:85: Stopped before the test finished").crashed, false);
 });
 
 test("the messages of the switch are found", () => {

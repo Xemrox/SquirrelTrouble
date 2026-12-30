@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findProblem, findTests, judge, NO_CHANGE, splitTests, testChange } from "../mutation/changes.ts";
+import { createTester, findProblem, findTests, judge, NO_CHANGE, splitTests } from "../mutation/changes.ts";
 import type { Game } from "../mutation/game.ts";
 import { ALL, OutputReader, type PassedTest, type Reading } from "../mutation/output.ts";
 
@@ -30,9 +30,16 @@ const suiteOf = (...places: string[]) =>
   read({ passed: TESTS, finished: true, reached: new Map([["1", new Set(places)]]) });
 
 const unreached = (tests: PassedTest[]) => passing(tests, { active: false });
-const crash = () => gameOf({ active: true });
+const crash = () => gameOf({ active: true, crashed: true });
+/** The system or a person stopped the game. */
+const killed = () => gameOf({ active: true });
+const endless = () => gameOf({ active: true, endless: true });
+const stuck = () => gameOf({ active: true }, { stuck: true });
+const broken = () => gameOf({ active: true, error: "Error in control.lua" });
 /** The change was not on yet. */
 const crashEarly = () => gameOf({});
+
+const early = () => gameOf({ failures: ["b > fast: needs others"], failed: "b > fast" });
 
 const failing =
   (name: string, active = true) =>
@@ -41,15 +48,20 @@ const failing =
 
 /** Plays the given games one after the other, and tells which tests they got. */
 function playing(...games: ((tests: PassedTest[]) => Game)[]) {
-  const runs: [change: string, tests: string][] = [];
-  const checked = new Map<string, Promise<boolean>>();
-  const play = async (change: string, tests?: PassedTest[]) => {
-    runs.push([change, tests?.map(({ path }) => path).join() ?? "all"]);
+  const runs: [change: string, tests: string, patient?: "patient"][] = [];
+  const play = async (change: string, tests?: PassedTest[], isPatient = false) => {
+    const names = tests?.map(({ path }) => path).join() ?? "all";
+    runs.push(isPatient ? [change, names, "patient"] : [change, names]);
     const next = games.shift();
     assert.ok(next, `unexpected game: ${JSON.stringify(runs)}`);
     return next(tests ?? TESTS);
   };
-  return { runs, test: (suite: Reading) => testChange(play, suite, "1", TEST_FILE, checked) };
+  let tester: ReturnType<typeof createTester> | undefined;
+  return {
+    runs,
+    // The first suite counts for all changes.
+    test: (suite: Reading, change = "1") => (tester ??= createTester(play, suite, TEST_FILE))(change),
+  };
 }
 
 test("a test reaches a change itself, with its group, or because all tests do", () => {
@@ -120,17 +132,19 @@ test("a failed test, an error of the mod, and an endless loop are three ways to 
 
 test("nothing counts as noticed when the change was not turned on, or as passed when a test is missing", () => {
   const unclear: Record<string, Game> = {
-    "a failed test without the change": gameOf({ failures: ["a: wrong"] }),
-    "an error without the change": gameOf({ error: "Error" }),
-    "an endless loop without the change": gameOf({ endless: true }),
-    "a crash": gameOf({ active: true }),
+    "a crash": crash(),
+    "a game that was stopped": killed(),
     "a game that does not end": gameOf({ active: true }, { stuck: true }),
     "no test": gameOf({ active: true, finished: true }),
     "only some tests": passing([OWN]),
     "a run that is not finished": passing(TESTS, { finished: false }),
   };
   for (const [name, game] of Object.entries(unclear)) assert.equal(judge(game, TESTS), undefined, name);
+  for (const values of [{ failures: ["a: wrong"] }, { error: "Error" }, { endless: true }]) {
+    assert.equal(judge(gameOf(values), TESTS), "early", JSON.stringify(values));
+  }
   assert.equal(judge(passing(TESTS), TESTS), "passed");
+  assert.equal(judge(passing(TESTS, { error: "Error after the tests" }), TESTS) === "passed", false);
   assert.equal(judge(passing([]), []), undefined, "a run of no tests");
 });
 
@@ -163,7 +177,7 @@ test("a test that needs other tests before it proves nothing alone, so all tests
 
 test("a check without the change that never ends well stops the command", async () => {
   const { test: run } = playing(failing("b > fast"), crashEarly, crashEarly, crashEarly);
-  await assert.rejects(run(suiteOf("b > fast")), /ended 3 times without a result[^]*last line/);
+  await assert.rejects(run(suiteOf("b > fast")), /ended 3 times without a result, also without a change[^]*last line/);
 });
 
 test("a game without a clear end is repeated", async () => {
@@ -173,11 +187,11 @@ test("a game without a clear end is repeated", async () => {
 });
 
 test("a crash that comes each time with the change, and not without it, is caused by the change", async () => {
-  for (const [stuck, status] of [
+  for (const [isStuck, status] of [
     [false, "Killed"],
     [true, "Timeout"],
   ] as const) {
-    const end = () => gameOf({ active: true }, { stuck });
+    const end = () => gameOf({ active: true, crashed: !isStuck }, { stuck: isStuck });
     const { runs, test: run } = playing(end, end, end, unreached);
     assert.equal((await run(suiteOf("b > fast"))).status, status);
     assert.deepEqual(runs.at(-1), [NO_CHANGE, "b > fast"]);
@@ -187,9 +201,89 @@ test("a crash that comes each time with the change, and not without it, is cause
 test("a crash that also comes without the change, or before it is on, stops the command", async () => {
   await assert.rejects(
     playing(crash, crash, crash, crash).test(suiteOf("b")),
-    /ended 3 times without a result.*\nlast line/,
+    /ended 3 times without a result that the change explains[^]*last line/,
   );
   await assert.rejects(playing(crash, crashEarly, crash).test(suiteOf("b")), /ended 3 times without a result/);
+});
+
+test("a game that the system stops each time proves nothing, also when it passes without the change", async () => {
+  await assert.rejects(playing(killed, killed, killed, unreached).test(suiteOf("b")), /ended 3 times without a result/);
+  await assert.rejects(playing(crash, killed, crash, unreached).test(suiteOf("b")), /ended 3 times without a result/);
+});
+
+test("a change with much more work is not an endless loop, so the tests decide after a patient run", async () => {
+  const { runs, test: run } = playing(endless, passing);
+  assert.equal((await run(suiteOf("b > fast"))).status, "Survived");
+  assert.deepEqual(runs, [
+    ["1", "b > fast"],
+    ["1", "b > fast", "patient"],
+  ]);
+  assert.equal((await playing(endless, failing("b > fast"), unreached).test(suiteOf("b > fast"))).status, "Killed");
+});
+
+test("a loop that also a patient run does not end is a timeout", async () => {
+  for (const end of [endless, stuck]) {
+    const { status, reason } = await playing(endless, end, unreached).test(suiteOf("b > fast"));
+    assert.deepEqual([status, reason], ["Timeout", "endless loop"]);
+  }
+});
+
+test("an error or a loop that also comes without the change, because other tests did not run, proves nothing", async () => {
+  for (const games of [[broken], [endless, endless]]) {
+    const without = () => gameOf({ error: "Error in control.lua" });
+    const { runs, test: run } = playing(...games, without, passing);
+    assert.equal((await run(suiteOf("b"))).status, "Survived");
+    assert.deepEqual(runs.slice(-2), [
+      [NO_CHANGE, "b > fast"],
+      ["1", "all"],
+    ]);
+  }
+  assert.equal((await playing(broken, unreached).test(suiteOf("b > fast"))).status, "Killed");
+});
+
+test("the check without the change counts only for the same tests before the failed one", async () => {
+  // `b > fast` needs `b > slow`, but only the first change is reached there too.
+  const first = { ...SLOW, ms: 1 };
+  const suite = read({
+    passed: [first, FAST],
+    finished: true,
+    reached: new Map([
+      ["1", new Set(["b"])],
+      ["2", new Set(["b > fast"])],
+    ]),
+  });
+  const { runs, test: run } = playing(failing("b > fast"), unreached, failing("b > fast"), early, passing);
+  assert.equal((await run(suite)).status, "Killed");
+  assert.equal((await run(suite, "2")).status, "Survived");
+  assert.deepEqual(runs.slice(1), [
+    [NO_CHANGE, "b > slow,b > fast"],
+    ["2", "b > fast"],
+    [NO_CHANGE, "b > fast"],
+    ["2", "all"],
+  ]);
+});
+
+test("a test that fails before the change is on needs others, so all tests run", async () => {
+  const { runs, test: run } = playing(early, failing("b > slow"));
+  assert.equal((await run(suiteOf("b > fast"))).status, "Killed");
+  assert.deepEqual(runs.at(-1), ["1", "all"]);
+  await assert.rejects(
+    playing(early, early, early, early).test(suiteOf("b > fast")),
+    /failed before the change was on:\nb > fast: needs others$/,
+  );
+});
+
+test("when whole groups of tests run, all their tests count", async () => {
+  const names = Array.from({ length: 400 }, (_, index) => testOf(`tests > group > does something with ${index}`));
+  const slow = testOf("tests > group > slow", { ms: 5000 });
+  const other = testOf("tests > other > slow");
+  const suite = read({
+    passed: [...names, slow, other],
+    reached: new Map([["1", new Set(names.map(({ path }) => path))]]),
+  });
+  const { runs, test: run } = playing(passing);
+  assert.equal((await run(suite)).status, "Survived");
+  assert.equal(runs[0]![1], [...names, slow].map(({ path }) => path).join());
 });
 
 const suite = passing(TESTS, { active: false });

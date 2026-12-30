@@ -1,6 +1,6 @@
 // Reads what Factorio prints during a run of the tests: the events of FactorioTest, the messages of switch.lua, and errors.
 
-const EVENT = "FACTORIO-TEST-EVENT:";
+export const EVENT = "FACTORIO-TEST-EVENT:";
 const RESULT = "FACTORIO-TEST-RESULT:";
 const SWITCH = "MUTATION:";
 // Factorio writes it at the very end. FactorioTest already calls a run a success before the last things that the game does.
@@ -34,6 +34,8 @@ export interface Reading {
   /** The change was reached and turned on. */
   active: boolean;
   endless: boolean;
+  /** Factorio itself crashed. It writes this also in the log, but not when the system or a person stops it. */
+  crashed: boolean;
   /** All tests ran, and none failed. */
   finished: boolean;
   /** The changes that were reached, with the tests or groups of tests in which this happened. */
@@ -59,6 +61,7 @@ export class OutputReader {
     error: undefined,
     active: false,
     endless: false,
+    crashed: false,
     finished: false,
     reached: new Map(),
     otherSteps: 0,
@@ -83,8 +86,17 @@ export class OutputReader {
       this.addEvent(event);
     } else if (line.startsWith(SWITCH)) this.addMessage(line.slice(SWITCH.length));
     else if (line.startsWith(RESULT)) this.isPassed = line === `${RESULT}passed`;
-    else if (SUCCESS.test(line)) this.reading.finished = this.isPassed;
+    else if (SUCCESS.test(line)) this.finish();
+    if (line.startsWith("Factorio crashed.")) this.reading.crashed = true;
     this.addError(line);
+  }
+
+  private finish(): void {
+    this.reading.finished = this.isPassed;
+    // Code that runs only after the last event, for example in the tick after the last test. Any test can be the reason.
+    for (const id of this.pending) {
+      if (!this.reading.reached.has(id)) this.reading.reached.set(id, new Set([ALL]));
+    }
   }
 
   private addError(line: string): void {

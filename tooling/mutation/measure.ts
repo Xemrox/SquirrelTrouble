@@ -12,7 +12,8 @@ import { setImmediate } from "node:timers/promises";
 import ts from "typescript";
 import { transpileProject } from "typescript-to-lua";
 import { build, compile, type Folders } from "../build-mod.ts";
-import { findProblem, testChange, type Play, type Verdict } from "./changes.ts";
+import linePrinter from "../line-printer.ts";
+import { createTester, findProblem, type Play, type Verdict } from "./changes.ts";
 import { play, type Game, type Setup } from "./game.ts";
 import { instrument, type Change, type Instrumented } from "./instrument.ts";
 import { findChange, luaSwitch } from "./lua-switch.ts";
@@ -37,6 +38,8 @@ export type TestedChange = Change & { status: Verdict["status"]; statusReason: s
 export interface Measured {
   source: string;
   mutants: TestedChange[];
+  /** The changes that TypeScriptToLua cannot translate. They do not count. */
+  leftOut: (Change & { reason: string })[];
 }
 
 interface Options {
@@ -45,6 +48,9 @@ interface Options {
   signal: AbortSignal;
   log: (message: string) => void;
 }
+
+const describeChange = (file: string, { location, replacement }: Change) =>
+  `${file}:${location.start.line} ${JSON.stringify(replacement)}`;
 
 const describe = (diagnostic: ts.Diagnostic): string =>
   ts.formatDiagnostic(diagnostic, {
@@ -71,8 +77,7 @@ export function buildChanges(
       // Otherwise a warning, for example about a condition that is always true in Lua, keeps the compiler from writing any file.
       noEmitOnError: false,
       sourceMapTraceback: true,
-      // Without the plugin of the normal build, because it only moves operands to other lines.
-      luaPlugins: [{ plugin: luaSwitch }],
+      luaPlugins: [{ plugin: linePrinter }, { plugin: luaSwitch }],
     });
     const errors = diagnostics.filter(({ category }) => category === ts.DiagnosticCategory.Error);
     if (errors.length === 0) break;
@@ -166,13 +171,23 @@ async function forEach<Item>(
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-/** Returns how to run tests with a change, with limits that fit the tests: they ran before without a change. */
+/**
+ * Returns the limits for a run of tests that ran before without a change. The first run counts everything as endless that needs
+ * ten times more work. The patient run needs a hundred times more work or time, and at least some seconds.
+ */
+export function findLimits(steps: number, ms: number, isPatient: boolean) {
+  const seconds = ms / 1000;
+  if (!isPatient) return { limit: Math.max(20, 10 * steps), depth: 10_000, seconds: 60 + 10 * seconds };
+  const patience = Math.max(10 * seconds, Math.min(100 * seconds, 600));
+  return { limit: Math.max(3000, 100 * steps), depth: 30_000, seconds: 60 + patience };
+}
+
 function createPlay(setup: Setup, mod: string, { reading }: Game, signal: AbortSignal): Play {
-  return (change, tests) => {
+  return (change, tests, isPatient = false) => {
     const selected = tests ?? reading.passed;
     const steps = Math.max(reading.otherSteps, ...selected.map((test) => test.steps));
-    const seconds = 60 + (10 * sum(selected.map(({ ms }) => ms))) / 1000;
-    const run = { mod, switch: { active: change, limit: Math.max(20, 10 * steps) }, seconds };
+    const { seconds, ...limits } = findLimits(steps, sum(selected.map(({ ms }) => ms)), isPatient);
+    const run = { mod, switch: { active: change, ...limits }, seconds };
     return play(setup, { ...run, ...(tests && { tests: tests.map(({ path: name }) => name) }) }, signal);
   };
 }
@@ -189,16 +204,17 @@ async function measureIn(folder: string, file: string, { factorio, workers, log 
   const folders: Folders = { source: typescript, mod: path.join(folder, "squirrel_madness"), output: normal };
   if (build(folders, (draft) => compile(draft, true)) !== 0) throw new Error("The build of the mod failed");
   fs.cpSync(normal, changed, { recursive: true });
-  const leftOut = buildChanges(typescript, changed, module, instrumented);
+  const reasons = buildChanges(typescript, changed, module, instrumented);
   addSwitch(changed);
-  const changes = instrumented.changes.filter(({ id }) => !leftOut.has(id));
-  if (leftOut.size > 0) {
+  const changes = instrumented.changes.filter(({ id }) => !reasons.has(id));
+  const leftOut = instrumented.changes
+    .filter(({ id }) => reasons.has(id))
+    .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
+  if (leftOut.length > 0) {
     log(
-      `${leftOut.size} of ${instrumented.changes.length} changes do not count, because TypeScriptToLua cannot translate them:`,
+      `${leftOut.length} of ${instrumented.changes.length} changes do not count, because TypeScriptToLua cannot translate them:`,
     );
-    for (const { id, location, replacement } of instrumented.changes) {
-      if (leftOut.has(id)) log(`  ${file}:${location.start.line} ${JSON.stringify(replacement)}: ${leftOut.get(id)}`);
-    }
+    for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
   }
 
   const setup: Setup = { factorio, data: await createData(factorio, folder, normal, stop.signal), folder };
@@ -212,24 +228,42 @@ async function measureIn(folder: string, file: string, { factorio, workers, log 
   if (problem !== undefined) throw new Error(problem);
   log(`${first.reading.passed.length} tests passed. Now each change runs in its own game.`);
 
-  const run = createPlay(setup, changed, first, stop.signal);
   const testFile = file.replace("src/scripts/", "tests/").replace(/\.ts$/, "_test");
+  const testChange = createTester(createPlay(setup, changed, first, stop.signal), first.reading, testFile);
   const verdicts = new Map<string, Verdict>();
-  const checked = new Map<string, Promise<boolean>>();
-  await forEach(changes, workers, stop, async ({ id }) => {
-    verdicts.set(id, await testChange(run, first.reading, id, testFile, checked));
+  await forEach(changes, workers, stop, async (change) => {
+    try {
+      verdicts.set(change.id, await testChange(change.id));
+    } catch (error) {
+      if (stop.signal.aborted) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`${describeChange(file, change)}: ${message}`, { cause: error });
+    }
     if (verdicts.size % 50 === 0) log(`${verdicts.size} of ${changes.length} changes tested`);
   });
   const mutants = changes.map((change): TestedChange => {
     const { status, reason } = verdicts.get(change.id)!;
     return { ...change, status, statusReason: reason };
   });
-  return { source, mutants };
+  return { source, mutants, leftOut };
+}
+
+const PREFIX = "squirrel-mutation-";
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Creates a folder that only this run uses, and removes those of runs that were killed long ago. */
+export function createFolder(parent = os.tmpdir()): string {
+  for (const name of fs.readdirSync(parent).filter((entry) => entry.startsWith(PREFIX))) {
+    const folder = path.join(parent, name);
+    const changed = fs.statSync(folder, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+    if (changed < Date.now() - DAY) fs.rmSync(folder, { recursive: true, force: true });
+  }
+  return fs.mkdtempSync(path.join(parent, PREFIX));
 }
 
 /** Measures one module, for example `src/scripts/util/position.ts`. The signal stops all games. */
 export async function measureModule(file: string, options: Options): Promise<Measured> {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-"));
+  const folder = createFolder();
   const stop = new AbortController();
   const abort = () => stop.abort(options.signal.reason);
   options.signal.addEventListener("abort", abort);

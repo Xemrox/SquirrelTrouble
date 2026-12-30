@@ -1,5 +1,5 @@
 // Decides for each change of a module whether the tests notice it. See measure.ts for the whole process.
-import type { Game } from "./game.ts";
+import { findSelected, type Game } from "./game.ts";
 import { ALL, type PassedTest, type Reading } from "./output.ts";
 
 /** The words of Stryker. No test reaches a change without coverage, so it is a survivor too. */
@@ -11,8 +11,11 @@ export interface Verdict {
   reason: string;
 }
 
-/** Runs the tests, or all tests, with this change turned on. */
-export type Play = (change: string, tests?: PassedTest[]) => Promise<Game>;
+/**
+ * Runs the tests, or all tests, with this change turned on. A patient run gives the code ten times more work and time before it
+ * counts as endless.
+ */
+export type Play = (change: string, tests?: PassedTest[], isPatient?: boolean) => Promise<Game>;
 
 // No change has this id.
 export const NO_CHANGE = "none";
@@ -35,96 +38,117 @@ export function splitTests(tests: PassedTest[], testFile: string): PassedTest[][
   return parts.filter((part) => part.length > 0);
 }
 
-/** Returns the result of a game, or undefined when the reason for its end is not clear. */
-export function judge({ reading, stuck }: Game, tests: PassedTest[]): Verdict | "passed" | undefined {
-  // Without the change, the code is that of the first run, where all tests passed. So something else went wrong.
-  if (reading.active) {
+/**
+ * Returns the result of a game. "early" means that something went wrong before the change was on, so not because of it.
+ * Undefined means that the reason for the end is not clear.
+ */
+export function judge({ reading, stuck }: Game, tests: PassedTest[]): Verdict | "passed" | "early" | undefined {
+  const reason = reading.failures[0] ?? reading.error;
+  if (reading.endless || reason !== undefined) {
+    if (!reading.active) return "early";
     if (reading.endless) return { status: "Timeout", reason: "endless loop" };
-    if (reading.failures[0] !== undefined) return { status: "Killed", reason: reading.failures[0] };
-    if (reading.error !== undefined) return { status: "Killed", reason: reading.error };
+    return { status: "Killed", reason: reason! };
   }
   const passed = new Set(reading.passed.map(({ path }) => path));
   const isComplete = !stuck && reading.finished && tests.length > 0 && tests.every(({ path }) => passed.has(path));
   return isComplete ? "passed" : undefined;
 }
 
-/**
- * Repeats a game that ends without a clear reason, for example because the system stopped it. When this happens each time with
- * the change, and not without it, the change is the reason.
- */
-async function playUntilClear(play: Play, change: string, tests: PassedTest[], isAll: boolean) {
-  const selected = isAll ? undefined : tests;
-  const games: Game[] = [];
-  while (games.length < ATTEMPTS) {
-    const game = await play(change, selected);
-    games.push(game);
-    const result = judge(game, tests);
-    if (result !== undefined) return { game, result };
-  }
-  const game = games.at(-1)!;
-  const isReached = games.every(({ reading }) => reading.active);
-  if (!isReached || judge(await play(NO_CHANGE, selected), tests) !== "passed") {
-    throw new Error(
-      `The game ended ${ATTEMPTS} times without a result, and the change is not the reason. The last lines of its output:\n${game.output}`,
-    );
-  }
-  const result: Verdict = game.stuck
-    ? { status: "Timeout", reason: "The game did not end" }
-    : { status: "Killed", reason: "The game crashed" };
-  return { game, result };
+/** For an error that stops the command. */
+function describeEnd({ reading, output }: Game): string {
+  const reason = reading.failures[0] ?? reading.error;
+  return reason === undefined
+    ? `The last lines of its output:\n${output}`
+    : `It failed before the change was on:\n${reason}`;
 }
 
-/**
- * Returns whether a failed test passes without the change, after the same tests as before. Otherwise it needs a test that did
- * not run, so its failure proves nothing.
- */
-async function passesWithoutChange(play: Play, failed: string, tests: PassedTest[]): Promise<boolean> {
-  const index = tests.findIndex(({ path }) => path === failed);
-  // When a group of tests fails and not a single test, all tests run again.
-  const before = index === -1 ? tests : tests.slice(0, index + 1);
-  let output = "";
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const game = await play(NO_CHANGE, before);
-    if (judge(game, before) === "passed") return true;
-    if (game.reading.failures.length > 0) return false;
-    output = game.output;
-  }
-  throw new Error(`The game ended ${ATTEMPTS} times without a result. The last lines of its output:\n${output}`);
-}
+const keyOf = (tests: PassedTest[]) => tests.map(({ path }) => path).join("\n");
 
-/**
- * Runs only the tests that reach the change, until one fails. `checked` holds the failed tests that also ran without a change,
- * so that this happens once for each test.
- */
-export async function testChange(
-  play: Play,
-  suite: Reading,
-  change: string,
-  testFile: string,
-  checked: Map<string, Promise<boolean>>,
-): Promise<Verdict> {
-  const tests = findTests(suite, change);
-  if (tests.length === 0) return { status: "NoCoverage", reason: "No test reaches this change" };
-  const survived: Verdict = { status: "Survived", reason: `${tests.length} tests reach this change, and pass` };
-  // Without a change, the first run already proved that all of them pass.
-  const runAll = async (): Promise<Verdict> => {
-    const { result } = await playUntilClear(play, change, suite.passed, true);
-    return result === "passed" ? survived : result;
+/** Returns a function that runs only the tests that reach a change, until one of them notices it. */
+export function createTester(play: Play, suite: Reading, testFile: string): (change: string) => Promise<Verdict> {
+  // Which tests pass without a change when only they run. The key holds all of them, because a test can need another one.
+  const controls = new Map<string, Promise<boolean>>();
+
+  /** Fails when each game ends without a clear reason, for example because the system stops it. */
+  const passesAlone = async (tests: PassedTest[]): Promise<boolean> => {
+    let game: Game;
+    let attempt = 0;
+    do {
+      game = await play(NO_CHANGE, tests);
+      const result = judge(game, tests);
+      if (result !== undefined) return result === "passed";
+    } while (++attempt < ATTEMPTS);
+    throw new Error(`The game ended ${ATTEMPTS} times without a result, also without a change. ${describeEnd(game)}`);
   };
 
-  let isReached = false;
-  for (const part of splitTests(tests, testFile)) {
-    const { game, result } = await playUntilClear(play, change, part, false);
-    const { active, failed } = game.reading;
-    if (result !== "passed") {
-      if (result.status !== "Killed" || failed === undefined) return result;
-      if (!checked.has(failed)) checked.set(failed, passesWithoutChange(play, failed, part));
-      return (await checked.get(failed)) ? result : runAll();
+  /** Checks that the tests pass without the change. Otherwise they need tests that did not run, so their result proves nothing. */
+  const isProven = (tests: PassedTest[], failed: string | undefined): Promise<boolean> => {
+    const whole = controls.get(keyOf(tests));
+    if (whole) return whole;
+    // A test that fails ends the game, so later tests do not matter.
+    const index = tests.findIndex(({ path }) => path === failed);
+    const before = index === -1 ? tests : tests.slice(0, index + 1);
+    const key = keyOf(before);
+    if (!controls.has(key)) controls.set(key, passesAlone(before));
+    return controls.get(key)!;
+  };
+
+  /** Repeats a game that ends without a clear reason. */
+  const playUntilClear = async (change: string, tests?: PassedTest[]) => {
+    const expected = tests ?? suite.passed;
+    const games: Game[] = [];
+    while (games.length < ATTEMPTS) {
+      let game = await play(change, tests);
+      let isPatient = false;
+      // More work than usual is not an endless loop. So the code gets much more time, and then the tests decide.
+      if (game.reading.active && game.reading.endless) {
+        game = await play(change, tests, true);
+        isPatient = true;
+      }
+      const result = judge(game, expected);
+      if (result !== undefined && (result !== "early" || tests)) return { game, result };
+      if (isPatient && game.stuck && game.reading.active) {
+        const verdict: Verdict = { status: "Timeout", reason: "endless loop" };
+        return { game, result: verdict };
+      }
+      games.push(game);
     }
-    isReached ||= active;
-  }
-  // For example, code that runs only every 60 ticks: with fewer tests, no test can be running then.
-  return isReached ? survived : runAll();
+    // When this happens each time with the change, and not without it, the change is the reason. But a game that the system or a
+    // person stopped proves nothing.
+    const game = games.at(-1)!;
+    const isOwn = games.every(({ reading, stuck }) => reading.active && (stuck || reading.crashed));
+    if (isOwn && judge(await play(NO_CHANGE, tests), expected) === "passed") {
+      controls.set(keyOf(expected), Promise.resolve(true));
+      const result: Verdict = game.stuck
+        ? { status: "Timeout", reason: "The game did not end" }
+        : { status: "Killed", reason: "The game crashed" };
+      return { game, result };
+    }
+    throw new Error(`The game ended ${ATTEMPTS} times without a result that the change explains. ${describeEnd(game)}`);
+  };
+
+  return async (change) => {
+    const tests = findTests(suite, change);
+    if (tests.length === 0) return { status: "NoCoverage", reason: "No test reaches this change" };
+    const survived: Verdict = { status: "Survived", reason: `${tests.length} tests reach this change, and pass` };
+
+    let isReached = false;
+    for (const part of splitTests(tests, testFile)) {
+      const selected = findSelected(part, suite.passed);
+      const { game, result } = await playUntilClear(change, selected);
+      if (typeof result === "object" && (await isProven(selected, game.reading.failed))) return result;
+      if (result !== "passed") {
+        isReached = false;
+        break;
+      }
+      isReached ||= game.reading.active;
+    }
+    if (isReached) return survived;
+    // The tests need others that did not run. Or the change was not reached, for example in code that runs only every 60 ticks.
+    // All tests together need no check without the change, because the first run was one.
+    const { result } = await playUntilClear(change);
+    return typeof result === "object" ? result : survived;
+  };
 }
 
 const list = (lines: string[]) =>

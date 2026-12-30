@@ -1,7 +1,7 @@
 -- The mutation test of a TypeScript module puts this file into the built mod, as scripts/mutation_switch.lua.
 -- It turns on one change of the module, and tells the program that started the game what happens. See tooling/mutation/.
 
--- { active = id of the change, limit = number of steps } or { record = true }. Each game gets its own file.
+-- { active = id of the change, limit = number of steps, depth = number of calls inside each other } or { record = true }. Each game gets its own file.
 ---@diagnostic disable-next-line: unresolved-require
 local run = require("scripts.mutation_run")
 
@@ -62,11 +62,9 @@ function print(...)
   plain_print(...)
 end
 
--- No function of the mod calls itself so often. Without this limit, Factorio needs minutes to describe the stack overflow.
-local MAX_DEPTH = 10000
-
 -- An endless loop never leaves its tick and its test. This also finds one that starts while the mod loads, or that never
--- reaches a change. An error alone would not end it, because the mod or a test can catch it. So the other program ends the game.
+-- reaches a change. The limit of the depth finds functions that call themselves again and again, because Factorio needs minutes
+-- to describe a stack overflow. An error alone would not end it, because the mod or a test can catch it. So the other program ends the game.
 ---@diagnostic disable-next-line: param-type-mismatch
 debug.sethook(function()
   local now = game and game.tick
@@ -82,7 +80,7 @@ debug.sethook(function()
       reported_steps = steps
       tell("steps " .. steps)
     end
-  elseif steps > run.limit or debug.getinfo(MAX_DEPTH, "l") then
+  elseif steps > run.limit or debug.getinfo(run.depth, "l") then
     tell("endless")
     error("This change causes an endless loop")
   end

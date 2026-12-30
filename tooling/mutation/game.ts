@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { OutputReader, type Reading } from "./output.ts";
+import { EVENT, OutputReader, type PassedTest, type Reading } from "./output.ts";
 
 const MOD = "squirrel_madness";
 const SAVE = path.join(import.meta.dirname, "../../node_modules/factorio-test-cli/headless-save.zip");
@@ -20,7 +20,7 @@ export interface Run {
   /** The built mod. */
   mod: string;
   /** What switch.lua does in this run. */
-  switch: { record: true } | { active: string; limit: number };
+  switch: { record: true } | { active: string; limit: number; depth: number };
   /** The paths of the tests to run. Without it, all tests run. */
   tests?: string[];
   /** The last resort against a game that does not end. */
@@ -31,7 +31,7 @@ export interface Game {
   reading: Reading;
   /** It did not end in time. */
   stuck: boolean;
-  /** The last lines, for an error message. */
+  /** The last lines without the events of the tests, for an error message. */
   output: string;
 }
 
@@ -49,22 +49,35 @@ export function linkFolder(from: string, to: string): void {
 const MAX_PATTERNS = 16_000;
 const escape = (name: string) => name.replaceAll(/[!-/:-@[-`{-~]/g, "%$&");
 
+const toExactPatterns = (tests: readonly string[]) => tests.map((test) => `^${escape(test)}$`);
+const fits = (patterns: string[]) => patterns.join("").length <= MAX_PATTERNS;
+
+// `scripts.tests > util.position submodule > copies a position`
+const findGroups = (tests: readonly string[]) => [
+  ...new Set(tests.map((test) => test.split(" > ").slice(0, 2).join(" > "))),
+];
+
 /**
  * Returns Lua patterns that match the tests. When there are too many tests, the patterns match whole groups of tests,
  * so more tests run than necessary.
  */
 export function toPatterns(tests: readonly string[]): string[] {
-  const exact = tests.map((test) => `^${escape(test)}$`);
-  if (exact.join("").length <= MAX_PATTERNS) return exact;
-  // `scripts.tests > util.position submodule > copies a position`
-  const groups = tests.map((test) => test.split(" > ").slice(0, 2).join(" > "));
-  return [...new Set(groups)].map((group) => `^${escape(group)}`);
+  const exact = toExactPatterns(tests);
+  return fits(exact) ? exact : findGroups(tests).map((group) => `^${escape(group)}`);
+}
+
+/** Returns all tests that run with the patterns for the given ones. */
+export function findSelected(tests: PassedTest[], all: PassedTest[]): PassedTest[] {
+  const names = tests.map(({ path: name }) => name);
+  if (fits(toExactPatterns(names))) return tests;
+  const groups = findGroups(names);
+  return all.filter(({ path: name }) => groups.some((group) => name.startsWith(group)));
 }
 
 const toLua = (options: Run["switch"]) =>
   "record" in options
     ? "return { record = true }\n"
-    : `return { active = ${JSON.stringify(options.active)}, limit = ${options.limit} }\n`;
+    : `return { active = ${JSON.stringify(options.active)}, limit = ${options.limit}, depth = ${options.depth} }\n`;
 
 function prepare({ data, folder }: Setup, run: Run): string {
   const own = fs.mkdtempSync(path.join(folder, "game-"));
@@ -106,15 +119,19 @@ export async function play(setup: Setup, run: Run, signal: AbortSignal): Promise
     await new Promise<void>((resolve, reject) => {
       const child = spawn(setup.factorio, args, { stdio: ["ignore", "pipe", "pipe"] });
       // Factorio ignores a polite request while a script runs.
-      const end = () => child.kill("SIGKILL");
+      let isEnded = false;
+      const end = () => {
+        isEnded = true;
+        child.kill("SIGKILL");
+      };
       const timer = setTimeout(() => {
         stuck = true;
         end();
       }, run.seconds * 1000);
       signal.addEventListener("abort", end);
       const read = (line: string) => {
-        lines.push(line);
-        if (lines.length > 40) lines.shift();
+        if (!line.startsWith(EVENT)) lines.push(line);
+        if (lines.length > 15) lines.shift();
         try {
           reader.add(line);
         } catch (error) {
@@ -125,7 +142,9 @@ export async function play(setup: Setup, run: Run, signal: AbortSignal): Promise
       };
       for (const stream of [child.stdout, child.stderr]) createInterface({ input: stream }).on("line", read);
       child.on("error", reject);
-      child.on("close", () => {
+      child.on("close", (_, killedBy) => {
+        if (killedBy && !isEnded)
+          lines.push(`Something else stopped the game with ${killedBy}, for example the system without free memory.`);
         clearTimeout(timer);
         signal.removeEventListener("abort", end);
         resolve();

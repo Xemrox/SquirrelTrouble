@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { linkFolder, play, toPatterns, type Run } from "../mutation/game.ts";
-import { buildChanges } from "../mutation/measure.ts";
+import { buildChanges, createFolder as createRunFolder, findLimits } from "../mutation/measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 
@@ -57,7 +57,7 @@ test("a change that TypeScriptToLua cannot translate is left out, with the reaso
   const leftOut = build(BAD);
   assert.deepEqual([...leftOut.keys()].toSorted(), ["1", "3"]);
   assert.match(leftOut.get("1")!, /RegularExpressionLiteral/);
-  assert.match(read(), /mutation_active\("2"\).*mutation_active\("0"\)/);
+  assert.match(read(), /mutation_active\("2"\)[^]*mutation_active\("0"\)/);
 });
 
 test("a change with a warning of the compiler is in the build", (t) => {
@@ -77,6 +77,33 @@ test("a build without the changes stops the command", (t) => {
 test("an error outside of the changes stops the command", (t) => {
   const { build } = createMod(t);
   assert.throws(() => build("export const a = /x/;"), /not because of a single change[^]*a\.ts/);
+});
+
+test("the code with the changes gets a line for each operand, like the normal build", (t) => {
+  const { build, read } = createMod(t);
+  build('export const f = (a: boolean, b: boolean) => a &&\n  (__changes("0", !b), b);');
+  assert.match(read(), /a and\n/);
+});
+
+test("a patient run allows much more work and time", () => {
+  assert.deepEqual(findLimits(1, 1000, false), { limit: 20, depth: 10_000, seconds: 70 });
+  assert.deepEqual(findLimits(64, 1000, false), { limit: 640, depth: 10_000, seconds: 70 });
+  assert.deepEqual(findLimits(1, 1000, true), { limit: 3000, depth: 30_000, seconds: 160 });
+  assert.deepEqual(findLimits(64, 100_000, true), { limit: 6400, depth: 30_000, seconds: 1060 });
+});
+
+test("a new run removes the folders of runs that were killed long ago, and no others", (t) => {
+  const parent = createFolder(t);
+  const [old, running] = [createRunFolder(parent), createRunFolder(parent)];
+  const other = path.join(parent, "other");
+  write(path.join(old, "a.txt"), "");
+  fs.mkdirSync(other);
+  for (const folder of [old, other]) fs.utimesSync(folder, 1, 1);
+  const created = createRunFolder(parent);
+  assert.deepEqual(
+    fs.readdirSync(parent).toSorted(),
+    [running, other, created].map((name) => path.basename(name)).toSorted(),
+  );
 });
 
 test("only the names of the given tests match the patterns", () => {
@@ -109,7 +136,12 @@ require("node:fs").writeFileSync(${JSON.stringify(path.join(root, "args.json"))}
   write(path.join(root, "mod/scripts/a.lua"), "");
   const folder = path.join(root, "games");
   fs.mkdirSync(folder);
-  const run: Run = { mod: path.join(root, "mod"), switch: { active: "7", limit: 20 }, tests: ["a"], seconds: 20 };
+  const run: Run = {
+    mod: path.join(root, "mod"),
+    switch: { active: "7", limit: 20, depth: 10 },
+    tests: ["a"],
+    seconds: 20,
+  };
   return {
     setup: { factorio, data: path.join(root, "data"), folder },
     run,
@@ -152,6 +184,13 @@ test("a game that does not end is stopped after the time limit", posix, async (t
   const { stuck, reading } = await play(setup, { ...run, seconds: 1 }, new AbortController().signal);
   assert.deepEqual([stuck, reading.finished], [true, false]);
   assert.equal(isRunning(pid()), false);
+});
+
+test("the output says when something else stopped the game", posix, async (t) => {
+  const { setup, run, pid } = createGame(t, ["hello", FAILED.replace("testFailed", "testSkipped")], true);
+  const game = play(setup, { ...run, switch: { record: true } }, new AbortController().signal);
+  setTimeout(() => process.kill(pid(), "SIGKILL"), 1000);
+  assert.match((await game).output, /^hello\nSomething else stopped the game with SIGKILL/);
 });
 
 test("an interrupted game is stopped and leaves no files", posix, async (t) => {

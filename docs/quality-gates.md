@@ -190,18 +190,25 @@ It needs Factorio, but no other setup. The code is in [tooling/mutation/](../too
 2. All tests run once on the normal build and once on this build, while no change is on. Both runs must pass the same tests. Otherwise the command stops and says why. This run also shows which tests reach which change.
 3. Each change runs in its own game, 4 at the same time. To use fewer, set the variable `WORKERS`. Only the tests that reach the change run: first those of the module, then the other fast ones, then those that need more than a second. The first failure ends the game.
 
-A change counts as noticed when a test fails, when the mod stops the game with an error, or when an endless loop starts. The switch counts the work of Lua, so it finds a loop after a few seconds, also while the mod loads and inside `pcall`. The command repeats a game that ends in another way. When this happens three times, and also without the change, the command stops with an error.
+A change counts as noticed in these cases:
 
-The results go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. These differences matter when you read the results:
+- **A test fails, or the mod stops the game with an error**, also directly after the tests.
+- **An endless loop starts.** The switch counts the work of Lua, also while the mod loads and inside `pcall`. When a tick needs 10 times more work than without a change, the same tests run again with a limit of 100 times more, which is at least some seconds. When this run ends, its tests decide.
+- **Factorio itself crashes, or does not end in time**, three times with the change and not without it.
+
+Each of these cases counts only when the same tests pass without the change. The command checks this once for each list of tests. When they do not pass, they need a test that did not run, so all tests run for this change. This takes longer, so let each test prepare all that it needs.
+
+When something else stops the game three times, for example the system because no memory is free, the command stops with an error that names the change. This proves nothing about the tests. Set `WORKERS` to a lower number, and run it again. A change that itself uses up all memory ends the command each time.
+
+A run first deletes the old results of the module. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. These differences matter when you read the results:
 
 - A change that no test reaches is a survivor too. The web page shows it as "no coverage".
 - Of a change over several lines, the `.json` file holds only the first and the last line.
-- The `.json` file counts an endless loop in `timedOut`. Here it is proven, so do not measure again because of it.
+- The `.json` file counts an endless loop in `timedOut`. The second run already checked it, so do not measure again because of it.
 - The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
 - Stryker does not change types, imports, single numbers, and the values of an `enum`.
-- When TypeScriptToLua cannot translate a change, the change does not count. The output lists it with the reason.
+- When TypeScriptToLua cannot translate a change, the change does not count. The output, `untranslatable` in the `.json` file, and the web page ("compile error") list it with the reason.
 - A comment such as `// Stryker disable` in a module makes the run fail, because it would hide a survivor.
-- A failed test runs once again without the change, after the same tests as before. When it fails there too, it needs a test that did not run, so all tests run for this change. This takes longer, so let each test prepare all that it needs.
 
 The mutation check, the baseline, and the runs on GitHub do not use TypeScript modules yet.
 
