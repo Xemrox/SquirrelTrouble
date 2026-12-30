@@ -56,9 +56,10 @@ function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".
     return fail("src/scripts/ changed during the run, so the branches do not fit the code. Run the command again.");
   }
   // A number stands for an outcome in Lua, and a text for one in TypeScript.
-  const outcomes = fs.readFileSync(outcomesFile, "utf8").trim().split("\n");
+  const outcomes = fs.readFileSync(outcomesFile, "utf8").split("\n").filter((outcome) => outcome.trim() !== "");
   const ids = outcomes.filter((outcome) => /^-?\d+$/.test(outcome)).map(Number);
-  if (ids.length === 0) return fail("the test run recorded no condition of the Lua code");
+  // When all modules are TypeScript, the Lua code has no conditions.
+  if (conditions.length > 0 && ids.length === 0) return fail("the test run recorded no condition of the Lua code");
   if (ids.length === outcomes.length) return fail("the test run recorded no condition of the TypeScript code");
   const { lcov, summary } = reportTypeScript(modules, new Set(outcomes));
   fs.writeFileSync(report, toLcov(conditions, ids) + lcov);

@@ -14,6 +14,5 @@ test("scripts/tests.lua requires every test file", () => {
     .filter((name) => name.endsWith("_test.lua"))
     .map((name) => `tests.${name.slice(0, -".lua".length).replace(/[\\/]/g, ".")}`);
 
-  assert.ok(files.length > 0);
   assert.deepEqual(files.filter((name) => !required.has(name)), []);
 });

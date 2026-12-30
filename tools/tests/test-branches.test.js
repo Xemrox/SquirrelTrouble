@@ -33,11 +33,11 @@ const BOTH = `1\n${SOURCE}#1+`;
 
 // Stands in for the build and for a test run: the build ends with `buildStatus`, and the run with `status`. The run writes the `outcomes`,
 // and calls `duringRun` with the root of the repository. An older run left its files behind.
-function measure(t, { buildStatus = 0, built = { ...MOD, ...GENERATED }, status = 0, outcomes, duringRun } = {}) {
+function measure(t, { lua = MOD, buildStatus = 0, built = { ...MOD, ...GENERATED }, status = 0, outcomes, duringRun } = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "branches-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));
   const root = path.join(folder, "repo"), data = path.join(folder, "data");
-  write(path.join(root, "squirrel_madness"), MOD);
+  write(path.join(root, "squirrel_madness"), lua);
   write(root, TYPESCRIPT);
   write(data, { "script-output/branches.txt": BOTH, "script-output/branches.info": "old", "branches-mod/old.lua": "" });
   const builds = [], runs = [];
@@ -126,6 +126,13 @@ for (const [language, outcomes] of [["Lua", ""], ["Lua", `${SOURCE}#1+`], ["Type
     assert.equal(fs.existsSync(report), false);
   });
 }
+
+test("a mod whose modules are all TypeScript needs no condition of the Lua code", (t) => {
+  const lua = { "scripts/tests.lua": MOD["scripts/tests.lua"] };
+  const { exitCode, errors } = measure(t, { lua, outcomes: `${SOURCE}#1+` });
+  assert.deepEqual([exitCode, errors], [0, []]);
+  assert.deepEqual(measure(t, { lua, outcomes: "" }).errors.at(-1), "Error: the test run recorded no condition of the TypeScript code");
+});
 
 test("a change of the TypeScript code during the run is a failure, because the lines could be wrong", (t) => {
   const { exitCode, report, errors } = measure(t, { outcomes: BOTH, duringRun: (root) => fs.appendFileSync(path.join(root, SOURCE), "// new\n") });

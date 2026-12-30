@@ -139,7 +139,8 @@ function scoreMod(root = ROOT, lcov = LCOV) {
     .map((name) => `${SCRIPTS}/${name}`);
   const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
   const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
-  if (functions.length === 0) throw new Error("Found no functions");
+  // When all modules are TypeScript, there is no Lua file.
+  if (files.length > 0 && functions.length === 0) throw new Error("Found no functions");
   return functions;
 }
 

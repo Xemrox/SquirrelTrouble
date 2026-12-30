@@ -178,8 +178,12 @@ test("a report without coverage is an error, and does not count as a mod without
   assert.throws(() => scoreMod(...modWith(t, { "a.lua": "function M.run() end" }, "")), /No coverage data in .*lcov\.info/);
 });
 
-test("a mod without functions is an error", (t) => {
+test("Lua files without functions are an error", (t) => {
   assert.throws(() => scoreMod(...modWith(t, { "a.lua": "return 1" }, `SF:${FILE}\nDA:1,1\n`)), /Found no functions/);
+});
+
+test("a mod whose modules are all TypeScript has no Lua scores", (t) => {
+  assert.deepEqual(scoreMod(...modWith(t, { "tests.lua": "function M.test() end\n" }, `SF:${FILE}\nDA:1,1\n`)), []);
 });
 
 const PORTED = "src/scripts/ported.ts";
