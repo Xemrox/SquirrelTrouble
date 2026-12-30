@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export interface Folders {
   /** The TypeScript code. */
   source: string;
-  /** The Lua code that is not ported yet, and all files that are not code. */
+  /** All files that are not code. */
   mod: string;
   output: string;
 }
@@ -153,12 +153,6 @@ export function build(folders: Folders = FOLDERS, start: Compile = compile, cove
   const { source, mod, output } = folders;
   const sources = describeSources(folders);
   const generated = listGenerated(source);
-  const twice = generated.filter((file) => fs.existsSync(path.join(mod, file)));
-  if (twice.length > 0) {
-    console.error(`Error: these files exist in Lua and in TypeScript. Delete the Lua file:\n${twice.join("\n")}`);
-    return 1;
-  }
-
   const draft = createDraft(output);
   try {
     fs.cpSync(mod, draft, { recursive: true });

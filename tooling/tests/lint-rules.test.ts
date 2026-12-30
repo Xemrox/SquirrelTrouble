@@ -295,9 +295,6 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'import * as g from "../storage";',
       'import type { LuaEntity } from "factorio:runtime";',
       'import { position } from "math2d";',
-      // These are still Lua.
-      'import * as h from "scripts.regions.queue";',
-      'import * as i from "scripts.constants";',
       'export const j = "../regions/queue";',
     ],
   },
@@ -316,7 +313,6 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     advice: /Import scripts\/\w+\/module instead/,
     file: "src/tests/scene.ts",
     bad: ['import a from "../scripts/regions/queue";', 'import b from "../scripts/squirrels/stash";'],
-    // The Lua code does this too.
     good: ['import c from "../scripts/regions/store";', 'import d from "../scripts/regions/module";'],
   },
   {
@@ -536,24 +532,6 @@ test("only the data stage must name the type for extend, because other code can 
   );
 });
 
-test("a ported module is imported by its path, and its package keeps its inside", (t) => {
-  const files = {
-    "src/scripts/regions/queue.ts": "export const a = 1;",
-    "src/scripts/constants.ts": "export const a = 1;",
-    "src/scripts/regions/own.ts": 'import { a } from "scripts.regions.queue";\nprint(a);',
-    "src/scripts/other.ts": 'import { a } from "scripts.regions.queue";\nprint(a);',
-    "src/scripts/user.ts": 'import { a } from "scripts.constants";\nprint(a);',
-  };
-
-  const found = findings(t, files).filter(({ code }) => code === "mod(package-interface)");
-
-  const messages = found.map(({ filename, message }) => `${filename.replaceAll("\\", "/")}: ${message}`).toSorted();
-  assert.equal(messages.length, 3);
-  assert.match(String(messages[0]), /^src\/scripts\/other\.ts: Import scripts\/regions\/module instead/);
-  assert.match(String(messages[1]), /^src\/scripts\/regions\/own\.ts: Import src\/scripts\/regions\/queue\.ts by its /);
-  assert.match(String(messages[2]), /^src\/scripts\/user\.ts: Import src\/scripts\/constants\.ts by its relative path/);
-});
-
 test("the folder of a package is not a second interface", (t) => {
   const files = {
     "src/scripts/regions/index.ts": "export const a = 1;",
@@ -564,17 +542,15 @@ test("the folder of a package is not a second interface", (t) => {
 });
 
 /** The uses of the inside of another package in our code, as `<file> -> <module>`. */
-function innerUses(folder: string, ending: string, imports: RegExp): string[] {
-  return listFiles(path.join(ROOT, folder))
-    .filter((name) => name.endsWith(ending))
+function innerUses(): string[] {
+  return listFiles(path.join(ROOT, "src"))
+    .filter((name) => name.endsWith(".ts"))
     .flatMap((name) => {
-      const file = name.slice(0, -ending.length);
-      const code = fs.readFileSync(path.join(ROOT, folder, name), "utf8");
-      return [...code.matchAll(imports)].map(([, target = ""]) => [
+      const file = name.slice(0, -".ts".length);
+      const code = fs.readFileSync(path.join(ROOT, "src", name), "utf8");
+      return [...code.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)].map(([, target = ""]) => [
         file,
-        target.startsWith(".")
-          ? path.posix.join(path.posix.dirname(file), target)
-          : target.replaceAll(/__squirrel_madness__[./]/g, "").replaceAll(".", "/"),
+        path.posix.join(path.posix.dirname(file), target),
       ]);
     })
     .filter(([file = "", target = ""]) => {
@@ -587,17 +563,15 @@ function innerUses(folder: string, ending: string, imports: RegExp): string[] {
 const permits = ({ from, to }: (typeof INNER_IMPORTS)[number], use: string): boolean =>
   from.endsWith("/") ? use.startsWith(from) && use.endsWith(` -> ${to}`) : use === `${from} -> ${to}`;
 
-// The linter accepts the Lua name of an inner module while it is Lua. Without this test, it later stops the translation of a package in the middle of the work.
 test("the rule for packages lists each place where our code uses the inside of another package", () => {
-  const lua = innerUses("squirrel_madness", ".lua", /\brequire\s*\(?\s*["']([^"']+)["']/g);
-  const typescript = innerUses("src", ".ts", /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g);
+  const uses = innerUses();
 
   assert.deepEqual(
-    [...lua, ...typescript].filter((use) => !INNER_IMPORTS.some((entry) => permits(entry, use))),
+    uses.filter((use) => !INNER_IMPORTS.some((entry) => permits(entry, use))),
     [],
   );
   // An entry without a use would allow a new one. Delete it.
-  const unused = INNER_IMPORTS.filter((entry) => ![...lua, ...typescript].some((use) => permits(entry, use)));
+  const unused = INNER_IMPORTS.filter((entry) => !uses.some((use) => permits(entry, use)));
   assert.deepEqual(unused, []);
 });
 

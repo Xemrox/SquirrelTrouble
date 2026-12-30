@@ -1,4 +1,4 @@
-// Reads the built mod for the tests of its files. The source of a file can be Lua or TypeScript, but the built mod always has Lua.
+// Reads the built mod for the tests of its files.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

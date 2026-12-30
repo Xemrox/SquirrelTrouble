@@ -112,7 +112,7 @@ export function translate(text: string, { source, output }: Folders, started?: n
 
       const typeScript = path.join(source, toTypeScript(file));
       if (!built.includes(`${file}.map`)) {
-        // Otherwise the file is not ported, or it is the library of TypeScriptToLua.
+        // Otherwise the build itself wrote the file, or it is the library of TypeScriptToLua.
         if (fs.existsSync(typeScript)) problems.add(`The source map ${show(lua)}.map is missing. ${REPEAT}`);
         return place;
       }

@@ -81,7 +81,7 @@ test("a mod without a migration in Lua is a problem, because the check would loo
   assert.deepEqual(check(t, { "migrations/one.json": "{}" }), ["migrations/ contains no Lua file"]);
 });
 
-test("knows the ways in which our Lua modules offer a function", (t) => {
+test("knows the ways in which a module can offer a function", (t) => {
   const modules = [
     "return { run = run }",
     'return { ["run"] = run }',
@@ -318,7 +318,7 @@ const PORTED = {
     export default function () { return 3; }`,
 };
 
-test("reads the Lua code of ported modules and migrations", (t) => {
+test("reads the Lua code of modules and migrations", (t) => {
   // Both modules have the same local name in the Lua code.
   const migration = `
     import { helper, nut } from "../scripts/first/module";
@@ -330,7 +330,7 @@ test("reads the Lua code of ported modules and migrations", (t) => {
   assert.deepEqual(checkTypeScript(t, { ...PORTED, "migrations/one.ts": migration }), []);
 });
 
-test("finds missing functions in the Lua code of a ported module", (t) => {
+test("finds missing functions in the Lua code of a module", (t) => {
   const migration = `
     // @ts-ignore
     import { gone, inner, Ns } from "../scripts/second/module";

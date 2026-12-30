@@ -52,19 +52,6 @@ test("registers the tests, and records lines only in a build for the coverage", 
   assert.equal(fs.existsSync(recorder), false);
 });
 
-test("refuses a file that exists in Lua and in TypeScript, and starts no compiler", (t) => {
-  const messages = t.mock.method(console, "error", () => {});
-  const folders = createMod(t, { "src/scripts/a.ts": "", "mod/scripts/a.lua": "", "dist/mod/old.lua": "" });
-
-  assert.equal(
-    build(folders, () => assert.fail("the compiler started")),
-    1,
-  );
-
-  assert.match(String(messages.mock.calls[0]?.arguments[0]), /Delete the Lua file:\nscripts\/a\.lua$/);
-  assert.equal(fs.existsSync(path.join(folders.output, "old.lua")), true);
-});
-
 test("returns the exit code of the compiler", (t) => {
   const folders = createMod(t, { "src/a.ts": "" });
 

@@ -1,6 +1,6 @@
 // Finds migrations that load a module which does not exist, or use a function which the module does not have.
 // No runtime test can run a migration, so an error there would only appear when a player loads an old save.
-// It reads the Lua code of the built mod, so it does not matter whether a file was written in Lua or in TypeScript.
+// It reads the Lua code of the built mod.
 // A function that the migration calls through a module must surely exist. When the check cannot see that, it is a problem too.
 //
 // It does not notice these mistakes:

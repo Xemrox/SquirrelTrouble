@@ -209,7 +209,7 @@ const SINGLE_MODULES = "util";
 
 /**
  * The files that may import the inside of another package. A `from` with a slash at the end means every file in the folder.
- * lint-rules.test.ts fails when our code, in Lua or TypeScript, does this in another place, and when an entry is not
+ * lint-rules.test.ts fails when our code does this in another place, and when an entry is not
  * needed any more.
  */
 export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
@@ -232,7 +232,7 @@ export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
 /** The module that an import names, as a path from `src/` without ending. Other libraries give undefined. */
 function importedModule(source: string, file: string, name: string): string | undefined {
   const text = name.replaceAll("\\", "/");
-  if (!/^\.\.?(\/|$)/.test(text)) return /^(scripts|tests)[./]/.test(text) ? text.replaceAll(".", "/") : undefined;
+  if (!/^\.\.?(\/|$)/.test(text)) return undefined;
   const target = path.posix.join(source, path.posix.dirname(file), text).replace(/(\/|(\.d)?\.ts|\.js)$/, "");
   if (!target.startsWith(source)) return undefined;
   return fs.existsSync(`${target}/index.ts`) ? `${target.slice(source.length)}/index` : target.slice(source.length);
@@ -247,26 +247,17 @@ const packageInterface: Rule = {
     function check(node: Node | null): void {
       const name = node && textOf(node);
       const target = name && importedModule(source, file, name);
-      if (!name || !target) return;
+      if (!target) return;
       const [, folder = "", inner = ""] = /^scripts\/([^/]+)\/(.+)$/.exec(target) ?? [];
       const isInside = inner !== "" && !/^(module|debug)$/.test(inner) && folder !== own && folder !== SINGLE_MODULES;
       const isAllowed = INNER_IMPORTS.some(
         ({ from, to }) => to === target && (from.endsWith("/") ? file.startsWith(from) : file === from),
       );
-      const isLuaName = !name.startsWith(".");
-      const isPorted = fs.existsSync(`${source}${target}.ts`);
-      // A module that is still Lua can be imported as in the Lua code.
-      if (isInside && !isAllowed && (isPorted || !isLuaName)) {
-        context.report({
-          node,
-          message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
-        });
-      } else if (isLuaName && isPorted) {
-        context.report({
-          node,
-          message: `Import src/${target}.ts by its relative path, and delete the declaration of ${name} in src/types/. The module is TypeScript now, so the compiler can check its real types.`,
-        });
-      }
+      if (!isInside || isAllowed) return;
+      context.report({
+        node,
+        message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
+      });
     }
 
     return {
