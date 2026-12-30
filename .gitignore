@@ -17,7 +17,8 @@ art-files/
 sound-files/
 debug/
 !squirrel_madness/scripts/debug/
-!squirrel_madness/tests/debug/
+!src/scripts/debug/
+!src/tests/debug/
 
 # Local Factorio runtime and test scratch data
 .factorio/

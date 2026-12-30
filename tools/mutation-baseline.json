@@ -1,21 +1,4 @@
 {
-  "squirrel_madness/scripts/debug/module.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.6,
-    "mutants": 236,
-    "noticed": 228,
-    "timedOut": 0,
-    "survivors": [
-      {"line":158,"column":9,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":186,"column":9,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":202,"column":43,"code":"return state and state.render_count > 0 and state or nil","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":215,"column":7,"code":"return feeders.sync_registered(surface_index)","operator":"control_flow","original":"return feeders.sync_registered(surface_index)","replacement":""},
-      {"line":215,"column":14,"code":"return feeders.sync_registered(surface_index)","operator":"control_flow","original":"feeders.sync_registered(surface_index)","replacement":"nil"},
-      {"line":310,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""},
-      {"line":326,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""},
-      {"line":337,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""}
-    ]
-  },
   "squirrel_madness/scripts/runtime.lua": {
     "commit": "58b0750379c41aeb256489c6310f6a517b279862",
     "score": 87.3,

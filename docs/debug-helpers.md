@@ -7,7 +7,7 @@ The mod has debug commands to inspect and change a running game. They are functi
 List the commands with their parameters:
 
 ```bash
-grep -nE '^    [a-z_]+ = function' squirrel_madness/scripts/debug/module.lua
+grep -nE '^    [a-z_]+\(|^      [a-z_]+\??: [a-z0-9]+,$' src/scripts/debug/module.ts
 ```
 
 Call one from the game console. The first call spawns a squirrel next to the player, the second prints a report about all squirrels on the surface:

@@ -17,7 +17,19 @@ declare module "scripts.squirrels.belt_theft" {
 }
 
 declare module "scripts.squirrels.module" {
-  import type { int32, LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
+  import type {
+    BoundingBox,
+    ChunkPosition,
+    int32,
+    LuaEntity,
+    LuaPlayer,
+    LuaSurface,
+    MapPosition,
+    uint32,
+  } from "factorio:runtime";
+
+  type SquirrelState = import("../scripts/storage").SquirrelState;
+  type DebugReport = { squirrels: { squirrel_id: uint32 }[]; stashes: { stash_id: uint32 }[]; tick: uint32 };
 
   export function is_squirrel_entity(entity: LuaEntity | undefined): boolean | undefined;
   export function squirrel_id_for_entity(entity: LuaEntity | undefined): uint32 | undefined;
@@ -42,6 +54,7 @@ declare module "scripts.squirrels.module" {
         home_position: MapPosition;
         mode: string;
         feared_player_index?: uint32;
+        fear_until_tick?: uint32;
       }
     | undefined;
   export function selection_overlay_state(
@@ -49,7 +62,7 @@ declare module "scripts.squirrels.module" {
     tick?: uint32,
   ):
     | {
-        state: import("../scripts/storage").SquirrelState;
+        state: SquirrelState;
         local_radius: number;
         belt_interest_radius: number;
         region_x: int32;
@@ -57,11 +70,40 @@ declare module "scripts.squirrels.module" {
         habitat_pressure?: number;
       }
     | undefined;
+  /** Returns how many squirrels it added. With `fill_now`, it adds all that are missing at once. */
+  export function ensure_population_in_region(
+    surface: LuaSurface,
+    region_x: int32,
+    region_y: int32,
+    tick: uint32,
+    fill_now?: boolean,
+  ): uint32;
+  export function seed_chunk_population(
+    surface: LuaSurface | undefined,
+    chunk_position: ChunkPosition,
+    area?: BoundingBox,
+    tick?: uint32,
+  ): uint32;
+  /** Returns how many stashes it removed. */
+  export function cleanup_empty_stashes(surface_index?: uint32): uint32;
+  /** Returns how many squirrels it removed. */
+  export function debug_clear_surface(surface_index?: uint32): uint32;
+  export function debug_report(surface_index?: uint32, tick?: uint32): DebugReport;
+  export function debug_advance_runtime(duration: uint32, start_tick?: uint32): DebugReport;
+  export function debug_target_for_squirrel(squirrel_id: uint32, tick?: uint32): { state: SquirrelState } | undefined;
+  export function debug_state_for_position(surface_index: uint32, position: MapPosition, tick?: uint32): SquirrelState;
+  export function debug_item_desirability(item_name: string): number;
+  export function debug_belt_block_count(surface_index: uint32, position: MapPosition): uint32;
   /** The position is only a wish: the squirrel appears at a free place near it. */
   export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
-  export function debug_clear_surface(surface_index?: uint32): uint32;
   export function rebuild_indexes(): void;
   export function debug_force_belt_sit(
+    surface_index: uint32,
+    squirrel_id: uint32,
+    position: MapPosition,
+    tick?: uint32,
+  ): { entity_name: string } | undefined;
+  export function debug_force_single_belt_grab(
     surface_index: uint32,
     squirrel_id: uint32,
     position: MapPosition,

@@ -19,6 +19,6 @@
 ## Low value / nice-to-have
 
 ### 5. Remove `module.storage_feedback()` once the debug remote has a reporting function
-- **Where:** `src/scripts/retaliation/feedback.ts`, called by `debug_get_retaliation_feedback` in `scripts/debug/module.lua`
+- **Where:** `src/scripts/retaliation/feedback.ts`, called by `debug_get_retaliation_feedback` in `src/scripts/debug/module.ts`
 - **Action:** `module.storage()` is already removed. `module.storage_feedback()` stays because the debug remote reads the raw feedback entries. Give the debug remote a reporting function instead, then delete the accessor.
 - **Why:** Raw storage exports bypass encapsulation; they exist only to serve the debug interface and should not outlive that need.
