@@ -762,6 +762,60 @@
       {"line":294,"column":16,"code":"const known = old_id !== undefined ? entries.get(old_id) : undefined;","operator":"ConditionalExpression","original":"old_id !== undefined","replacement":"true"}
     ]
   },
+  "src/scripts/habitat/module.ts": {
+    "commit": "58865d003974844149aae170b9a573306eb5ed41",
+    "score": 100,
+    "mutants": 0,
+    "noticed": 0,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/habitat/seeding.ts": {
+    "commit": "a2878e866ca0fd6907a74c9ef8281cb3ba116d0d",
+    "score": 82.9,
+    "mutants": 170,
+    "noticed": 141,
+    "timedOut": 0,
+    "survivors": [
+      {"line":25,"column":11,"code":"return left.position.y < right.position.y;","operator":"EqualityOperator","original":"left.position.y < right.position.y","replacement":"left.position.y <= right.position.y"},
+      {"line":32,"column":32,"code":"const selected: LuaEntity[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":36,"column":6,"code":"if (desired_count <= 0) return selected;","operator":"ConditionalExpression","original":"desired_count <= 0","replacement":"false"},
+      {"line":36,"column":6,"code":"if (desired_count <= 0) return selected;","operator":"EqualityOperator","original":"desired_count <= 0","replacement":"desired_count < 0"},
+      {"line":42,"column":11,"code":"while (used.has(candidate_index) && candidate_index < candidates.length) candidate_index += 1;","operator":"ConditionalExpression","original":"used.has(candidate_index) && candidate_index < candidates.length","replacement":"false"},
+      {"line":42,"column":40,"code":"while (used.has(candidate_index) && candidate_index < candidates.length) candidate_index += 1;","operator":"ConditionalExpression","original":"candidate_index < candidates.length","replacement":"true"},
+      {"line":42,"column":40,"code":"while (used.has(candidate_index) && candidate_index < candidates.length) candidate_index += 1;","operator":"EqualityOperator","original":"candidate_index < candidates.length","replacement":"candidate_index <= candidates.length"},
+      {"line":42,"column":40,"code":"while (used.has(candidate_index) && candidate_index < candidates.length) candidate_index += 1;","operator":"EqualityOperator","original":"candidate_index < candidates.length","replacement":"candidate_index >= candidates.length"},
+      {"line":42,"column":77,"code":"while (used.has(candidate_index) && candidate_index < candidates.length) candidate_index += 1;","operator":"AssignmentOperator","original":"candidate_index += 1","replacement":"candidate_index -= 1"},
+      {"line":44,"column":11,"code":"while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;","operator":"ConditionalExpression","original":"used.has(candidate_index) && candidate_index > 1","replacement":"false"},
+      {"line":44,"column":40,"code":"while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;","operator":"ConditionalExpression","original":"candidate_index > 1","replacement":"true"},
+      {"line":44,"column":40,"code":"while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;","operator":"EqualityOperator","original":"candidate_index > 1","replacement":"candidate_index >= 1"},
+      {"line":44,"column":40,"code":"while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;","operator":"EqualityOperator","original":"candidate_index > 1","replacement":"candidate_index <= 1"},
+      {"line":44,"column":61,"code":"while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;","operator":"AssignmentOperator","original":"candidate_index -= 1","replacement":"candidate_index += 1"},
+      {"line":46,"column":8,"code":"if (!used.has(candidate_index)) {","operator":"ConditionalExpression","original":"!used.has(candidate_index)","replacement":"true"},
+      {"line":47,"column":6,"code":"used.add(candidate_index);","operator":"CallExpression","original":"used.add(candidate_index);","replacement":";"},
+      {"line":56,"column":6,"code":"if (!(tree && tree.valid && tree.surface.valid)) return undefined;","operator":"ConditionalExpression","original":"!(tree && tree.valid && tree.surface.valid)","replacement":"false"},
+      {"line":56,"column":8,"code":"if (!(tree && tree.valid && tree.surface.valid)) return undefined;","operator":"ConditionalExpression","original":"tree && tree.valid && tree.surface.valid","replacement":"true"},
+      {"line":56,"column":8,"code":"if (!(tree && tree.valid && tree.surface.valid)) return undefined;","operator":"LogicalOperator","original":"tree && tree.valid && tree.surface.valid","replacement":"tree && tree.valid || tree.surface.valid"},
+      {"line":56,"column":8,"code":"if (!(tree && tree.valid && tree.surface.valid)) return undefined;","operator":"ConditionalExpression","original":"tree && tree.valid","replacement":"true"},
+      {"line":56,"column":8,"code":"if (!(tree && tree.valid && tree.surface.valid)) return undefined;","operator":"LogicalOperator","original":"tree && tree.valid","replacement":"tree || tree.valid"},
+      {"line":105,"column":6,"code":"if (candidates.length === 0) return 0;","operator":"ConditionalExpression","original":"candidates.length === 0","replacement":"false"},
+      {"line":112,"column":8,"code":"if (target_count < 1) target_count = 1;","operator":"EqualityOperator","original":"target_count < 1","replacement":"target_count <= 1"},
+      {"line":142,"column":6,"code":"if (!player_force) return 0;","operator":"ConditionalExpression","original":"!player_force","replacement":"false"},
+      {"line":160,"column":6,"code":"if (existing >= constants.starting_grove_target) return 0;","operator":"ConditionalExpression","original":"existing >= constants.starting_grove_target","replacement":"false"},
+      {"line":160,"column":6,"code":"if (existing >= constants.starting_grove_target) return 0;","operator":"EqualityOperator","original":"existing >= constants.starting_grove_target","replacement":"existing > constants.starting_grove_target"},
+      {"line":162,"column":98,"code":"let created = seed_nut_trees_in_area(surface, area, constants.starting_grove_target - existing, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":165,"column":6,"code":"if (remaining > 0) created += top_up_starting_grove(surface, spawn_position, remaining);","operator":"ConditionalExpression","original":"remaining > 0","replacement":"true"},
+      {"line":165,"column":6,"code":"if (remaining > 0) created += top_up_starting_grove(surface, spawn_position, remaining);","operator":"EqualityOperator","original":"remaining > 0","replacement":"remaining >= 0"}
+    ]
+  },
+  "src/scripts/habitat/tutorials.ts": {
+    "commit": "58865d003974844149aae170b9a573306eb5ed41",
+    "score": 100,
+    "mutants": 86,
+    "noticed": 86,
+    "timedOut": 0,
+    "survivors": []
+  },
   "src/scripts/habitat/world.ts": {
     "commit": "cec7763c86007821e9e313663a662c89f6c30ca4",
     "score": 92.5,
