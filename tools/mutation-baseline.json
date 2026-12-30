@@ -1103,23 +1103,5 @@
     "survivors": [
       {"line":17,"column":18,"code":"return index == surface_index","operator":"relational_operator","original":"==","replacement":"<="}
     ]
-  },
-  "squirrel_madness/scripts/util/player_places.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 93.7,
-    "mutants": 16,
-    "noticed": 15,
-    "timedOut": 0,
-    "survivors": [
-      {"line":26,"column":31,"code":"if player.controller_type == defines.controllers.remote then","operator":"relational_operator","original":"==","replacement":">="}
-    ]
-  },
-  "squirrel_madness/scripts/util/technologies.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 100,
-    "mutants": 11,
-    "noticed": 11,
-    "timedOut": 0,
-    "survivors": []
   }
 }

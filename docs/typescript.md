@@ -25,7 +25,8 @@ When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:bran
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, for example `scripts.constants`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). The compiler cannot compare this file with the Lua code, so read the Lua code first.
+- Import a module that is still Lua by its Lua name, for example `scripts.constants`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
+- Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
 
@@ -35,8 +36,15 @@ The example is [position.ts](../src/scripts/util/position.ts) with [its test](..
 
 1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
 2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
-3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries.
+3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts` or `lua-test-helpers.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries.
 4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. Compare the names of the passed tests before and after: none may be missing.
+
+Where the types do not fit the Lua code:
+
+- **Fields of Factorio that are `readonly`:** to set one in a table that Lua code passes, as [nearest.ts](../src/scripts/util/nearest.ts) does, assign the table to a variable whose type has the field without `readonly`. This needs no `as`.
+- **Several results:** return `$multi(…)` with the type `LuaMultiReturn<[…]>`. A caller writes `const [first] = f()`, also when it needs only the first result.
+- **Stand-ins for game objects in tests:** create them in one small function with `as`, and turn off the lint rule `no-unsafe-type-assertion` for that line, as [technologies_test.ts](../src/tests/util/technologies_test.ts) does.
+- **Integers:** write `uint32`, not `uint`. Both type checks know it.
 
 ### Types for the Lua code
 

@@ -6,6 +6,7 @@ declare module "scripts.constants" {
     feeder: string;
     steel_feeder: string;
   };
+  export const technologies: { wildlife_relocation: string };
 }
 
 declare module "scripts.regions.math" {

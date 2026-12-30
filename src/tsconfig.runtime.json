@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/runtime"]
   },
-  "include": ["control.ts", "scripts", "migrations", "types/lua-modules.d.ts"]
+  "include": ["control.ts", "scripts", "migrations", "types/lua-modules.d.ts", "types/factorio-lualib.d.ts"]
 }

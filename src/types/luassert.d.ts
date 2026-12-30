@@ -8,6 +8,8 @@ declare namespace assert {
   function near(this: void, expected: number, actual: number, tolerance: number): void;
   function is_true(this: void, value: unknown, message?: string): void;
   function is_false(this: void, value: unknown, message?: string): void;
+  /** Accepts `false` and `nil`. */
+  function is_falsy(this: void, value: unknown, message?: string): void;
   function is_nil(this: void, value: unknown, message?: string): void;
   function is_not_nil(this: void, value: unknown, message?: string): void;
 }

@@ -47,7 +47,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 - `surface.create_entity` ignores collisions and can place an entity on top of another. Call `surface.can_place_entity` first.
 - `entity.destroy()` raises no event. Do the cleanup yourself, or pass `{raise_destroy = true}` so that this mod and other mods receive `script_raised_destroy`.
 - In remote view, `player.position` and `player.surface` are those of the map view. For the engineer, use `player.physical_position` and `player.physical_surface`.
-- To keep something active around players, use `scripts/util/player_places.lua`. It returns the place of the engineer and, in remote view, also the map view.
+- To keep something active around players, use [player_places.ts](../src/scripts/util/player_places.ts). It returns the place of the engineer and, in remote view, also the map view.
 - For the other end of an underground belt, read `underground_belt_neighbour`. `belt_neighbours` does not contain that end.
 - `surface.request_to_generate_chunks(position, radius)` and then `surface.force_generate_chunk_requests()` generate chunks at once, also in `on_init`.
 - `inventory.get_item_count(name)` counts only items of normal quality. For all qualities, add up `count` over the entries of `get_contents()`, a list with `name`, `count`, and `quality`.

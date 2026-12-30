@@ -19,8 +19,9 @@
     "luaLibImport": "require-minimal",
     "noImplicitSelf": true,
     "noHeader": true,
-    // Modules that are still Lua. Their types are in src/types/lua-modules.d.ts.
-    "noResolvePaths": ["scripts.*", "scripts.**"]
+    // Modules that the build does not find: those that are still Lua, and the Lua libraries of Factorio.
+    // Their types are in src/types/. An import without a type there stops the build, so this hides no misspelled name.
+    "noResolvePaths": ["scripts.*", "scripts.**", "tests.*", "tests.**", "math2d"]
   },
   "include": ["."]
 }
