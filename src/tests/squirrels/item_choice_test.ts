@@ -164,4 +164,30 @@ describe("squirrels.item_choice rules", () => {
     assert.is_nil(item_choice.choose_item(chest, "feeder"));
     assert.is_nil(item_choice.choose_item(chest, "belt", undefined, true));
   });
+
+  it("takes the first one of equally desirable items", () => {
+    const belt = place_belt(["iron-plate", "copper-plate"]);
+    assert.equal("iron-plate", item_choice.choose_item(belt, "belt")!.item_name);
+    belt.destroy();
+
+    const chest = place("wooden-chest");
+    chest.insert({ name: "iron-plate", count: 5 });
+    chest.insert({ name: "copper-plate", count: 5 });
+    const [first] = chest.get_inventory(defines.inventory.chest)!.get_contents();
+    assert.equal(first!.name, item_choice.choose_item(chest, "chest")!.item_name);
+  });
+
+  it("takes an item from a storage chest", () => {
+    const chest = place("storage-chest");
+    assert.equal(5, chest.insert({ name: "wood", count: 5 }));
+
+    assert.equal("wood", item_choice.choose_item(chest, "chest")!.item_name);
+  });
+
+  it("takes no nut from a feeder when it does not want to eat there", () => {
+    const feeder = place(constants.names.feeder);
+    assert.equal(5, feeder.insert({ name: constants.names.nut, count: 5 }));
+
+    assert.is_nil(item_choice.choose_item(feeder, "stash"));
+  });
 });

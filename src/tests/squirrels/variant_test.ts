@@ -2,8 +2,9 @@
 // of real squirrels and checks what the squirrel keeps, against live entities
 // and real storage.
 
-import type { LuaEntity } from "factorio:runtime";
+import type { LuaEntity, LuaRenderObject } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
+import * as carrying from "../../scripts/squirrels/carrying";
 import * as record_ops from "../../scripts/squirrels/record";
 import * as variant from "../../scripts/squirrels/variant";
 import type { SquirrelRecord } from "../../scripts/storage";
@@ -29,6 +30,13 @@ function spawn_tracked(name: string): LuaMultiReturn<[record: SquirrelRecord, en
   const record = record_ops.create_record(entity, ORIGIN, REGION_X, REGION_Y, game.tick);
   assert.is_not_nil(record);
   return $multi(record!, entity);
+}
+
+function assert_drawn_on(entity: LuaEntity, drawn: LuaRenderObject | undefined): void {
+  assert.is_not_nil(drawn);
+  assert.is_true(drawn!.valid);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the drawing belongs to an entity
+  assert.equal(entity, (drawn!.target as { entity: LuaEntity }).entity);
 }
 
 describe("squirrels.variant swap", () => {
@@ -108,6 +116,27 @@ describe("squirrels.variant swap", () => {
     assert.equal(0.25, squirrel.orientation);
   });
 
+  it("leaves a squirrel as it is that already has the variant, when the caller passes no direction", () => {
+    const [record, squirrel] = spawn_tracked(SITTING);
+    squirrel.orientation = 0.75;
+
+    assert.equal(squirrel, variant.ensure_entity_variant(record, SITTING));
+
+    assert.equal(0.75, squirrel.orientation);
+  });
+
+  it("shows the loot above the new entity", () => {
+    const [record, squirrel] = spawn_tracked(WALKING);
+    carrying.set_carrying(record, squirrel, constants.names.nut, 3);
+    const old_picture = record.render_id!;
+
+    const sitting = variant.ensure_entity_variant(record, SITTING)!;
+
+    assert.is_false(old_picture.valid);
+    assert_drawn_on(sitting, record.render_id);
+    assert_drawn_on(sitting, record.render_count_id);
+  });
+
   it("returns nil when the entity of the record is gone", () => {
     const [record, squirrel] = spawn_tracked(WALKING);
     squirrel.destroy();
@@ -123,5 +152,15 @@ describe("squirrels.variant swap", () => {
 
     assert.is_true(sitting.valid);
     assert.equal(sitting, record.entity);
+  });
+
+  it("normalizes the other squirrels when the entity of one is gone", () => {
+    const [, gone] = spawn_tracked(WALKING);
+    const [record] = spawn_tracked(constants.names.squirrel_panicked);
+    gone.destroy();
+
+    variant.normalize_entity_variants();
+
+    assert.equal(WALKING, record.entity.name);
   });
 });

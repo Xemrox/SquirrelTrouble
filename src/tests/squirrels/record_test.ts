@@ -4,6 +4,7 @@
 
 import type { LuaEntity, LuaForce, uint32 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
+import * as carrying from "../../scripts/squirrels/carrying";
 import * as record_ops from "../../scripts/squirrels/record";
 import * as stash from "../../scripts/squirrels/stash";
 import type { RegionSquirrels, SquirrelRecord } from "../../scripts/storage";
@@ -95,12 +96,42 @@ describe("squirrels.record submodule", () => {
       assert.equal(SPAWN_TICK, activity.last_spawn_tick);
     });
 
+    it("stops the squirrel", () => {
+      const entity = new_entity();
+      entity.commandable!.set_command({ type: defines.command.go_to_location, destination: { x: 350, y: 350 } });
+
+      new_record(entity);
+
+      assert.equal(defines.command.stop, entity.commandable!.command!.type);
+    });
+
     it("creates nothing for an invalid entity", () => {
       const entity = new_entity();
       entity.destroy();
 
       assert.is_nil(create_record(entity));
       assert.same({}, storage.squirrels);
+    });
+  });
+
+  describe("unindex_record", () => {
+    it("changes nothing without a record", () => {
+      const staying = new_record();
+
+      record_ops.index_record(undefined);
+      record_ops.unindex_record(undefined);
+
+      assert.same(region_of(staying), region_entry());
+    });
+
+    it("counts a squirrel out once when it leaves the index twice", () => {
+      const leaving = new_record();
+      const staying = new_record();
+
+      record_ops.unindex_record(leaving);
+      record_ops.unindex_record(leaving);
+
+      assert.same(region_of(staying), region_entry());
     });
   });
 
@@ -150,6 +181,18 @@ describe("squirrels.record submodule", () => {
       assert.is_nil(storage.squirrel_stash_target_counts.get(7));
     });
 
+    it("removes the picture of the loot, also while the entity stays", () => {
+      const record = new_record();
+      carrying.set_carrying(record, record.entity, constants.names.nut, 3);
+      const picture = record.render_id!;
+      assert.is_true(picture.valid);
+
+      record_ops.remove_record(record.squirrel_id);
+
+      assert.is_true(record.entity.valid);
+      assert.is_false(picture.valid);
+    });
+
     it("leaves other squirrels alone when the id is unknown", () => {
       const record = new_record();
 
@@ -171,6 +214,17 @@ describe("squirrels.record submodule", () => {
   });
 
   describe("replace_record_entity", () => {
+    it("changes nothing without a record or a new entity", () => {
+      const record = new_record();
+      const entity = record.entity;
+
+      assert.is_nil(record_ops.replace_record_entity(undefined, entity));
+      assert.is_nil(record_ops.replace_record_entity(record, undefined));
+
+      assert.equal(entity, record.entity);
+      assert.equal(record.squirrel_id, storage.squirrel_entity_index.get(entity.unit_number!));
+    });
+
     it("points the record and the entity index at the replacement", () => {
       const old_entity = new_entity();
       const record = new_record(old_entity);

@@ -305,6 +305,12 @@ describe("squirrels.targeting search among several targets", () => {
     const far_feeder = feeder_at(-9, -9, 1);
     assert.equal(belt, local_entity(resident(), "agitated"));
     assert.equal(far_feeder, local_entity(resident(), "agitated", HIGH));
+
+    // A little habitat pressure does not make the longest way worth it.
+    far_feeder.destroy();
+    const farthest_feeder = feeder_at(-12, -12, 1);
+    assert.equal(belt, local_entity(resident(), "agitated", 8));
+    assert.equal(farthest_feeder, local_entity(resident(), "agitated", 80));
   });
 
   it("counts the bonus for the item that it stole last only once", () => {
@@ -348,6 +354,13 @@ describe("squirrels.targeting search among several targets", () => {
     assert.equal(far, next_belt(resident(), HIGH)!.entity);
     cooldowns.note_target_cooldown(far, TICK);
     assert.is_nil(next_belt(resident(), HIGH));
+  });
+
+  it("moves on to the closest belt in every direction", () => {
+    const near = belt_at(-3, 0, "iron-plate");
+    belt_at(6, 0, "iron-plate");
+
+    assert.equal(near, next_belt(resident(), HIGH)!.entity);
   });
 
   it("moves on to a splitter", () => {
@@ -397,5 +410,54 @@ describe("squirrels.targeting search among several targets", () => {
     feeder_at(-5, 0, constants.stocked_feeder_threshold);
 
     assert.is_nil(next_belt(resident(), HIGH));
+  });
+
+  it("sits on a splitter", () => {
+    const splitter = place("splitter", at(3, 0));
+
+    assert.equal(splitter, local_entity(resident(), "calm"));
+  });
+
+  it("steals from a storage chest", () => {
+    const [chest] = place_filled("storage-chest", "iron-plate", 5, at(-4, 0));
+
+    assert.equal(chest, local_entity(resident(), "agitated", HIGH));
+  });
+
+  it("prefers a belt to a chest with the same item that is equally near", () => {
+    const belt = belt_at(4, 0, "iron-plate");
+    place_filled("wooden-chest", "iron-plate", 5, at(-4, 0));
+
+    assert.equal(belt, local_entity(resident(), "agitated", HIGH));
+  });
+
+  it("passes by an empty belt while it wants to steal", () => {
+    belt_at(3, 0);
+    const thief = resident();
+    assert.is_nil(local_entity(thief, "agitated"));
+
+    thief.last_action_tick = TICK;
+    const [target, intent] = local_target(thief, "agitated");
+    assert.is_not_nil(target);
+    assert.equal("inspect", intent);
+  });
+
+  it("prefers an empty belt to a belt with stone bricks that is much farther away", () => {
+    const empty = belt_at(1, 0);
+    belt_at(-22, 0, "stone-brick");
+    const record = resident();
+    record.last_action_tick = TICK;
+
+    const [target] = targeting.find_excursion_target(record, "agitated", field.report(0), TICK, at(0, 0));
+
+    assert.equal(empty, target!.entity);
+  });
+
+  it("finds nothing on a surface that is gone", () => {
+    const record = resident();
+    record.surface_index = 9999;
+
+    assert.is_nil(local_entity(record, "calm"));
+    assert.is_nil(next_belt(record, HIGH));
   });
 });

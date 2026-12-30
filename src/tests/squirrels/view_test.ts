@@ -6,6 +6,8 @@ import type { LuaEntity, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as carrying from "../../scripts/squirrels/carrying";
+import * as state_ops from "../../scripts/squirrels/state";
 import * as view from "../../scripts/squirrels/view";
 import type { SquirrelState } from "../../scripts/storage";
 import { set_up, spawn_forest, surface, tear_down } from "../scene";
@@ -77,6 +79,44 @@ describe("squirrels.view", () => {
     assert.equal(snapshot.region_y, overlay.region_y);
     assert.equal(snapshot.mode, overlay.mode);
     assert.same(snapshot.home_position, overlay.home_position);
+  });
+
+  it("shows in the snapshot whether the loot is drawn", () => {
+    const [squirrel_id, entity] = spawn_squirrel_in_forest();
+    const before = view.snapshot(squirrel_id)!;
+    assert.is_false(before.render_sprite);
+    assert.is_false(before.render_count);
+
+    carrying.set_carrying(storage.squirrels.get(squirrel_id)!, entity, constants.names.nut, 3);
+
+    const after = view.snapshot(squirrel_id)!;
+    assert.is_true(after.render_sprite);
+    assert.is_true(after.render_count);
+    assert.same({ name: constants.names.nut, count: 3 }, after.carrying);
+  });
+
+  it("gives copies of the positions in the snapshot", () => {
+    const [squirrel_id] = spawn_squirrel_in_forest();
+    const record = storage.squirrels.get(squirrel_id)!;
+    record.destination = { x: 1, y: 2 };
+    record.fear_position = { x: 3, y: 4 };
+
+    const snapshot = view.snapshot(squirrel_id)!;
+
+    assert.same({ x: 1, y: 2 }, snapshot.destination);
+    assert.same({ x: 3, y: 4 }, snapshot.fear_position);
+    assert.is_false(rawequal(record.destination, snapshot.destination));
+    assert.is_false(rawequal(record.fear_position, snapshot.fear_position));
+  });
+
+  it("reads the overlay state of the given tick, or else of now", () => {
+    const [squirrel_id, entity] = spawn_squirrel_in_forest();
+    const record = storage.squirrels.get(squirrel_id)!;
+    const activity = state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y);
+    activity.grief_until_tick = game.tick + 1;
+
+    assert.equal("grieving", view.selection_overlay_state(entity)!.state);
+    assert.is_false(view.selection_overlay_state(entity, game.tick + 1)!.state === "grieving");
   });
 
   it("returns no snapshot for a squirrel that is gone but still has a record", () => {

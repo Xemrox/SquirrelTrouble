@@ -236,6 +236,14 @@ describe("squirrels.excursion arrival on a roam", () => {
 
     assert.is_nil(arrive(record, TICK));
   });
+
+  it("does not commit to a focus without an intent", () => {
+    set_habitat_pressure(constants.squirrel_mischief_pressure);
+    const record = roaming_to(place_belt("iron-plate"), "belt", "iron-plate", "steal");
+    record.excursion_intent = undefined;
+
+    assert.is_nil(arrive(record, TICK));
+  });
 });
 
 function arrive_at_belt(): LuaMultiReturn<[belt: LuaEntity, record: SquirrelRecord, expected: ExpectedExcursion]> {
