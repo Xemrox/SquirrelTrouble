@@ -822,6 +822,167 @@
       {"line":255,"column":60,"code":"mode: is_powered_station(selected_entity) ? \"exact\" : \"power-required\",","operator":"StringLiteral","original":"\"power-required\"","replacement":"\"\""}
     ]
   },
+  "src/scripts/squirrels/belt.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 93.3,
+    "mutants": 269,
+    "noticed": 251,
+    "timedOut": 1,
+    "survivors": [
+      {"line":41,"column":12,"code":"if (distance < nearest_distance) {","operator":"EqualityOperator","original":"distance < nearest_distance","replacement":"distance <= nearest_distance"},
+      {"line":60,"column":21,"code":"const is_at_back = line_index <= lines_at_back(belt_entity);","operator":"EqualityOperator","original":"line_index <= lines_at_back(belt_entity)","replacement":"line_index < lines_at_back(belt_entity)"},
+      {"line":76,"column":6,"code":"if (!(belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type])) return;","operator":"ConditionalExpression","original":"!(belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type])","replacement":"false"},
+      {"line":76,"column":8,"code":"if (!(belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type])) return;","operator":"ConditionalExpression","original":"belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type]","replacement":"true"},
+      {"line":76,"column":8,"code":"if (!(belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type])) return;","operator":"LogicalOperator","original":"belt_entity.valid && target_ops.BELT_TYPES[belt_entity.type]","replacement":"belt_entity.valid || target_ops.BELT_TYPES[belt_entity.type]"},
+      {"line":84,"column":8,"code":"if (current === 0) belt_entity.disabled_by_script = true;","operator":"ConditionalExpression","original":"current === 0","replacement":"true"},
+      {"line":84,"column":8,"code":"if (current === 0) belt_entity.disabled_by_script = true;","operator":"ConditionalExpression","original":"current === 0","replacement":"false"},
+      {"line":84,"column":8,"code":"if (current === 0) belt_entity.disabled_by_script = true;","operator":"EqualityOperator","original":"current === 0","replacement":"current !== 0"},
+      {"line":84,"column":56,"code":"if (current === 0) belt_entity.disabled_by_script = true;","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":90,"column":37,"code":"belt_entity.disabled_by_script = false;","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":133,"column":6,"code":"if (!belt_entity.valid) return;","operator":"ConditionalExpression","original":"!belt_entity.valid","replacement":"false"},
+      {"line":149,"column":26,"code":"ride.line_index = ((ride.line_index - 1) % 2) + ((ride.half_offset ?? 0) > 0 ? 3 : 1);","operator":"ArithmeticOperator","original":"ride.line_index - 1","replacement":"ride.line_index + 1"},
+      {"line":171,"column":51,"code":"belt: target_ops.serialize_target(belt_entity, \"belt\", undefined, 1)!,","operator":"StringLiteral","original":"\"belt\"","replacement":"\"\""},
+      {"line":193,"column":6,"code":"if (line.owner === belt_entity) return;","operator":"ConditionalExpression","original":"line.owner === belt_entity","replacement":"false"},
+      {"line":197,"column":54,"code":"ride.belt = target_ops.serialize_target(line.owner, \"belt\", undefined, 1)!;","operator":"StringLiteral","original":"\"belt\"","replacement":"\"\""},
+      {"line":241,"column":9,"code":"while (ride.remaining < constants.squirrel_belt_ride_edge_distance) {","operator":"EqualityOperator","original":"ride.remaining < constants.squirrel_belt_ride_edge_distance","replacement":"ride.remaining <= constants.squirrel_belt_ride_edge_distance"},
+      {"line":251,"column":8,"code":"if (ride.remaining >= 0) break;","operator":"EqualityOperator","original":"ride.remaining >= 0","replacement":"ride.remaining > 0"},
+      {"line":286,"column":8,"code":"if (line.valid) {","operator":"ConditionalExpression","original":"line.valid","replacement":"true"}
+    ]
+  },
+  "src/scripts/squirrels/carrying.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 91.3,
+    "mutants": 69,
+    "noticed": 63,
+    "timedOut": 0,
+    "survivors": [
+      {"line":36,"column":6,"code":"if (!surface) return false;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":40,"column":8,"code":"if (inventory && inventory.valid) {","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
+      {"line":40,"column":8,"code":"if (inventory && inventory.valid) {","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"},
+      {"line":64,"column":15,"code":"math.floor(position.x / constants.chunk_size),","operator":"ArithmeticOperator","original":"position.x / constants.chunk_size","replacement":"position.x * constants.chunk_size"},
+      {"line":65,"column":15,"code":"math.floor(position.y / constants.chunk_size),","operator":"ArithmeticOperator","original":"position.y / constants.chunk_size","replacement":"position.y * constants.chunk_size"},
+      {"line":70,"column":19,"code":"enable_looted: true,","operator":"BooleanLiteral","original":"true","replacement":"false"}
+    ]
+  },
+  "src/scripts/squirrels/intent.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 95.6,
+    "mutants": 93,
+    "noticed": 89,
+    "timedOut": 0,
+    "survivors": [
+      {"line":31,"column":6,"code":"if (state === \"grieving\") return constants.squirrel_grieving_local_target_radius;","operator":"ConditionalExpression","original":"state === \"grieving\"","replacement":"true"},
+      {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"ConditionalExpression","original":"target_type === \"chest\" && report","replacement":"true"},
+      {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"LogicalOperator","original":"target_type === \"chest\" && report","replacement":"target_type === \"chest\" || report"},
+      {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"ConditionalExpression","original":"target_type === \"chest\"","replacement":"true"}
+    ]
+  },
+  "src/scripts/squirrels/movement.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 85.1,
+    "mutants": 27,
+    "noticed": 23,
+    "timedOut": 0,
+    "survivors": [
+      {"line":17,"column":6,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"ConditionalExpression","original":"!commandable","replacement":"false"},
+      {"line":17,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""},
+      {"line":34,"column":6,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"ConditionalExpression","original":"!commandable","replacement":"false"},
+      {"line":34,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""}
+    ]
+  },
+  "src/scripts/squirrels/position.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 98.5,
+    "mutants": 70,
+    "noticed": 69,
+    "timedOut": 0,
+    "survivors": [
+      {"line":21,"column":35,"code":"if (nearest === undefined || distance < nearest) nearest = distance;","operator":"EqualityOperator","original":"distance < nearest","replacement":"distance <= nearest"}
+    ]
+  },
+  "src/scripts/squirrels/render.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 97.6,
+    "mutants": 42,
+    "noticed": 41,
+    "timedOut": 0,
+    "survivors": [
+      {"line":30,"column":18,"code":"render_layer: \"higher-object-under\",","operator":"StringLiteral","original":"\"higher-object-under\"","replacement":"\"\""}
+    ]
+  },
+  "src/scripts/squirrels/roam.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 91.9,
+    "mutants": 112,
+    "noticed": 103,
+    "timedOut": 0,
+    "survivors": [
+      {"line":9,"column":25,"code":"const distance_seed = ((record.squirrel_id ?? 1) * 31 + record.roam_step! * 17) % 100;","operator":"ArithmeticOperator","original":"(record.squirrel_id ?? 1) * 31 + record.roam_step! * 17","replacement":"(record.squirrel_id ?? 1) * 31 - record.roam_step! * 17"},
+      {"line":18,"column":25,"code":"const distance_seed = ((record.squirrel_id ?? 1) * 43 + record.roam_step! * 29) % 100;","operator":"ArithmeticOperator","original":"(record.squirrel_id ?? 1) * 43 + record.roam_step! * 29","replacement":"(record.squirrel_id ?? 1) * 43 - record.roam_step! * 29"},
+      {"line":40,"column":21,"code":"const angle_seed = (record.squirrel_id ?? 1) * 67 + record.roam_step! * 97;","operator":"ArithmeticOperator","original":"(record.squirrel_id ?? 1) * 67 + record.roam_step! * 97","replacement":"(record.squirrel_id ?? 1) * 67 - record.roam_step! * 97"},
+      {"line":46,"column":25,"code":"const jitter_seed = ((record.squirrel_id ?? 1) * 17 + record.roam_step! * 11) % 7;","operator":"ArithmeticOperator","original":"(record.squirrel_id ?? 1) * 17 + record.roam_step! * 11","replacement":"(record.squirrel_id ?? 1) * 17 - record.roam_step! * 11"},
+      {"line":47,"column":4,"code":"angle += (jitter_seed - 3) * 0.12;","operator":"AssignmentOperator","original":"angle += (jitter_seed - 3) * 0.12","replacement":"angle -= (jitter_seed - 3) * 0.12"},
+      {"line":55,"column":6,"code":"if (home_distance > allowed_distance) {","operator":"EqualityOperator","original":"home_distance > allowed_distance","replacement":"home_distance >= allowed_distance"},
+      {"line":69,"column":22,"code":"const pause_seed = ((record.squirrel_id ?? 1) * 19 + (record.roam_step ?? 0) * 23) % (pause_span + 1);","operator":"ArithmeticOperator","original":"(record.squirrel_id ?? 1) * 19 + (record.roam_step ?? 0) * 23","replacement":"(record.squirrel_id ?? 1) * 19 - (record.roam_step ?? 0) * 23"},
+      {"line":69,"column":88,"code":"const pause_seed = ((record.squirrel_id ?? 1) * 19 + (record.roam_step ?? 0) * 23) % (pause_span + 1);","operator":"ArithmeticOperator","original":"pause_span + 1","replacement":"pause_span - 1"},
+      {"line":80,"column":13,"code":"} else if (state === \"agitated\" || state === \"grieving\") {","operator":"ConditionalExpression","original":"state === \"agitated\" || state === \"grieving\"","replacement":"true"}
+    ]
+  },
+  "src/scripts/squirrels/stash.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 91.8,
+    "mutants": 209,
+    "noticed": 192,
+    "timedOut": 0,
+    "survivors": [
+      {"line":10,"column":17,"code":"if (!record || record.stash_id === stash_id) return;","operator":"ConditionalExpression","original":"record.stash_id === stash_id","replacement":"false"},
+      {"line":40,"column":8,"code":"if (stash) {","operator":"ConditionalExpression","original":"stash","replacement":"true"},
+      {"line":57,"column":39,"code":"table.sort(matches, (left, right) => left.stash_id < right.stash_id);","operator":"EqualityOperator","original":"left.stash_id < right.stash_id","replacement":"left.stash_id <= right.stash_id"},
+      {"line":74,"column":97,"code":"storage_ops.get_region_stash_entry(entity.surface.index, region_x, region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":82,"column":106,"code":"storage_ops.get_region_stash_entry(surface_index, stash.region_x, stash.region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":91,"column":8,"code":"if (record.stash_id !== undefined) {","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
+      {"line":120,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
+      {"line":120,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"},
+      {"line":179,"column":6,"code":"true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":192,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":193,"column":23,"code":"spawn_decorations: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":196,"column":6,"code":"if (created && created.valid) {","operator":"ConditionalExpression","original":"created && created.valid","replacement":"true"},
+      {"line":196,"column":6,"code":"if (created && created.valid) {","operator":"LogicalOperator","original":"created && created.valid","replacement":"created || created.valid"},
+      {"line":213,"column":4,"code":"record.stash_id !== undefined","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
+      {"line":230,"column":8,"code":"if (oldest) {","operator":"ConditionalExpression","original":"oldest","replacement":"true"},
+      {"line":251,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
+      {"line":251,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"}
+    ]
+  },
+  "src/scripts/squirrels/state.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 100,
+    "mutants": 60,
+    "noticed": 60,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/squirrels/storage.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 96.1,
+    "mutants": 52,
+    "noticed": 50,
+    "timedOut": 0,
+    "survivors": [
+      {"line":14,"column":51,"code":"const [region_x, region_y] = string.match(key ?? \"\", \"^(%-?%d+),(%-?%d+)$\");","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""},
+      {"line":27,"column":17,"code":"const record = squirrel_id !== undefined ? get_squirrel_store().get(squirrel_id) : undefined;","operator":"ConditionalExpression","original":"squirrel_id !== undefined","replacement":"true"}
+    ]
+  },
+  "src/scripts/squirrels/target.ts": {
+    "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
+    "score": 97.9,
+    "mutants": 48,
+    "noticed": 47,
+    "timedOut": 0,
+    "survivors": [
+      {"line":54,"column":6,"code":"if (entity) return entity;","operator":"ConditionalExpression","original":"entity","replacement":"false"}
+    ]
+  },
   "src/scripts/storage.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
     "score": 100,
