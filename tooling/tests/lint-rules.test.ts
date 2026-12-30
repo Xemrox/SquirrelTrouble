@@ -401,7 +401,15 @@ test("the rules check every folder of the mod, and leave the tools alone", (t) =
 
 test("only the data stage must name the type for extend, because other code can have a method with this name", (t) => {
   const code = "export const a = f.extend([]);\n";
-  const files = ["data.ts", "data-updates.ts", "prototypes/a.ts", "prototypes/a/b.ts", "control.ts", "scripts/a.ts"];
+  const files = [
+    "data.ts",
+    "data-updates.ts",
+    "settings.ts",
+    "prototypes/a.ts",
+    "prototypes/a/b.ts",
+    "control.ts",
+    "scripts/a.ts",
+  ];
 
   const found = findings(t, Object.fromEntries(files.map((file) => [`src/${file}`, code])));
 
@@ -409,7 +417,7 @@ test("only the data stage must name the type for extend, because other code can 
   assert.deepEqual(
     places.map((file) => file.replaceAll("\\", "/")).toSorted(),
     files
-      .slice(0, 4)
+      .slice(0, 5)
       .map((file) => `src/${file}`)
       .toSorted(),
   );

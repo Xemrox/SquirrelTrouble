@@ -85,7 +85,7 @@
       "rules": { "unicorn/no-empty-file": "off" }
     },
     {
-      "files": ["src/data*.ts", "src/prototypes/**"],
+      "files": ["src/data*.ts", "src/settings*.ts", "src/prototypes/**"],
       "rules": { "mod/extend-names-type": "error" }
     },
     {
