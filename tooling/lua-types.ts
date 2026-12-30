@@ -34,6 +34,14 @@ function refuse(node: ts.Node, message: string): never {
 const isPlainName = (type: ts.TypeNode): type is ts.TypeReferenceNode & { typeName: ts.Identifier } =>
   ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && !type.typeArguments;
 
+/** A type such as `defines.direction`. EmmyLua knows it by the same name, from the types of Factorio. */
+const isFromDefines = (type: ts.TypeNode): type is ts.TypeReferenceNode =>
+  ts.isTypeReferenceNode(type) &&
+  ts.isQualifiedName(type.typeName) &&
+  ts.isIdentifier(type.typeName.left) &&
+  type.typeName.left.text === "defines" &&
+  !type.typeArguments;
+
 /** EmmyLua knows a type only by the name of its declaration, and reports a name that it does not know in the written file. */
 function nameOfType(name: ts.Identifier): string {
   const isRenamed = name
@@ -75,6 +83,7 @@ function describeType(type: ts.TypeNode, fromLua: boolean): string {
     const name = nameOfType(type.typeName);
     return TABLES_OR_LISTS.has(name) && !fromLua ? `${name}.struct` : name;
   }
+  if (isFromDefines(type)) return type.getText();
   return refuse(type, "Lua code cannot use this type yet, see tooling/lua-types.ts");
 }
 

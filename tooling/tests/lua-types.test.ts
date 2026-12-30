@@ -128,6 +128,16 @@ test("describes any object as a table", () => {
   assert.match(describeForLua("a.ts", "export interface Content { state: object }"), /---@field state table\n/);
 });
 
+test("describes a type from defines by its name, which the types of Factorio for Lua have too", () => {
+  const source =
+    "export function turn(direction: defines.direction, others: defines.direction[]): defines.command | undefined {}";
+
+  assert.match(
+    describeForLua("a.ts", source),
+    /---@param direction defines\.direction\n---@param others defines\.direction\[\]\n---@return \(defines\.command\|nil\)\n/,
+  );
+});
+
 test("describes each overload, but not the signature of the implementation", () => {
   const source = `
     export function clone(value: string): string;
@@ -239,6 +249,9 @@ for (const [what, code] of Object.entries({
   "a type parameter": "export function f<T>(a: T): void {}",
   "the type any": "export function f(a: any): void {}",
   "a type with arguments": "export function f(a: LuaTable<string, number>): void {}",
+  "a type of a namespace": "export function f(a: b.C): void {}",
+  "a type deeper inside of defines": "export function f(a: defines.b.C): void {}",
+  "a part of a type from defines": "export function f(a: Partial<defines.direction>): void {}",
   "a part of a type without a name": "export function f(a: Partial<{ b: number }>): void {}",
   "a part of a position": "export function f(a: Partial<MapPosition>): void {}",
   "a part of a type without fields": "type B = C | D;export function f(a: Partial<B>): void {}",
