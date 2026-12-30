@@ -106,6 +106,11 @@ function describeFunction(name: string, signatures: ts.FunctionDeclaration[]): s
   ].join("\n");
 }
 
+const isPlainField = (
+  property: ts.ObjectLiteralElementLike,
+): property is ts.PropertyAssignment & { name: ts.Identifier } =>
+  ts.isPropertyAssignment(property) && ts.isIdentifier(property.name);
+
 type Constants = ReadonlyMap<string, ts.VariableDeclaration>;
 
 const CALCULATIONS = new Map<ts.SyntaxKind, (left: number, right: number) => number>([
@@ -115,20 +120,26 @@ const CALCULATIONS = new Map<ts.SyntaxKind, (left: number, right: number) => num
   [ts.SyntaxKind.SlashToken, (left, right) => left / right],
 ]);
 
-/** Follows the name of a constant, or `a.b` for an object `a`, to the value in the same file. */
+/**
+ * Follows the name of a constant, or `a.b` for an object `a`, to the value in the same file.
+ * It follows only names that are declared before their use, so it never runs in a circle.
+ */
 function findValue(value: ts.Expression, constants: Constants): ts.Expression {
   if (ts.isParenthesizedExpression(value)) return findValue(value.expression, constants);
   if (ts.isAsExpression(value) && value.type.getText() === "const") return findValue(value.expression, constants);
   if (ts.isIdentifier(value)) {
     const constant = constants.get(value.text);
-    if (constant?.initializer && !constant.type) return findValue(constant.initializer, constants);
+    if (constant?.initializer && !constant.type && constant.end <= value.pos)
+      return findValue(constant.initializer, constants);
   }
   if (ts.isPropertyAccessExpression(value)) {
     const object = findValue(value.expression, constants);
-    const field = ts.isObjectLiteralExpression(object)
-      ? object.properties.find((property) => property.name?.getText() === value.name.text)
+    const properties = ts.isObjectLiteralExpression(object) ? [...object.properties] : [];
+    // A spread or a calculated key can change the field.
+    const field = properties.every(isPlainField)
+      ? properties.find(({ name }) => name.text === value.name.text)
       : undefined;
-    if (field && ts.isPropertyAssignment(field)) return findValue(field.initializer, constants);
+    if (field) return findValue(field.initializer, constants);
   }
   return value;
 }
@@ -162,7 +173,7 @@ function writeValue(expression: ts.Expression, constants: Constants): string {
 
 function writeFields(object: ts.ObjectLiteralExpression, constants: Constants): string {
   const fields = object.properties.map((field) =>
-    ts.isPropertyAssignment(field) && ts.isIdentifier(field.name)
+    isPlainField(field)
       ? `${field.name.text} = ${writeValue(field.initializer, constants)}`
       : refuse(field, "write the type of the constant, because this is not a field with a plain name and a value"),
   );
@@ -186,6 +197,7 @@ const isConstant = (node: ts.Node): node is ts.VariableStatement =>
 function listConstants(statements: readonly ts.Statement[]): Constants {
   const declarations = statements
     .filter(isConstant)
+    .filter((statement) => !has(statement, ts.SyntaxKind.DeclareKeyword))
     .flatMap(({ declarationList }) => [...declarationList.declarations]);
   return new Map(declarations.map((declaration) => [declaration.name.getText(), declaration]));
 }
@@ -226,6 +238,8 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
     if (has(node, ts.SyntaxKind.DefaultKeyword)) refuse(node, "export it with its name, without default");
     if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && factorioNames.has(node.name.text))
       refuse(node, `Factorio has a type ${node.name.text} too, so give this one another name`);
+    if (has(node, ts.SyntaxKind.DeclareKeyword))
+      refuse(node, "export it without declare, because the build writes no code for it");
 
     if (ts.isFunctionDeclaration(node) && node.name) {
       functions.set(node.name.text, [...(functions.get(node.name.text) ?? []), node]);
@@ -251,18 +265,46 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
   return `${[head, ...parts, "return M"].join("\n\n")}\n`;
 }
 
+function readIfExists(file: string): string | undefined {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Another run can do the same at the same time. So each file is complete at each moment, and a refused module changes nothing. */
 export function writeLuaTypes(
   source = path.join(ROOT, "src"),
   output = path.join(ROOT, "dist/lua-types"),
   library?: string,
 ): void {
   const factorioNames = library === undefined ? undefined : readFactorioNames(library);
-  fs.rmSync(output, { recursive: true, force: true });
-  // Nothing loads a file with tests.
-  for (const file of listCode(source).filter((name) => !name.endsWith("_test.ts"))) {
-    const target = path.join(output, file.replace(/\.ts$/, ".lua"));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, describeForLua(file, fs.readFileSync(path.join(source, file), "utf8"), factorioNames));
+  const modules = new Map(
+    listCode(source)
+      // Nothing loads a file with tests.
+      .filter((file) => !file.endsWith("_test.ts"))
+      .map((file) => [
+        path.join(output, file.replace(/\.ts$/, ".lua")),
+        describeForLua(file, fs.readFileSync(path.join(source, file), "utf8"), factorioNames),
+      ]),
+  );
+
+  fs.mkdirSync(output, { recursive: true });
+  const temporary = fs.mkdtempSync(`${output}.new-`);
+  try {
+    for (const [target, content] of modules) {
+      if (readIfExists(target) === content) continue;
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(path.join(temporary, "module"), content);
+      fs.renameSync(path.join(temporary, "module"), target);
+    }
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+  for (const entry of fs.readdirSync(output, { recursive: true, withFileTypes: true })) {
+    const file = path.join(entry.parentPath, entry.name);
+    if (entry.isFile() && !modules.has(file)) fs.rmSync(file, { force: true });
   }
 }
 

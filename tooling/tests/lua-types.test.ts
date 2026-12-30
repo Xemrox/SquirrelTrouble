@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -78,10 +80,11 @@ test("writes the values of constants, so that the Lua type check finds their typ
     export const count = 3;
     export const step = 0.5, below = -step;
     export const ticks = hidden * 60 * (count + 7) - 1;
-    export const half = names.size / 2;
     export const mod_name = "squirrel_madness";
     export const names = { feeder: "squirrel-feeder", size: 32, on: true } as const;
+    export const half = names.size / 2;
     export const nut = names.feeder;
+    export const text = "a \\"b\\" \\\\ c\\n";
     export const list = [names.feeder, "nut", false] as const;
     export const alias = names;
   `;
@@ -91,10 +94,11 @@ test("writes the values of constants, so that the Lua type check finds their typ
     "M.step = 0.5",
     "M.below = -0.5",
     "M.ticks = 35999",
-    "M.half = 16",
     'M.mod_name = "squirrel_madness"',
     '---@class (exact) scripts.a.names\nM.names = {feeder = "squirrel-feeder", size = 32, on = true}',
+    "M.half = 16",
     'M.nut = "squirrel-feeder"',
+    String.raw`M.text = "a \"b\" \\ c\n"`,
     'M.list = {"squirrel-feeder", "nut", false}',
     '---@class (exact) scripts.a.alias\nM.alias = {feeder = "squirrel-feeder", size = 32, on = true}',
     "return M\n",
@@ -104,11 +108,13 @@ test("writes the values of constants, so that the Lua type check finds their typ
 test("describes a constant with a written type by this type, and not by its value", () => {
   const source = `
     export const debug: boolean = false;
+    export const place: MapPosition = { x: 0, y: 0 };
     export const is_feeder: Record<string, true> = { [names.feeder]: true };
   `;
 
   assert.deepEqual(describeForLua("a.ts", source).split("\n\n").slice(1), [
     "---@type boolean\nM.debug = nil",
+    "---@type MapPosition.struct\nM.place = nil",
     "---@type table<string, true>\nM.is_feeder = nil",
     "return M\n",
   ]);
@@ -143,7 +149,9 @@ for (const [what, code] of Object.entries({
   "a calculation that starts with a text": 'export const a = "b" + 1;',
   "a calculation that the tool does not know": "export const a = 5 % 2;",
   "a calculation without a result": "export const a = 1 / 0;",
-  "another sign than minus": 'export const a = +"1";',
+  "a plus sign": "export const a = +1;",
+  "a plus sign before a text": 'export const a = +"1";',
+  "another sign than minus": "export const a = ~1;",
   "minus before a text": 'export const a = -"1";',
   // The Lua type check would not find a misspelled field in the inner object.
   "an object in an object": "export const a = { b: { c: 1 } };",
@@ -152,6 +160,17 @@ for (const [what, code] of Object.entries({
   "an object with a key that is no name": 'export const a = { "b-c": true };',
   "an object with the fields of another one": "const b = { c: 1 };export const a = { ...b };",
   "an object with a short field": "const b = 1;export const a = { b };",
+  "a field of an object with a spread": "const b: { c?: number } = {};const d = { c: 1, ...b };export const a = d.c;",
+  "a field of an object with a calculated key": "const b = 'c';const d = { c: 1, [b]: 2 };export const a = d.c;",
+  "constants that use each other": "const b = c;const c = b;export const a = c;",
+  "a constant that calculates with itself": "export const a = a + 1;",
+  "a list that contains itself": "export const a = [a];",
+  "an object that uses its own field": "export const a = { b: a.b };",
+  // The build writes no code for these.
+  "a declared constant": "export declare const a = 1;",
+  "a declared constant with a type": "export declare const a: number;",
+  "a declared function": "export declare function f(): void;",
+  "a constant that uses a declared one": "declare const b = 1;export const a = b;",
   "a type assertion": "export const a = 1 as number;",
   "a class": "export class A {}",
   "a default export": "export default function f(): void {}",
@@ -237,32 +256,89 @@ test("the Lua type check compares the names with the types that it gives to Emmy
   assert.ok(script.includes(`"library": ["${compared}"]`));
 });
 
-test("writes one file for each module, and removes those of deleted modules", (t) => {
+/** Creates `src/` with the files, and returns the paths of `src/` and of the folder for the output, `types/`. */
+function createFolders(t: TestContext, files: Record<string, string>) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lua-types-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  const write = (file: string, content: string) => {
+  for (const [file, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), content);
-  };
-  write("src/scripts/util/a.ts", "export function f(): void {}");
-  write("src/tests/util/a_test.ts", "");
-  write("src/types/b.d.ts", "");
-  write("types/scripts/old.lua", "");
+  }
+  return { root, source: path.join(root, "src"), output: path.join(root, "types") };
+}
 
-  const library = writeLibrary(t, "---@class LuaEntity\n");
+const listFiles = (folder: string): string[] =>
+  fs
+    .readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
 
-  writeLuaTypes(path.join(root, "src"), path.join(root, "types"), library);
+test("writes one file for each module, and removes those of deleted modules", (t) => {
+  const { root, source, output } = createFolders(t, {
+    "src/scripts/util/a.ts": "export function f(): void {}",
+    "src/tests/util/a_test.ts": "",
+    "src/types/b.d.ts": "",
+    "types/scripts/old.lua": "",
+    "types/scripts/util/a.lua": "old",
+  });
 
-  const files = fs.readdirSync(path.join(root, "types"), { recursive: true, withFileTypes: true });
-  assert.deepEqual(
-    files.filter((entry) => entry.isFile()).map((entry) => entry.name),
-    ["a.lua"],
-  );
-  assert.match(fs.readFileSync(path.join(root, "types/scripts/util/a.lua"), "utf8"), /function M\.f\(\) end/);
+  writeLuaTypes(source, output, writeLibrary(t, "---@class LuaEntity\n"));
 
-  write("src/scripts/util/b.ts", "export interface LuaEntity { a: number }");
+  assert.deepEqual(listFiles(output), ["a.lua"]);
+  assert.match(fs.readFileSync(path.join(output, "scripts/util/a.lua"), "utf8"), /function M\.f\(\) end/);
+  assert.deepEqual(fs.readdirSync(root).toSorted(), ["src", "types"]);
+});
+
+test("keeps all old files when it refuses a module", (t) => {
+  const { source, output } = createFolders(t, {
+    "src/a.ts": "export const a = 1;",
+    "src/b.ts": "export let b = 1;",
+    "types/a.lua": "old",
+    "types/old.lua": "",
+  });
+
+  assert.throws(() => writeLuaTypes(source, output), /src\/b\.ts:1/);
+
+  assert.deepEqual(listFiles(output).toSorted(), ["a.lua", "old.lua"]);
+  assert.equal(fs.readFileSync(path.join(output, "a.lua"), "utf8"), "old");
+});
+
+test("compares the names of all modules with the types of Factorio", (t) => {
+  const { source, output } = createFolders(t, { "src/scripts/util/b.ts": "export interface LuaEntity { a: number }" });
+
   assert.throws(
-    () => writeLuaTypes(path.join(root, "src"), path.join(root, "types"), library),
+    () => writeLuaTypes(source, output, writeLibrary(t, "---@class LuaEntity\n")),
     /src\/scripts\/util\/b\.ts:1: Factorio has a type LuaEntity too/,
   );
+});
+
+test("two runs at the same time both succeed", async (t) => {
+  const { source, output } = createFolders(t, {
+    "src/scripts/a.ts": "export const a = 1;",
+    "src/scripts/b.ts": "export const b = 1;",
+    "types/scripts/old.lua": "",
+  });
+  // Each pass has a file to write and one to remove, so the runs meet often.
+  const code = `
+    import fs from "node:fs";
+    import { writeLuaTypes } from ${JSON.stringify(new URL("../lua-types.ts", import.meta.url).href)};
+    const [source, output] = ${JSON.stringify([source, output])};
+    for (let i = 0; i < 200; i++) {
+      fs.writeFileSync(output + "/scripts/old.lua", "");
+      fs.writeFileSync(output + "/scripts/a.lua", "old");
+      writeLuaTypes(source, output);
+    }`;
+  const run = async () => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: ["ignore", "ignore", "pipe"] });
+    let errors = "";
+    child.stderr.on("data", (text) => (errors += String(text)));
+    const [status] = await once(child, "close");
+    return { status, errors };
+  };
+
+  const results = await Promise.all([run(), run()]);
+
+  for (const { status, errors } of results) assert.equal(status, 0, errors);
+  writeLuaTypes(source, output);
+  assert.deepEqual(listFiles(output).toSorted(), ["a.lua", "b.lua"]);
 });
