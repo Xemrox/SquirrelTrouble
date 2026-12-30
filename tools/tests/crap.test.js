@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check, main } = require("../../scripts/check-crap.js");
+const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, scoreTypeScript, check, main } = require("../../scripts/check-crap.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
 
@@ -181,6 +181,37 @@ test("a mod without functions is an error", (t) => {
   assert.throws(() => scoreMod(...modWith(t, { "a.lua": "return 1" }, `SF:${FILE}\nDA:1,1\n`)), /Found no functions/);
 });
 
+const PORTED = "src/scripts/ported.ts";
+const measured = { file: PORTED, name: "find", complexity: 4, start: 1, end: 3, lines: 2, hit: 1 };
+
+// Adds a TypeScript module to the mod, and the functions that the last coverage run found. Returns the path of these functions.
+function addTypeScript(root, functions = [measured]) {
+  fs.mkdirSync(path.join(root, "src/scripts"), { recursive: true });
+  fs.writeFileSync(path.join(root, PORTED), "export function find(a) {\n  return a?.b?.c?.d;\n}\n");
+  const file = path.join(root, "typescript.json");
+  fs.writeFileSync(file, JSON.stringify(functions));
+  return file;
+}
+
+test("a TypeScript function gets its score from the lines that the coverage run found", (t) => {
+  const root = tempFolder(t);
+  const { lines, hit, ...code } = measured;
+  assert.deepEqual(scoreTypeScript(root, addTypeScript(root)), [{ ...code, lines: 2, hit: 1, coverage: 0.5, crap: 6 }]);
+});
+
+test("missing or empty results for TypeScript are an error, and do not count as code without findings", (t) => {
+  const root = tempFolder(t);
+  assert.throws(() => scoreTypeScript(root, path.join(root, "none.json")), /No coverage of the TypeScript code in .*none\.json/);
+  assert.throws(() => scoreTypeScript(root, addTypeScript(root, [])), /Found no TypeScript functions/);
+});
+
+test("TypeScript code that is newer than the coverage is an error, because a new function would be missing", (t) => {
+  const root = tempFolder(t);
+  const file = addTypeScript(root);
+  fs.writeFileSync(path.join(root, "src/scripts/new.ts"), "export const run = () => 1;\n");
+  assert.throws(() => scoreTypeScript(root, file), /src\/scripts\/ changed after the coverage run\. Run `pnpm run test:coverage` again/);
+});
+
 // Checks the functions against a baseline file. `read` returns the text of this file after the check.
 function checkWith(t, functions, baseline, options) {
   const baselineFile = path.join(tempFolder(t), "baseline.json");
@@ -217,6 +248,12 @@ test("the check fails for each function that is new or worse, and names its plac
   ]);
 });
 
+test("the report points to the baseline when only one of the regressions can have an entry there", (t) => {
+  const { key, ...withoutKey } = scored("find", 30);
+  assert.match(checkWith(t, [withoutKey, scored("M.new", 20)], {}).lines.at(-1), /^Moved or renamed/);
+  assert.match(checkWith(t, [withoutKey], {}).lines.at(-1), /^CRAP check: 1 functions, 1 new/);
+});
+
 test("GitHub Actions gets a message that it shows at the line of the function", (t) => {
   const { lines } = checkWith(t, [scored("M.new", 30)], {}, { onGitHub: true });
   assert.equal(
@@ -244,15 +281,16 @@ test("the command prints the report, and its exit code says whether the check pa
   const [root, lcov] = modWith(t, { "a.lua": "function M.bad(x)\n  return x and 1 or 2 or 3 or 4\nend\n" }, `SF:${FILE}\nDA:2,0\n`);
   const baselineFile = path.join(root, "baseline.json");
   fs.writeFileSync(baselineFile, JSON.stringify({ [`${FILE}:M.bad`]: 40 }));
+  const typescript = addTypeScript(root);
   const run = (args, onGitHub) => {
     const output = [];
-    const exitCode = main(args, { root, lcov, baselineFile, onGitHub, out: { log: (text) => output.push(text) } });
+    const exitCode = main(args, { root, lcov, typescript, baselineFile, onGitHub, out: { log: (text) => output.push(text) } });
     return { exitCode, output: output.join("\n") };
   };
 
   const passed = run([]);
   assert.equal(passed.exitCode, 0);
-  assert.match(passed.output, /^  CRAP .*\n  30\.0 .*M\.bad.*\nCRAP check: 1 functions, 0 new or worse above 15$/);
+  assert.match(passed.output, /^  CRAP .*\n  30\.0 .*M\.bad.*\n   6\.0 .* find \(src\/scripts\/ported\.ts:1\)\nCRAP check: 2 functions, 0 new or worse above 15$/);
   assert.equal(JSON.parse(fs.readFileSync(baselineFile, "utf8"))[`${FILE}:M.bad`], 40);
 
   assert.equal(run(["--update-baseline"]).exitCode, 0);
@@ -261,6 +299,21 @@ test("the command prints the report, and its exit code says whether the check pa
   fs.writeFileSync(baselineFile, "{}");
   assert.equal(run([]).exitCode, 1);
   assert.match(run([], "true").output, /\n::error file=/);
+});
+
+test("the command fails for a TypeScript function above the limit, and the baseline cannot excuse it", (t) => {
+  const [root, lcov] = modWith(t, { "a.lua": "function M.good()\n  return 1\nend\n" }, `SF:${FILE}\nDA:2,1\n`);
+  const typescript = addTypeScript(root, [{ ...measured, hit: 0 }]);
+  const baselineFile = path.join(root, "baseline.json");
+  fs.writeFileSync(baselineFile, JSON.stringify({ [`${PORTED}:find`]: 50 }));
+  const output = [];
+  assert.equal(main([], { root, lcov, typescript, baselineFile, onGitHub: undefined, out: { log: (text) => output.push(text) } }), 1);
+  assert.deepEqual(output.join("\n").split("\n").slice(1), [
+    "  20.0    4    0%  find (src/scripts/ported.ts:1)",
+    "   1.0    1  100%  M.good (squirrel_madness/scripts/a.lua:1)",
+    "src/scripts/ported.ts:1: CRAP score of find is 20, limit 15. Add tests or make the function simpler.",
+    "CRAP check: 2 functions, 1 new or worse above 15",
+  ]);
 });
 
 test("the update writes the lower scores, one in each line", (t) => {

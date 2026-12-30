@@ -1,13 +1,16 @@
-// Fails when a Lua function is both complex and badly tested: `pnpm run check:crap`.
+// Fails when a function of the mod, in Lua or in TypeScript, is both complex and badly tested: `pnpm run check:crap`.
 //
 // CRAP = complexity² × (1 − coverage)³ + complexity
 //
 // `check-crap.js` reads the coverage of the last `pnpm run test:coverage` and compares the scores with tools/crap-baseline.json.
+// Only Lua functions can have an entry there, so no TypeScript function may be above the limit.
 // `--update-baseline` writes lower scores into that file and removes functions
 // that are no longer above the limit. It refuses when a function is new or worse.
 const fs = require("node:fs");
 const path = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
 const luaparse = require("luaparse");
+const { measureCode } = require("../tooling/typescript-coverage.ts");
 const { DATA } = require("./test-factorio.js");
 
 const LIMIT = 15;
@@ -15,6 +18,8 @@ const ROOT = path.join(__dirname, "..");
 const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "crap-baseline.json");
 const LCOV = path.join(DATA, "script-output/lcov.info");
+// The TypeScript functions with their coverage. `pnpm run test:coverage` writes them, because only it knows the generated Lua code.
+const TYPESCRIPT = path.join(DATA, "script-output/typescript-functions.json");
 
 const BRANCHES = new Set([
   "IfClause", "ElseifClause", "WhileStatement", "RepeatStatement",
@@ -75,6 +80,13 @@ function measureFunctions(file, code) {
   return functions;
 }
 
+// Adds the coverage and the score to the function. `hit` is the number of its `lines` that ran.
+function addScore(fn, lines, hit) {
+  const coverage = lines === 0 ? 0 : hit / lines;
+  const crap = fn.complexity ** 2 * (1 - coverage) ** 3 + fn.complexity;
+  return { ...fn, lines, hit, coverage, crap: Math.round(crap * 10) / 10 };
+}
+
 function scoreFunctions(functions, coverage) {
   return functions.map((fn) => {
     const inner = functions.filter(
@@ -96,9 +108,7 @@ function scoreFunctions(functions, coverage) {
     }
     // Coverage has no lines for a function that no test calls, so count its lines in the source.
     if (lines === 0) for (let line = fn.start; line <= fn.end; line += 1) if (isOwn(line) && (line < fn.end || fn.start === fn.end)) lines += 1;
-    const covered = lines === 0 ? 0 : hit / lines;
-    const crap = fn.complexity ** 2 * (1 - covered) ** 3 + fn.complexity;
-    return { ...fn, key: `${fn.file}:${fn.name}`, lines, hit, coverage: covered, crap: Math.round(crap * 10) / 10 };
+    return addScore({ ...fn, key: `${fn.file}:${fn.name}` }, lines, hit);
   });
 }
 
@@ -114,7 +124,7 @@ function compareWithBaseline(functions, baseline) {
   return { regressions, lowered };
 }
 
-// Returns the scores of all functions of the mod, the highest first.
+// Returns the scores of all Lua functions of the mod, the highest first.
 function scoreMod(root = ROOT, lcov = LCOV) {
   const coverage = parseLcov(fs.readFileSync(lcov, "utf8"));
   if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcov}`);
@@ -128,6 +138,18 @@ function scoreMod(root = ROOT, lcov = LCOV) {
   const functions = scoreFunctions(measured, coverage).sort((a, b) => b.crap - a.crap);
   if (functions.length === 0) throw new Error("Found no functions");
   return functions;
+}
+
+// Returns the scores of all TypeScript functions of the mod. They have no `key`, so the baseline cannot excuse them.
+function scoreTypeScript(root = ROOT, file = TYPESCRIPT) {
+  const again = "Run `pnpm run test:coverage` again.";
+  if (!fs.existsSync(file)) throw new Error(`No coverage of the TypeScript code in ${file}. ${again}`);
+  const functions = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (functions.length === 0) throw new Error("Found no TypeScript functions");
+  // Otherwise a function that is newer than the coverage would be missing without a word.
+  const code = functions.map(({ lines, hit, ...fn }) => fn);
+  if (!isDeepStrictEqual(code, measureCode(root))) throw new Error(`The code in src/scripts/ changed after the coverage run. ${again}`);
+  return functions.map(({ lines, hit, ...fn }) => addScore(fn, lines, hit));
 }
 
 // Compares the scores with the baseline, and returns whether the check passed and the lines to print.
@@ -148,7 +170,7 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
   }
   lines.push(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
   if (regressions.length > 0) {
-    if (baselineFile) lines.push("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
+    if (baselineFile && regressions.some((fn) => fn.key)) lines.push("Moved or renamed an old function? Change its entry in tools/crap-baseline.json and keep the score.");
     if (update) lines.push("The baseline was not changed.");
     return { passed: false, lines };
   }
@@ -161,12 +183,13 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
 }
 
 // Returns the exit code.
-function main(args, { root, lcov, baselineFile, onGitHub = process.env.GITHUB_ACTIONS, out = console } = {}) {
-  const { passed, lines } = check(scoreMod(root, lcov), { update: args.includes("--update-baseline"), onGitHub, baselineFile });
+function main(args, { root, lcov, typescript, baselineFile, onGitHub = process.env.GITHUB_ACTIONS, out = console } = {}) {
+  const functions = [...scoreMod(root, lcov), ...scoreTypeScript(root, typescript)].sort((a, b) => b.crap - a.crap);
+  const { passed, lines } = check(functions, { update: args.includes("--update-baseline"), onGitHub, baselineFile });
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }
 
-module.exports = { LCOV, LIMIT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, check, main };
+module.exports = { LCOV, LIMIT, TYPESCRIPT, parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, scoreTypeScript, check, main };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

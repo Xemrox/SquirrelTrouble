@@ -1,9 +1,11 @@
-// Builds the mod, runs all runtime tests, and writes the line coverage of the Lua code to ../.factorio-test/script-output/lcov.info.
+// Builds the mod, runs all runtime tests, and writes the line coverage of the Lua and TypeScript code to
+// ../.factorio-test/script-output/lcov.info. The CRAP check also gets the coverage of each TypeScript function, beside this file.
 const fs = require("node:fs");
 const path = require("node:path");
 const { factorioArgs } = require("../factorio-test.json");
-const { LCOV } = require("./check-crap.js");
-const { main: buildAndRun } = require("./test-factorio.js");
+const { measureTypeScript } = require("../tooling/typescript-coverage.ts");
+const { LCOV, TYPESCRIPT } = require("./check-crap.js");
+const { BUILT_MOD, main: buildAndRun } = require("./test-factorio.js");
 
 // Removes the files that exist only in the built mod, because TypeScriptToLua wrote them.
 function keepSources(lcov, root) {
@@ -12,8 +14,10 @@ function keepSources(lcov, root) {
 }
 
 // Returns the exit code.
-function main({ runTests = buildAndRun, report = LCOV, root = path.join(__dirname, "..") } = {}) {
-  fs.rmSync(report, { force: true });
+function main({
+  runTests = buildAndRun, measure = measureTypeScript, report = LCOV, typescript = TYPESCRIPT, root = path.join(__dirname, ".."),
+} = {}) {
+  for (const old of [report, typescript]) fs.rmSync(old, { force: true });
   // These arguments replace the ones in factorio-test.json, so pass those along.
   const status = runTests(["run", ...[...factorioArgs, "--enable-unsafe-lua-debug-api"].map((arg) => `--factorio-args=${arg}`)]);
   if (status !== 0) return status;
@@ -21,7 +25,10 @@ function main({ runTests = buildAndRun, report = LCOV, root = path.join(__dirnam
     console.error(`Error: the test run wrote no coverage to ${report}`);
     return 1;
   }
-  fs.writeFileSync(report, keepSources(fs.readFileSync(report, "utf8"), root));
+  const measured = fs.readFileSync(report, "utf8");
+  const { functions, lcov } = measure(root, BUILT_MOD, measured);
+  fs.writeFileSync(report, keepSources(measured, root) + lcov);
+  fs.writeFileSync(typescript, `${JSON.stringify(functions, null, 2)}\n`);
   return 0;
 }
 

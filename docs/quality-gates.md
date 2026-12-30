@@ -2,7 +2,7 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure only the Lua code in `squirrel_madness/scripts/`, and results always name these files, not those in `dist/`. No gate measures the TypeScript code yet. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
+The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. The line coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, the others not yet. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
@@ -58,6 +58,8 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 
 The mutation scores are those of the Lua scripts. They come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
 
+The dashboard shows only the Lua functions. The TypeScript functions are not on it yet.
+
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `pnpm run check:crap` and `pnpm run test:branches`. The `metrics` artifact of the run on GitHub holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
 - [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all scripts. It fails when a script is missing, so the page never shows an incomplete night.
@@ -73,12 +75,28 @@ Both kinds of coverage count only code inside functions. A function that no test
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the Lua code of the mod. On GitHub, two jobs check the two languages, so a run always shows the results of both.
+`pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the code of the mod, in Lua and in TypeScript together. On GitHub, two jobs check the two languages, so a run always shows the results of both.
 
-`tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
+`tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. TypeScript functions have no entries: none of them may be above the limit. Its key is the file path and the function name. Change it in two cases only:
 
 - **You moved or renamed a listed function:** edit its key by hand and keep the score. Otherwise the check treats it as new.
 - **You improved a listed function:** after `pnpm run check:crap`, run `node scripts/check-crap.js --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
+
+### TypeScript code
+
+The game counts the lines of the Lua code that TypeScriptToLua generates. [typescript-coverage.ts](../tooling/typescript-coverage.ts) translates them with the source maps, so the report names the TypeScript file, function, and line. [functions.ts](../tooling/functions.ts) counts the complexity in the TypeScript code, with the [same branches](#crap-check-of-the-node-scripts) as for the Node scripts.
+
+One TypeScript line often becomes several Lua lines, and can hold code of several functions. These rules decide what counts:
+
+- **A line counts for the function that its code belongs to.** So the first line of a function counts for the code around it, but a default value in this line counts for the function itself.
+- **A line is covered only when all its Lua lines ran.** For example, `if (x) return y;` is not covered when `x` was never true, and `for (…; i++)` is not when no round came to its end.
+- **An arrow function that no test calls is not covered**, also when the code around it in the same line ran. The whole line then counts as not covered.
+- **Lines without code of ours do not count**, such as imports, code outside of functions, and helper code that TypeScriptToLua adds. The game also has no instruction for the line of a `break` or `continue`, so it does not count when the function ran.
+- **A function that no test calls, and a module that no test loads, count as not covered.**
+
+Several functions in the same line of the generated Lua code count as not covered, also when tests call them, because the game cannot tell them apart. An example is `(a) => (b) => a + b`. When this lifts a score above the limit, give the inner function a name in a statement of its own.
+
+When the code in `src/scripts/` is newer than the last coverage run, `node scripts/check-crap.js` stops with an error. Run `pnpm run check:crap` again.
 
 ### CRAP check of the Node scripts
 

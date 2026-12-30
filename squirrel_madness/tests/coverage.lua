@@ -11,6 +11,8 @@ local SCRIPTS = "^@__squirrel_madness__/(scripts/.+)$"
 
 local getinfo = debug.getinfo
 local files = {}
+-- The functions that ran, by file, as "<first line>-<last line>". Several functions in one line have the same name.
+local called = {}
 -- function -> hits by line, or false for code outside of scripts/
 local lines_by_function = setmetatable({}, {__mode = "k"})
 
@@ -25,6 +27,8 @@ local function register(func)
 
   local lines = files[path] or {}
   files[path] = lines
+  called[path] = called[path] or {}
+  called[path][info.linedefined .. "-" .. info.lastlinedefined] = info.linedefined
   for line in pairs(info.activelines) do
     lines[line] = lines[line] or 0
   end
@@ -50,6 +54,10 @@ after_all(function()
   local output = {}
   for path, lines in pairs(files) do
     output[#output + 1] = "SF:squirrel_madness/" .. path
+    for name, line in pairs(called[path]) do
+      output[#output + 1] = "FN:" .. line .. "," .. name
+      output[#output + 1] = "FNDA:1," .. name
+    end
     for line, hits in pairs(lines) do
       output[#output + 1] = "DA:" .. line .. "," .. hits
     end

@@ -3,64 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { main, measureNodeFunctions } = require("../../scripts/check-crap-node.js");
-
-const measure = (code) => measureNodeFunctions("scripts/a.js", code);
-const complexity = (body) => measure(`async function* run(a, b) { ${body} }`)[0].complexity;
-
-test("each branch, loop, and logical operator adds one to the complexity", () => {
-  const examples = {
-    "return a + b;": 1,
-    "if (a) b();": 2,
-    "if (a) b(); else if (b) a(); else run();": 3,
-    "return a ? 1 : 2;": 2,
-    "for (let i = 0; i < a; i += 1) b();": 2,
-    "for (const key in a) b(key);": 2,
-    "for (const value of a) b(value);": 2,
-    "for await (const value of a) b(value);": 2,
-    "while (a) b();": 2,
-    "do b(); while (a);": 2,
-    "try { a(); } catch { b(); } finally { a(); }": 2,
-    "switch (a) { case 1: case 2: return b; default: return a; }": 3,
-    "return a && b;": 2,
-    "return a || b;": 2,
-    "return a ?? b;": 2,
-    "a &&= b; a ||= b; a ??= b;": 4,
-    "a = b; a += b;": 1,
-    "return a?.b;": 2,
-    "return a?.[0]?.(b).c;": 3,
-  };
-  for (const [body, expected] of Object.entries(examples)) assert.equal(complexity(body), expected, body);
-});
-
-test("a function has its name, its lines, and only its own branches", () => {
-  const code = `#!/usr/bin/env node
-if (a) b();
-const plain = () => 1;
-function outer(list) {
-  return list.map((x) => x || 1);
-}
-const api = { show() { return a && b; }, hide: function () {} };
-exports.run = async (a) => {
-  if (a) await a;
-};
-class Queue {
-  static #size = () => 1;
-}
-function withDefault(start = () => 1) {}
-`;
-  assert.deepEqual(measure(code), [
-    { file: "scripts/a.js", name: "plain", complexity: 1, start: 3, end: 3 },
-    { file: "scripts/a.js", name: "outer", complexity: 1, start: 4, end: 6 },
-    { file: "scripts/a.js", name: "(anonymous)", complexity: 2, start: 5, end: 5 },
-    { file: "scripts/a.js", name: "show", complexity: 2, start: 7, end: 7 },
-    { file: "scripts/a.js", name: "hide", complexity: 1, start: 7, end: 7 },
-    { file: "scripts/a.js", name: "exports.run", complexity: 2, start: 8, end: 10 },
-    { file: "scripts/a.js", name: "#size", complexity: 1, start: 12, end: 12 },
-    { file: "scripts/a.js", name: "withDefault", complexity: 1, start: 14, end: 14 },
-    { file: "scripts/a.js", name: "(anonymous)", complexity: 1, start: 14, end: 14 },
-  ]);
-});
+const { main } = require("../../scripts/check-crap-node.js");
 
 const COMPLEX = "function run(a) {\n  return a.b ? a?.c || a?.d || 1 : 2;\n}\n";
 

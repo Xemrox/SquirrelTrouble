@@ -201,9 +201,6 @@ importers:
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
-      acorn:
-        specifier: ^8.19.2
-        version: 8.19.2
       factorio-test:
         specifier: 3.1.0
         version: 3.1.0(typed-factorio@4.10.0(lua-types@2.15.0)(typescript-to-lua@1.37.6(typescript@6.0.2)))
@@ -924,11 +921,6 @@ packages:
 
   '@typescript-to-lua/language-extensions@1.19.0':
     resolution: {integrity: sha512-Os5wOKwviTD4LeqI29N0btYOjokSJ97iCf45EOjIABlb5IwNQy7AE/AqZJobRw3ywHH8+KzJUMkEirWPzh2tUA==}
-
-  acorn@8.19.2:
-    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
@@ -2146,8 +2138,6 @@ snapshots:
       undici-types: 6.21.0
 
   '@typescript-to-lua/language-extensions@1.19.0': {}
-
-  acorn@8.19.2: {}
 
   ajv@8.20.0:
     dependencies:

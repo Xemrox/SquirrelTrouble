@@ -123,7 +123,7 @@ test("Stryker copies only the files that the tests read", (t) => {
   measure(["scripts/a.js"]);
   assert.deepEqual(runs[0].config.ignorePatterns, [
     "**", "!factorio-test.json", "!factorio-test.json/**", "!scripts", "!scripts/**",
-    "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tools", "!tools/**",
+    "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tooling", "!tooling/**", "!tools", "!tools/**",
   ]);
 });
 
@@ -157,7 +157,7 @@ test("a commit is marked when a file that the tests can read has uncommitted cha
     return args.slice(args.indexOf("--") + 1).includes(changed) ? ` M ${changed}\n` : "";
   };
   assert.equal(currentCommit(git("docs")), "abc");
-  for (const input of ["scripts", "src", "tools", "squirrel_madness", "factorio-test.json", "pnpm-lock.yaml"]) {
+  for (const input of ["scripts", "src", "tooling", "tools", "squirrel_madness", "factorio-test.json", "pnpm-lock.yaml"]) {
     assert.equal(currentCommit(git(input)), "abc-dirty", input);
   }
 });

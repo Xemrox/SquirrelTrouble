@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
 const RESULTS = "mutation-reports-node";
 // Everything that the Node tests read. Stryker runs them in a copy of these files.
-const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "tools"];
+const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "tooling", "tools"];
 const USAGE = `Usage: test-mutation.js <script>
   squirrel_madness/scripts/<path of the Lua file>
   scripts/<name>.js

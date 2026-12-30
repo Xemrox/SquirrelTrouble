@@ -48,7 +48,7 @@ The command uses the build that is in `dist/squirrel_madness/` now, so translate
 - A pasted message has no time, so make sure yourself that the game ran this build. Builds for tests have other Lua lines than `pnpm run build`.
 - For an error of a release, check out its tag and run `pnpm run build` first. The zip has the same Lua lines. With a log, the command then warns that the files changed. Ignore that.
 
-When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too, but [measure only the Lua code](quality-gates.md).
+When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too. The CRAP check [measures both languages](quality-gates.md#typescript-code), the other two only the Lua code.
 
 ### Debug TypeScript code
 
@@ -184,4 +184,4 @@ A package is a folder in `scripts/`, except `util/`, which holds single modules.
 - **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
 - **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
 
-The CRAP check, the coverage, and the mutation tests do not measure TypeScript yet.
+The branch coverage and the mutation tests do not measure TypeScript yet.
