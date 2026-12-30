@@ -560,7 +560,7 @@ describe("squirrels.flee flight in an old save", () => {
   before_each(set_up);
   after_each(scene.tear_down);
 
-  // What migrations/2026-12-28-rename-flee-goals.lua calls, because a test cannot run a migration.
+  // What src/migrations/2026-12-28-rename-flee-goals.ts calls, because a test cannot run a migration.
   it("keeps its goal under the new names", () => {
     const resting = new_record();
     const fields: Record<string, unknown> = {

@@ -61,7 +61,7 @@
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
 - When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
 - Before adding an entity that players can place, writing code that replaces, moves, or removes an entity, or storing data about an entity, read and follow your cases in [docs/entity-checklist.md](docs/entity-checklist.md).
-- Before changing the shape of data in `storage`, a file in `migrations/`, or `on_configuration_changed`, read and follow [docs/old-saves.md](docs/old-saves.md).
+- Before changing the shape of data in `storage`, a migration, or `on_configuration_changed`, read and follow [docs/old-saves.md](docs/old-saves.md).
 - Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).
 - Before adding or changing a window, a shortcut name in a message, a circuit connection, or a unit command, and before reading `player.opened`, read and follow [docs/runtime-api-pitfalls.md](docs/runtime-api-pitfalls.md).
 - To build a release, follow [docs/release-checklist.md](docs/release-checklist.md).

@@ -96,7 +96,7 @@ describe("squirrels.target submodule", () => {
     assert.is_nil(target_ops.resolve_target_reference(9999, target));
   });
 
-  // What migrations/2026-12-27-one-feeder-entity.lua calls, because a test cannot run a migration.
+  // What src/migrations/2026-12-27-one-feeder-entity.ts calls, because a test cannot run a migration.
   it("finds the feeders of a save from when an empty feeder was its own entity", () => {
     const old_squirrels = storage.squirrels;
     const wooden = surface().create_entity({

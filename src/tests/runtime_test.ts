@@ -1552,7 +1552,7 @@ describe("runtime start of a game or a new mod version", () => {
   }
 });
 
-/** The same calls as in migrations/2026-12-26-rebuild-squirrel-indexes.lua, which a test cannot run. */
+/** The same calls as in src/migrations/2026-12-26-rebuild-squirrel-indexes.ts, which a test cannot run. */
 function load_save(): void {
   ensure();
   squirrels.rebuild_indexes();
