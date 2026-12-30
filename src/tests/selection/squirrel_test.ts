@@ -21,7 +21,7 @@ import {
   surface,
   tear_down,
 } from "../scene";
-import * as theft_scene from "tests.squirrels.theft_scene";
+import * as theft_scene from "../squirrels/theft_scene";
 import * as constants from "../../scripts/constants";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";

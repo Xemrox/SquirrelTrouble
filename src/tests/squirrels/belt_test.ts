@@ -5,11 +5,11 @@
 
 import type { LuaEntity, LuaTransportBeltControlBehavior, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as belt_theft from "scripts.squirrels.belt_theft";
 import * as squirrels from "scripts.squirrels.module";
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as belt from "../../scripts/squirrels/belt";
+import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import * as target_ops from "../../scripts/squirrels/target";
 import type {
   BeltRide,

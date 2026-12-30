@@ -33,38 +33,6 @@
       {"line":340,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
-  "squirrel_madness/scripts/squirrels/belt_theft.lua": {
-    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
-    "score": 90.7,
-    "mutants": 108,
-    "noticed": 98,
-    "timedOut": 0,
-    "survivors": [
-      {"line":29,"column":12,"code":"intent == \"inspect\"","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":33,"column":35,"code":"record.action_due_tick = intent == \"inspect\" and record.blocking_until_tick or tick","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":111,"column":46,"code":"if replacement and replacement.entity.type == \"underground-belt\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":114,"column":56,"code":"elseif replacement and not (record.carrying and tick >= (record.blocking_until_tick or tick)) then","operator":"relational_operator","original":">=","replacement":"=="},
-      {"line":134,"column":14,"code":"if removed <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":135,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":176,"column":15,"code":"if capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":186,"column":66,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":186,"column":79,"code":"if carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 or tick >= (record.blocking_until_tick or tick) then","operator":"relational_operator","original":">=","replacement":"=="},
-      {"line":188,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/chest_theft.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 87,
-    "mutants": 31,
-    "noticed": 27,
-    "timedOut": 0,
-    "survivors": [
-      {"line":17,"column":18,"code":"if item.name == item_name then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":17,"column":18,"code":"if item.name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":34,"column":41,"code":"local is_stash = chest and chest.name == constants.names.stash","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":44,"column":14,"code":"if removed <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="}
-    ]
-  },
   "squirrel_madness/scripts/squirrels/cooldowns.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 95.2,
@@ -120,49 +88,6 @@
       {"line":56,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"}
     ]
   },
-  "squirrel_madness/scripts/squirrels/feeder_visit.lua": {
-    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
-    "score": 90.5,
-    "mutants": 53,
-    "noticed": 48,
-    "timedOut": 0,
-    "survivors": [
-      {"line":44,"column":16,"code":"or nibbles <= 0","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":45,"column":47,"code":"or feeder_inventory.get_nut_count(feeder) <= 0","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":46,"column":13,"code":"or tick >= (record.blocking_until_tick or tick)","operator":"relational_operator","original":">=","replacement":"=="},
-      {"line":55,"column":14,"code":"if nibbles <= 1 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":57,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/flee.lua": {
-    "commit": "9b6fe6549ec078a6882b19bb0e787b564f26a144",
-    "score": 92.3,
-    "mutants": 260,
-    "noticed": 240,
-    "timedOut": 0,
-    "survivors": [
-      {"line":53,"column":31,"code":"return record.fear_position and position_ops.clone(record.fear_position) or nil","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":76,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":91,"column":13,"code":"if length < 0.01 then","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":162,"column":3,"code":"elseif current_goal then","operator":"control_flow","original":"elseif current_goal then\n    return position_ops.clone(current_goal)","replacement":""},
-      {"line":163,"column":5,"code":"return position_ops.clone(current_goal)","operator":"control_flow","original":"return position_ops.clone(current_goal)","replacement":""},
-      {"line":163,"column":12,"code":"return position_ops.clone(current_goal)","operator":"control_flow","original":"position_ops.clone(current_goal)","replacement":"nil"},
-      {"line":180,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":198,"column":64,"code":"and math2d.position.distance_squared(resolved, origin) >= (constants.squirrel_flee_min_step_distance ^ 2)","operator":"relational_operator","original":">=","replacement":">"},
-      {"line":206,"column":5,"code":"else","operator":"control_flow","original":"else\n      return candidate","replacement":""},
-      {"line":207,"column":7,"code":"return candidate","operator":"control_flow","original":"return candidate","replacement":""},
-      {"line":207,"column":14,"code":"return candidate","operator":"control_flow","original":"candidate","replacement":"nil"},
-      {"line":223,"column":30,"code":"if not nearest or distance <= nearest - constants.squirrel_flee_progress_distance then","operator":"relational_operator","original":"<=","replacement":"<"},
-      {"line":226,"column":5,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
-      {"line":226,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":229,"column":15,"code":"return tick >= record.flight_nearest_goal_tick + constants.squirrel_flee_detour_ticks","operator":"relational_operator","original":">=","replacement":">"},
-      {"line":240,"column":53,"code":"if math2d.position.distance_squared(origin, goal) < (constants.squirrel_flee_step_distance ^ 2) then","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":246,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":275,"column":71,"code":"if math2d.position.distance_squared(entity.position, last_position) >= (constants.squirrel_flee_progress_distance ^ 2) then","operator":"relational_operator","original":">=","replacement":">"},
-      {"line":277,"column":5,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
-      {"line":294,"column":37,"code":"record.fear_until_tick or (tick + constants.squirrel_flee_repath_interval)","operator":"arithmetic_operator","original":"+","replacement":"*"}
-    ]
-  },
   "squirrel_madness/scripts/squirrels/item_choice.lua": {
     "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
     "score": 90,
@@ -195,22 +120,6 @@
     "noticed": 14,
     "timedOut": 0,
     "survivors": []
-  },
-  "squirrel_madness/scripts/squirrels/modes.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 90.5,
-    "mutants": 74,
-    "noticed": 67,
-    "timedOut": 0,
-    "survivors": [
-      {"line":38,"column":11,"code":"if mode == \"blocking\" and target and target.target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":38,"column":59,"code":"if mode == \"blocking\" and target and target.target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":74,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":77,"column":30,"code":"local target = record.mode == \"approach\" and target_ops.resolve_target_reference(record.surface_index, record.target)","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":77,"column":30,"code":"local target = record.mode == \"approach\" and target_ops.resolve_target_reference(record.surface_index, record.target)","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":79,"column":58,"code":"return position_ops.distance_to_edge(entity, target) <= record.arrival_distance","operator":"relational_operator","original":"<=","replacement":"<"},
-      {"line":150,"column":35,"code":"local walk = target.target_type == \"belt\" and BELT_WALK or WALK","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
   },
   "squirrel_madness/scripts/squirrels/module.lua": {
     "commit": "58b0750379c41aeb256489c6310f6a517b279862",

@@ -4,18 +4,6 @@ declare module "scripts.runtime" {
   export function register(): void;
 }
 
-declare module "scripts.squirrels.belt_theft" {
-  import type { LuaEntity, uint32 } from "factorio:runtime";
-
-  /** Reads the intent, the item and the line of the target from the record. Returns the entity that now sits there. */
-  export function start_belt_block(
-    record: import("../scripts/storage").SquirrelRecord,
-    entity: LuaEntity,
-    belt_entity: LuaEntity,
-    tick: uint32,
-  ): LuaEntity;
-}
-
 declare module "scripts.squirrels.module" {
   import type {
     BoundingBox,
@@ -45,18 +33,30 @@ declare module "scripts.squirrels.module" {
   /** The squirrel flees from the player, unless this player scared it a short time ago. */
   export function on_step(entity: LuaEntity, tick: uint32, player: LuaPlayer): void;
   export function entity_for_squirrel_id(squirrel_id: uint32 | undefined): LuaEntity | undefined;
-  export function snapshot(squirrel_id: uint32):
-    | {
-        surface_index: uint32;
-        region_x: int32;
-        region_y: int32;
-        position: MapPosition;
-        home_position: MapPosition;
-        mode: string;
-        feared_player_index?: uint32;
-        fear_until_tick?: uint32;
-      }
-    | undefined;
+  export interface SquirrelSnapshot {
+    surface_index: uint32;
+    region_x: int32;
+    region_y: int32;
+    entity_name: string;
+    position: MapPosition;
+    home_position: MapPosition;
+    mode: import("../scripts/storage").SquirrelMode;
+    intent?: import("../scripts/storage").SquirrelIntent;
+    destination?: MapPosition;
+    belt_riding: boolean;
+    /** Whether the squirrel has its sitting variant. */
+    belt_pose_render: boolean;
+    feared_player_index?: uint32;
+    fear_until_tick?: uint32;
+    fear_position?: MapPosition;
+    /** Whether the picture of the loot is there. */
+    render_sprite: boolean;
+    /** Whether the count of the loot is there. */
+    render_count: boolean;
+    carrying?: { name: string; count: uint32 };
+  }
+
+  export function snapshot(squirrel_id: uint32): SquirrelSnapshot | undefined;
   export function selection_overlay_state(
     entity: LuaEntity | undefined,
     tick?: uint32,
@@ -89,6 +89,7 @@ declare module "scripts.squirrels.module" {
   /** Returns how many squirrels it removed. */
   export function debug_clear_surface(surface_index?: uint32): uint32;
   export function debug_report(surface_index?: uint32, tick?: uint32): DebugReport;
+  /** Calls `on_tick` for each tick of the time, without the game loop. It begins after the start tick. */
   export function debug_advance_runtime(duration: uint32, start_tick?: uint32): DebugReport;
   export function debug_target_for_squirrel(squirrel_id: uint32, tick?: uint32): { state: SquirrelState } | undefined;
   export function debug_state_for_position(surface_index: uint32, position: MapPosition, tick?: uint32): SquirrelState;
@@ -97,21 +98,75 @@ declare module "scripts.squirrels.module" {
   /** The position is only a wish: the squirrel appears at a free place near it. */
   export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
   export function rebuild_indexes(): void;
+  export function on_tick(tick: uint32): void;
   export function debug_force_belt_sit(
     surface_index: uint32,
     squirrel_id: uint32,
     position: MapPosition,
     tick?: uint32,
-  ): { entity_name: string } | undefined;
+  ): SquirrelSnapshot | undefined;
+  /** Puts the squirrel on the belt at the position, where it grabs once. Returns nil when it finds nothing there. */
   export function debug_force_single_belt_grab(
     surface_index: uint32,
     squirrel_id: uint32,
     position: MapPosition,
     tick?: uint32,
-  ): { entity_name: string } | undefined;
+  ): SquirrelSnapshot | undefined;
 }
 
-// The inner modules of the squirrels. Only the tests in INNER_IMPORTS of tooling/lint-rules.ts can use them.
+// The inner modules of the squirrels. Outside of the package, only the tests in INNER_IMPORTS of tooling/lint-rules.ts can
+// use them.
+
+declare module "scripts.squirrels.cooldowns" {
+  import type { LuaEntity, uint32 } from "factorio:runtime";
+
+  export function target_is_on_cooldown(entity: LuaEntity, tick: uint32): boolean | undefined;
+  export function note_target_cooldown(entity: LuaEntity, tick: uint32): void;
+  export function theft_is_available(record: import("../scripts/storage").SquirrelRecord, tick: uint32): boolean;
+  /** From now on, the squirrel and its region wait before the next theft. */
+  export function note_theft(record: import("../scripts/storage").SquirrelRecord, tick: uint32): void;
+}
+
+declare module "scripts.squirrels.excursion" {
+  // The tests of the lint rules copy only this folder, where a union with a type from outside is a finding.
+  type Maybe<T> = T | undefined;
+
+  /** Stores a copy of the target, and the intent. Without a target, the squirrel forgets both. */
+  export function set_excursion_focus(
+    record: import("../scripts/storage").SquirrelRecord,
+    target: Maybe<import("../scripts/storage").SquirrelTarget>,
+    intent: Maybe<import("../scripts/storage").SquirrelIntent>,
+  ): void;
+}
+
+declare module "scripts.squirrels.targeting" {
+  import type { MapPosition, uint32 } from "factorio:runtime";
+
+  type Maybe<T> = T | undefined;
+
+  export function find_excursion_target(
+    record: import("../scripts/storage").SquirrelRecord,
+    state: import("../scripts/storage").SquirrelState,
+    report: Maybe<import("../scripts/regions/module").RegionReport>,
+    tick: uint32,
+    origin_position: MapPosition,
+  ): LuaMultiReturn<
+    [
+      target: Maybe<import("../scripts/storage").SquirrelTarget>,
+      intent: Maybe<import("../scripts/storage").SquirrelIntent>,
+    ]
+  >;
+  /** The next belt for a thief: one where it can sit, or an underground belt beside it. */
+  export function find_nearby_belt_target(
+    record: import("../scripts/storage").SquirrelRecord,
+    state: import("../scripts/storage").SquirrelState,
+    report: Maybe<import("../scripts/regions/module").RegionReport>,
+    tick: uint32,
+    origin_position: MapPosition,
+    item_name: string,
+    quality: string | undefined,
+  ): Maybe<import("../scripts/storage").SquirrelTarget>;
+}
 
 declare module "scripts.squirrels.variant" {
   import type { defines, LuaEntity } from "factorio:runtime";
