@@ -228,7 +228,7 @@ test("reads the Lua files of the mod and the storage file, sorted and with forwa
 });
 
 test("reads the mod of this repository without an argument", () => {
-  assert.ok("control.lua" in readMod());
+  assert.ok("scripts/tests.lua" in readMod());
   assert.ok(checkRules(readMod()).every(({ message }) => !message.startsWith("Add ")));
 });
 

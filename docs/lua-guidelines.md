@@ -12,7 +12,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 |---|---|---|
 | settings | `settings*.lua` | `data`, `mods` |
 | data | `data*.ts` and `prototypes/`, only in [TypeScript](typescript.md#prototypes) | `data`, `mods`, `settings.startup` |
-| runtime | `control.lua`, `scripts/`, and `migrations/` in [TypeScript](old-saves.md) | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
+| runtime | `scripts/`, and in TypeScript [control.ts](../src/control.ts) and [migrations/](old-saves.md) | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
 
 - `src/prototypes/` also imports [constants.ts](../src/scripts/constants.ts). `pnpm run check:ts` finds a global of one stage in it. Another Lua file that both stages load uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
 - `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. This also applies to temporary code: `scripts/test-factorio.js` does not start the game while a `require` stands in a function. For cycles, see [Module packages](#module-packages).

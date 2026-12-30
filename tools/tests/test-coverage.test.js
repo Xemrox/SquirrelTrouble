@@ -84,9 +84,9 @@ test("a build that fails starts no test", (t) => {
 });
 
 test("the coverage of the mod in this repository keeps its Lua files", (t) => {
-  const control = LUA.replace("scripts/a.lua", "control.lua");
-  const { report } = measure(t, 0, control + LUA, "old", { root: undefined });
-  assert.equal(fs.readFileSync(report, "utf8"), control);
+  const lua = LUA.replace("scripts/a.lua", "scripts/tests.lua");
+  const { report } = measure(t, 0, lua + LUA, "old", { root: undefined });
+  assert.equal(fs.readFileSync(report, "utf8"), lua);
 });
 
 test("the first coverage run needs no older one", (t) => {
