@@ -16,24 +16,6 @@
       {"line":337,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""}
     ]
   },
-  "squirrel_madness/scripts/habitat/lifecycle.lua": {
-    "commit": "0e2c4dfaea2697267b763a18966e12e16c7858e1",
-    "score": 95.9,
-    "mutants": 223,
-    "noticed": 214,
-    "timedOut": 0,
-    "survivors": [
-      {"line":53,"column":37,"code":"and (not first_id or entry_id < first_id)","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":53,"column":37,"code":"and (not first_id or entry_id < first_id)","operator":"relational_operator","original":"<","replacement":"=="},
-      {"line":140,"column":20,"code":"if #replacements == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":140,"column":20,"code":"if #replacements == 0 then","operator":"relational_operator","original":"==","replacement":"<"},
-      {"line":141,"column":5,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""},
-      {"line":157,"column":31,"code":"if replacement.name == constants.names.nut_tree_harvested then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":157,"column":31,"code":"if replacement.name == constants.names.nut_tree_harvested then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":293,"column":11,"code":"if name == constants.names.nut_sapling then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":305,"column":32,"code":"local register = entity.name == constants.names.nut_sapling and M.register_sapling or M.register_harvested_nut_tree","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
-  },
   "squirrel_madness/scripts/habitat/module.lua": {
     "commit": "58b0750379c41aeb256489c6310f6a517b279862",
     "score": 100,
@@ -106,16 +88,6 @@
     "noticed": 56,
     "timedOut": 0,
     "survivors": []
-  },
-  "squirrel_madness/scripts/habitat/world.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.8,
-    "mutants": 32,
-    "noticed": 31,
-    "timedOut": 0,
-    "survivors": [
-      {"line":15,"column":39,"code":"return left.x == right.x and left.y == right.y","operator":"relational_operator","original":"==","replacement":">="}
-    ]
   },
   "squirrel_madness/scripts/incidents/module.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",

@@ -92,13 +92,13 @@ export interface PlayerRegionCenter {
 // From scripts/habitat/: lifecycle and tutorials.
 
 /** A sapling or a harvested nut tree that becomes a nut tree. */
-interface TrackedTree {
+export interface TrackedTree {
   surface_index: uint32;
   position: MapPosition;
   mature_tick: uint32;
 }
 
-interface PendingReplacement {
+export interface PendingReplacement {
   surface_index: uint32;
   position: MapPosition;
   name: string;
