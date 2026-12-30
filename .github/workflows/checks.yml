@@ -1,6 +1,6 @@
 name: Checks
 
-# The protection rule of `main` requires these jobs by name. After you rename a job, change the rule too.
+# We push to `main` without pull requests, so these checks report a problem after the push. They also work for a pull request.
 on:
   pull_request:
   push:
@@ -9,13 +9,16 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the older run of a pull request. On `main`, every merge keeps its run for the dashboard.
+# A new push cancels the older run of a pull request. On `main`, every push keeps its run for the dashboard.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
+env:
+  # The state before the change. A pull request is checked out as a merge commit, and its first parent is `main`.
+  BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+
 jobs:
-  # No `paths-ignore` above: the required jobs would then never report, and the pull request could not be merged.
   changes:
     name: Find changes
     runs-on: ubuntu-latest
@@ -27,20 +30,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          # A push can have many commits, and the checks compare with the commit before the first one.
+          fetch-depth: 0
       - id: find
-        env:
-          # A pull request is checked out as a merge commit, and its first parent is `main`.
-          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then git fetch --depth 1 origin "$BASE"; fi
           result="$(node scripts/needs-tests.js "$BASE")"
           echo "needs-tests=$result" | tee -a "$GITHUB_OUTPUT"
       - id: mutation
         name: List the scripts for the mutation check
-        if: ${{ github.event_name == 'pull_request' }}
         run: |
-          git update-ref refs/remotes/origin/main HEAD^1
+          git update-ref refs/remotes/origin/main "$BASE"
           files="$(node scripts/check-mutation.js --list)"
           echo "files=$files" | tee -a "$GITHUB_OUTPUT"
           nodeFiles="$(node scripts/check-mutation.js --list-node)"
@@ -52,15 +51,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run test:node
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:node
       - name: Check complexity and coverage of the Node scripts (CRAP)
-        run: npm run check:crap:node
-      - run: npm run lint:lua
+        run: pnpm run check:crap:node
+      - run: pnpm run lint:lua
         if: ${{ !cancelled() }}
 
   types:
@@ -72,12 +73,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check:types
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:types
 
   runtime:
     name: Runtime tests
@@ -87,11 +90,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Download the headless Factorio server
         run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
       - name: Install the FactorioTest mod
@@ -104,11 +109,11 @@ jobs:
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
       # The job `static` checks the Node scripts, so that a finding there does not hide the results for Lua.
       - name: Check complexity and coverage of the mod (CRAP)
-        run: npm run test:coverage && node scripts/check-crap.js
+        run: pnpm run test:coverage && node scripts/check-crap.js
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Measure the branch coverage for the dashboard
-        run: npm run test:branches
+        run: pnpm run test:branches
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Collect the metrics for the dashboard
@@ -122,7 +127,7 @@ jobs:
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log
 
-  # The code in src/ and tooling/, and all runtime tests with the mod that `npm run build` creates.
+  # The code in src/ and tooling/, and all runtime tests with the mod that `pnpm run build` creates.
   typescript:
     name: TypeScript
     needs: changes
@@ -131,13 +136,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check:ts
-      - run: npm run test:tooling
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:ts
+      - run: pnpm run test:tooling
         if: ${{ !cancelled() }}
       - name: Download the headless Factorio server
         run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
@@ -145,7 +152,7 @@ jobs:
         run: |
           mkdir -p ../.factorio-test/mods
           cp tools/factorio-test/*.zip ../.factorio-test/mods/
-      - run: npm run test:build
+      - run: pnpm run test:build
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
 
@@ -158,20 +165,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check:ts
-      - run: npm run test:tooling
-      - run: npm run build
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:ts
+      - run: pnpm run test:tooling
+      - run: pnpm run build
 
   # One job for each changed script, because a script can need 20 minutes. The nightly run in mutation.yml tests all scripts.
   mutation-script:
     name: Mutation tests of ${{ matrix.file }}
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mutation-files != '[]' }}
+    if: ${{ needs.changes.outputs.mutation-files != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -181,17 +190,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Download the headless Factorio server
         run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
-      # The check compares with origin/main. Here, this is the first parent of the merge commit.
-      - run: git update-ref refs/remotes/origin/main HEAD^1
-      - run: npm run check:mutation -- "$FILE"
+      # The check compares with origin/main. Here, this is the state before the change.
+      - run: git update-ref refs/remotes/origin/main "$BASE"
+      - run: pnpm run check:mutation "$FILE"
         env:
           FILE: ${{ matrix.file }}
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
@@ -200,20 +211,22 @@ jobs:
   mutation-node:
     name: Mutation tests of the Node scripts
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mutation-node-files != '[]' }}
+    if: ${{ needs.changes.outputs.mutation-node-files != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+      # Installs the version that package.json names.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: git update-ref refs/remotes/origin/main HEAD^1
-      - run: jq -r '.[]' <<< "$FILES" | xargs npm run check:mutation --
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: git update-ref refs/remotes/origin/main "$BASE"
+      - run: jq -r '.[]' <<< "$FILES" | xargs pnpm run check:mutation
         env:
           FILES: ${{ needs.changes.outputs.mutation-node-files }}
 
@@ -221,7 +234,7 @@ jobs:
   mutation:
     name: Mutation check
     needs: [changes, mutation-script, mutation-node]
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -1,8 +1,8 @@
 # Entity Checklist — squirrel_madness
 
-Read only the cases that your change touches, and answer each question with a runtime test. You are done when every question of your cases has a test, or a line in the pull request that says why it does not apply.
+Read only the cases that your change touches, and answer each question with a runtime test. You are done when every question of your cases has a test, or a line in the commit message that says why it does not apply.
 
-The mod does not handle the events marked with ✗. Note in the pull request what that means for your entity, but do not widen the change.
+The mod does not handle the events marked with ✗. Note in the commit message what that means for your entity, but do not widen the change.
 
 ## Players can place it
 

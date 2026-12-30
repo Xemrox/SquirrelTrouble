@@ -1,15 +1,16 @@
 {
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
-    "test": "npm run test:node && node scripts/test-factorio.js run",
+    "test": "pnpm run test:node && node scripts/test-factorio.js run",
     "build": "node tooling/build-mod.ts",
-    "build:watch": "npm run build && tstl -p src --watch",
-    "check:ts": "npm run check:ts:types && npm run lint:ts && npm run format:check",
+    "build:watch": "pnpm run build && tstl -p src --watch",
+    "check:ts": "pnpm run check:ts:types && pnpm run lint:ts && pnpm run format:check",
     "check:ts:types": "tsrs -p src/tsconfig.data.json && tsrs -p src/tsconfig.runtime.json && tsrs -p src/tsconfig.tests.json && tsrs -p src --noEmit && tsrs -p tooling",
     "lint:ts": "oxlint --type-aware --deny-warnings src tooling",
     "format": "oxfmt src tooling",
     "format:check": "oxfmt --check src tooling",
     "test:tooling": "node --test tooling/tests/*.test.ts",
-    "test:build": "npm run build && node scripts/test-factorio.js run --mod-path ./dist/squirrel_madness",
+    "test:build": "pnpm run build && node scripts/test-factorio.js run --mod-path ./dist/squirrel_madness",
     "test:watch": "node scripts/test-factorio.js run -w",
     "test:gui": "node scripts/test-factorio.js run -g",
     "test:node": "node --test tools/tests/*.test.js",
@@ -21,7 +22,7 @@
     "test:mutation": "node scripts/test-mutation.js",
     "check:mutation": "node scripts/check-mutation.js",
     "check:crap:node": "node scripts/check-crap-node.js",
-    "check:crap": "npm run check:crap:node && npm run test:coverage && node scripts/check-crap.js"
+    "check:crap": "pnpm run check:crap:node && pnpm run test:coverage && node scripts/check-crap.js"
   },
   "dependencies": {
     "factoriomod-debug": "^2.1.9"

@@ -156,7 +156,7 @@ test("a commit is marked when a file that the tests can read has uncommitted cha
     return args.slice(args.indexOf("--") + 1).includes(changed) ? ` M ${changed}\n` : "";
   };
   assert.equal(currentCommit(git("docs")), "abc");
-  for (const input of ["scripts", "tools", "squirrel_madness", "factorio-test.json", "package-lock.json"]) {
+  for (const input of ["scripts", "tools", "squirrel_madness", "factorio-test.json", "pnpm-lock.yaml"]) {
     assert.equal(currentCommit(git(input)), "abc-dirty", input);
   }
 });

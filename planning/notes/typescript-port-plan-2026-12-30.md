@@ -9,7 +9,7 @@ Snapshot of 2026-12-30, based on commit `6ca768b`. Status: the setup exists, and
 | Lua output | TypeScriptToLua |
 | Meaning of "fast" | Fast checks and builds, and a limit for the time per tick in the game |
 | Destination | Only this fork |
-| Migration | One big switch: `main` stays Lua until everything is ported |
+| Migration | Changed after the setup: work goes directly to `main`, so Lua and TypeScript are mixed there until the port ends. Before, the decision was one big switch |
 | Quality gates | CRAP, coverage and mutation tests are rebuilt for TypeScript |
 | Style | Redesign while porting |
 | Parallel work | Full freeze of this fork |
@@ -67,7 +67,7 @@ Known traps of the translation, each covered by a test or a lint rule:
 
 ## Steps
 
-All steps happen on one branch. After each step from 2 on, the whole test suite is green, so an error is found in the package that caused it. `main` changes only in step 7.
+All steps happen directly on `main`, without pull requests. After each step from 2 on, the whole test suite is green, so an error is found in the package that caused it. Step 7 removes the last Lua code.
 
 ### 0. Trial (decides whether the plan holds)
 
@@ -124,7 +124,7 @@ Rewrite `AGENTS.md`, `README.md`, the Lua guidelines, the quality gates, the rel
 
 ### 7. Switch
 
-Done when the full suite, all gates, the old saves and the benchmark pass, and no Lua source is left. Then a playtest by you is a **hard stop** before the merge: load your own save, and watch theft, fleeing, feeding, retaliation and the overlays for 30 minutes. Tag the last Lua version first, so that you can go back.
+Done when the full suite, all gates, the old saves and the benchmark pass, and no Lua source is left. Then a playtest by you is a **hard stop** before the first release: load your own save, and watch theft, fleeing, feeding, retaliation and the overlays for 30 minutes. Tag the last Lua version first, so that you can go back.
 
 ## Risks
 
@@ -132,7 +132,7 @@ Done when the full suite, all gates, the old saves and the benchmark pass, and n
 |---|---|
 | `tsrs` has been stable for 12 days | Exact version, and TypeScript 7.1 as replacement |
 | Generated Lua is slower | Benchmark after each package, not only at the end |
-| The branch lives long | Full freeze. Without new work on `main` there is nothing to merge |
+| `main` is a mix of two languages for some time | Full freeze, and a push only when all tests pass |
 | Upstream does not freeze | Its later changes are Lua and must be ported by hand. Start point: `6ca768b` |
 | Review of one huge change | One commit for each package, with a short text about the new structure |
 

@@ -1,4 +1,4 @@
-// Prints the metrics of the last `npm run check:crap` and `npm run test:branches` as one line of JSON, for the dashboard.
+// Prints the metrics of the last `pnpm run check:crap` and `pnpm run test:branches` as one line of JSON, for the dashboard.
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("./check-crap.js");

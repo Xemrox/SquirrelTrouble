@@ -156,7 +156,7 @@ RUN_DIR="$TMPDIR"
 inputs=(factorio-test.json scripts squirrel_madness tools)
 commit="$(git rev-parse HEAD)"
 # Also lists new files that git does not know yet, because they are copied too.
-if [[ -n "$(git status --porcelain --untracked-files=all -- "${inputs[@]}" package-lock.json)" ]]; then commit+="-dirty"; fi
+if [[ -n "$(git status --porcelain --untracked-files=all -- "${inputs[@]}" pnpm-lock.yaml)" ]]; then commit+="-dirty"; fi
 mkdir "$TMPDIR/repo"
 cp -r "${inputs[@]}" "$TMPDIR/repo/"
 cd "$TMPDIR/repo"

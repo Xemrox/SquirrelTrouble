@@ -35,7 +35,7 @@ Run git commands from the repository root, without a `cd` prefix.
 
 ## Auto-commit after substantial changes
 
-Commit automatically after each substantial change without waiting for the user to ask. If you are on `main`, create a branch first; changes reach `main` through pull requests. A change is substantial if it:
+Commit automatically after each substantial change without waiting for the user to ask. Work directly on `main`, and do not open pull requests. Before you push, run the checks that [AGENTS.md](../AGENTS.md#testing) asks for. If `main` on GitHub has new commits, run `git pull --rebase` first. A change is substantial if it:
 
 - Creates or deletes a file
 - Completes a self-contained piece of work (new feature, refactor, fix, docs update)

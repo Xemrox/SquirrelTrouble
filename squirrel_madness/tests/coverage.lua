@@ -1,5 +1,5 @@
 -- Records which lines of scripts/ the tests run, and writes them to script-output/lcov.info.
--- It does nothing unless Factorio starts with --enable-unsafe-lua-debug-api: `npm run test:coverage`.
+-- It does nothing unless Factorio starts with --enable-unsafe-lua-debug-api: `pnpm run test:coverage`.
 -- A function that no test calls does not appear in the file.
 
 -- A debugger uses the same option and sets its own hook.

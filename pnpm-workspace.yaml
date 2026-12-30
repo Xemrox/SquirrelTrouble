@@ -1,0 +1,3 @@
+# WSL starts the Node of Windows for a Factorio of Windows, and this Node cannot follow the links that pnpm creates by
+# default. So the packages are real folders, like with npm.
+nodeLinker: hoisted

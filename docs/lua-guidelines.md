@@ -2,7 +2,7 @@
 
 Rules for Factorio 2.1 Lua in this mod that no tool checks. Many of these mistakes raise no error when the mod loads: they lose data silently, or crash only when the code runs.
 
-`npm run lint:lua` and `npm run check:types` check the other rules, and each finding says what is wrong. The reasons for our own checks are in [check-lua-rules.js](../scripts/check-lua-rules.js).
+`pnpm run lint:lua` and `pnpm run check:types` check the other rules, and each finding says what is wrong. The reasons for our own checks are in [check-lua-rules.js](../scripts/check-lua-rules.js).
 
 ## Stages
 

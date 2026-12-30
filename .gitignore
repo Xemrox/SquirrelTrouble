@@ -5,7 +5,7 @@ pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# The mod that `npm run build` creates
+# The mod that `pnpm run build` creates
 /dist/
 
 # Local environment and workspace files

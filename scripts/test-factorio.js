@@ -23,7 +23,7 @@ function commandFor(args, factorio, toWindowsPath) {
   // Without a path, factorio-test-cli searches for Factorio.
   const factorioPath = factorio ? ["--factorio-path", leavesWsl ? toWindowsPath(factorio) : factorio] : [];
   // The path comes first, because an option such as --factorio-args takes all values after it.
-  // Not through npx: after `npm ci` on Windows, its launchers start the Node of Windows in WSL.
+  // Not through npx or pnpm: after `pnpm install` on Windows, its launchers start the Node of Windows in WSL.
   return [leavesWsl ? "node.exe" : process.execPath, [CLI, args[0], ...factorioPath, ...args.slice(1)]];
 }
 

@@ -97,7 +97,7 @@ const listNodeScripts = () => fs.readdirSync(__dirname).filter((name) => name.en
 const runGit = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1024 ** 3 });
 
 function currentCommit(git = runGit) {
-  const changes = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS, "package-lock.json");
+  const changes = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS, "pnpm-lock.yaml");
   return git("rev-parse", "HEAD").trim() + (changes === "" ? "" : "-dirty");
 }
 

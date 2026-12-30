@@ -16,7 +16,7 @@ The tests run on all three systems, while the `factoriomod-debug` VS Code extens
 Install these first:
 
 - optional: **WSL** with this repo checked out on the Windows filesystem, typically at `C:\Code\SquirrelTrouble` and visible in WSL as `/mnt/c/Code/SquirrelTrouble`
-- **Node.js + npm**, in WSL, on Windows, or on Linux, where you run the tests
+- **Node.js 22.18 or newer, and pnpm** (see [below](#install-dependencies)), in WSL, on Windows, or on Linux, where you run the tests
 - **Factorio 2.1** installed on Windows, or on Linux if you work there
 - **VS Code** on the same system as the game
 - the VS Code extensions `justarandomgeek.factoriomod-debug` and `tangzx.emmylua`
@@ -30,17 +30,25 @@ The repo already includes:
 
 ### Contributor Workflow
 
-- Use WSL, Windows, or Linux terminals for `git`, editing support tools, `npm install`, and `npm test`.
+- Use WSL, Windows, or Linux terminals for `git`, editing support tools, `pnpm install`, and `pnpm test`.
 - Use the VS Code on the system where the game runs for live in-game debugging.
 - If you open VS Code from WSL, the debugger path handling will break on Windows-vs-WSL path translation for `config.ini`, `modsPath`, and related debug arguments.
 
 ### Install Dependencies
 
-In the repo root:
+Install pnpm once. This works on Windows, in WSL, and on Linux:
 
 ```bash
-npm install
+npm install --global pnpm
 ```
+
+Then, in the repo root:
+
+```bash
+pnpm install
+```
+
+pnpm switches to the version that `package.json` names. If the folder `node_modules` comes from npm, delete it first. Do not use `npm install` in this repo, because it ignores `pnpm-lock.yaml`.
 
 This installs the local Node dependencies. `factorio-test-cli` finds the local `factoriomod-debug` (fmtk) by itself; no patch is needed.
 
@@ -58,7 +66,7 @@ If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `fac
 
 Notes:
 
-- `npm test` calls `scripts/test-factorio.js`
+- `pnpm test` calls `scripts/test-factorio.js`
 - when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the script starts the tests with the Node.js of Windows, so install Node.js there too
 - write the whole path into `.env.local`: the script does not replace variables such as `$HOME`
 - the Factorio test scratch directory is `../.factorio-test`
@@ -66,22 +74,22 @@ Notes:
 Run the full suite with:
 
 ```bash
-npm test
+pnpm test
 ```
 
 Useful variants:
 
 ```bash
-npm run test:watch
-npm run test:gui
+pnpm run test:watch
+pnpm run test:gui
 ```
 
 ### Get The Factorio Tests Running
 
 1. Install Windows Factorio.
-2. Install the Node.js dependencies with `npm install`.
+2. Install the Node.js dependencies with `pnpm install`.
 3. Set `FACTORIO_PATH` in `.env.local`.
-4. Run `npm test`.
+4. Run `pnpm test`.
 
 If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test script already handles the WSL-to-Windows launch path once the executable path is correct.
 
@@ -146,5 +154,5 @@ Most repo documentation assumes this layout:
 Run the integration suite with:
 
 ```bash
-npm test
+pnpm test
 ```

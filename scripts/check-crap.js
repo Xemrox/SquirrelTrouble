@@ -1,8 +1,8 @@
-// Fails when a Lua function is both complex and badly tested: `npm run check:crap`.
+// Fails when a Lua function is both complex and badly tested: `pnpm run check:crap`.
 //
 // CRAP = complexity² × (1 − coverage)³ + complexity
 //
-// `check-crap.js` reads the coverage of the last `npm run test:coverage` and compares the scores with tools/crap-baseline.json.
+// `check-crap.js` reads the coverage of the last `pnpm run test:coverage` and compares the scores with tools/crap-baseline.json.
 // `--update-baseline` writes lower scores into that file and removes functions
 // that are no longer above the limit. It refuses when a function is new or worse.
 const fs = require("node:fs");

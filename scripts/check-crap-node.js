@@ -1,4 +1,4 @@
-// Fails when a function of a Node script is both complex and badly tested: `npm run check:crap:node`.
+// Fails when a function of a Node script is both complex and badly tested: `pnpm run check:crap:node`.
 //
 // It runs the Node tests with coverage, and needs no Factorio. The formula and the limit are those of check-crap.js.
 // There is no baseline, so no function may be above the limit.

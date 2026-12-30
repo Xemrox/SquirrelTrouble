@@ -9,8 +9,8 @@ Follow these steps in order. `<version>` is the new version, and `<last>` is the
    - categories with two spaces in front and a colon at the end, such as `  Features:`
    - entries with four spaces in front, such as `    - Squirrels ride belts.`, and six spaces for further lines of an entry
    - no tabs and no spaces at the end of a line
-4. Run `npm test`. Done when all tests pass.
-5. Commit, merge to `main` through a pull request, and check out the merged `main`.
+4. Run `pnpm test`. Done when all tests pass.
+5. Commit and push to `main`, and wait until the checks on GitHub pass.
 6. Build the zip with FMTK. It leaves out the files listed under `package.ignore` in `info.json`:
 
    ```bash
