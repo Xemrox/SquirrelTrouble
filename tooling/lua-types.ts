@@ -14,6 +14,9 @@ const ROOT = path.join(import.meta.dirname, "..");
 // So Lua code can pass both, and gets a table with fields.
 const TABLES_OR_LISTS = new Set(["BoundingBox", "ChunkPosition", "MapPosition", "TilePosition"]);
 
+// Both are a plain table with a type for its keys and one for its values.
+const TABLES = new Set(["LuaMap", "Record"]);
+
 const KEYWORDS = new Map([
   [ts.SyntaxKind.StringKeyword, "string"],
   [ts.SyntaxKind.NumberKeyword, "number"],
@@ -27,20 +30,28 @@ function refuse(node: ts.Node, message: string): never {
   throw new Error(`src/${file.fileName}:${line}: ${message}: ${node.getText().split("\n")[0]}`);
 }
 
+const isPlainName = (type: ts.TypeNode): type is ts.TypeReferenceNode & { typeName: ts.Identifier } =>
+  ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && !type.typeArguments;
+
 /** `fromLua` is true for a value that Lua code passes, and false for one that it gets. */
 function describeType(type: ts.TypeNode, fromLua: boolean): string {
   const keyword = KEYWORDS.get(type.kind);
   if (keyword !== undefined) return keyword;
   if (ts.isParenthesizedTypeNode(type)) return describeType(type.type, fromLua);
-  if (ts.isTypeReferenceNode(type) && type.typeName.getText() === "Record" && type.typeArguments?.length === 2)
+  if (ts.isTypeReferenceNode(type) && type.typeArguments?.length === 2 && TABLES.has(type.typeName.getText()))
     return `table<${type.typeArguments.map((part) => describeType(part, fromLua)).join(", ")}>`;
+  // EmmyLua knows Partial too.
+  if (ts.isTypeReferenceNode(type) && type.typeName.getText() === "Partial") {
+    const [whole] = type.typeArguments ?? [];
+    if (whole && isPlainName(whole)) return `Partial<${whole.typeName.text}>`;
+  }
   if (ts.isArrayTypeNode(type)) return `${describeType(type.elementType, fromLua)}[]`;
   if (ts.isUnionTypeNode(type)) return `(${type.types.map((part) => describeType(part, fromLua)).join("|")})`;
   if (ts.isLiteralTypeNode(type)) return type.getText();
   if (ts.isFunctionTypeNode(type)) return describeSignature(type, fromLua);
   if (ts.isTypeLiteralNode(type)) return `{${describeFields(type.members, fromLua).join(", ")}}`;
   // EmmyLua reports a name that it does not know in the written file.
-  if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && !type.typeArguments) {
+  if (isPlainName(type)) {
     const name = type.typeName.text;
     return TABLES_OR_LISTS.has(name) && !fromLua ? `${name}.struct` : name;
   }
@@ -53,6 +64,18 @@ function describeFields(members: ts.NodeArray<ts.TypeElement>, fromLua: boolean,
       return refuse(member, "only fields with a name and a type can reach Lua code");
     return `${member.name.text}${member.questionToken ? "?" : ""}${separator} ${describeType(member.type, fromLua)}`;
   });
+}
+
+/** EmmyLua reports a name that it does not know in the written file. */
+function describeParents(node: ts.InterfaceDeclaration): string {
+  const names = (node.heritageClauses ?? []).flatMap(({ types }) =>
+    types.map((parent) =>
+      ts.isIdentifier(parent.expression) && !parent.typeArguments
+        ? parent.expression.text
+        : refuse(parent, "Lua code can use only an interface that extends plain names"),
+    ),
+  );
+  return names.length > 0 ? ` : ${names.join(", ")}` : "";
 }
 
 interface Parameter {
@@ -243,9 +266,9 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
 
     if (ts.isFunctionDeclaration(node) && node.name) {
       functions.set(node.name.text, [...(functions.get(node.name.text) ?? []), node]);
-    } else if (ts.isInterfaceDeclaration(node) && !node.heritageClauses && !node.typeParameters) {
+    } else if (ts.isInterfaceDeclaration(node) && !node.typeParameters) {
       const fields = describeFields(node.members, false, "").map((field) => `---@field ${field}`);
-      parts.push([`---@class (exact) ${node.name.text}`, ...fields].join("\n"));
+      parts.push([`---@class (exact) ${node.name.text}${describeParents(node)}`, ...fields].join("\n"));
     } else if (ts.isTypeAliasDeclaration(node) && !node.typeParameters) {
       parts.push(`---@alias ${node.name.text} ${describeType(node.type, false)}`);
     } else if (isConstant(node)) {

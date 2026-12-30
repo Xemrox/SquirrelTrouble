@@ -61,6 +61,31 @@ return M
   );
 });
 
+test("describes an interface that extends others, so that Lua code also knows their fields", () => {
+  const source = `
+    export interface Report extends Factors, Place { scope: "cluster" }
+    export interface Copy extends Report {}
+  `;
+
+  assert.deepEqual(describeForLua("a.ts", source).split("\n\n").slice(1), [
+    '---@class (exact) Report : Factors, Place\n---@field scope "cluster"',
+    "---@class (exact) Copy : Report",
+    "return M\n",
+  ]);
+});
+
+test("describes tables with any keys, and tables of which fields can be missing", () => {
+  const source = `
+    export function names(ids: Record<string, uint32>): LuaMap<uint32, MapPosition> {}
+    export function fill(region: Partial<Region>, all: LuaMap<string, Partial<Region>>): void {}
+  `;
+
+  const code = describeForLua("a.ts", source);
+
+  assert.match(code, /---@param ids table<string, uint32>\n---@return table<uint32, MapPosition\.struct>\n/);
+  assert.match(code, /---@param region Partial<Region>\n---@param all table<string, Partial<Region>>\n/);
+});
+
 test("describes each overload, but not the signature of the implementation", () => {
   const source = `
     export function clone(value: string): string;
@@ -132,9 +157,12 @@ for (const [what, code] of Object.entries({
   "a rest parameter": "export function f(...a: number[]): void {}",
   "a type parameter": "export function f<T>(a: T): void {}",
   "the type any": "export function f(a: any): void {}",
-  "a type with arguments": "export function f(a: LuaMap<string, number>): void {}",
+  "a type with arguments": "export function f(a: LuaTable<string, number>): void {}",
+  "a part of a type without a name": "export function f(a: Partial<{ b: number }>): void {}",
+  "a part of a type with arguments": "export function f(a: Partial<Record<string, number>>): void {}",
   "a method": "export interface A { f(): void }",
-  "an interface that extends another one": "export interface A extends B {}",
+  "an interface that extends a type with arguments": "export interface A extends Partial<B> {}",
+  "an interface that extends a type of a namespace": "export interface A extends b.C {}",
   "a variable that can change": "export let a = 1;",
   "a constant that is taken apart": "export const { a } = { a: 1 };",
   "a constant with a written type that Lua code cannot use": "export const a: Set<string> = b;",
