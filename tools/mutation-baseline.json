@@ -553,6 +553,18 @@
     "timedOut": 0,
     "survivors": []
   },
+  "src/scripts/squirrels/debug.ts": {
+    "commit": "f393f7ed36ca2a21ab858c5e607a27e927e4c6fd",
+    "score": 97.7,
+    "mutants": 136,
+    "noticed": 133,
+    "timedOut": 0,
+    "survivors": [
+      {"line":133,"column":2,"code":"entity.teleport(belt.position);","operator":"CallExpression","original":"entity.teleport(belt.position);","replacement":";"},
+      {"line":135,"column":2,"code":"belt_ops.advance_belt_ride(record, sitting, tick);","operator":"CallExpression","original":"belt_ops.advance_belt_ride(record, sitting, tick);","replacement":";"},
+      {"line":157,"column":8,"code":"if (!(record && entity)) return undefined;","operator":"LogicalOperator","original":"record && entity","replacement":"record || entity"}
+    ]
+  },
   "src/scripts/squirrels/decisions.ts": {
     "commit": "4869f74fbc2875579e8557b4f9a2e3d1f4fe01f9",
     "score": 99.3,
@@ -678,6 +690,35 @@
       {"line":17,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""},
       {"line":34,"column":6,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"ConditionalExpression","original":"!commandable","replacement":"false"},
       {"line":34,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""}
+    ]
+  },
+  "src/scripts/squirrels/population.ts": {
+    "commit": "f393f7ed36ca2a21ab858c5e607a27e927e4c6fd",
+    "score": 93.9,
+    "mutants": 332,
+    "noticed": 312,
+    "timedOut": 2,
+    "survivors": [
+      {"line":63,"column":106,"code":"const fallback = surface.find_non_colliding_position(constants.names.squirrel, anchor, max_radius, 0.5, false);","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":91,"column":6,"code":"if (!report) return 0;","operator":"ConditionalExpression","original":"!report","replacement":"false"},
+      {"line":137,"column":8,"code":"if (tree.valid) {","operator":"ConditionalExpression","original":"tree.valid","replacement":"true"},
+      {"line":160,"column":6,"code":"if (best.length === 0) return undefined;","operator":"ConditionalExpression","original":"best.length === 0","replacement":"false"},
+      {"line":178,"column":11,"code":"{ x: tree.position.x + 2.5, y: tree.position.y },","operator":"ArithmeticOperator","original":"tree.position.x + 2.5","replacement":"tree.position.x - 2.5"},
+      {"line":179,"column":11,"code":"{ x: tree.position.x - 2.5, y: tree.position.y },","operator":"ArithmeticOperator","original":"tree.position.x - 2.5","replacement":"tree.position.x + 2.5"},
+      {"line":180,"column":31,"code":"{ x: tree.position.x, y: tree.position.y + 2.5 },","operator":"ArithmeticOperator","original":"tree.position.y + 2.5","replacement":"tree.position.y - 2.5"},
+      {"line":181,"column":31,"code":"{ x: tree.position.x, y: tree.position.y - 2.5 },","operator":"ArithmeticOperator","original":"tree.position.y - 2.5","replacement":"tree.position.y + 2.5"},
+      {"line":236,"column":25,"code":"const region_x = center.x + dx;","operator":"ArithmeticOperator","original":"center.x + dx","replacement":"center.x - dx"},
+      {"line":237,"column":25,"code":"const region_y = center.y + dy;","operator":"ArithmeticOperator","original":"center.y + dy","replacement":"center.y - dy"},
+      {"line":269,"column":6,"code":"if (remaining_capacity <= 0) return 0;","operator":"ConditionalExpression","original":"remaining_capacity <= 0","replacement":"false"},
+      {"line":269,"column":6,"code":"if (remaining_capacity <= 0) return 0;","operator":"EqualityOperator","original":"remaining_capacity <= 0","replacement":"remaining_capacity < 0"},
+      {"line":280,"column":8,"code":"if (!record) break;","operator":"ConditionalExpression","original":"!record","replacement":"false"},
+      {"line":327,"column":8,"code":"region_x !== undefined &&","operator":"LogicalOperator","original":"region_x !== undefined && … region_y !== undefined #2d4f2671","replacement":"region_x !== undefined || region_y !== undefined"},
+      {"line":327,"column":8,"code":"region_x !== undefined &&","operator":"ConditionalExpression","original":"region_x !== undefined","replacement":"true"},
+      {"line":328,"column":8,"code":"region_y !== undefined &&","operator":"ConditionalExpression","original":"region_y !== undefined","replacement":"true"},
+      {"line":331,"column":39,"code":"const squirrel_ids: uint32[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":355,"column":8,"code":"if (surface) ensure_population_in_region(surface, coord.region_x, coord.region_y, tick);","operator":"ConditionalExpression","original":"surface","replacement":"true"},
+      {"line":379,"column":37,"code":"if (!entity.teleport(destination)) {","operator":"BlockStatement","original":"{ … } #c80aefda","replacement":"{}"},
+      {"line":380,"column":4,"code":"record_ops.index_record(record);","operator":"CallExpression","original":"record_ops.index_record(record);","replacement":";"}
     ]
   },
   "src/scripts/squirrels/position.ts": {
