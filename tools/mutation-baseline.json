@@ -196,32 +196,6 @@
     "timedOut": 0,
     "survivors": []
   },
-  "squirrel_madness/scripts/regions/factors.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 97.9,
-    "mutants": 48,
-    "noticed": 47,
-    "timedOut": 0,
-    "survivors": [
-      {"line":198,"column":23,"code":"if factor.cluster == \"sum\" then","operator":"relational_operator","original":"==","replacement":">="}
-    ]
-  },
-  "squirrel_madness/scripts/regions/math.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.6,
-    "mutants": 212,
-    "noticed": 205,
-    "timedOut": 0,
-    "survivors": [
-      {"line":10,"column":12,"code":"if value < minimum then","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":14,"column":12,"code":"if value > maximum then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":43,"column":14,"code":"if #values == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":131,"column":36,"code":"return left.distance_squared < right.distance_squared","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":135,"column":22,"code":"return left.dx < right.dx","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":138,"column":5,"code":"return left.dy < right.dy","operator":"control_flow","original":"return left.dy < right.dy","replacement":""},
-      {"line":138,"column":12,"code":"return left.dy < right.dy","operator":"control_flow","original":"left.dy < right.dy","replacement":"nil"}
-    ]
-  },
   "squirrel_madness/scripts/regions/module.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 85,
@@ -314,14 +288,6 @@
       {"line":257,"column":30,"code":"- (reforestation_bonus * 0.5),","operator":"arithmetic_operator","original":"*","replacement":"-"},
       {"line":279,"column":63,"code":"if not region.last_updated_tick or region.last_updated_tick <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="}
     ]
-  },
-  "squirrel_madness/scripts/regions/store.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 100,
-    "mutants": 83,
-    "noticed": 83,
-    "timedOut": 0,
-    "survivors": []
   },
   "squirrel_madness/scripts/relocation.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",

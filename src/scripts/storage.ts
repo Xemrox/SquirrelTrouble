@@ -2,10 +2,12 @@
 // check of the stored keys reads TABLES, NUMBERS and REMOVED too: scripts/check-lua-rules.js.
 //
 // The types describe the tables as they are in saves, so a change here needs a migration. Each table is plain data:
-// a LuaMap or a LuaSet is only a table in Lua, without a metatable. The modules that own the data are still Lua, so
-// their types stand here, without `export`. When a module is ported, move its types there, and import them.
+// a LuaMap or a LuaSet is only a table in Lua, without a metatable. The types of the data stay here, also when the module
+// that owns the data is ported. Then they get `export`, and the module imports them. The Lua code of the other modules
+// still has these types itself.
 
 import type {
+  int32,
   LocalisedString,
   LuaCustomChartTag,
   LuaEntity,
@@ -18,7 +20,8 @@ import type {
 
 // From scripts/regions/: factors, events, store, and queue.
 
-interface RegionFactors {
+/** What a stored region and its reports have in common. */
+export interface RegionFactors {
   tree_count: number;
   sapling_count: number;
   nut_tree_count: number;
@@ -52,15 +55,16 @@ interface RegionFactors {
   drivers: string[];
 }
 
-interface RegionEvent {
+export interface RegionEvent {
   tick: uint32;
   amount: number;
 }
 
-interface Region extends RegionFactors {
+/** A region as it is stored. */
+export interface Region extends RegionFactors {
   surface_index: uint32;
-  region_x: number;
-  region_y: number;
+  region_x: int32;
+  region_y: int32;
   last_updated_tick: uint32;
   dirty: boolean;
   /** The reports call it rolling_pollution. */

@@ -1,8 +1,8 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
-//   test-mutation.js squirrel_madness/scripts/regions/math.lua    a Lua script, needs Linux: see test-mutation.sh
-//   test-mutation.js scripts/check-crap.js                        a Node script, works on every system without Factorio
-//   test-mutation.js scripts                                      all Node scripts
+//   test-mutation.js squirrel_madness/scripts/squirrels/variant.lua  a Lua script, needs Linux: see test-mutation.sh
+//   test-mutation.js scripts/check-crap.js                           a Node script, works on every system without Factorio
+//   test-mutation.js scripts                                         all Node scripts
 //
 // For Node scripts, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for Lua.
 // The folder is not the one for Lua, because the dashboard shows only Lua scripts.

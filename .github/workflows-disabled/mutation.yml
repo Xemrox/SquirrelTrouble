@@ -10,7 +10,7 @@ on:
       file:
         description: Lua file to change, "node" for the Node scripts, or "all" for every script
         required: true
-        default: squirrel_madness/scripts/regions/math.lua
+        default: squirrel_madness/scripts/squirrels/variant.lua
 
 permissions:
   contents: read
