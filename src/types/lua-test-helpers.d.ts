@@ -20,6 +20,8 @@ declare module "tests.scene" {
   export function create_second_surface(position?: MapPosition): LuaSurface;
   /** Plants rows of six trees, from the origin to the east and south. */
   export function spawn_forest(count: uint32, origin: MapPosition): LuaEntity[];
+  /** Plants trees in the whole region, which can be outside of the places. */
+  export function fill_region_with_forest(region_x: int32, region_y: int32, spacing: number): LuaEntity[];
   /** Every value that is not named gets its default. The region counts as just calculated. */
   export function set_region_values(
     region_x: int32,

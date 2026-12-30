@@ -10,6 +10,7 @@ declare namespace assert {
   function is_false(this: void, value: unknown, message?: string): void;
   /** Accepts `false` and `nil`. */
   function is_falsy(this: void, value: unknown, message?: string): void;
+  function is_table(this: void, value: unknown, message?: string): void;
   function is_nil(this: void, value: unknown, message?: string): void;
   function is_not_nil(this: void, value: unknown, message?: string): void;
 }

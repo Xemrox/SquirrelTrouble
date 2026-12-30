@@ -389,9 +389,9 @@ interface SquirrelPanelState {
   belt_interest_radius?: number;
 }
 
-interface RelocationCandidate {
-  region_x: number;
-  region_y: number;
+export interface RelocationCandidate {
+  region_x: int32;
+  region_y: int32;
   forest_health: number;
   squirrel_trust: number;
   habitat_pressure: number;

@@ -171,20 +171,6 @@
       {"line":296,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
     ]
   },
-  "squirrel_madness/scripts/relocation.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.1,
-    "mutants": 130,
-    "noticed": 125,
-    "timedOut": 0,
-    "survivors": [
-      {"line":42,"column":41,"code":"local region_x = origin_coord.x + dx","operator":"arithmetic_operator","original":"+","replacement":"-"},
-      {"line":43,"column":41,"code":"local region_y = origin_coord.y + dy","operator":"arithmetic_operator","original":"+","replacement":"-"},
-      {"line":68,"column":25,"code":"return left.score > right.score","operator":"relational_operator","original":">","replacement":">="},
-      {"line":72,"column":33,"code":"return left.forest_health > right.forest_health","operator":"relational_operator","original":">","replacement":">="},
-      {"line":76,"column":28,"code":"return left.region_x < right.region_x","operator":"relational_operator","original":"<","replacement":"<="}
-    ]
-  },
   "squirrel_madness/scripts/retaliation/module.lua": {
     "commit": "fa633e6cd8eaa38243cfaf627190694cdda428f6",
     "score": 85.7,
