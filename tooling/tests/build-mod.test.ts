@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -79,6 +81,91 @@ test("a build that fails keeps the mod of the last build", (t) => {
 
   assert.equal(read(folders, "data.lua"), "old");
   assert.deepEqual(fs.readdirSync(path.join(folders.output, "..")), ["mod"]);
+});
+
+/**
+ * Starts builds of the same folders in processes of their own. Each one writes its name into the output.
+ * They wait for each other after compiling, so that all of them change the output at the same time.
+ */
+async function buildInParallel(folders: Folders, names: string[]): Promise<(number | null)[]> {
+  const code = `
+    import fs from "node:fs";
+    import path from "node:path";
+    import { build, listGenerated } from ${JSON.stringify(new URL("../build-mod.ts", import.meta.url).href)};
+    const [folders, name, count] = JSON.parse(process.argv[1]);
+    const ready = path.join(folders.source, "../ready");
+    process.exitCode = build(folders, ({ source, output }) => {
+      for (const file of listGenerated(source)) {
+        fs.mkdirSync(path.dirname(path.join(output, file)), { recursive: true });
+        fs.writeFileSync(path.join(output, file), name.repeat(5000));
+      }
+      fs.mkdirSync(path.join(ready, name), { recursive: true });
+      while (fs.readdirSync(ready).length < count);
+      return 0;
+    });`;
+  return Promise.all(
+    names.map(async (name) => {
+      const args = ["--input-type=module", "-e", code, JSON.stringify([folders, name, names.length])];
+      const [status] = await once(spawn(process.execPath, args, { stdio: "inherit" }), "exit");
+      return status;
+    }),
+  );
+}
+
+test("a build that starts during another one does not disturb it", (t) => {
+  const folders = createMod(t, { "src/a.ts": "a", "mod/data.lua": "data" });
+
+  const status = build(folders, (first) => {
+    assert.equal(build(folders, copyTypeScript), 0);
+    return copyTypeScript(first);
+  });
+
+  assert.equal(status, 0);
+  assert.deepEqual([read(folders, "a.lua"), read(folders, "data.lua")], ["a", "data"]);
+  assert.deepEqual(fs.readdirSync(path.join(folders.output, "..")), ["mod"]);
+});
+
+test("builds at the same time leave the complete mod of one of them", async (t) => {
+  const files = Array.from({ length: 200 }, (_, index) => `part${index % 4}/file${index}`);
+  const folders = createMod(t, Object.fromEntries(files.map((file) => [`src/${file}.ts`, ""])));
+
+  // Several times, because the builds do not disturb each other in every run.
+  for (let round = 1; round <= 3; round += 1) {
+    assert.deepEqual(await buildInParallel(folders, ["x", "y", "z"]), [0, 0, 0]);
+
+    const contents = files.map((file) => read(folders, `${file}.lua`));
+    assert.equal(new Set(contents).size, 1);
+    assert.match(contents[0]!, /^(x{5000}|y{5000}|z{5000})$/);
+    fs.rmSync(path.join(folders.source, "../ready"), { recursive: true });
+  }
+});
+
+test("a slow build does not bring back the old code of a file that changed since its start", (t) => {
+  const folders = createMod(t, { "src/a.ts": "old" });
+  let builds = 0;
+
+  build(folders, (slow) => {
+    builds += 1;
+    copyTypeScript(slow);
+    if (builds === 1) {
+      fs.writeFileSync(path.join(folders.source, "a.ts"), "new code");
+      build(folders, copyTypeScript);
+    }
+    return 0;
+  });
+
+  assert.equal(read(folders, "a.lua"), "new code");
+});
+
+test("removes what a killed build left behind, but not the files of a build that runs", (t) => {
+  const folders = createMod(t, { "src/a.ts": "", "dist/mod.new-killed/a.lua": "", "dist/mod.new-running/a.lua": "" });
+  const dist = path.dirname(folders.output);
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  fs.utimesSync(path.join(dist, "mod.new-killed"), twoDaysAgo, twoDaysAgo);
+
+  build(folders, copyTypeScript);
+
+  assert.deepEqual(fs.readdirSync(dist).toSorted(), ["mod", "mod.new-running"]);
 });
 
 test("changes only the files that differ, so that the watch mode of FactorioTest sees each change", (t) => {

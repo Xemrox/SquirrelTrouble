@@ -7,6 +7,7 @@ import path from "node:path";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const TESTS = "scripts/tests.lua";
+const DAY = 24 * 60 * 60 * 1000;
 
 export interface Folders {
   /** The TypeScript code. */
@@ -46,51 +47,64 @@ export function compile({ source, output }: Folders, forTests = false): number {
   return status ?? 1;
 }
 
-/** Makes `to` equal to `from`. It writes only the files that differ, because the watch mode of FactorioTest watches `to`. */
-function mirror(from: string, to: string): void {
-  fs.mkdirSync(to, { recursive: true });
+/**
+ * Makes `to` equal to `from`, and returns whether anything was different.
+ * It writes only the files that differ, because the watch mode of FactorioTest watches `to`.
+ */
+function mirror(from: string, to: string): boolean {
+  let changed = fs.mkdirSync(to, { recursive: true }) !== undefined;
   for (const entry of fs.readdirSync(to, { withFileTypes: true })) {
     const wanted = fs.statSync(path.join(from, entry.name), { throwIfNoEntry: false });
     if (wanted?.isDirectory() === entry.isDirectory()) continue;
     fs.rmSync(path.join(to, entry.name), { recursive: true });
+    changed = true;
   }
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     const [source, target] = [path.join(from, entry.name), path.join(to, entry.name)];
-    if (entry.isDirectory()) mirror(source, target);
-    else if (!fs.existsSync(target) || !fs.readFileSync(source).equals(fs.readFileSync(target)))
+    if (entry.isDirectory()) {
+      changed = mirror(source, target) || changed;
+    } else if (!fs.existsSync(target) || !fs.readFileSync(source).equals(fs.readFileSync(target))) {
       fs.copyFileSync(source, target);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Mirrors until nothing is different any more. So when several builds write at the same time, the one that writes last
+ * compares everything after its last change, and the output is completely its own. This needs no lock, which a killed build
+ * would leave behind, and which Windows and WSL would have to share.
+ */
+function publish(draft: string, output: string): void {
+  const end = Date.now() + 30_000;
+  for (let pause = 50; ; pause *= 2) {
+    try {
+      // The second time directly after the first, so that a build needs only a short time alone.
+      if (!mirror(draft, output) || !mirror(draft, output)) return;
+    } catch (error) {
+      // For example, the other build removed a file first, or Windows does not open a file that the other build writes.
+      if (Date.now() > end) throw error;
+    }
+    if (Date.now() > end) throw new Error(`Other builds keep changing ${output}`);
+    // Random and longer each time, so that one build soon has enough time alone.
+    sleep(Math.random() * pause);
   }
 }
 
-type Compile = (folders: Folders) => number;
-
-/** Returns the exit code. A build that fails does not change the output. Tests replace `start`. */
-export function build(folders: Folders = FOLDERS, start: Compile = compile): number {
-  const { source, mod, output } = folders;
-  const generated = listGenerated(source);
-  const twice = generated.filter((file) => fs.existsSync(path.join(mod, file)));
-  if (twice.length > 0) {
-    console.error(`Error: these files exist in Lua and in TypeScript. Delete the Lua file:\n${twice.join("\n")}`);
-    return 1;
+/** Creates a folder that only this build uses, and removes those of builds that were killed long ago. */
+function createDraft(output: string): string {
+  const [parent, prefix] = [path.dirname(output), `${path.basename(output)}.new`];
+  fs.mkdirSync(parent, { recursive: true });
+  for (const name of fs.readdirSync(parent).filter((entry) => entry.startsWith(prefix))) {
+    const draft = path.join(parent, name);
+    const created = fs.statSync(draft, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+    if (created < Date.now() - DAY) fs.rmSync(draft, { recursive: true, force: true });
   }
-
   // Beside the output, because the source maps contain relative paths.
-  const draft = `${output}.new`;
-  fs.rmSync(draft, { recursive: true, force: true });
-  try {
-    fs.cpSync(mod, draft, { recursive: true });
-    const status = start({ ...folders, output: draft });
-    if (status !== 0) return status;
-
-    // FactorioTest runs only the files that scripts/tests.lua requires.
-    const tests = generated.filter((file) => file.endsWith("_test.lua"));
-    const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
-    fs.appendFileSync(path.join(draft, TESTS), requires.join(""));
-    mirror(draft, output);
-    return 0;
-  } finally {
-    fs.rmSync(draft, { recursive: true, force: true });
-  }
+  return fs.mkdtempSync(path.join(parent, `${prefix}-`));
 }
 
 /** A text that is different after a change to a file in the folder. */
@@ -102,6 +116,42 @@ const describeFiles = (folder: string): string =>
     })
     .join("\n");
 
+const describeSources = ({ source, mod }: Folders): string => `${describeFiles(source)}\n\n${describeFiles(mod)}`;
+
+type Compile = (folders: Folders) => number;
+
+/**
+ * Returns the exit code. A build that fails does not change the output. Other builds of the same output can run at the same time.
+ * Tests replace `start`.
+ */
+export function build(folders: Folders = FOLDERS, start: Compile = compile): number {
+  const { source, mod, output } = folders;
+  const sources = describeSources(folders);
+  const generated = listGenerated(source);
+  const twice = generated.filter((file) => fs.existsSync(path.join(mod, file)));
+  if (twice.length > 0) {
+    console.error(`Error: these files exist in Lua and in TypeScript. Delete the Lua file:\n${twice.join("\n")}`);
+    return 1;
+  }
+
+  const draft = createDraft(output);
+  try {
+    fs.cpSync(mod, draft, { recursive: true });
+    const status = start({ ...folders, output: draft });
+    if (status !== 0) return status;
+
+    // FactorioTest runs only the files that scripts/tests.lua requires.
+    const tests = generated.filter((file) => file.endsWith("_test.lua"));
+    const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
+    fs.appendFileSync(path.join(draft, TESTS), requires.join(""));
+    publish(draft, output);
+  } finally {
+    fs.rmSync(draft, { recursive: true, force: true });
+  }
+  // This build could have replaced a newer one that was faster, so do not leave old code in the output.
+  return describeSources(folders) === sources ? 0 : build(folders, start);
+}
+
 /**
  * Builds now and after each change. Clear the timer to stop it.
  * It compares the files itself, because on Linux `fs.watch` of Node 22 loses a file that an editor replaces instead of changing it.
@@ -110,7 +160,7 @@ export function watch(folders: Folders = FOLDERS, start: Compile = compile, inte
   let last: string | undefined;
   return setInterval(() => {
     try {
-      const found = `${describeFiles(folders.source)}\n\n${describeFiles(folders.mod)}`;
+      const found = describeSources(folders);
       if (found === last) return;
       last = found;
       if (build(folders, start) === 0) console.log("The built mod is up to date.");
