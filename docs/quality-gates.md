@@ -4,6 +4,8 @@
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
+**All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. Until then, nothing that this page says about GitHub happens: no checks after a push, no nightly run, no new points on the dashboard, and no `gh workflow run`. So checks that run only on GitHub for your system need WSL or Linux for now.
+
 ## Setup
 
 | | Windows without WSL | WSL | Linux |
@@ -58,7 +60,7 @@ The mutation scores are those of the Lua scripts. They come from the [nightly ru
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
 - [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all scripts. It fails when a script is missing, so the page never shows an incomplete night.
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `pnpm dlx http-server tools/dashboard`. Do not commit these files.
-- The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows/checks.yml) and [mutation.yml](../.github/workflows/mutation.yml) must both publish that page together with the dashboard.
+- The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows-disabled/checks.yml) and [mutation.yml](../.github/workflows-disabled/mutation.yml) must both publish that page together with the dashboard.
 
 Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 
