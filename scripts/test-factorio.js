@@ -19,20 +19,18 @@ function readEnv(file = path.join(ROOT, ".env.local")) {
   return { ...process.env, ...(fs.existsSync(file) ? parseEnv(fs.readFileSync(file, "utf8")) : {}) };
 }
 
-// Returns the command line that starts FactorioTest. `toWindowsPath` exists only in WSL.
-function commandFor(args, factorio, toWindowsPath) {
-  // The Factorio of Windows needs Windows paths everywhere, so it gets the Node of Windows too.
-  const leavesWsl = Boolean(toWindowsPath && factorio?.endsWith(".exe"));
-  // Without a path, factorio-test-cli searches for Factorio.
-  const factorioPath = factorio ? ["--factorio-path", leavesWsl ? toWindowsPath(factorio) : factorio] : [];
-  // The path comes first, because an option such as --factorio-args takes all values after it.
-  // Not through npx or pnpm: after `pnpm install` on Windows, its launchers start the Node of Windows in WSL.
-  return [leavesWsl ? "node.exe" : process.execPath, [CLI, args[0], ...factorioPath, ...args.slice(1)]];
-}
-
 const currentSystem = () => ({ platform: process.platform, release: os.release() });
 const isWsl = ({ platform, release }) => platform === "linux" && /microsoft/i.test(release);
 const toWindowsPath = (file) => execFileSync("wslpath", ["-w", file], { encoding: "utf8" }).trim();
+
+// Returns the Node that builds and that runs FactorioTest, and its variables.
+// In WSL, the Factorio of Windows needs the Node of Windows. It also builds, because the Node of WSL does not see when a program of Windows saves a file.
+function chooseNode({ env = readEnv(), system = currentSystem() }) {
+  if (!isWsl(system) || !env.FACTORIO_PATH?.endsWith(".exe")) return { node: process.execPath, env };
+  // The PATH does not always contain it.
+  const PATH = env.PATH.includes(WINDOWS_NODE) ? env.PATH : `${env.PATH}:${WINDOWS_NODE}`;
+  return { node: "node.exe", env: { ...env, PATH } };
+}
 
 // FACTORIO_PLAYER_DATA names a player-data.json with a Factorio login. factorio-test-cli finds it only in this folder.
 function linkPlayerData(source, home = os.homedir(), symlink = fs.symlinkSync) {
@@ -72,8 +70,8 @@ function checkSomeTestPassed(results, modifiedBefore) {
 const modifiedAt = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs;
 
 // Returns the exit code. The tests replace the options, which stand for the system and for everything outside of this script.
-function run(args, {
-  sources = readMod(), env = readEnv(), system = currentSystem(), data = DATA,
+function run([subcommand, ...options], {
+  sources = readMod(), env: givenEnv, system = currentSystem(), data = DATA,
   spawn = spawnSync, convertPath = toWindowsPath, linkLogin = linkPlayerData,
 } = {}) {
   // Temporary code often starts without a lint run, so the check for this crash runs here too.
@@ -84,58 +82,56 @@ function run(args, {
     return 1;
   }
 
-  const [command, commandArgs] = commandFor(args, env.FACTORIO_PATH, isWsl(system) ? convertPath : undefined);
-  if (command === "node.exe") addWindowsNode(env);
-  else if (system.platform !== "win32" && env.FACTORIO_PLAYER_DATA) linkLogin(env.FACTORIO_PLAYER_DATA);
+  const { node, env } = chooseNode({ env: givenEnv, system });
+  const leavesWsl = node === "node.exe";
+  if (!leavesWsl && system.platform !== "win32" && env.FACTORIO_PLAYER_DATA) linkLogin(env.FACTORIO_PLAYER_DATA);
+
+  // Without a path, factorio-test-cli searches for Factorio.
+  const factorio = leavesWsl ? convertPath(env.FACTORIO_PATH) : env.FACTORIO_PATH;
+  // The path comes first, because an option such as --factorio-args takes all values after it.
+  // Not through npx or pnpm: after `pnpm install` on Windows, its launchers start the Node of Windows in WSL.
+  const args = [CLI, subcommand, ...(factorio ? ["--factorio-path", factorio] : []), ...options];
 
   const results = path.join(data, "test-results.json");
   const modifiedBefore = modifiedAt(results);
-  const { status, error } = spawn(command, commandArgs, { cwd: ROOT, env, stdio: "inherit" });
+  const { status, error } = spawn(node, args, { cwd: ROOT, env, stdio: "inherit" });
   if (error) throw error;
   if (status !== 0) return status ?? 1;
   return checkSomeTestPassed(results, modifiedBefore) || checkUnusedPrototypeFields(path.join(data, "factorio-current.log"));
 }
 
-// In WSL, the PATH does not always contain the Node of Windows.
-function addWindowsNode(env) {
-  if (!env.PATH.includes(WINDOWS_NODE)) env.PATH += `:${WINDOWS_NODE}`;
-}
-
 const isWatch = (arg) => /^(--watch|-\w*w\w*)$/.test(arg);
 
-// Returns the Node that builds. It is the one that runs FactorioTest, because the Node of WSL does not see when a program of Windows saves a file.
-function findBuildNode(env, system, convertPath) {
-  const [node] = commandFor([], env.FACTORIO_PATH, isWsl(system) ? convertPath : undefined);
-  if (node === "node.exe") addWindowsNode(env);
-  return node;
-}
-
 // Builds the mod in BUILT_MOD. Returns the exit code.
-function buildMod({ env = readEnv(), system = currentSystem(), spawn = spawnSync, convertPath = toWindowsPath } = {}) {
-  const { status, error } = spawn(findBuildNode(env, system, convertPath), BUILD, { cwd: ROOT, env, stdio: "inherit" });
+function buildMod({ spawn = spawnSync, ...others } = {}) {
+  const { node, env } = chooseNode(others);
+  const { status, error } = spawn(node, BUILD, { cwd: ROOT, env, stdio: "inherit" });
   if (error) throw error;
   if (status === 0) return 0;
   console.error("Error: no test started, because the build of the mod failed");
   return status ?? 1;
 }
 
+// Builds after each change.
+function startBuilder(start, others) {
+  const { node, env } = chooseNode(others);
+  return start(node, [...BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" });
+}
+
 // Builds the mod before the run, and in watch mode also after each change. Returns the exit code.
 function main([subcommand, ...options], { start = spawnBeside, ...others } = {}) {
-  const { env = readEnv(), system = currentSystem(), convertPath = toWindowsPath } = others;
-  const status = buildMod({ ...others, env, system });
+  const status = buildMod(others);
   if (status !== 0) return status;
 
-  const builder = options.some(isWatch)
-    ? start(findBuildNode(env, system, convertPath), [...BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" })
-    : undefined;
+  const builder = options.some(isWatch) ? startBuilder(start, others) : undefined;
   try {
     // The path comes first, so that another --mod-path wins.
-    return run([subcommand, "--mod-path", BUILT_MOD, ...options], { ...others, env, system });
+    return run([subcommand, "--mod-path", BUILT_MOD, ...options], others);
   } finally {
     builder?.kill();
   }
 }
 
-module.exports = { BUILT_MOD, DATA, buildMod, commandFor, linkPlayerData, main, readEnv, run };
+module.exports = { BUILT_MOD, DATA, buildMod, linkPlayerData, main, readEnv, run };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

@@ -3,27 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { commandFor, linkPlayerData, main, readEnv, run } = require("../../scripts/test-factorio.js");
+const { linkPlayerData, main, readEnv, run } = require("../../scripts/test-factorio.js");
 
 const CLI = "node_modules/factorio-test-cli/cli.js";
-const ARGS = ["run", "--factorio-args", "--verbose", "--", "a filter"];
-const REST = ARGS.slice(1);
 const toWindowsPath = (file) => file.replace("/mnt/c/", "C:\\").replaceAll("/", "\\");
-
-// [system, FACTORIO_PATH, wslpath, command]
-const SYSTEMS = [
-  ["Windows", "C:/Factorio/factorio.exe", undefined, [process.execPath, [CLI, "run", "--factorio-path", "C:/Factorio/factorio.exe", ...REST]]],
-  ["WSL with the Factorio of Windows", "/mnt/c/Program Files/factorio.exe", toWindowsPath, ["node.exe", [CLI, "run", "--factorio-path", "C:\\Program Files\\factorio.exe", ...REST]]],
-  ["WSL with the Factorio of Linux", "/home/me/factorio", toWindowsPath, [process.execPath, [CLI, "run", "--factorio-path", "/home/me/factorio", ...REST]]],
-  ["Linux", "/home/me/factorio", undefined, [process.execPath, [CLI, "run", "--factorio-path", "/home/me/factorio", ...REST]]],
-  ["a system without FACTORIO_PATH", undefined, toWindowsPath, [process.execPath, [CLI, ...ARGS]]],
-];
-
-for (const [system, factorio, convert, command] of SYSTEMS) {
-  test(`starts FactorioTest on ${system}`, () => {
-    assert.deepEqual(commandFor(ARGS, factorio, convert), command);
-  });
-}
 
 test(".env.local wins over a system variable", () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "env-"));
@@ -198,12 +181,38 @@ for (const option of ["-w", "--watch", "-gw", "-wg"]) {
 
 test("in WSL with the Factorio of Windows, the Node of Windows builds, because it sees when a program of Windows saves a file", (t) => {
   const env = { PATH: "/bin", FACTORIO_PATH: "/mnt/c/factorio.exe" };
-  const { buildAndStart, started } = setUp(t, { system: WSL, env });
+  let converted = 0;
+  const convertPath = (file) => {
+    converted += 1;
+    return toWindowsPath(file);
+  };
+  const { buildAndStart, started } = setUp(t, { system: WSL, env, convertPath });
   assert.equal(buildAndStart(["run", "-w"]), 0);
   const programs = started.slice(0, 3);
   assert.deepEqual(programs.map(({ command }) => command), ["node.exe", "node.exe", "node.exe"]);
   for (const { options } of programs) assert.equal(options.env.PATH, "/bin:/mnt/c/Program Files/nodejs");
+  assert.equal(converted, 1, "only FactorioTest needs the path of Factorio");
 });
+
+test("a PATH that already contains the Node of Windows stays the same", (t) => {
+  const env = { PATH: "/mnt/c/Program Files/nodejs:/bin", FACTORIO_PATH: "/mnt/c/factorio.exe" };
+  const { start, started } = setUp(t, { system: WSL, env });
+  assert.equal(start(), 0);
+  assert.equal(started[0].options.env.PATH, env.PATH);
+});
+
+// [name, FACTORIO_PATH, options with the path]
+for (const [name, factorio, pathOptions] of [
+  ["with FACTORIO_PATH, the path comes before the options, because --factorio-args takes all values after it", FACTORIO, ["--factorio-path", FACTORIO]],
+  ["without FACTORIO_PATH, factorio-test-cli searches for Factorio", undefined, []],
+]) {
+  test(name, (t) => {
+    const { start, started } = setUp(t, { system: WSL, env: { FACTORIO_PATH: factorio } });
+    const options = ["--factorio-args", "--verbose", "--", "a filter"];
+    assert.equal(start(["run", ...options]), 0);
+    assert.deepEqual([started[0].command, started[0].args], [process.execPath, [CLI, "run", ...pathOptions, ...options]]);
+  });
+}
 
 const LOGIN = "/home/me/login/player-data.json";
 // [system, name and release, FACTORIO_PATH, command, --factorio-path, PATH, linked login]
