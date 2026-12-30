@@ -85,17 +85,16 @@ Set the breakpoint in the generated file instead. It has the same path in `dist/
 - **Variables** have their TypeScript names. Names that start with `____` come from the compiler. Lists start at 1.
 - **After a change in `src/`**, start the debugger again. It builds the mod first, and the Lua lines can move, so check your breakpoints.
 
-The same holds for modules that are still Lua: set the breakpoint in `dist/squirrel_madness/`, not in `squirrel_madness/`. There the lines are the same. Never edit a file in `dist/`, because the next build replaces it.
+Never edit a file in `dist/`, because the next build replaces it.
 
 When the line is hard to find, or moves with each change, write a temporary `debugadapter?.breakpoint();` into the TypeScript code. `typed-factorio` declares it. The game stops there, in the generated Lua file. The list of calls shows `breakpoint` at the top, and your function below it. Without the debugger, the line does nothing. Delete it before you commit.
 
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, such as `scripts.a.b` for `squirrel_madness/scripts/a/b.lua`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). It is empty now, because TypeScript code uses no Lua module any more. The compiler cannot compare this file with the Lua code, so read the Lua code first.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
-- The build registers each file `src/tests/**/*_test.ts`, after the tests that are still Lua. Do not add it to `scripts/tests.lua`.
-- Prepare the places of a test with [scene.ts](../src/tests/scene.ts), and read the messages to players with [player_messages.ts](../src/tests/player_messages.ts). Tests that are still Lua load them as `tests.scene` and `tests.player_messages`.
+- The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
+- Prepare the places of a test with [scene.ts](../src/tests/scene.ts), and read the messages to players with [player_messages.ts](../src/tests/player_messages.ts).
 - Import another package only through `scripts/<name>/module`, or `scripts/<name>/debug` for its debug functions. [Imports of packages](#imports-of-packages) has the exceptions.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
 
@@ -105,7 +104,7 @@ The example is [position.ts](../src/scripts/util/position.ts) with [its test](..
 
 1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
 2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
-3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries. The new module needs a [new mutation score](quality-gates.md#baseline-of-the-mutation-scores), because the tools for the two languages make different changes.
+3. Delete the Lua module, its Lua test, and the line of the test in `squirrel_madness/scripts/tests.lua`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries. The new module needs a [new mutation score](quality-gates.md#baseline-of-the-mutation-scores), because the tools for the two languages make different changes.
 4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. `pnpm test` [compares the names of the tests](#compare-the-names-of-the-tests): none may be missing.
 
 Where the types do not fit the Lua code:
@@ -217,7 +216,6 @@ No check finds these forms, so avoid them: a method of `script` or `game` throug
 
 A package is a folder in `scripts/`, except `util/`, which holds single modules. The rule `mod/package-interface` allows an import of the inside of a package only in the package itself and in its tests in `tests/<name>/`. This also applies to `import type`. So declare a type that other packages need in `module.ts`, and let the inner modules read it with `import type`.
 
-- **A module that is still Lua** is imported by its Lua name. Once it is TypeScript, the linter refuses the Lua name, and the import needs a relative path.
 - **The exceptions** are in `INNER_IMPORTS` in [lint-rules.ts](../tooling/lint-rules.ts). `pnpm run test:tooling` fails when code in Lua or TypeScript uses the inside of another package and is not in the list, also by a Lua name, and when an entry is not used any more. The list has two kinds of entries:
   - **Named by a spec.** Add a new entry only when a spec names it.
   - **From the Lua code before the port.** Six uses in tests are named by no spec. They are there because the [first step of a port](https://github.com/Xemrox/SquirrelTrouble/issues/2) keeps the structure. The second step of the imported package removes them. Do not add more of them.

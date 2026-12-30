@@ -19,9 +19,9 @@
     "luaLibImport": "require-minimal",
     "noImplicitSelf": true,
     "noHeader": true,
-    // Modules that the build does not find: those that are still Lua, the Lua libraries of Factorio, and FactorioTest.
+    // Modules that the build does not find: the Lua libraries of Factorio, and FactorioTest.
     // Their types are in src/types/. An import without a type there stops the build, so this hides no misspelled name.
-    "noResolvePaths": ["scripts.*", "scripts.**", "tests.*", "tests.**", "math2d", "__factorio-test__/init"]
+    "noResolvePaths": ["math2d", "__factorio-test__/init"]
   },
   "include": ["."]
 }

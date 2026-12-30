@@ -1,4 +1,4 @@
-// The generated Lua works in the game, and next to the modules that are still Lua.
+// The generated Lua works in the game.
 
 import { noting } from "./player_messages";
 

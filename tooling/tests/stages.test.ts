@@ -79,19 +79,6 @@ test("the constants can use only the globals of both the data and the runtime st
   ]);
 });
 
-test("only the runtime stage can import a module that is still Lua", (t) => {
-  const code = ['import { a } from "scripts.a";', "print(a);"];
-
-  const errors = check(t, {
-    "types/lua-modules.d.ts": ['declare module "scripts.a" {', "export const a: number;", "}"],
-    "prototypes/a.ts": code,
-    "scripts/b.ts": code,
-  });
-
-  assert.equal(errors.length, 1);
-  assert.match(String(errors[0]), /^prototypes\/a\.ts:1 Cannot find module 'scripts\.a'/);
-});
-
 test("a stage can use its own globals", (t) => {
   const runtime = [
     "print(script.active_mods, game, prototypes, settings.global, settings.startup, rendering, remote);",

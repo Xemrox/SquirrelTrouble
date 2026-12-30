@@ -93,11 +93,6 @@
       }
     },
     {
-      // It is empty while no TypeScript code uses a Lua module.
-      "files": ["src/types/lua-modules.d.ts"],
-      "rules": { "unicorn/no-empty-file": "off" }
-    },
-    {
       "files": ["src/data*.ts", "src/settings*.ts", "src/prototypes/**"],
       "rules": { "mod/extend-names-type": "error" }
     },
