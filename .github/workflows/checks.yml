@@ -122,6 +122,51 @@ jobs:
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log
 
+  # The code in src/ and tooling/, and all runtime tests with the mod that `npm run build` creates.
+  typescript:
+    name: TypeScript
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:ts
+      - run: npm run test:tooling
+        if: ${{ !cancelled() }}
+      - name: Download the headless Factorio server
+        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
+      - name: Install the FactorioTest mod
+        run: |
+          mkdir -p ../.factorio-test/mods
+          cp tools/factorio-test/*.zip ../.factorio-test/mods/
+      - run: npm run test:build
+        env:
+          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
+
+  # The build and its tests must also work on Windows. Factorio is not needed for them.
+  typescript-windows:
+    name: TypeScript on Windows
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:ts
+      - run: npm run test:tooling
+      - run: npm run build
+
   # One job for each changed script, because a script can need 20 minutes. The nightly run in mutation.yml tests all scripts.
   mutation-script:
     name: Mutation tests of ${{ matrix.file }}
