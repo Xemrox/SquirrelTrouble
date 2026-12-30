@@ -16,7 +16,6 @@ yarn-error.log*
 art-files/
 sound-files/
 debug/
-!squirrel_madness/scripts/debug/
 !src/scripts/debug/
 !src/tests/debug/
 
