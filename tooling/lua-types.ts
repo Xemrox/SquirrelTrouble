@@ -33,6 +33,26 @@ function refuse(node: ts.Node, message: string): never {
 const isPlainName = (type: ts.TypeNode): type is ts.TypeReferenceNode & { typeName: ts.Identifier } =>
   ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && !type.typeArguments;
 
+/** EmmyLua knows a type only by the name of its declaration, and reports a name that it does not know in the written file. */
+function nameOfType(name: ts.Identifier): string {
+  const isRenamed = name
+    .getSourceFile()
+    .statements.filter(ts.isImportDeclaration)
+    .map(({ importClause }) => importClause?.namedBindings)
+    .filter((bindings) => bindings !== undefined && ts.isNamedImports(bindings))
+    .some(({ elements }) => elements.some((element) => element.propertyName && element.name.text === name.text));
+  return isRenamed ? refuse(name, "import the type without another name") : name.text;
+}
+
+/** EmmyLua gives the wrong fields for a part of anything but a type with fields. An imported type is not checked here. */
+function hasFields({ typeName }: { typeName: ts.Identifier }): boolean {
+  const alias = typeName
+    .getSourceFile()
+    .statements.find((node) => ts.isTypeAliasDeclaration(node) && node.name.text === typeName.text);
+  const isOther = alias !== undefined && ts.isTypeAliasDeclaration(alias) && !ts.isTypeLiteralNode(alias.type);
+  return !isOther && !TABLES_OR_LISTS.has(typeName.text);
+}
+
 /** `fromLua` is true for a value that Lua code passes, and false for one that it gets. */
 function describeType(type: ts.TypeNode, fromLua: boolean): string {
   const keyword = KEYWORDS.get(type.kind);
@@ -43,16 +63,15 @@ function describeType(type: ts.TypeNode, fromLua: boolean): string {
   // EmmyLua knows Partial too.
   if (ts.isTypeReferenceNode(type) && type.typeName.getText() === "Partial") {
     const [whole] = type.typeArguments ?? [];
-    if (whole && isPlainName(whole)) return `Partial<${whole.typeName.text}>`;
+    if (whole && isPlainName(whole) && hasFields(whole)) return `Partial<${nameOfType(whole.typeName)}>`;
   }
   if (ts.isArrayTypeNode(type)) return `${describeType(type.elementType, fromLua)}[]`;
   if (ts.isUnionTypeNode(type)) return `(${type.types.map((part) => describeType(part, fromLua)).join("|")})`;
   if (ts.isLiteralTypeNode(type)) return type.getText();
   if (ts.isFunctionTypeNode(type)) return describeSignature(type, fromLua);
   if (ts.isTypeLiteralNode(type)) return `{${describeFields(type.members, fromLua).join(", ")}}`;
-  // EmmyLua reports a name that it does not know in the written file.
   if (isPlainName(type)) {
-    const name = type.typeName.text;
+    const name = nameOfType(type.typeName);
     return TABLES_OR_LISTS.has(name) && !fromLua ? `${name}.struct` : name;
   }
   return refuse(type, "Lua code cannot use this type yet, see tooling/lua-types.ts");
@@ -66,12 +85,11 @@ function describeFields(members: ts.NodeArray<ts.TypeElement>, fromLua: boolean,
   });
 }
 
-/** EmmyLua reports a name that it does not know in the written file. */
 function describeParents(node: ts.InterfaceDeclaration): string {
   const names = (node.heritageClauses ?? []).flatMap(({ types }) =>
     types.map((parent) =>
       ts.isIdentifier(parent.expression) && !parent.typeArguments
-        ? parent.expression.text
+        ? nameOfType(parent.expression)
         : refuse(parent, "Lua code can use only an interface that extends plain names"),
     ),
   );

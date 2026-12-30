@@ -78,12 +78,15 @@ test("describes tables with any keys, and tables of which fields can be missing"
   const source = `
     export function names(ids: Record<string, uint32>): LuaMap<uint32, MapPosition> {}
     export function fill(region: Partial<Region>, all: LuaMap<string, Partial<Region>>): void {}
+    type Counts = { trees: number };
+    export function place(positions: LuaMap<uint32, MapPosition>, counts: Partial<Counts>): void {}
   `;
 
   const code = describeForLua("a.ts", source);
 
   assert.match(code, /---@param ids table<string, uint32>\n---@return table<uint32, MapPosition\.struct>\n/);
   assert.match(code, /---@param region Partial<Region>\n---@param all table<string, Partial<Region>>\n/);
+  assert.match(code, /---@param positions table<uint32, MapPosition>\n---@param counts Partial<Counts>\n/);
 });
 
 test("describes each overload, but not the signature of the implementation", () => {
@@ -159,6 +162,12 @@ for (const [what, code] of Object.entries({
   "the type any": "export function f(a: any): void {}",
   "a type with arguments": "export function f(a: LuaTable<string, number>): void {}",
   "a part of a type without a name": "export function f(a: Partial<{ b: number }>): void {}",
+  "a part of a position": "export function f(a: Partial<MapPosition>): void {}",
+  "a part of a type without fields": "type B = C | D;export function f(a: Partial<B>): void {}",
+  "a type with another name than in its file": 'import type { B as C } from "./b";export function f(a: C): void {}',
+  "a part of a type with another name": 'import type { B as C } from "./b";export function f(a: Partial<C>): void {}',
+  "an interface that extends a type with another name":
+    'import { a, type B as C } from "./b";export interface A extends C {}',
   "a part of a type with arguments": "export function f(a: Partial<Record<string, number>>): void {}",
   "a method": "export interface A { f(): void }",
   "an interface that extends a type with arguments": "export interface A extends Partial<B> {}",
