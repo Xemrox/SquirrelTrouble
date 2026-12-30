@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { JsxEmit, ModuleKind, ScriptTarget } from "typescript";
+import { LuaLibImportKind, LuaTarget, transpileString } from "typescript-to-lua";
+import { instrument } from "../mutation/instrument.ts";
+import { luaSwitch } from "../mutation/lua-switch.ts";
+
+const NONE = new Set<string>();
+
+/** Returns the changes, and the Lua code that holds them all. */
+async function translate(source: string, leftOut = NONE) {
+  const { changes, write } = await instrument(source);
+  const { file, diagnostics } = transpileString(write(leftOut), {
+    luaTarget: LuaTarget.Lua52,
+    luaLibImport: LuaLibImportKind.RequireMinimal,
+    luaPlugins: [{ plugin: luaSwitch }],
+    strict: true,
+    noImplicitSelf: true,
+    noHeader: true,
+    target: ScriptTarget.ESNext,
+    module: ModuleKind.ESNext,
+    jsx: JsxEmit.None,
+    types: [path.join(import.meta.dirname, "../../node_modules/@typescript-to-lua/language-extensions")],
+  });
+  assert.deepEqual(diagnostics, []);
+  return { changes, lua: file?.lua ?? "" };
+}
+
+/** Finds the id of a change by its new code. */
+const idOf = ({ changes }: { changes: { id: string; replacement: string }[] }, replacement: string) => {
+  const found = changes.filter((change) => change.replacement === replacement);
+  assert.equal(found.length, 1, `changes to ${replacement}: ${JSON.stringify(changes)}`);
+  return found[0]!.id;
+};
+
+const lines = (lua: string) => lua.split("\n").map((line) => line.trim());
+
+test("the game chooses between an expression and its change", async () => {
+  const module = await translate("export function f(a: number, b: number) { return a + b; }");
+  const id = idOf(module, "a - b");
+  assert.ok(
+    lines(module.lua).includes(
+      `return mutation_unbox(mutation_active("${id}") and mutation_box(a - b) or mutation_box(a + b))`,
+    ),
+    module.lua,
+  );
+});
+
+test("a change has the place and the code of the TypeScript, with lines and columns from 1", async () => {
+  const { changes } = await instrument("export const a = 1;\nexport const b =\n  a + 2;\n");
+  assert.deepEqual(changes, [
+    {
+      id: "0",
+      mutatorName: "ArithmeticOperator",
+      replacement: "a - 2",
+      location: { start: { line: 3, column: 3 }, end: { line: 3, column: 8 } },
+    },
+  ]);
+});
+
+test("a removed block and a changed assignment need no local variable", async () => {
+  const module = await translate("export function f(a: number) { let b = a; b += 1; return b; }");
+  const [block, assignment] = [idOf(module, "{}"), idOf(module, "b -= 1")];
+  assert.deepEqual(lines(module.lua).slice(1, -3), [
+    "function ____exports.f(a)",
+    `if mutation_active("${block}") then`,
+    "do",
+    "end",
+    "else",
+    "local b = a",
+    `if mutation_active("${assignment}") then`,
+    "b = b - 1",
+    "else",
+    "b = b + 1",
+    "end",
+    "return b",
+    "end",
+  ]);
+});
+
+test("a function can hold more changes than Lua allows local variables", async () => {
+  const sums = Array.from({ length: 150 }, (_, index) => `a + ${index}`);
+  const { lua } = await translate(`export function f(a: number) { return [${sums.join(", ")}]; }`);
+  assert.equal(lua.match(/\blocal\b/g)?.length, 1, "only the table of the exports");
+});
+
+test("an optional chain, which needs several statements, runs only when its side is chosen", async () => {
+  const module = await translate("export const f = (a?: { f?: (this: void) => number }) => a?.f?.();");
+  const id = idOf(module, "a.f");
+  const code = lines(module.lua);
+  const start = code.indexOf(`if mutation_active("${id}") then`);
+  const end = code.indexOf("else", start);
+  assert.ok(start > 0 && end > start, module.lua);
+  assert.ok(
+    code.slice(start, end).some((line) => line.endsWith("= a.f")),
+    module.lua,
+  );
+});
+
+// In each function, the last line is only correct when the compiler knows the type from the lines before it.
+const TYPES = {
+  "after a check for undefined": [
+    "function f(list: string[] | undefined) { if (!list) { return; } list.push('a'); }",
+    "list[#list + 1] = ",
+  ],
+  "after a check with typeof": [
+    "function f(value: string | number) { if (typeof value !== 'string') { return ''; } return value + value; }",
+    "value .. value",
+  ],
+  "of a list in a loop": [
+    "function f(list: string[] | undefined) { if (list === undefined) { return; } for (const text of list) { print(text); } }",
+    "in ipairs(list) do",
+  ],
+  "of an object with a kind": [
+    "function f(shape: { kind: 'text'; size: string[] } | { kind: 'number'; size: number }) { if (shape.kind === 'text') { return shape.size.length; } return 0; }",
+    "#shape.size",
+  ],
+  "after an assignment": ["function f(list?: string[]) { list ??= []; list.push('a'); }", "list[#list + 1] = "],
+  "of the parameters of a function with a name": [
+    "const f: (list: string[]) => number = (list) => list.length;",
+    "return #list",
+  ],
+} as const;
+
+for (const [name, [source, expected]] of Object.entries(TYPES)) {
+  test(`the compiler still knows the type ${name}`, async () => {
+    const { lua } = await translate(`declare function print(text: string): void; export ${source}`);
+    assert.ok(lua.includes(expected), lua);
+  });
+}
+
+test("a function still returns several results", async () => {
+  const { lua } = await translate("export function f(a: number) { return $multi(a + 1, a > 0); }");
+  assert.match(lua, /return mutation_unbox\(.*\), mutation_unbox\(.*\)\n/);
+});
+
+test("the literals in an object with `as const` keep their types", async () => {
+  const { write, changes } = await instrument('export const MODES = { idle: ["a"] } as const;');
+  const code = write(NONE).replaceAll(/\s+/g, " ");
+  assert.deepEqual(
+    changes.map(({ replacement, location }) => [replacement, location.start.column, location.end.column]),
+    [
+      ["{}", 22, 37],
+      ["[]", 30, 35],
+      ['""', 31, 34],
+    ],
+  );
+  assert.ok(code.includes('("a") as const'), code);
+  assert.equal(code.match(/as const/g)?.length, 4, code);
+});
+
+test("the code in a cast can change, and the output shows the cast as it was", async () => {
+  const module = await translate("export const f = (a: unknown) => ((a as number) + 1) as number;");
+  const change = module.changes[0]!;
+  assert.deepEqual(
+    module.changes.map(({ replacement }) => replacement.replaceAll(/[()]/g, "")),
+    [" => undefined", "a as number - 1"],
+  );
+  assert.deepEqual(change.location, { start: { line: 1, column: 18 }, end: { line: 1, column: 63 } });
+  assert.match(module.lua, /mutation_box\(a - 1\) or mutation_box\(a \+ 1\)/);
+});
+
+test("a change that is left out is not in the code, and all others are", async () => {
+  const source = "export function f(a: number) { let b = a + 1; b += 2; return b; }";
+  const all = await translate(source);
+  const { lua } = await translate(source, new Set([idOf(all, "a - 1"), idOf(all, "{}")]));
+  assert.deepEqual(
+    [...lua.matchAll(/mutation_active\("(\d+)"\)/g)].map(([, id]) => id),
+    [idOf(all, "b -= 2")],
+  );
+});
+
+test("a comment that turns off changes is an error", async () => {
+  for (const comment of ["// Stryker disable all", "// Stryker disable next-line ArithmeticOperator: harmless"]) {
+    await assert.rejects(instrument(`${comment}\nexport const a = 1 + 2;`), /line 2: a comment turns off a change/);
+  }
+});

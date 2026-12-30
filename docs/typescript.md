@@ -52,7 +52,7 @@ For the last test run, the command uses the build that the game ran, also after 
 
 The build uses a plugin of TypeScriptToLua, [line-printer.ts](../tooling/line-printer.ts). It starts a new Lua line at each operand of `&&`, `||`, and `? :` that is on another TypeScript line, so an error there and the [coverage](quality-gates.md#typescript-code) name the right line.
 
-When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too. The CRAP check and the [branch coverage](quality-gates.md#branches-of-typescript-code) measure both languages, the mutation tests only the Lua code.
+When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too. They measure both languages: see the [branch coverage](quality-gates.md#branches-of-typescript-code) and the [mutation tests](quality-gates.md#mutation-tests-of-the-typescript-modules).
 
 ### Node tests of the built mod
 
@@ -225,4 +225,3 @@ A package is a folder in `scripts/`, except `util/`, which holds single modules.
 - **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
 - **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
 
-The mutation tests do not measure TypeScript yet.

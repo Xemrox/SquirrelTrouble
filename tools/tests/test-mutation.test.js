@@ -213,6 +213,10 @@ function command(...args) {
       started.push([program, ...programArgs]);
       return { status: 3 };
     },
+    measureTs: (file) => {
+      started.push(file);
+      return 4;
+    },
     out: { log: (line) => output.push(line), error: (line) => output.push(line) },
   });
   return { status, started, output: output.join("\n") };
@@ -239,6 +243,12 @@ test("a Lua script goes to the script for Linux, which decides the exit code", (
   assert.deepEqual(command(file), { status: 3, started: [["bash", "scripts/test-mutation.sh", file]], output: "" });
 });
 
+test("a TypeScript module goes to its own tool, which decides the exit code, also with a path as Windows completes it", () => {
+  for (const file of ["src/scripts/util/a.ts", ".\\src\\scripts\\util\\a.ts"]) {
+    assert.deepEqual(command(file), { status: 4, started: ["src/scripts/util/a.ts"], output: "" });
+  }
+});
+
 test("a system without bash gets an error for a Lua script", () => {
   const output = [];
   const spawn = () => ({ status: null, error: new Error("spawn bash ENOENT") });
@@ -247,7 +257,8 @@ test("a system without bash gets an error for a Lua script", () => {
 });
 
 test("other arguments print the usage and start nothing", () => {
-  for (const args of [[], ["scripts/missing.js"], ["scripts/a.js", "scripts/b.js"], ["a.lua", "b.lua"]]) {
+  for (const args of [[], ["scripts/missing.js"], ["scripts/a.js", "scripts/b.js"], ["a.lua", "b.lua"],
+    ["src/scripts/a.ts", "src/scripts/b.ts"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"]]) {
     const { status, started, output } = command(...args);
     assert.deepEqual([status, started], [1, []]);
     assert.match(output, /^Usage: /);

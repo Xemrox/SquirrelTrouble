@@ -1,6 +1,7 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
 //   test-mutation.js squirrel_madness/scripts/squirrels/variant.lua  a Lua script, needs Linux: see test-mutation.sh
+//   test-mutation.js src/scripts/regions/math.ts                     a TypeScript module of the mod: see tooling/mutation/
 //   test-mutation.js scripts/check-crap.js                           a Node script, works on every system without Factorio
 //   test-mutation.js scripts                                         all Node scripts
 //
@@ -22,6 +23,7 @@ const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "too
 const BUILD_SOURCES = ["tsconfig.base.json"];
 const USAGE = `Usage: test-mutation.js <script>
   squirrel_madness/scripts/<path of the Lua file>
+  src/scripts/<path of the TypeScript file>
   scripts/<name>.js
   scripts  (all Node scripts)`;
 
@@ -134,8 +136,11 @@ function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = spaw
 // Returns the path of a script as our lists name it, also from a path as Windows completes it.
 const normalize = (file) => path.posix.join(file.replaceAll("\\", "/"), ".");
 
-// Returns the exit code.
-function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, spawn = spawnSync, out = console } = {}) {
+// Loaded only for a TypeScript module, because it needs the packages of the build.
+const measureModule = (file) => require("../tooling/mutation/main.ts").main(file);
+
+// Returns the exit code, for a TypeScript module as a promise.
+function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, measureTs = measureModule, spawn = spawnSync, out = console } = {}) {
   const [target = ""] = args;
   if (args.length === 1 && target.endsWith(".lua")) {
     const { status, error } = spawn("bash", ["scripts/test-mutation.sh", target], { cwd: ROOT, stdio: "inherit" });
@@ -144,6 +149,8 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
   }
 
   const name = normalize(target);
+  if (args.length === 1 && /^src\/scripts\/.+\.ts$/.test(name)) return measureTs(name);
+
   const files = scripts.filter((file) => name === "scripts" || file === name);
   if (args.length !== 1 || files.length === 0) {
     out.error(USAGE);
@@ -155,6 +162,6 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
   return 0;
 }
 
-module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, runGit, strykerPlugins, toLuaReport };
+module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, runGit, shorten, strykerPlugins, toLuaReport };
 
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
+if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((status) => { process.exitCode = status; });

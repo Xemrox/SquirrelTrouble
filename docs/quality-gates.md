@@ -2,7 +2,7 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. Both kinds of coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, the mutation tests not yet. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
+The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. Both kinds of coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, and it has [mutation tests](#mutation-tests-of-the-typescript-modules) of its own. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
@@ -16,6 +16,7 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 | `pnpm run lint:lua`, `pnpm run check:types` | runs on GitHub after the push | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for [Node scripts](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for Lua scripts | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
+| `pnpm run test:mutation` for [TypeScript modules](#mutation-tests-of-the-typescript-modules) | yes, but nobody tried it yet | needs a Linux Factorio, see below | yes |
 
 1. Install Node.js 22 and run `pnpm install` in the root of the repository. In WSL, `pnpm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
@@ -174,6 +175,35 @@ The results go to `mutation-reports-node/`, with one `.json` file for each scrip
 - The condition `require.main === module` does not count. With a change there, each test that loads the script would start it, and with it Factorio or Stryker. So start a script only behind this condition, and keep the code there short: no test reaches it.
 - A comment such as `// Stryker disable` in a script makes the run fail, because it would hide a survivor.
 - `asset-paths.test.js` does not run, because it needs an installed Factorio. It tests no script.
+
+### Mutation tests of the TypeScript modules
+
+The same command measures the tests of one ported module:
+
+```bash
+pnpm run test:mutation src/scripts/util/position.ts
+```
+
+It needs Factorio, but no other setup. The code is in [tooling/mutation/](../tooling/mutation/measure.ts), and works like this:
+
+1. [Stryker](https://stryker-mutator.io) finds the changes. One build of the mod, in a temporary folder, contains all of them, and a [switch](../tooling/mutation/switch.lua) turns on one at a time.
+2. All tests run once on the normal build and once on this build, while no change is on. Both runs must pass the same tests. Otherwise the command stops and says why. This run also shows which tests reach which change.
+3. Each change runs in its own game, 4 at the same time. To use fewer, set the variable `WORKERS`. Only the tests that reach the change run: first those of the module, then the other fast ones, then those that need more than a second. The first failure ends the game.
+
+A change counts as noticed when a test fails, when the mod stops the game with an error, or when an endless loop starts. The switch counts the work of Lua, so it finds a loop after a few seconds, also while the mod loads and inside `pcall`. The command repeats a game that ends in another way. When this happens three times, and also without the change, the command stops with an error.
+
+The results go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. These differences matter when you read the results:
+
+- A change that no test reaches is a survivor too. The web page shows it as "no coverage".
+- Of a change over several lines, the `.json` file holds only the first and the last line.
+- The `.json` file counts an endless loop in `timedOut`. Here it is proven, so do not measure again because of it.
+- The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
+- Stryker does not change types, imports, single numbers, and the values of an `enum`.
+- When TypeScriptToLua cannot translate a change, the change does not count. The output lists it with the reason.
+- A comment such as `// Stryker disable` in a module makes the run fail, because it would hide a survivor.
+- A failed test runs once again without the change, after the same tests as before. When it fails there too, it needs a test that did not run, so all tests run for this change. This takes longer, so let each test prepare all that it needs.
+
+The mutation check, the baseline, and the runs on GitHub do not use TypeScript modules yet.
 
 ### Mutation check
 
