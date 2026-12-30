@@ -99,6 +99,55 @@ test("a prototype field that Factorio does not use is a failure, and the output 
   assert.equal(errors(), "Error: Factorio does not use the prototype fields above");
 });
 
+const STOPPED = `  43.534 Error RunTest.cpp:101: Error at tick 7592: The mod Squirrel Madness (0.1.0) caused a non-recoverable error.
+__squirrel_madness__/scripts/nut.lua:3: broken
+stack traceback:
+	__squirrel_madness__/scripts/nut.lua:3: in function 'crack'
+`;
+const PROVOKED = "   0.500 Script @__squirrel_madness__/a.lua:1: 0.400 Error a.lua: broken\nstack traceback:\n\ta.lua:1: in main chunk\n";
+const WINDOW = '   0.009 Program arguments: "factorio" "--load-game" "save.zip" "-c"\n';
+const NO_WINDOW = '   0.009 Program arguments: "factorio" "--test-save" "save.zip" "-c"\n';
+const SCENARIO = '   0.009 Program arguments: "factorio" "--test-scenario" "nut/nut" "-c"\n';
+const PASSED = "  34.794 Info RunTest.cpp:105: Test passed at tick 78686\n";
+
+for (const [name, log] of [
+  ["without a window", NO_WINDOW + PASSED],
+  ["without a window, in a scenario", SCENARIO + PASSED],
+  ["without a window, in which a test provoked an error", NO_WINDOW + PROVOKED + PASSED],
+  ["with a window", WINDOW],
+  ["with a window, in which a test provoked an error", WINDOW + PROVOKED],
+  ["with a window, and an error of Factorio without Lua code", `${WINDOW}   0.100 Error Sound.cpp:12: no device\n   0.200 Script @a.lua:1: stack traceback:\n`],
+]) {
+  test(`a game ${name}, that ended well, is a success`, (t) => {
+    const { start, output, errors } = setUp(t, { log: log + ALL_FIELDS_USED });
+    assert.equal(start(), 0);
+    assert.deepEqual([output(), errors()], ["", ""]);
+  });
+}
+
+for (const [name, log] of [["without", NO_WINDOW], ["with", WINDOW]]) {
+  test(`an error of a mod that stopped a game ${name} a window after the tests is a failure`, (t) => {
+    const { start, output, errors } = setUp(t, { log: `${log}${ALL_FIELDS_USED}  43.533 Loading\n${STOPPED}  43.540 Goodbye\n` });
+    assert.equal(start(), 1);
+    assert.equal(output(), STOPPED.trim());
+    assert.equal(errors(), "Error: the error above stopped the game, although the tests ended. For its TypeScript lines, run `pnpm run translate-error`");
+  });
+}
+
+for (const [name, log] of [
+  ["a game that was killed", NO_WINDOW],
+  ["a game that was killed in a scenario", SCENARIO],
+  ["a crash", `${NO_WINDOW}   3.058 Error CrashHandler.cpp:614: Received SIGSEGV\n`],
+  ["a game that was killed after a mod wrote the text of a success", `${NO_WINDOW}   0.500 Script @a.lua:1: 0.400 Info a: Test passed at tick 1\n`],
+]) {
+  test(`${name} after the tests is a failure`, (t) => {
+    const { data, start, output, errors } = setUp(t, { log: log + ALL_FIELDS_USED });
+    assert.equal(start(), 1);
+    assert.equal(output(), "");
+    assert.equal(errors(), `Error: the game crashed or was stopped after the tests, see ${path.join(data, "factorio-current.log")}`);
+  });
+}
+
 test("a log without the check for unused prototype fields is a failure", (t) => {
   const { data, start, errors } = setUp(t, { log: "Checking unused prototype data\n" });
   assert.equal(start(), 1);

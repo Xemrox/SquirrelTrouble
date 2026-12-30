@@ -58,6 +58,22 @@ function checkUnusedPrototypeFields(logFile) {
   return 0;
 }
 
+// When the game stops after the tests, FactorioTest already has the results and calls the run a success.
+function checkGameEndedWell(logFile) {
+  const log = fs.readFileSync(logFile, "utf8");
+  // Only an entry of Factorio itself, not one that a mod wrote with log(). The stack trace shows that the error comes from Lua code.
+  const error = log.split(/^(?= *\d+\.\d{3} )/m)
+    .find((entry) => /^ *\d+\.\d{3} Error /.test(entry) && entry.includes("stack traceback:"));
+  // Without a window, Factorio writes that the run passed. This is missing after a crash too. A game with a window does not write it.
+  const hasNoWindow = / "--test-(save|scenario)" /.test(log);
+  if (hasNoWindow ? /^ *\d+\.\d{3} Info .*: Test passed at tick /m.test(log) : !error) return 0;
+  if (error) console.log(error.trim());
+  console.error(error
+    ? "Error: the error above stopped the game, although the tests ended. For its TypeScript lines, run `pnpm run translate-error`"
+    : `Error: the game crashed or was stopped after the tests, see ${logFile}`);
+  return 1;
+}
+
 // FactorioTest calls a run in which no test ran a success, for example with a typing mistake in the filter.
 // Without an output file, or after the watch mode, there are no new results to check.
 function checkSomeTestPassed(results, modifiedBefore) {
@@ -97,7 +113,8 @@ function run([subcommand, ...options], {
   const { status, error } = spawn(node, args, { cwd: ROOT, env, stdio: "inherit" });
   if (error) throw error;
   if (status !== 0) return status ?? 1;
-  return checkSomeTestPassed(results, modifiedBefore) || checkUnusedPrototypeFields(path.join(data, "factorio-current.log"));
+  const log = path.join(data, "factorio-current.log");
+  return checkSomeTestPassed(results, modifiedBefore) || checkGameEndedWell(log) || checkUnusedPrototypeFields(log);
 }
 
 const isWatch = (arg) => /^(--watch|-\w*w\w*)$/.test(arg);
