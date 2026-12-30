@@ -102,7 +102,7 @@ Slow tests are groups that simulate a long time in the game. They have a tag dir
 
 - **Local:** `pnpm run test:mutation <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
 - **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every Lua script, each in its own job, and all [Node scripts](#mutation-tests-of-the-node-scripts) in one job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
-- **Every night:** the same workflow tests every script on `main` and publishes the scores of the Lua scripts on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a Lua script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`. The run leaves out `constants.lua`, because the tests calculate with the constants and pass with other values too.
+- **Every night:** the same workflow tests every script on `main` and publishes the scores of the Lua scripts on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a Lua script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`.
 
 Each run writes two files with the name of the script, for example `squirrels-flee`:
 
@@ -113,7 +113,7 @@ The score in the `.json` file and in the output leaves out changes of `nil` to `
 
 Go through every survivor. If the change makes the mod behave differently, add a test that fails with it. If the behavior stays the same, no test can notice it, so leave it: a score below 100 % is normal.
 
-The target is a score of at least **80 % for each script**. `constants.lua` does not count.
+The target is a score of at least **80 % for each script**.
 
 ### Mutation tests of the Node scripts
 

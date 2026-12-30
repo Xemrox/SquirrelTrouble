@@ -12,8 +12,7 @@ const TARGET = 80;
 const ROOT = path.join(__dirname, "..");
 const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "mutation-baseline.json");
-// The tests calculate with the constants, so they pass with other values too.
-const LEFT_OUT = ["constants.lua", "tests.lua"];
+const LEFT_OUT = ["tests.lua"];
 
 function listLuaScripts() {
   return fs

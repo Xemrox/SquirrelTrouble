@@ -4,5 +4,6 @@
     "noEmit": true,
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/prototype"]
   },
-  "include": ["data*.ts", "prototypes", "types/lua-modules.d.ts"]
+  // The runtime stage checks the constants too, so they can use only what both stages have.
+  "include": ["data*.ts", "prototypes", "scripts/constants.ts", "types/lua-modules.d.ts"]
 }

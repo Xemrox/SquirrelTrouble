@@ -1,5 +1,5 @@
 import type { ChunkPosition, MapPosition } from "factorio:runtime";
-import { chunk_size } from "scripts.constants";
+import { chunk_size } from "../constants";
 
 export type Area = {
   left_top: MapPosition;

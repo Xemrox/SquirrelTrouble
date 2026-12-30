@@ -28,7 +28,7 @@ Gameplay code calls the modules directly, for example `squirrels.snapshot`. The 
 
 ## Squirrel overlay
 
-Set `constants.debug_squirrel_selection_overlay = true` in `scripts/constants.lua` to draw two circles around a selected squirrel. Set it back to `false` before you commit.
+Set `debug_squirrel_selection_overlay` to `true` in [constants.ts](../src/scripts/constants.ts), and build the mod, to draw two circles around a selected squirrel. Set it back to `false` before you commit.
 
 - filled orange circle: the area where the squirrel looks for machines and belts nearby
 - red ring: how far the squirrel goes to look for belts

@@ -19,7 +19,7 @@ test("a changed script and a changed test file both select the script, but only 
 });
 
 test("files without a mutation score select nothing", () => {
-  const changed = ["squirrel_madness/scripts/constants.lua", "squirrel_madness/tests/scene.lua", "squirrel_madness/tests/other_test.lua", "README.md"];
+  const changed = ["src/scripts/constants.ts", "squirrel_madness/tests/scene.lua", "squirrel_madness/tests/other_test.lua", "README.md"];
   assert.deepEqual(scriptsToTest(changed, [A, B]), []);
 });
 

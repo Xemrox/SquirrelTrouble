@@ -1,6 +1,6 @@
 // Tests of the recipe definitions.
 
-import { names } from "scripts.constants";
+import { names } from "../../scripts/constants";
 
 /** The amount of each ingredient. */
 function getAmounts(recipeName: string): LuaTable<string, number> {

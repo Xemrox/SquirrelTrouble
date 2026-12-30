@@ -1,4 +1,4 @@
--- constants.lua is pure data with no runtime references, so the data stage can share it rather than
+-- constants.ts is pure data with no runtime references, so the data stage can share it rather than
 -- duplicating tuning numbers. Keep it that way.
 local constants = require("scripts.constants")
 

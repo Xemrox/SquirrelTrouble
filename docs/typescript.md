@@ -52,7 +52,7 @@ When the build fails, no test starts. The build also fails when a [migration](ol
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, for example `scripts.constants`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
+- Import a module that is still Lua by its Lua name, for example `scripts.regions.math`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
@@ -96,6 +96,8 @@ The check refuses a run of selected tests, a run with a game window, and a run t
 Lua code that uses a ported module is still checked. `pnpm run check:types` first runs [lua-types.ts](../tooling/lua-types.ts), which writes the types of all exports to `dist/lua-types/`, where EmmyLua reads them. When the editor shows old types, run `node tooling/lua-types.ts`.
 
 - Write the types of all parameters and results of an exported function, and export the types that it uses. A type that `lua-types.ts` cannot translate stops the check, because a mistake in the Lua code would stay hidden otherwise. Then use a simpler type, or extend `lua-types.ts` and its test. Never replace the type by `any`.
+- An exported constant is copied with its value, for example `M.region_tile_span = 64`. So the Lua type check finds a misspelled name in `constants.names`, too. `lua-types.ts` knows numbers, texts, `true` and `false`, lists, objects, calculations with `+`, `-`, `*` and `/`, and other constants of the same file. It stops at an object inside another object or list, because the Lua type check would not find a misspelled field there. The example is [constants.ts](../src/scripts/constants.ts).
+- Write the type of a constant when `lua-types.ts` cannot copy the value, when code looks up any text in it (`Record<string, true>`), or when a test changes it (`boolean`). Then the Lua type check uses only this type, and does not find a misspelled key in a `Record`. Write `as const` after each other object or list, so that TypeScript knows the exact names.
 - An `interface` becomes a `---@class`: a function that takes it accepts only a value of this class. A `type` with fields becomes an `---@alias`: it accepts every table with the same fields. Choose the one that the Lua module had. For example, Lua code passes an `Area` to functions of Factorio that expect a `BoundingBox`, so `Area` is a `type`.
 
 ### Prototypes
@@ -149,7 +151,7 @@ Do not put a key into the types that `ensure()` removes. A test or a migration t
 - **Conditions:** in Lua, `0` and `""` count as true. So compare numbers and strings: `count > 0`, not `count`.
 - **`Map` and `Set`:** they are slow in Lua, and have a metatable, which a save does not keep. Use `LuaTable`, `LuaMap`, or `LuaSet`, which become plain tables.
 - **Exported variables that change:** a module that imports the variable can keep the old value. Export a function that returns it.
-- **Imported fields that change:** `import { a } from "scripts.b"` copies `a` once. When Lua code or a test sets the field later, for example `constants.debug_squirrel_selection_overlay` or `relocation.find_destination`, the copy keeps the old value, and no check finds it. For such a module, write `import * as b` and use `b.a` at each place.
+- **Imported fields that change:** `import { a } from "scripts.b"` or `from "./b"` copies `a` once. When Lua code or a test sets the field later, for example `constants.debug_squirrel_selection_overlay` or `relocation.find_destination`, the copy keeps the old value, and no check finds it. For such a module, write `import * as b` and use `b.a` at each place. A test that sets such a constant first assigns the module to a variable with a type: `const changeable: { a: boolean } = b`.
 - **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
 - **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
 

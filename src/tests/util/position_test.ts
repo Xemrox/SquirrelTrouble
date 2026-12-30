@@ -1,6 +1,6 @@
 // Behavioral tests for scripts/util/position.ts.
 
-import { chunk_size } from "scripts.constants";
+import { chunk_size } from "../../scripts/constants";
 import * as position_ops from "../../scripts/util/position";
 
 describe("util.position submodule", () => {

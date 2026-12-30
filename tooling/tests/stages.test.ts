@@ -70,6 +70,15 @@ test("a global of another stage is an error in every file of the stage", (t) => 
   assert.deepEqual(errors.toSorted(), expected.toSorted());
 });
 
+test("the constants can use only the globals of both the data and the runtime stage", (t) => {
+  const errors = check(t, { "scripts/constants.ts": uses(["game", "data", "settings"]) });
+
+  assert.deepEqual([...new Set(errors)].toSorted(), [
+    "scripts/constants.ts:1 Cannot find name 'game'.",
+    "scripts/constants.ts:2 Cannot find name 'data'.",
+  ]);
+});
+
 test("a stage can use its own globals", (t) => {
   const runtime = [
     "print(script.active_mods, game, prototypes, settings.global, settings.startup, rendering, remote);",

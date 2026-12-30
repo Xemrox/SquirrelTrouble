@@ -2,7 +2,7 @@
 // technology of the player force is switched on and off.
 
 import type { LuaForce } from "factorio:runtime";
-import { technologies as names } from "scripts.constants";
+import { technologies as names } from "../../scripts/constants";
 import * as technologies from "../../scripts/util/technologies";
 
 const RELOCATION = names.wildlife_relocation;

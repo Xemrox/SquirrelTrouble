@@ -154,14 +154,13 @@ test("results that do not fit into the baseline are an error and change nothing"
   assert.equal(fs.readFileSync(baselineFile, "utf8"), before);
 });
 
-test("every script of the mod is measured, except the constants and the list of the test files", () => {
+test("every script of the mod is measured, except the list of the test files", () => {
   const scripts = listLuaScripts();
 
   assert.ok(scripts.every((file) => file.endsWith(".lua")));
   assert.deepEqual(scripts, [...scripts].sort());
   assert.ok(scripts.includes("squirrel_madness/scripts/runtime.lua"));
   assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/flee.lua"));
-  assert.ok(!scripts.includes("squirrel_madness/scripts/constants.lua"));
   assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
 });
 
