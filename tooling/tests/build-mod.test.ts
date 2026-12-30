@@ -11,7 +11,7 @@ import { build, compile, listGenerated, watch, type Folders } from "../build-mod
 function createMod(t: TestContext, files: Record<string, string>): Folders {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "build-mod-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  const needed = { "mod/scripts/tests.lua": 'require("tests.old_test")\n', "mod/migrations/first.lua": "" };
+  const needed = { "mod/migrations/first.lua": "" };
   for (const [file, content] of Object.entries({ ...needed, ...files })) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), content);
@@ -39,13 +39,17 @@ test("copies the mod, and removes files of an earlier build", (t) => {
   assert.equal(fs.existsSync(path.join(folders.output, "old.lua")), false);
 });
 
-test("registers the TypeScript tests after the Lua tests", (t) => {
+test("registers the tests, and records lines only in a build for the coverage", (t) => {
   const folders = createMod(t, { "src/tests/util/new_test.ts": "", "src/tests/scene.ts": "" });
+  const recorder = path.join(folders.output, "tests/coverage.lua");
 
-  build(folders, copyTypeScript);
+  assert.equal(build(folders, copyTypeScript, true), 0);
+  assert.equal(read(folders, "scripts/tests.lua"), 'require("tests.coverage")\nrequire("tests.util.new_test")\n');
+  assert.match(fs.readFileSync(recorder, "utf8"), /debug\.sethook/);
 
-  assert.equal(read(folders, "scripts/tests.lua"), 'require("tests.old_test")\nrequire("tests.util.new_test")\n');
-  assert.equal(fs.readFileSync(path.join(folders.mod, "scripts/tests.lua"), "utf8"), 'require("tests.old_test")\n');
+  assert.equal(build(folders, copyTypeScript), 0);
+  assert.equal(read(folders, "scripts/tests.lua"), 'require("tests.util.new_test")\n');
+  assert.equal(fs.existsSync(recorder), false);
 });
 
 test("refuses a file that exists in Lua and in TypeScript, and starts no compiler", (t) => {

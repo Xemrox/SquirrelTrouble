@@ -190,7 +190,6 @@ const files = {
   "src/scripts/calls.ts": CALLS,
   [`src/${LONG}.ts`]: NUT,
   "mod/info.json": JSON.stringify({ version: "1.2.3" }),
-  "mod/scripts/tests.lua": "",
   "mod/migrations/first.lua": "",
   "mod/scripts/old.lua": 'local old = {}\nerror("old")\n',
 };

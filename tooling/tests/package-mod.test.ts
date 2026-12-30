@@ -21,7 +21,6 @@ function createMod(t: TestContext, scripts: Record<string, string> = {}): { fold
   for (const folder of ["src", "mod/scripts", "mod/migrations", "dist"]) {
     fs.mkdirSync(path.join(root, folder), { recursive: true });
   }
-  fs.writeFileSync(path.join(root, "mod/scripts/tests.lua"), "");
   fs.writeFileSync(path.join(root, "mod/migrations/first.lua"), "");
   fs.writeFileSync(path.join(root, "mod/data.lua"), "new");
   const info = { name: "nuts", version: "1.2.3", package: { scripts } };
@@ -151,7 +150,7 @@ test("packs the real mod with only the files that it uses, also after a build fo
   const dist = createFolder(t);
   const folders = { ...FOLDERS, output: path.join(dist, "squirrel_madness") };
   assert.equal(
-    build(folders, (draft) => compile(draft, true)),
+    build(folders, (draft) => compile(draft, true), true),
     0,
   );
   const readOutput = () => fs.readFileSync(path.join(folders.output, "scripts/util/position.lua"), "utf8");
@@ -173,7 +172,7 @@ test("packs the real mod with only the files that it uses, also after a build fo
   );
   const copied = listFiles(folders.mod);
   const built = [...copied, ...listGenerated(folders.source), "lualib_bundle.lua"].filter(
-    (file) => !file.startsWith("tests/") && file !== "scripts/tests.lua",
+    (file) => !file.startsWith("tests/"),
   );
   const texts = new Map([...zip].map(([file, content]) => [file, content.toString()]));
   assert.deepEqual(
@@ -187,7 +186,7 @@ test("packs the real mod with only the files that it uses, also after a build fo
     if (copied.includes(file)) assert.ok(content.equals(fs.readFileSync(path.join(folders.mod, file))), file);
   }
   for (const [file, content] of zip) {
-    assert.doesNotMatch(file, /\.(ts|map)$|_test\.lua$/);
+    assert.doesNotMatch(file, /\.(ts|map)$|_test\.lua$|^tests\/|^scripts\/tests\.lua$/);
     if (file.endsWith(".lua")) assert.doesNotMatch(content.toString(), /SourceMapTraceBack|sourceMappingURL/, file);
   }
 });

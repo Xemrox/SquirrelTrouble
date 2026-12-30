@@ -12,7 +12,7 @@ import { describeFunction, findFunctions, parse, type MeasuredFunction } from ".
 import { findLuaFunctions, type LuaFunction } from "./lua-functions.ts";
 import { readSegments } from "./source-map.ts";
 
-/** What the tests ran in one Lua file. squirrel_madness/tests/coverage.lua records it. */
+/** What the tests ran in one Lua file. coverage.lua records it. */
 export interface LuaCoverage {
   /** For all lines with code of the functions that ran. */
   hits: Map<number, number>;
@@ -167,7 +167,7 @@ export const hashCode = (root: string): Record<string, string> =>
 export function measureModules(modules: Module[], lcov: string): { coverage: TypeScriptCoverage; lcov: string } {
   const files = parseLuaCoverage(lcov);
   const measured = modules.map((module) => {
-    const lua = module.file.replace(/^src\/(.*)\.ts$/, "squirrel_madness/$1.lua");
+    const lua = module.file.replace(/^src\/(.*)\.ts$/, "$1.lua");
     return { file: module.file, ran: files.has(lua), ...measureModule(module, files.get(lua)) };
   });
   return {

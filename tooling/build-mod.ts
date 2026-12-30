@@ -1,6 +1,7 @@
 // Builds the mod that Factorio loads: `node tooling/build-mod.ts`. With `--watch`, it builds again after each change.
 // With `--stop-with-parent`, watching ends when the program that started it ends.
-// With `--tests`, stack traces in the game name the lines of the TypeScript code. A release does not need this.
+// With `--tests`, stack traces in the game name the lines of the TypeScript code, and the game can record which lines the tests run.
+// A release does not need this.
 // With `--branches <folder>`, it builds a mod for the branch coverage into this folder, relative to the root of the repository.
 // It copies squirrel_madness/ to dist/, and TypeScriptToLua adds the Lua files that it generates from src/.
 import { spawnSync } from "node:child_process";
@@ -10,7 +11,9 @@ import { parseArgs } from "node:util";
 import { findMigrationProblems } from "./check-migrations.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
+/** The list of the tests. FactorioTest runs only the files that it requires. */
 const TESTS = "scripts/tests.lua";
+const COVERAGE = "tests/coverage.lua";
 const DAY = 24 * 60 * 60 * 1000;
 
 export interface Folders {
@@ -128,11 +131,25 @@ const describeSources = ({ source, mod }: Folders): string => `${describeFiles(s
 
 type Compile = (folders: Folders) => number;
 
+/** Writes the list of the tests. With `coverage`, the mod can record which lines they run. */
+function registerTests(draft: string, generated: string[], coverage: boolean): void {
+  const tests = generated.filter((file) => file.endsWith("_test.lua"));
+  if (coverage) {
+    // First, so that it sees all tests.
+    tests.unshift(COVERAGE);
+    fs.mkdirSync(path.join(draft, "tests"), { recursive: true });
+    fs.copyFileSync(path.join(import.meta.dirname, "coverage.lua"), path.join(draft, COVERAGE));
+  }
+  const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
+  fs.mkdirSync(path.join(draft, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(draft, TESTS), requires.join(""));
+}
+
 /**
  * Returns the exit code. A build that fails does not change the output. Other builds of the same output can run at the same time.
- * Tests replace `start`.
+ * With `coverage`, the mod can record which lines the tests run. Tests replace `start`.
  */
-export function build(folders: Folders = FOLDERS, start: Compile = compile): number {
+export function build(folders: Folders = FOLDERS, start: Compile = compile, coverage = false): number {
   const { source, mod, output } = folders;
   const sources = describeSources(folders);
   const generated = listGenerated(source);
@@ -151,7 +168,7 @@ export function build(folders: Folders = FOLDERS, start: Compile = compile): num
     const missing = generated.filter((file) => !fs.existsSync(path.join(draft, file)));
     if (missing.length > 0) {
       // Someone deleted or renamed a TypeScript file since the start of this build.
-      if (describeSources(folders) !== sources) return build(folders, start);
+      if (describeSources(folders) !== sources) return build(folders, start, coverage);
       console.error(
         `Error: the compiler did not write these files. If it shows a warning above, fix that first:\n${missing.join("\n")}`,
       );
@@ -166,30 +183,32 @@ export function build(folders: Folders = FOLDERS, start: Compile = compile): num
       return 1;
     }
 
-    // FactorioTest runs only the files that scripts/tests.lua requires.
-    const tests = generated.filter((file) => file.endsWith("_test.lua"));
-    const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
-    fs.appendFileSync(path.join(draft, TESTS), requires.join(""));
+    registerTests(draft, generated, coverage);
     publish(draft, output);
   } finally {
     fs.rmSync(draft, { recursive: true, force: true });
   }
   // This build could have replaced a newer one that was faster, so do not leave old code in the output.
-  return describeSources(folders) === sources ? 0 : build(folders, start);
+  return describeSources(folders) === sources ? 0 : build(folders, start, coverage);
 }
 
 /**
  * Builds now and after each change. Clear the timer to stop it.
  * It compares the files itself, because on Linux `fs.watch` of Node 22 loses a file that an editor replaces instead of changing it.
  */
-export function watch(folders: Folders = FOLDERS, start: Compile = compile, interval = 500): NodeJS.Timeout {
+export function watch(
+  folders: Folders = FOLDERS,
+  start: Compile = compile,
+  interval = 500,
+  coverage = false,
+): NodeJS.Timeout {
   let last: string | undefined;
   return setInterval(() => {
     try {
       const found = describeSources(folders);
       if (found === last) return;
       last = found;
-      if (build(folders, start) === 0) console.log("The built mod is up to date.");
+      if (build(folders, start, coverage) === 0) console.log("The built mod is up to date.");
       else console.error("Error: the build failed, so the built mod still has the old code.");
     } catch (error) {
       // For example, a file that disappeared during the build. The next change starts a new build.
@@ -219,6 +238,6 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const folders = branches === undefined ? FOLDERS : { ...FOLDERS, output: path.join(ROOT, branches) };
   const start: Compile = (draft) => compile(draft, tests, branches !== undefined);
   if (values["stop-with-parent"]) stopWithParent();
-  if (values.watch) watch(folders, start);
-  else process.exitCode = build(folders, start);
+  if (values.watch) watch(folders, start, undefined, tests);
+  else process.exitCode = build(folders, start, tests);
 }

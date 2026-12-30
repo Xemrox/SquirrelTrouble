@@ -195,7 +195,7 @@ test("a Lua line without an instruction does not count in a function that ran, b
   assert.deepEqual(measure({ empty: ["return a + b"], uncalled: ["defaults(a, b)"] }).of("defaults"), [0, 2]);
 });
 
-const RECORDED = "SF:squirrel_madness/scripts/log.lua\nFN:7,7-9\nFNDA:1,7-9\nDA:8,2\nDA:9,2\nend_of_record\n";
+const RECORDED = "SF:scripts/log.lua\nFN:7,7-9\nFNDA:1,7-9\nDA:8,2\nDA:9,2\nend_of_record\n";
 
 test("a module that no test loads counts as not covered, and only src/scripts/ counts", () => {
   const key = findLuaFunctions(fs.readFileSync(path.join(root, BUILT, "scripts/log.lua"), "utf8"))[0]!.key;
@@ -227,8 +227,8 @@ test("a module without its generated Lua code is an error", () => {
 
 test("reads the lines and the functions that ran from the report of the game", () => {
   const files = parseLuaCoverage(`${RECORDED}SF:b.lua\nDA:1,0\nend_of_record\n`);
-  assert.deepEqual([...files.keys()], ["squirrel_madness/scripts/log.lua", "b.lua"]);
-  assert.deepEqual(files.get("squirrel_madness/scripts/log.lua"), {
+  assert.deepEqual([...files.keys()], ["scripts/log.lua", "b.lua"]);
+  assert.deepEqual(files.get("scripts/log.lua"), {
     hits: new Map([
       [8, 2],
       [9, 2],

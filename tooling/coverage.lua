@@ -35,8 +35,6 @@ local function register(func)
   return lines
 end
 
--- EmmyLua does not know that the thread can be left out.
----@diagnostic disable-next-line: param-type-mismatch
 debug.sethook(function(_, line)
   local func = getinfo(2, "f").func
   local lines = lines_by_function[func]
@@ -53,7 +51,7 @@ after_all(function()
   debug.sethook()
   local output = {}
   for path, lines in pairs(files) do
-    output[#output + 1] = "SF:squirrel_madness/" .. path
+    output[#output + 1] = "SF:" .. path
     for name, line in pairs(called[path]) do
       output[#output + 1] = "FN:" .. line .. "," .. name
       output[#output + 1] = "FNDA:1," .. name

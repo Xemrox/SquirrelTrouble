@@ -108,7 +108,7 @@ export async function play(setup: Setup, run: Run, signal: AbortSignal): Promise
     path.join(own, "mods"),
     "--config",
     path.join(own, "config.ini"),
-    // Only the switch needs it. Without the switch, tests/coverage.lua would use it to count each line, which takes a minute.
+    // Only the switch needs it.
     ...(run.switch ? ["--enable-unsafe-lua-debug-api"] : []),
     "--test-arg",
     `FACTORIO_TEST:${JSON.stringify({ mod: MOD, config })}`,
