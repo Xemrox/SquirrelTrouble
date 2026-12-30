@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { hashCode } = require("../../tooling/typescript-coverage.ts");
 const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, scoreTypeScript, check, main } = require("../../scripts/check-crap.js");
 
 const FILE = "squirrel_madness/scripts/a.lua";
@@ -182,26 +183,35 @@ test("a mod without functions is an error", (t) => {
 });
 
 const PORTED = "src/scripts/ported.ts";
-const measured = { file: PORTED, name: "find", complexity: 4, start: 1, end: 3, lines: 2, hit: 1 };
+const measured = { file: PORTED, name: "find", complexity: 4, start: 1, end: 3, lines: 2, hit: 1, shared: false };
 
 // Adds a TypeScript module to the mod, and the functions that the last coverage run found. Returns the path of these functions.
-function addTypeScript(root, functions = [measured]) {
+function addTypeScript(root, functions = [measured], unused = []) {
   fs.mkdirSync(path.join(root, "src/scripts"), { recursive: true });
   fs.writeFileSync(path.join(root, PORTED), "export function find(a) {\n  return a?.b?.c?.d;\n}\n");
   const file = path.join(root, "typescript.json");
-  fs.writeFileSync(file, JSON.stringify(functions));
+  fs.writeFileSync(file, JSON.stringify({ hashes: hashCode(root), unused, functions }));
   return file;
 }
 
 test("a TypeScript function gets its score from the lines that the coverage run found", (t) => {
   const root = tempFolder(t);
   const { lines, hit, ...code } = measured;
-  assert.deepEqual(scoreTypeScript(root, addTypeScript(root)), [{ ...code, lines: 2, hit: 1, coverage: 0.5, crap: 6 }]);
+  assert.deepEqual(scoreTypeScript(root, addTypeScript(root, [measured], [PORTED])), {
+    unused: [PORTED], functions: [{ ...code, lines: 2, hit: 1, coverage: 0.5, crap: 6 }],
+  });
 });
 
 test("missing or empty results for TypeScript are an error, and do not count as code without findings", (t) => {
   const root = tempFolder(t);
-  assert.throws(() => scoreTypeScript(root, path.join(root, "none.json")), /No coverage of the TypeScript code in .*none\.json/);
+  const incomplete = /No complete coverage of the TypeScript code in .*\.json\. Run `pnpm run test:coverage` first\./;
+  assert.throws(() => scoreTypeScript(root, path.join(root, "none.json")), incomplete);
+  const file = addTypeScript(root);
+  const complete = fs.readFileSync(file, "utf8");
+  for (const text of ["", complete.slice(0, 40), "[]", ...["hashes", "unused", "functions"].map((key) => complete.replace(key, "other"))]) {
+    fs.writeFileSync(file, text);
+    assert.throws(() => scoreTypeScript(root, file), incomplete, text);
+  }
   assert.throws(() => scoreTypeScript(root, addTypeScript(root, [])), /Found no TypeScript functions/);
 });
 
@@ -209,7 +219,32 @@ test("TypeScript code that is newer than the coverage is an error, because a new
   const root = tempFolder(t);
   const file = addTypeScript(root);
   fs.writeFileSync(path.join(root, "src/scripts/new.ts"), "export const run = () => 1;\n");
-  assert.throws(() => scoreTypeScript(root, file), /src\/scripts\/ changed after the coverage run\. Run `pnpm run test:coverage` again/);
+  const changed = /src\/scripts\/ changed after the coverage run\. Run `pnpm run test:coverage` first/;
+  assert.throws(() => scoreTypeScript(root, file), changed);
+  fs.rmSync(path.join(root, "src/scripts/new.ts"));
+  scoreTypeScript(root, file);
+  // Also an edit inside of a line, which moves no function.
+  fs.writeFileSync(path.join(root, PORTED), "export function find(a) {\n  return a?.b?.c?.e;\n}\n");
+  assert.throws(() => scoreTypeScript(root, file), changed);
+});
+
+test("without coverage the command prints what to run", (t) => {
+  const [root, lcov] = modWith(t, { "a.lua": "function M.good()\n  return 1\nend\n" }, `SF:${FILE}\nDA:2,1\n`);
+  const run = (options) => {
+    const errors = [];
+    const exitCode = main([], { root, lcov, onGitHub: undefined, out: { log: () => {}, error: (text) => errors.push(text) }, ...options });
+    return [exitCode, ...errors];
+  };
+  const none = path.join(root, "none");
+  assert.deepEqual(run({ typescript: none }), [
+    1, `Error: No complete coverage of the TypeScript code in ${none}. Run \`pnpm run test:coverage\` first.`,
+  ]);
+  assert.deepEqual(run({ lcov: none }), [1, `Error: No coverage in ${none}. Run \`pnpm run test:coverage\` first.`]);
+});
+
+test("a function that shares its Lua line gets advice that helps, because tests cannot", (t) => {
+  const { lines } = checkWith(t, [{ ...scored("find", 30), shared: true }], {});
+  assert.match(lines[2], /limit 15\. It shares a line of the generated Lua code .* Give the inner function a name in a statement of its own\.$/);
 });
 
 // Checks the functions against a baseline file. `read` returns the text of this file after the check.
@@ -303,12 +338,14 @@ test("the command prints the report, and its exit code says whether the check pa
 
 test("the command fails for a TypeScript function above the limit, and the baseline cannot excuse it", (t) => {
   const [root, lcov] = modWith(t, { "a.lua": "function M.good()\n  return 1\nend\n" }, `SF:${FILE}\nDA:2,1\n`);
-  const typescript = addTypeScript(root, [{ ...measured, hit: 0 }]);
+  const typescript = addTypeScript(root, [{ ...measured, hit: 0 }], [PORTED]);
   const baselineFile = path.join(root, "baseline.json");
   fs.writeFileSync(baselineFile, JSON.stringify({ [`${PORTED}:find`]: 50 }));
   const output = [];
   assert.equal(main([], { root, lcov, typescript, baselineFile, onGitHub: undefined, out: { log: (text) => output.push(text) } }), 1);
-  assert.deepEqual(output.join("\n").split("\n").slice(1), [
+  assert.deepEqual(output.join("\n").split("\n"), [
+    `No test runs a function of ${PORTED}, so its functions count as not covered.`,
+    "  CRAP   CC   Cov  Function",
     "  20.0    4    0%  find (src/scripts/ported.ts:1)",
     "   1.0    1  100%  M.good (squirrel_madness/scripts/a.lua:1)",
     "src/scripts/ported.ts:1: CRAP score of find is 20, limit 15. Add tests or make the function simpler.",

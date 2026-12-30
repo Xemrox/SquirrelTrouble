@@ -48,6 +48,8 @@ The command uses the build that is in `dist/squirrel_madness/` now, so translate
 - A pasted message has no time, so make sure yourself that the game ran this build. Builds for tests have other Lua lines than `pnpm run build`.
 - For an error of a release, check out its tag and run `pnpm run build` first. The zip has the same Lua lines. With a log, the command then warns that the files changed. Ignore that.
 
+The build uses one plugin of TypeScriptToLua, [line-printer.ts](../tooling/line-printer.ts). It starts a new Lua line at each operand of `&&`, `||`, and `? :` that is on another TypeScript line, so an error there and the [coverage](quality-gates.md#typescript-code) name the right line.
+
 When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too. The CRAP check [measures both languages](quality-gates.md#typescript-code), the other two only the Lua code.
 
 ### Debug TypeScript code

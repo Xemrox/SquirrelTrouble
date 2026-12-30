@@ -90,13 +90,14 @@ One TypeScript line often becomes several Lua lines, and can hold code of severa
 
 - **A line counts for the function that its code belongs to.** So the first line of a function counts for the code around it, but a default value in this line counts for the function itself.
 - **A line is covered only when all its Lua lines ran.** For example, `if (x) return y;` is not covered when `x` was never true, and `for (…; i++)` is not when no round came to its end.
+- **Operands on lines of their own count one by one.** When `&&`, `||`, or `? :` goes over several lines, the line of an operand that never ran is not covered. The build prints such an operand in a Lua line of its own with [line-printer.ts](../tooling/line-printer.ts), also for a release. Operands in one line count together, as in Lua: only the branch coverage tells them apart.
 - **An arrow function that no test calls is not covered**, also when the code around it in the same line ran. The whole line then counts as not covered.
-- **Lines without code of ours do not count**, such as imports, code outside of functions, and helper code that TypeScriptToLua adds. The game also has no instruction for the line of a `break` or `continue`, so it does not count when the function ran.
-- **A function that no test calls, and a module that no test loads, count as not covered.**
+- **Lines without code of ours do not count**, such as imports, code outside of functions, and helper code that TypeScriptToLua adds. The game also has no instruction for the line of a `break` or `continue`, or for a last operand that is only a constant or a local variable, so such a line does not count when the function ran.
+- **A function that no test calls counts as not covered.** The report names each module of which no test runs a function.
 
-Several functions in the same line of the generated Lua code count as not covered, also when tests call them, because the game cannot tell them apart. An example is `(a) => (b) => a + b`. When this lifts a score above the limit, give the inner function a name in a statement of its own.
+Several functions in the same line of the generated Lua code count as not covered, also when tests call them, because the game cannot tell them apart. An example is `(a) => (b) => a + b`. When this lifts a score above the limit, the check says so. Then give the inner function a name in a statement of its own.
 
-When the code in `src/scripts/` is newer than the last coverage run, `node scripts/check-crap.js` stops with an error. Run `pnpm run check:crap` again.
+Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: it stops with an error then, because the coverage does not fit the code. `node scripts/check-crap.js` alone also stops when the code is newer than the last coverage run.
 
 ### CRAP check of the Node scripts
 

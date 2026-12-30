@@ -44,6 +44,8 @@ export const listGenerated = (source: string): string[] =>
 export function compile({ source, output }: Folders, forTests = false): number {
   const tstl = path.join(ROOT, "node_modules/typescript-to-lua/dist/tstl.js");
   const args = [tstl, "-p", path.join(source, "tsconfig.json"), "--outDir", output];
+  // Also for a release, so that it has the same Lua code as the tests.
+  args.push("--luaPlugins", JSON.stringify([{ name: path.join(ROOT, "tooling/line-printer.cjs") }]));
   if (forTests) args.push("--sourceMapTraceback");
   const { status, error } = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (error) throw error;

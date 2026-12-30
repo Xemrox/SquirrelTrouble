@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const luaparse = require("luaparse");
-const { measureCode } = require("../tooling/typescript-coverage.ts");
+const { hashCode } = require("../tooling/typescript-coverage.ts");
 const { DATA } = require("./test-factorio.js");
 
 const LIMIT = 15;
@@ -20,6 +20,8 @@ const BASELINE = path.join(ROOT, "tools", "crap-baseline.json");
 const LCOV = path.join(DATA, "script-output/lcov.info");
 // The TypeScript functions with their coverage. `pnpm run test:coverage` writes them, because only it knows the generated Lua code.
 const TYPESCRIPT = path.join(DATA, "script-output/typescript-functions.json");
+
+const AGAIN = "Run `pnpm run test:coverage` first.";
 
 const BRANCHES = new Set([
   "IfClause", "ElseifClause", "WhileStatement", "RepeatStatement",
@@ -126,8 +128,9 @@ function compareWithBaseline(functions, baseline) {
 
 // Returns the scores of all Lua functions of the mod, the highest first.
 function scoreMod(root = ROOT, lcov = LCOV) {
+  if (!fs.existsSync(lcov)) throw new Error(`No coverage in ${lcov}. ${AGAIN}`);
   const coverage = parseLcov(fs.readFileSync(lcov, "utf8"));
-  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcov}`);
+  if (Object.keys(coverage).length === 0) throw new Error(`No coverage data in ${lcov}. ${AGAIN}`);
 
   const files = fs
     .readdirSync(path.join(root, SCRIPTS), { recursive: true })
@@ -140,17 +143,34 @@ function scoreMod(root = ROOT, lcov = LCOV) {
   return functions;
 }
 
-// Returns the scores of all TypeScript functions of the mod. They have no `key`, so the baseline cannot excuse them.
-function scoreTypeScript(root = ROOT, file = TYPESCRIPT) {
-  const again = "Run `pnpm run test:coverage` again.";
-  if (!fs.existsSync(file)) throw new Error(`No coverage of the TypeScript code in ${file}. ${again}`);
-  const functions = JSON.parse(fs.readFileSync(file, "utf8"));
+// Returns the results of the last coverage run for the TypeScript code.
+function readTypeScript(root, file) {
+  let results = {};
+  try {
+    results = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    // The file is missing, or a run that was stopped wrote only a part of it.
+  }
+  const { hashes, unused, functions } = results;
+  if (!hashes || !unused || !functions) throw new Error(`No complete coverage of the TypeScript code in ${file}. ${AGAIN}`);
   if (functions.length === 0) throw new Error("Found no TypeScript functions");
-  // Otherwise a function that is newer than the coverage would be missing without a word.
-  const code = functions.map(({ lines, hit, ...fn }) => fn);
-  if (!isDeepStrictEqual(code, measureCode(root))) throw new Error(`The code in src/scripts/ changed after the coverage run. ${again}`);
-  return functions.map(({ lines, hit, ...fn }) => addScore(fn, lines, hit));
+  // Otherwise the scores would belong to old code, and a new function would be missing without a word.
+  if (!isDeepStrictEqual(hashes, hashCode(root))) throw new Error(`The code in src/scripts/ changed after the coverage run. ${AGAIN}`);
+  return { unused, functions };
 }
+
+// Returns the scores of all TypeScript functions of the mod, and the files of which no test ran a function.
+// The functions have no `key`, so the baseline cannot excuse them.
+function scoreTypeScript(root = ROOT, file = TYPESCRIPT) {
+  const { unused, functions } = readTypeScript(root, file);
+  return { unused, functions: functions.map(({ lines, hit, ...fn }) => addScore(fn, lines, hit)) };
+}
+
+// Tests cannot help when the game does not know which of several functions they ran.
+const adviceFor = (fn) =>
+  fn.shared
+    ? "It shares a line of the generated Lua code with another function, so its coverage is unknown. Give the inner function a name in a statement of its own."
+    : "Add tests or make the function simpler.";
 
 // Compares the scores with the baseline, and returns whether the check passed and the lines to print.
 // `update` lowers the baseline. The Node scripts have none, so their `baselineFile` is null.
@@ -165,7 +185,7 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
 
   const { regressions, lowered } = compareWithBaseline(functions, baselineFile ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {});
   for (const fn of regressions) {
-    const message = `CRAP score of ${fn.name} is ${fn.crap}, limit ${LIMIT}. Add tests or make the function simpler.`;
+    const message = `CRAP score of ${fn.name} is ${fn.crap}, limit ${LIMIT}. ${adviceFor(fn)}`;
     lines.push(onGitHub ? `::error file=${fn.file},line=${fn.start}::${message}` : `${fn.file}:${fn.start}: ${message}`);
   }
   lines.push(`CRAP check: ${functions.length} functions, ${regressions.length} new or worse above ${LIMIT}`);
@@ -184,7 +204,16 @@ function check(functions, { update, onGitHub, baselineFile = BASELINE }) {
 
 // Returns the exit code.
 function main(args, { root, lcov, typescript, baselineFile, onGitHub = process.env.GITHUB_ACTIONS, out = console } = {}) {
-  const functions = [...scoreMod(root, lcov), ...scoreTypeScript(root, typescript)].sort((a, b) => b.crap - a.crap);
+  let lua, ported;
+  try {
+    lua = scoreMod(root, lcov);
+    ported = scoreTypeScript(root, typescript);
+  } catch (error) {
+    out.error(`Error: ${error.message}`);
+    return 1;
+  }
+  for (const file of ported.unused) out.log(`No test runs a function of ${file}, so its functions count as not covered.`);
+  const functions = [...lua, ...ported.functions].sort((a, b) => b.crap - a.crap);
   const { passed, lines } = check(functions, { update: args.includes("--update-baseline"), onGitHub, baselineFile });
   out.log(lines.join("\n"));
   return passed ? 0 : 1;

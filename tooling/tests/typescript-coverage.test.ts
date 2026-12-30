@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { compile } from "../build-mod.ts";
 import { findLuaFunctions } from "../lua-functions.ts";
-import { measureCode, measureModule, measureTypeScript, parseLuaCoverage } from "../typescript-coverage.ts";
+import { hashCode, measureModule, measureModules, parseLuaCoverage, readModules } from "../typescript-coverage.ts";
 
 const FILE = "src/scripts/known.ts";
 // The tests name these lines by their number.
@@ -48,6 +48,13 @@ export function caught() {
 }
 export const lastLine = (a: boolean, b: () => void) =>
   a && b();
+export function chain(a: number) {
+  return a === 1
+    ? "one"
+    : a === 2
+      ? "two"
+      : "many";
+}
 `;
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "typescript-coverage-"));
@@ -94,7 +101,10 @@ function measure({ missed = [], uncalled = [], empty = [] }: Run = {}) {
   const called = findLuaFunctions(LUA)
     .map(({ key }) => key)
     .filter((key) => !has(uncalled, Number.parseInt(key, 10)));
-  const { functions, lcov } = measureModule(FILE, CODE, { lua: LUA, map: MAP }, { hits, called: new Set(called) });
+  const { functions, lcov } = measureModule(
+    { file: FILE, code: CODE, lua: LUA, map: MAP },
+    { hits, called: new Set(called) },
+  );
   const { hits: covered = new Map<number, number>() } = parseLuaCoverage(lcov).get(FILE) ?? {};
   return {
     uncovered: [...covered].filter(([, count]) => count === 0).map(([line]) => line),
@@ -110,7 +120,7 @@ function measure({ missed = [], uncalled = [], empty = [] }: Run = {}) {
 
 test("only lines of functions count, and neither imports nor code that TypeScriptToLua adds", () => {
   const { lines, uncovered, of } = measure();
-  assert.deepEqual(lines, [4, 5, 8, 9, 12, 14, 15, 18, 19, 21, 23, 25, 26, 28, 31, 32, 34, 36, 39]);
+  assert.deepEqual(lines, [4, 5, 8, 9, 12, 14, 15, 18, 19, 21, 23, 25, 26, 28, 31, 32, 34, 36, 39, 41, 42, 43, 44, 45]);
   // The game cannot tell apart the two functions in line 23, see below.
   assert.deepEqual(uncovered, [23]);
   assert.deepEqual(of("early"), [2, 2]);
@@ -140,6 +150,12 @@ test("a default value belongs to the function, also in its first line", () => {
   assert.deepEqual(measure({ missed: ["b = 5"] }).of("defaults"), [1, 2]);
 });
 
+test("operands of a condition over several lines that did not run are not covered", () => {
+  const { of, uncovered } = measure({ missed: ["(a == 2 and", '"two" or', '"many"'] });
+  assert.deepEqual(uncovered, [23, 43, 44, 45]);
+  assert.deepEqual(of("chain"), [2, 5]);
+});
+
 test("a loop line is covered only when the step to the next round ran", () => {
   assert.deepEqual(measure({ missed: ["i = i + 1"] }).uncovered, [18, 23]);
 });
@@ -148,12 +164,15 @@ test("functions in the same Lua line count as not called, because the game canno
   const { functions } = measure();
   const inLine = functions.filter(({ start }) => start === 23);
   assert.deepEqual(
-    inLine.map(({ name, hit, lines }) => [name, hit, lines]),
+    inLine.map(({ name, hit, lines, shared }) => [name, hit, lines, shared]),
     [
-      ["several", 0, 1],
-      ["(anonymous)", 0, 1],
+      ["several", 0, 1, true],
+      ["(anonymous)", 0, 1, true],
     ],
   );
+  assert.ok(functions.every(({ start, shared }) => shared === (start === 23)));
+  const { functions: withoutCalls } = measure({ uncalled: ["several = function"] });
+  assert.ok(withoutCalls.every(({ shared }) => !shared));
 });
 
 test("the first line of an inner function counts for the outer one, and only the body for the inner one", () => {
@@ -180,25 +199,30 @@ const RECORDED = "SF:squirrel_madness/scripts/log.lua\nFN:7,7-9\nFNDA:1,7-9\nDA:
 
 test("a module that no test loads counts as not covered, and only src/scripts/ counts", () => {
   const key = findLuaFunctions(fs.readFileSync(path.join(root, BUILT, "scripts/log.lua"), "utf8"))[0]!.key;
-  const { functions, lcov } = measureTypeScript(root, BUILT, RECORDED.replaceAll("7-9", key));
-  assert.deepEqual([...new Set(functions.map(({ file }) => file))], [FILE, "src/scripts/log.ts"]);
-  const known = functions.filter(({ file }) => file === FILE);
+  const modules = readModules(root, BUILT);
+  const { coverage, lcov } = measureModules(modules, RECORDED.replaceAll("7-9", key));
+  assert.deepEqual([...new Set(coverage.functions.map(({ file }) => file))], [FILE, "src/scripts/log.ts"]);
+  // values.ts has no functions, so no test can run one.
+  assert.deepEqual(coverage.unused, [FILE]);
+  const known = coverage.functions.filter(({ file }) => file === FILE);
   assert.ok(known.length > 10);
   assert.ok(known.every(({ hit, lines }) => hit === 0 && lines > 0));
   assert.match(lcov, /^SF:src\/scripts\/known\.ts\nDA:4,0\nDA:5,0\n/);
   assert.doesNotMatch(lcov, /values|prototypes/);
 });
 
-test("the functions without coverage are the same as those with coverage", () => {
-  const { functions } = measureTypeScript(root, BUILT, "");
-  assert.deepEqual(
-    functions.map(({ lines: _lines, hit: _hit, ...fn }) => fn),
-    measureCode(root),
-  );
+test("the hashes are those of the measured code, and change with it", () => {
+  const { hashes } = measureModules(readModules(root, BUILT), "").coverage;
+  assert.deepEqual(hashes, hashCode(root));
+  assert.deepEqual(Object.keys(hashes), [FILE, "src/scripts/log.ts", "src/scripts/values.ts"]);
+  const [known, ...others] = readModules(root, BUILT);
+  const changed = measureModules([{ ...known!, code: CODE.replace("a > 1", "a > 2") }, ...others], "").coverage;
+  assert.notEqual(changed.hashes[FILE], hashes[FILE]);
+  assert.equal(changed.hashes["src/scripts/log.ts"], hashes["src/scripts/log.ts"]);
 });
 
 test("a module without its generated Lua code is an error", () => {
-  assert.throws(() => measureTypeScript(root, "dist/other", ""), /ENOENT.*known\.lua/);
+  assert.throws(() => readModules(root, "dist/other"), /ENOENT.*known\.lua/);
 });
 
 test("reads the lines and the functions that ran from the report of the game", () => {
