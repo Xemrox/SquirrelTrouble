@@ -375,16 +375,16 @@ export interface FeederState {
   radius: number;
 }
 
-interface SquirrelPanelState {
-  region_x: number;
-  region_y: number;
+export interface SquirrelPanelState {
+  region_x: int32;
+  region_y: int32;
   state: SquirrelState;
   habitat_pressure: number;
   habitat_pressure_band: string;
   relocation_available: boolean;
   relocation_locked: boolean;
-  relocation_region_x?: number;
-  relocation_region_y?: number;
+  relocation_region_x?: int32;
+  relocation_region_y?: int32;
   relocation_forest_health?: number;
   relocation_squirrel_trust?: number;
   relocation_habitat_pressure?: number;
@@ -412,14 +412,19 @@ interface FeederSelectionContent extends StoredSelectionContent {
   state: FeederState;
 }
 
+export interface FoundRelocation {
+  destination?: RelocationCandidate;
+  candidate_count: uint32;
+}
+
 interface SquirrelSelectionContent extends StoredSelectionContent {
   state: SquirrelPanelState;
   /** It is missing until the force has the technology for the relocation. */
-  found?: { destination?: RelocationCandidate; candidate_count: uint32 };
+  found?: FoundRelocation;
 }
 
 /** While a lock is there, the squirrel stays selected although the cursor has left it. */
-interface SquirrelSelectionLock {
+export interface SquirrelSelectionLock {
   squirrel_id?: uint32;
   squirrel_unit_number?: uint64;
   surface_index: uint32;

@@ -264,26 +264,50 @@ function describeConstant(module: string, declaration: ts.VariableDeclaration, c
   return `---@class (exact) ${module}.${name.text}\nM.${name.text} = ${writeFields(value, constants)}`;
 }
 
+/** The modules of `import * as name from "./file"`, by this name. The value is the name that Lua code requires. */
+function listImportedModules(file: string, statements: readonly ts.Statement[]): Map<string, string> {
+  const modules = new Map<string, string>();
+  for (const { importClause, moduleSpecifier } of statements.filter(ts.isImportDeclaration)) {
+    // `import type` reaches no Lua code, so such a module cannot be passed on.
+    if (!importClause || importClause.isTypeOnly) continue;
+    const bindings = importClause.namedBindings;
+    if (!bindings || !ts.isNamespaceImport(bindings) || !ts.isStringLiteral(moduleSpecifier)) continue;
+    const { text } = moduleSpecifier;
+    const target = text.startsWith(".") ? path.posix.join(path.posix.dirname(file), text).replaceAll("/", ".") : text;
+    modules.set(bindings.name.text, target);
+  }
+  return modules;
+}
+
 /**
- * The functions in `export { create as new }`, by the name that Lua code uses. This form is only for a name that a function
- * in TypeScript cannot have.
+ * Finds what `export { … }` passes on. This form is only for a function with a name that it cannot have in TypeScript, such
+ * as `export { create as new }`, and for a whole module under the name of its import, such as `export { feeder }`.
  */
-function listRenamedFunctions(
+function listPassedOn(
   node: ts.ExportDeclaration,
   statements: readonly ts.Statement[],
-): [string, ts.FunctionDeclaration][] {
+  modules: ReadonlyMap<string, string>,
+): { functions: [string, ts.FunctionDeclaration][]; modules: [string, string][] } {
   const advice = "export each function and type where it is declared";
-  const { exportClause, moduleSpecifier } = node;
-  if (moduleSpecifier || !exportClause || !ts.isNamedExports(exportClause)) return refuse(node, advice);
-  return exportClause.elements.map(({ name, propertyName }) => {
+  const { exportClause, moduleSpecifier, isTypeOnly } = node;
+  if (moduleSpecifier || isTypeOnly || !exportClause || !ts.isNamedExports(exportClause)) return refuse(node, advice);
+
+  const passedOn: ReturnType<typeof listPassedOn> = { functions: [], modules: [] };
+  for (const { name, propertyName, isTypeOnly: isType } of exportClause.elements) {
+    const module = propertyName || isType ? undefined : modules.get(name.text);
+    if (module !== undefined) {
+      passedOn.modules.push([name.text, module]);
+      continue;
+    }
     const keyword = ts.identifierToKeywordKind(ts.factory.createIdentifier(name.text));
     const isReserved = keyword !== undefined && keyword <= ts.SyntaxKind.LastReservedWord;
     const declaration = statements.find(
       (other) => ts.isFunctionDeclaration(other) && other.name?.text === propertyName?.text,
     );
     if (!isReserved || !declaration || !ts.isFunctionDeclaration(declaration)) return refuse(node, advice);
-    return [name.text, declaration];
-  });
+    passedOn.functions.push([name.text, declaration]);
+  }
+  return passedOn;
 }
 
 const isConstant = (node: ts.Node): node is ts.VariableStatement =>
@@ -329,7 +353,9 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
   for (const node of statements) {
     if (ts.isExportAssignment(node)) refuse(node, "export each function and type where it is declared");
     if (ts.isExportDeclaration(node)) {
-      for (const [name, declaration] of listRenamedFunctions(node, statements)) functions.set(name, [declaration]);
+      const passedOn = listPassedOn(node, statements, listImportedModules(file, statements));
+      for (const [name, declaration] of passedOn.functions) functions.set(name, [declaration]);
+      for (const [name, target] of passedOn.modules) parts.push(`M.${name} = require("${target}")`);
       continue;
     }
     if (!has(node, ts.SyntaxKind.ExportKeyword)) continue;

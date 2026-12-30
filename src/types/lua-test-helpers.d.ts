@@ -31,3 +31,15 @@ declare module "tests.scene" {
   /** Lets `tear_down` remove an entity that can be outside of the places, and returns it. */
   export function track_entity<T extends LuaEntity | undefined>(entity: T): T;
 }
+
+declare module "tests.squirrels.theft_scene" {
+  import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
+
+  /** Builds belts to the east, and puts the items on them. `tear_down` of `tests.scene` removes the belts. */
+  export function create_belt_line(
+    origin: MapPosition,
+    length: uint32,
+    item_name: string,
+    item_count: uint32,
+  ): LuaEntity[];
+}

@@ -2,11 +2,11 @@
 // goes away together with the selected entity.
 
 import type { LuaEntity, LuaPlayer, uint32, uint64 } from "factorio:runtime";
-import * as selection from "scripts.selection.module";
 import * as squirrels from "scripts.squirrels.module";
 import { set_region_values, set_up, surface, tear_down } from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as selection from "../../scripts/selection/module";
 
 const ORIGIN = { x: 3400, y: 3000 };
 const SURVEY_PANEL = "squirrel_madness_survey_station_panel";

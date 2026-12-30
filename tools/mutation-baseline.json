@@ -229,38 +229,6 @@
       {"line":340,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
-  "squirrel_madness/scripts/selection/module.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 94.1,
-    "mutants": 17,
-    "noticed": 16,
-    "timedOut": 0,
-    "survivors": [
-      {"line":46,"column":55,"code":"if tick % constants.survey_overlay_refresh_interval ~= 0 then","operator":"relational_operator","original":"~=","replacement":">"}
-    ]
-  },
-  "squirrel_madness/scripts/selection/squirrel.lua": {
-    "commit": "fa633e6cd8eaa38243cfaf627190694cdda428f6",
-    "score": 93.6,
-    "mutants": 206,
-    "noticed": 193,
-    "timedOut": 0,
-    "survivors": [
-      {"line":70,"column":105,"code":"local destination, candidates = relocation.find_destination(squirrel.surface, squirrel.position, tick or game.tick)","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":220,"column":36,"code":"if opened and opened.object_name == \"LuaEntity\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":224,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":271,"column":35,"code":"and lock.squirrel_unit_number == squirrel.unit_number","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":272,"column":28,"code":"and lock.surface_index == squirrel.surface.index","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":272,"column":28,"code":"and lock.surface_index == squirrel.surface.index","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":295,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":314,"column":30,"code":"if locked and locked.valid and squirrels.is_squirrel_entity(locked) and locked.surface.index == lock.surface_index then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":314,"column":96,"code":"if locked and locked.valid and squirrels.is_squirrel_entity(locked) and locked.surface.index == lock.surface_index then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":314,"column":96,"code":"if locked and locked.valid and squirrels.is_squirrel_entity(locked) and locked.surface.index == lock.surface_index then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":318,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":382,"column":36,"code":"and selected.surface.index == lock.surface_index","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":382,"column":36,"code":"and selected.surface.index == lock.surface_index","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
-  },
   "squirrel_madness/scripts/squirrels/belt.lua": {
     "commit": "d74b4118b253586756b94bfbd1ca1f034038f43b",
     "score": 90.8,

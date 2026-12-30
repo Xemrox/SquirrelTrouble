@@ -108,6 +108,22 @@ test("describes a module with the functions of an object as a class, also when a
   assert.doesNotMatch(describeForLua("scripts/a/b.ts", `${clear} export const a: boolean = true;`), /---@class/);
 });
 
+test("describes a module that another one passes on, so that Lua code can call its functions", () => {
+  const source = `
+    import * as feeder from "./feeder";
+    import * as math from "../util/math";
+    import * as squirrels from "scripts.squirrels.module";
+    export { feeder, math, squirrels };
+  `;
+
+  assert.deepEqual(describeForLua("scripts/selection/module.ts", source).split("\n\n").slice(1), [
+    'M.feeder = require("scripts.selection.feeder")',
+    'M.math = require("scripts.util.math")',
+    'M.squirrels = require("scripts.squirrels.module")',
+    "return M\n",
+  ]);
+});
+
 test("describes any object as a table", () => {
   assert.match(describeForLua("a.ts", "export interface Content { state: object }"), /---@field state table\n/);
 });
@@ -202,6 +218,12 @@ for (const [what, code] of Object.entries({
   "a function under its own name": "export { f }; function f(): void {}",
   "a constant with another name": "export { a as new }; const a = 1;",
   "a function of another module": 'export { f as new } from "./b"; function f(): void {}',
+  "a function of another module under its own name": 'import { f } from "./b";export { f };',
+  "a module with another name": 'import * as b from "./b";export { b as c };',
+  "only the types of a module": 'import * as b from "./b";export type { b };',
+  "a module of which only the types are imported": 'import type * as b from "./b";export { b };',
+  "a module that is only a type": 'import * as b from "./b";export { type b };',
+  "a module that is exported directly": 'export * as b from "./b";',
   "a missing parameter type": "export function f(a): void {}",
   "a function that proves a type by an error": "export function f(a: B | undefined): asserts a is B {}",
   "a function that proves a type, and has overloads":
