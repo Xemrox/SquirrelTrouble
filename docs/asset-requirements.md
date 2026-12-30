@@ -20,7 +20,7 @@ These still use base game graphics:
 - world sprites: nut sapling, harvested nut tree
 - technology icons: all five
 
-To find the current list, search the prototypes: `grep -rn '__base__/graphics' squirrel_madness/prototypes`. World sprites do not show up there, because copied prototypes keep the base game sprites.
+To find the current list, search the prototypes: `grep -rn '__base__/graphics' squirrel_madness/prototypes src/prototypes`. World sprites do not show up there, because copied prototypes keep the base game sprites.
 
 Planned features need more graphics. Their issues are under the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44):
 

@@ -5,7 +5,7 @@
 Follow these steps in order. `<version>` is the new version, and `<last>` is the tag of the previous release. For the first release, skip everything that needs a previous one.
 
 1. Raise `version` in `squirrel_madness/info.json`.
-2. Compare the prototype names with the previous release: `git diff <last> -- squirrel_madness/prototypes squirrel_madness/scripts/constants.lua`. Every renamed prototype needs a JSON file in `squirrel_madness/migrations/`. Give each migration file a new name, because saves remember the applied ones by name. Done when each removed name is either in a migration or removed on purpose.
+2. Compare the prototype names with the previous release: `git diff <last> -- squirrel_madness/prototypes src/prototypes squirrel_madness/scripts/constants.lua`. Every renamed prototype needs a JSON file in `squirrel_madness/migrations/`. Give each migration file a new name, because saves remember the applied ones by name. Done when each removed name is either in a migration or removed on purpose.
 3. Add a section for the version to `squirrel_madness/changelog.txt`:
    - a line of exactly 99 dashes, then `Version: <version>`, then `Date: ` and a date
    - categories with two spaces in front and a colon at the end, such as `  Features:`

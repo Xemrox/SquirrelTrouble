@@ -6,7 +6,7 @@ A manual playtest is the last resort. An item belongs in a playtest only if a hu
 
 Apply these steps to each item before you add it or keep it:
 
-1. Search `squirrel_madness/tests/` for the behavior. If a test covers it, leave the item out.
+1. Search `squirrel_madness/tests/` and `src/tests/` for the behavior. If a test covers it, leave the item out.
 2. If a runtime test could cover it, write that test and leave the item out. Recipes, costs, unlocks, counts, timers, state changes, messages, and the presence of an overlay or sprite variant can all be tested.
 3. Otherwise, name what the human judges. If you cannot name it, the item is a missing test.
 

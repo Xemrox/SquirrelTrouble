@@ -6,8 +6,9 @@
 
 ## Repo Layout
 
-- `squirrel_madness/` is the mod root loaded by Factorio and the source of gameplay code.
-- `src/` holds the TypeScript code of the mod, and `tooling/` the tools in TypeScript. The mod is being ported from Lua: [docs/typescript.md](docs/typescript.md). `pnpm run build` creates the mod in `dist/`, so never edit files there.
+- The mod is being ported from Lua to TypeScript, so its code is in two folders: [docs/typescript.md](docs/typescript.md). `squirrel_madness/` holds the modules that are still Lua, and all files that are not code, such as graphics and locale. `src/` holds the modules that are TypeScript.
+- Factorio loads neither of them, but the built mod in `dist/squirrel_madness/`. `pnpm run build` and all commands that run tests create it from both folders, so never edit files there.
+- `tooling/` holds the tools in TypeScript, and `scripts/` those in JavaScript and Bash.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
 - [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. The epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44) holds the open milestones, one sub-issue each, and their order.
 - `planning/notes/` holds dated notes and long agent replies. They are snapshots; the code and `docs/` win over them.
