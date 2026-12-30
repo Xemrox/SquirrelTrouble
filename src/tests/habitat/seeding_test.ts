@@ -7,6 +7,7 @@ import * as scene from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as habitat from "../../scripts/habitat/module";
 import * as seeding from "../../scripts/habitat/seeding";
+import * as world from "../../scripts/habitat/world";
 import * as regions from "../../scripts/regions/module";
 import type { Area } from "../../scripts/util/position";
 
@@ -15,6 +16,15 @@ interface Report {
   nut_tree_count: number;
   forest_health: number;
 }
+
+/** Without `this: void`, a replacement gets its arguments shifted by one. */
+type CreateEntity = (
+  this: void,
+  surface: LuaSurface,
+  name: string,
+  position: MapPosition,
+  raise_built: boolean,
+) => LuaEntity | undefined;
 
 const surface = scene.surface;
 const ORIGIN = { x: 1500, y: 1500 };
@@ -40,6 +50,24 @@ function area_around(center: MapPosition, radius: number): Area {
 function unsupported_surface(): LuaSurface {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the check reads only these fields
   return { valid: true, name: "elsewhere", index: 999 } as LuaSurface;
+}
+
+/** A stand-in for the surface of the squirrels, on which the game lists exactly these trees in this order. */
+function surface_that_lists(trees: LuaEntity[]): LuaSurface {
+  const { valid, name, index } = surface();
+  const find_entities_filtered = (): LuaEntity[] => trees;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the seeding uses only these fields
+  return { valid, name, index, find_entities_filtered } as unknown as LuaSurface;
+}
+
+/** Lets the mod create its next entities with another function, until the test ends. */
+function replace_create_entity(create: (real_create: CreateEntity) => CreateEntity): void {
+  const changeable: { create_neutral_entity: CreateEntity } = world;
+  const real_create = changeable.create_neutral_entity;
+  changeable.create_neutral_entity = create(real_create);
+  after_test(() => {
+    changeable.create_neutral_entity = real_create;
+  });
 }
 
 function nut_trees_in(area: Area): LuaEntity[] {
@@ -252,6 +280,31 @@ describe("habitat.seeding submodule", () => {
     }
   });
 
+  it("chooses the same trees no matter in which order the game lists them", () => {
+    for (const listed of [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [1, 2, 3, 4, 5, 6, 7, 0],
+      [4, 0, 1, 5, 6, 7, 2, 3],
+    ]) {
+      const rows = plant_trees(ORIGIN, [
+        [4, 0],
+        [8, 0],
+        [12, 0],
+        [16, 0],
+        [0, 4],
+        [6, 4],
+        [10, 4],
+        [14, 4],
+      ]);
+      const trees = listed.map((index) => rows[index]!);
+
+      assert.equal(2, seeding.seed_nut_trees_in_area(surface_that_lists(trees), area_around(ORIGIN, 32), 2));
+
+      assert.same([3, 6], replaced(rows));
+      remove_trees(area_around(ORIGIN, 32));
+    }
+  });
+
   it("does not choose full or picked nut trees again", () => {
     const nut_trees: LuaEntity[] = [];
     let x = ORIGIN.x;
@@ -295,6 +348,17 @@ describe("habitat.seeding submodule", () => {
     scene.spawn_forest(constants.nut_tree_seed_min_regular_trees - 1, ORIGIN);
 
     assert.equal(1, seeding.seed_nut_trees_in_area(surface(), area_around(ORIGIN, 32), undefined, true));
+  });
+
+  it("does not count a nut tree that the game does not create", () => {
+    scene.spawn_forest(1, ORIGIN);
+    const region = regions.mark_dirty(surface().index, ORIGIN);
+    region.dirty = false;
+    replace_create_entity(() => () => undefined);
+
+    assert.equal(0, seeding.seed_nut_trees_in_area(surface(), area_around(ORIGIN, 8), 1));
+
+    assert.is_false(region.dirty);
   });
 
   it("updates the region of a new nut tree", () => {
@@ -402,6 +466,61 @@ describe("habitat.seeding of the starting grove", () => {
       const position = { x: spawn.x + math.cos(angle) * distance, y: spawn.y + math.sin(angle) * distance };
       assert.equal(1, count_nut_trees(area_around(position, 1.5)), `tree ${attempt}`);
     }
+  });
+
+  it("plants each nut tree in the middle of a tile", () => {
+    seeding.ensure_starting_grove(surface());
+
+    for (const { position } of nut_trees_in(grove_area)) {
+      assert.same({ x: math.floor(position.x) + 0.5, y: math.floor(position.y) + 0.5 }, position);
+    }
+  });
+
+  it("leaves out a place without room and plants all nut trees elsewhere", () => {
+    // Water around the first place of the spiral, wider than the search for a free tile.
+    const lake = area_around({ x: spawn.x + 20, y: spawn.y + 8 }, 16);
+    const tiles: { name: string; position: MapPosition }[] = [];
+    for (const x of $range(lake.left_top.x, lake.right_bottom.x)) {
+      for (const y of $range(lake.left_top.y, lake.right_bottom.y)) tiles.push({ name: "water", position: { x, y } });
+    }
+    surface().set_tiles(tiles);
+    after_test(() => {
+      for (const tile of tiles) tile.name = "grass-1";
+      surface().set_tiles(tiles);
+    });
+
+    assert.equal(constants.starting_grove_target, seeding.ensure_starting_grove(surface()));
+
+    assert.equal(0, count_nut_trees(lake));
+    assert.equal(constants.starting_grove_target, count_nut_trees(grove_area));
+  });
+
+  it("plants the nut trees that the game did not create at other places", () => {
+    let failures = 0;
+    replace_create_entity((real_create) => (...values) => {
+      if (failures < 2) {
+        failures += 1;
+        return undefined;
+      }
+      return real_create(...values);
+    });
+
+    assert.equal(constants.starting_grove_target, seeding.ensure_starting_grove(surface()));
+
+    assert.equal(constants.starting_grove_target, count_nut_trees(grove_area));
+  });
+
+  it("raises no event for the nut trees of the forest and the others", () => {
+    const raised: boolean[] = [];
+    replace_create_entity((real_create) => (on_surface, name, position, raise_built) => {
+      raised.push(raise_built);
+      return real_create(on_surface, name, position, raise_built);
+    });
+    scene.spawn_forest(1, { x: spawn.x, y: spawn.y - 80 });
+
+    seeding.ensure_starting_grove(surface());
+
+    assert.same([false, false, false, false, false, false], raised);
   });
 
   it("plants the grove around the start position when there is no forest", () => {
