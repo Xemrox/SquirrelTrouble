@@ -38,6 +38,15 @@ export const RECORDER =
   "function __condition(yes, no, value) __branches[value and yes or no] = true return value end " +
   "function __present(yes, no, value) __branches[value ~= nil and yes or no] = true return value end ";
 
+/** Goes at the end of the list of the tests. Writes one outcome per line. */
+const WRITER = `
+after_all(function()
+  local outcomes = {}
+  for outcome in pairs(__branches) do outcomes[#outcomes + 1] = outcome end
+  helpers.write_file("branches.txt", table.concat(outcomes, "\\n"))
+end)
+`;
+
 const STAGES = ["settings", "data", "control"].flatMap((stage) =>
   ["", "-updates", "-final-fixes"].map((step) => `${stage}${step}.lua`),
 );
@@ -122,10 +131,11 @@ export const readModules = (root: string): Module[] =>
     return { file, code, conditions: [...findConditions(file, parse(file, code)).values()] };
   });
 
-/** Adds the recorder to a mod that was built with branch-recorder.ts. */
+/** Makes a mod that was built with branch-recorder.ts record the outcomes, and write them after the tests. */
 export function addRecorder(built: string): void {
   for (const stage of STAGES.map((name) => path.join(built, name)).filter((file) => fs.existsSync(file)))
     fs.writeFileSync(stage, RECORDER + fs.readFileSync(stage, "utf8"));
+  fs.appendFileSync(path.join(built, "scripts/tests.lua"), WRITER);
 }
 
 /** Returns a message for each condition that the built mod does not record. In the report, it would look as if no test reached it. */
@@ -169,6 +179,6 @@ export function report(modules: Module[], happened: Set<string>): Report {
       );
       return `SF:${file}\n${rows.join("")}end_of_record\n`;
     });
-  const total = `TypeScript conditions: ${taken} of ${conditions.length * 2} outcomes happened in the tests.`;
+  const total = `Conditions: ${taken} of ${conditions.length * 2} outcomes happened in the tests.`;
   return { lcov: records.join(""), summary: [...missing, total].join("\n") };
 }

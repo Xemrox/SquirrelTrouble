@@ -87,7 +87,7 @@ test("the check fails for a complex function without tests, and names the script
     "  CRAP   CC   Cov  Function",
     "  42.0    6    0%  run (scripts/a.js:1)",
     "scripts/a.js:1: CRAP score of run is 42, limit 15. Add tests or make the function simpler.",
-    "CRAP check: 1 functions, 1 new or worse above 15",
+    "CRAP check: 1 functions, 1 above 15",
   ]);
 });
 
@@ -117,7 +117,7 @@ test("the check passes when the tests cover the functions, and reports the highe
   assert.deepEqual(lines.slice(1), [
     "   6.0    6  100%  run (scripts/b.js:1)",
     "   1.0    1  100%  one (scripts/a.js:1)",
-    "CRAP check: 2 functions, 0 new or worse above 15",
+    "CRAP check: 2 functions, 0 above 15",
   ]);
 });
 
@@ -171,7 +171,7 @@ test("a bad function fails the check only in a script, in a changed tool, and in
     "  42.0  run (tooling/mutation/b.ts:1)",
     "  CRAP   CC   Cov  Function",
     "   1.0    1  100%  one (scripts/a.js:1)",
-    "CRAP check: 1 functions, 0 new or worse above 15",
+    "CRAP check: 1 functions, 0 above 15",
   ]);
   assert.equal(
     (await checkScripts(t, { "scripts/a.js": COMPLEX }, { changed: [] })).exitCode,

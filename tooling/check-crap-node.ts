@@ -1,7 +1,7 @@
 // Fails when a function of a Node script, or of a tool in tooling/, is both complex and badly tested: `pnpm run check:crap:node`.
 //
 // It runs the tests of both with coverage, and needs no Factorio. The formula and the limit are those of check-crap.ts.
-// There is no baseline, so no function of a script may be above the limit. The same is true for each tool that changed since
+// No function of a script may be above the limit. The same is true for each tool that changed since
 // origin/main, or whose own test changed. Of the other tools, it only lists the functions above the limit.
 import fs from "node:fs";
 import os from "node:os";
@@ -144,7 +144,7 @@ export async function main({
   if (old.length > 0) out.log(`Above ${LIMIT}, but in tools that did not change:`);
   for (const { name, file, start: line, crap } of old) out.log(`  ${crap.toFixed(1)}  ${name} (${file}:${line})`);
   const ownFunctions = functions.filter(({ file }) => judged.includes(file));
-  const { passed, lines } = check(ownFunctions, { onGitHub: env["GITHUB_ACTIONS"], baselineFile: null });
+  const { passed, lines } = check(ownFunctions, env["GITHUB_ACTIONS"]);
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }

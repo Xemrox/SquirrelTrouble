@@ -86,7 +86,7 @@ test("the report has a row for each outcome, and names the outcomes that never h
     `${FILE}:5: never nil: set`,
     `${FILE}:6: always nil: unset`,
     "src/scripts/b.ts:1: never reached: other",
-    "TypeScript conditions: 6 of 14 outcomes happened in the tests.",
+    "Conditions: 6 of 14 outcomes happened in the tests.",
   ]);
 });
 
@@ -100,6 +100,7 @@ test("reads the modules of src/scripts/, and puts the recorder in front of each 
     "mod/control.lua": "x()\n",
     "mod/data-updates.lua": "y()\n",
     "mod/scripts/data.lua": "z()\n",
+    "mod/scripts/tests.lua": "tests()\n",
   };
   for (const [file, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -113,6 +114,7 @@ test("reads the modules of src/scripts/, and puts the recorder in front of each 
     [read("control.lua"), read("data-updates.lua"), read("scripts/data.lua")],
     [`${RECORDER}x()\n`, `${RECORDER}y()\n`, "z()\n"],
   );
+  assert.match(read("scripts/tests.lua"), /^tests\(\)\n\nafter_all\(/);
   assert.doesNotMatch(RECORDER, /\n/);
   assert.deepEqual(fs.readdirSync(path.join(root, "mod")).toSorted(), ["control.lua", "data-updates.lua", "scripts"]);
 });

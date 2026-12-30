@@ -1,8 +1,6 @@
 # Quality Gates — squirrel_madness
 
-`pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
-
-The CRAP check and both kinds of coverage measure the mod in both languages: the Lua code in `squirrel_madness/scripts/` and the [TypeScript code](#typescript-code) in `src/scripts/`. The mutation tests measure only the TypeScript code. They run the tests with the [built mod](typescript.md), like `pnpm test`, and build it themselves. Results always name the files in these two folders, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
+The CRAP check, both kinds of coverage, and the mutation tests measure the [code of the mod](#typescript-code) in `src/scripts/`. They run the tests with the [built mod](typescript.md), like `pnpm test`, and build it themselves. Results always name the files in this folder, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. Both also measure our [tools](#crap-check-of-the-node-scripts): the Node scripts in `scripts/` and the TypeScript tools in `tooling/`. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push, because on GitHub they only report a problem that is already on `main`. Work with several pushes needs the mutation check [only once](#mutation-check).
 
@@ -12,12 +10,11 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 
 | | Windows without WSL | WSL | Linux |
 |---|---|---|---|
-| `pnpm test`, `pnpm run check:crap`, `pnpm run check:crap:node`, `pnpm run lint:rules` | yes | yes | yes |
-| `pnpm run lint:lua`, `pnpm run check:types` | runs on GitHub after the push | yes | yes |
+| `pnpm test`, `pnpm run check:crap`, `pnpm run check:crap:node` | yes | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for [Node scripts](#mutation-tests-of-the-node-scripts) and [tools in `tooling/`](#mutation-tests-of-the-tools-in-tooling) | yes | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for [TypeScript modules](#mutation-tests-of-the-typescript-modules) | yes, but nobody tried it yet | needs a Linux Factorio, see below | yes |
 
-1. Install Node.js 22.18 or newer and run `pnpm install` in the root of the repository. In WSL, `pnpm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
+1. Install Node.js 22.18 or newer and run `pnpm install` in the root of the repository.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
 
    ```bash
@@ -40,7 +37,7 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
    If you use one checkout on Windows and in WSL, leave `FACTORIO_PATH` out of this file, because both systems read it but write paths differently. Set it as an environment variable in each system instead. Do not run the tests on both systems at the same time: they share `../.factorio-test/`.
 
 3. If `../.factorio-test/mods/` contains no `factorio-test_*.zip`, create the folder and copy the zip from `tools/factorio-test/` into it. The automatic download needs a Factorio login.
-4. Run `pnpm run check:crap`. The setup is done when the output contains `Tests: <n> passed (<n> total)` with two equal numbers, and `CRAP check: <n> functions, 0 new or worse above 15` twice: first for the Node scripts and the tools, then for the mod.
+4. Run `pnpm run check:crap`. The setup is done when the output contains `Tests: <n> passed (<n> total)` with two equal numbers, and `CRAP check: <n> functions, 0 above 15` twice: first for the Node scripts and the tools, then for the mod.
 
 ### Linux Factorio for mutation tests in WSL
 
@@ -62,13 +59,13 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 
 <https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested. Every push to `main` that passes all checks adds one point, so after a failed run the page shows the last good merge. A merge that changes only documentation adds no point, because it is not measured.
 
-The page shows only the mutation scores of Lua scripts. No module is Lua any more, so it has none until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) decides about the dashboard. They come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
+The mutation scores come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
 
-The dashboard shows only the Lua functions. The TypeScript functions are not on it yet.
+The dashboard shows only the functions and modules of the mod, and not those of the scripts and tools.
 
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `pnpm run check:crap` and `pnpm run test:branches`. The `metrics` artifact of the run on GitHub holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
-- [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all Lua scripts. No module is Lua any more, so its result is empty.
+- [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all modules. It fails when one is missing, so the page never shows an incomplete night.
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `pnpm dlx http-server tools/dashboard`. Do not commit these files.
 - The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows-disabled/checks.yml) and [mutation.yml](../.github/workflows-disabled/mutation.yml) must both publish that page together with the dashboard.
 
@@ -78,12 +75,9 @@ On the dashboard, line coverage and [branch coverage](#branch-coverage) count on
 
 The score of a function rises with its complexity and falls with its line coverage, the share of its lines that ran. The formula and the limit are at the top of [check-crap.ts](../tooling/check-crap.ts). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts and the tools](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the code of the mod, in Lua and in TypeScript together. On GitHub, two jobs check the two languages, so a run always shows the results of both.
+`pnpm run check:crap` first checks the [Node scripts and the tools](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the code of the mod.
 
-`tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. TypeScript functions have no entries: none of them may be above the limit. Its key is the file path and the function name. Change it in two cases only:
-
-- **You moved or renamed a listed function:** edit its key by hand and keep the score. Otherwise the check treats it as new.
-- **You improved a listed function:** after `pnpm run check:crap`, run `node tooling/check-crap.ts --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
+No function of the mod may be above the limit.
 
 ### TypeScript code
 
@@ -104,11 +98,11 @@ Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: 
 
 ### CRAP check of the Node scripts
 
-`pnpm run check:crap:node` checks only our tools: the Node scripts in `scripts/`, and the TypeScript files in `tooling/`. It takes about 1.5 minutes and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it after every push.
+`pnpm run check:crap:node` checks only our tools: the Node scripts in `scripts/`, and the TypeScript files in `tooling/`. It takes about 1.5 minutes and needs no Factorio. On GitHub, the job `Node tests` runs it after every push.
 
-[check-crap-node.ts](../tooling/check-crap-node.ts) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` and `tooling/tests/` together with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
+[check-crap-node.ts](../tooling/check-crap-node.ts) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` and `tooling/tests/` together with the coverage of Node, and fails when one of them fails. These rules matter:
 
-- There is no baseline: no function of a script may be above the limit. For a tool in `tooling/`, this counts as soon as the tool or [its own test](#mutation-tests-of-the-tools-in-tooling) changed since `origin/main`, committed or not. The check only lists the functions above the limit in the other tools, because they are older than this check.
+- No function of a script may be above the limit. For a tool in `tooling/`, this counts as soon as the tool or [its own test](#mutation-tests-of-the-tools-in-tooling) changed since `origin/main`, committed or not. The check only lists the functions above the limit in the other tools, because they are older than this check.
 - A script that no test loads counts as not covered, and the report names it.
 - Code that a test runs in another Node process counts too, but not code in a copy of the file. Node also does not count a TypeScript file that only a `.js` or `.cjs` file loads with `require`.
 - A function that no test calls counts as not covered. When several functions start in the same line and Node does not name them clearly, they count as covered only when the tests call all of them.
@@ -117,13 +111,11 @@ Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: 
 
 ## Branch coverage
 
-`pnpm run test:branches` measures the share of outcomes that happened, for both languages in one run. It builds a mod of its own in which every condition records its outcomes, and runs the tests with it. The results are in `../.factorio-test/script-output/branches.info`. No low coverage fails the command.
-
-In Lua, each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two outcomes: true and false. `for` loops do not count. [branch-coverage.js](../scripts/branch-coverage.js) changes the Lua code.
+`pnpm run test:branches` measures the share of outcomes that happened. It builds a mod of its own in which every condition records its outcomes, and runs the tests with it. The results are in `../.factorio-test/script-output/branches.info`. No low coverage fails the command.
 
 ### Branches of TypeScript code
 
-For TypeScript, the command also prints each outcome that never happened, with the line and the code of the condition:
+The command also prints each outcome that never happened, with the line and the code of the condition:
 
 ```text
 src/scripts/util/example.ts:12: never false: entity.valid
@@ -137,7 +129,7 @@ src/scripts/util/example.ts:12: never false: entity.valid
 
 [branch-recorder.ts](../tooling/branch-recorder.ts) is a plugin of TypeScriptToLua. It changes the generated Lua code and not the TypeScript code, because a changed condition would hide from the compiler that a type was checked, and it would then write other Lua code.
 
-The command stops with an error when the built mod does not record a condition, when the game recorded nothing for one of the languages, and when `src/scripts/` changed during the run.
+The command stops with an error when the built mod does not record a condition, when the game recorded nothing, and when `src/scripts/` changed during the run.
 
 ## Mutation tests
 
@@ -145,7 +137,7 @@ The command stops with an error when the built mod does not record a condition, 
 
 - **Local:** the command writes the results to `mutation-reports/`, or for Node scripts and tools to `mutation-reports-node/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
 - **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<module>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every TypeScript module, each in its own job, and all [Node scripts](#mutation-tests-of-the-node-scripts) in one job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
-- **Every night:** the same workflow tests every script on `main` and publishes the results for the [dashboard](#dashboard), which shows no scores of TypeScript modules. It skips the night when `main` has no new commit. When the job of a module fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`.
+- **Every night:** the same workflow tests every script on `main` and publishes the scores of the modules on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a module fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`.
 
 Each run writes two files with the name of the script, for example `squirrels-flee.ts`:
 
@@ -161,7 +153,7 @@ The target is a score of at least **80 % for each script**.
 The same command measures the tests of the Node scripts in `scripts/`. It needs no Factorio, and `pnpm install` is the only setup step:
 
 ```bash
-pnpm run test:mutation scripts/check-lua-rules.js
+pnpm run test:mutation scripts/read-commit.js
 pnpm run test:mutation scripts
 ```
 
@@ -259,7 +251,7 @@ It also fails when a script has no result, or when the script or one of its test
 
 When something stops the check, for example Ctrl+C, it also ends its games, and its last line is `Mutation check: stopped, no result`. pnpm can report this as a success, so only a last line with `0 failed` counts as passed.
 
-Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/check-lua-rules.js`.
+Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/read-commit.js`.
 
 When the remaining survivors leave the behavior of the mod, of the Node script or of the tool unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
 

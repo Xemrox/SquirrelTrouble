@@ -1,5 +1,4 @@
 // Prints the metrics of the last `pnpm run check:crap` and `pnpm run test:branches` as one line of JSON, for the dashboard.
-// The dashboard does not show the TypeScript functions yet.
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("../tooling/check-crap.ts");
@@ -35,7 +34,7 @@ function summarize(functions, tests) {
     limit: LIMIT,
     aboveLimit: functions.filter((fn) => fn.crap > LIMIT).length,
     details: functions.map(({ name, file, start, complexity, crap, lines, hit, branches, taken }) => ({
-      name, file: file.replace("squirrel_madness/scripts/", ""), line: start, complexity, crap, lines, hit, branches, taken,
+      name, file: file.replace("src/scripts/", ""), line: start, complexity, crap, lines, hit, branches, taken,
     })),
   };
 }
@@ -45,6 +44,6 @@ module.exports = { countBranches, summarize };
 if (require.main === module) {
   const { summary } = JSON.parse(fs.readFileSync(path.join(DATA, "test-results.json"), "utf8"));
   const report = fs.readFileSync(path.join(DATA, "script-output/branches.info"), "utf8");
-  const functions = countBranches(scoreMod(), report);
+  const functions = countBranches(scoreMod().functions, report);
   console.log(JSON.stringify({ ...readCommit(), ...summarize(functions, summary) }));
 }

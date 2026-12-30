@@ -1,23 +1,18 @@
-// Builds the mod, runs all runtime tests, and writes the line coverage of the Lua and TypeScript code to
-// ../.factorio-test/script-output/lcov.info. The CRAP check also gets the coverage of each TypeScript function, beside this file.
+// Builds the mod, runs all runtime tests, and writes the line coverage of the mod to
+// ../.factorio-test/script-output/lcov.info. The CRAP check also gets the coverage of each function, beside this file.
 import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { LCOV, TYPESCRIPT } from "./check-crap.ts";
+import { COVERAGE } from "./check-crap.ts";
 import { runStoppable } from "./stoppable.ts";
-import { BUILT_MOD, buildMod, run } from "./test-factorio.ts";
+import { BUILT_MOD, DATA, buildMod, run } from "./test-factorio.ts";
 import { measureModules, readModules } from "./typescript-coverage.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
+const LCOV = path.join(DATA, "script-output/lcov.info");
 const { factorioArgs }: { factorioArgs: string[] } = JSON.parse(
   fs.readFileSync(path.join(ROOT, "factorio-test.json"), "utf8"),
 );
-
-/** Removes the files that exist only in the built mod, because TypeScriptToLua wrote them. */
-function keepSources(lcov: string, root: string): string {
-  const records = lcov.split(/(?<=end_of_record\n)/);
-  return records.filter((record) => fs.existsSync(path.join(root, /SF:(.*)/.exec(record)![1]!))).join("");
-}
 
 /** Reading fails when a file is gone, and that is a change too. */
 function isUnchanged<T>(before: T, read: () => T): boolean {
@@ -35,7 +30,7 @@ export interface Options {
   readCode?: typeof readModules;
   measure?: typeof measureModules;
   report?: string;
-  typescript?: string;
+  functions?: string;
   root?: string;
   /** Stops the build and the game. */
   signal?: AbortSignal;
@@ -48,11 +43,11 @@ export async function main({
   readCode = readModules,
   measure = measureModules,
   report = LCOV,
-  typescript = TYPESCRIPT,
+  functions = COVERAGE,
   root = ROOT,
   signal,
 }: Options = {}): Promise<number> {
-  for (const old of [report, typescript]) fs.rmSync(old, { force: true });
+  for (const old of [report, functions]) fs.rmSync(old, { force: true });
   const buildStatus = await build({ signal });
   if (buildStatus !== 0) return buildStatus;
   const modules = readCode(root, BUILT_MOD);
@@ -74,8 +69,8 @@ export async function main({
     return 1;
   }
   const { coverage, lcov } = measure(modules, measured);
-  fs.writeFileSync(report, keepSources(measured, root) + lcov);
-  fs.writeFileSync(typescript, `${JSON.stringify(coverage, null, 2)}\n`);
+  fs.writeFileSync(report, lcov);
+  fs.writeFileSync(functions, `${JSON.stringify(coverage, null, 2)}\n`);
   return 0;
 }
 

@@ -1,6 +1,6 @@
 name: Mutation tests
 
-# Every night, it tests all scripts on main and publishes the results of the Lua scripts on the dashboard.
+# Every night, it tests all scripts on main and publishes the results of the modules on the dashboard.
 # The score includes changes that no test can notice, so a low score fails nothing.
 on:
   schedule:

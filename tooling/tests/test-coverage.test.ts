@@ -19,16 +19,13 @@ async function measure(
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "coverage-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));
   const report = path.join(folder, "lcov.info");
-  const typescript = path.join(folder, "typescript.json");
-  if (old) for (const file of [report, typescript]) fs.writeFileSync(file, old);
-  const mod = path.join(folder, "squirrel_madness/scripts");
-  fs.mkdirSync(mod, { recursive: true });
-  for (const name of ["a.lua", "b.lua"]) fs.writeFileSync(path.join(mod, name), "");
+  const functions = path.join(folder, "functions.json");
+  if (old) for (const file of [report, functions]) fs.writeFileSync(file, old);
   const runs: (readonly string[])[] = [];
   const { mock } = t.mock.method(console, "error", () => {});
   const exitCode = await main({
     report,
-    typescript,
+    functions,
     root: folder,
     build: async () => 0,
     readCode: () => [],
@@ -45,16 +42,15 @@ async function measure(
     runs,
     folder,
     report,
-    typescript,
+    functions,
     errors: mock.calls.map(({ arguments: [line] }) => String(line)),
   };
 }
 
-const LUA = "SF:squirrel_madness/scripts/a.lua\nDA:1,2\nend_of_record\n";
-const PORTED = "SF:squirrel_madness/scripts/ported.lua\nDA:1,2\nend_of_record\n";
+const LUA = "SF:scripts/a.lua\nDA:1,2\nend_of_record\n";
 
 test("the coverage run records the lines, and still checks for unused prototype fields", async (t) => {
-  const { exitCode, runs, report, errors } = await measure(t, 0, LUA);
+  const { exitCode, runs, errors } = await measure(t, 0, LUA);
   assert.deepEqual([exitCode, errors], [0, []]);
   assert.deepEqual(runs, [
     [
@@ -65,44 +61,37 @@ test("the coverage run records the lines, and still checks for unused prototype 
       "--factorio-args=--enable-unsafe-lua-debug-api",
     ],
   ]);
-  assert.equal(fs.readFileSync(report, "utf8"), LUA);
 });
 
-test("the coverage leaves out code that was generated from TypeScript", async (t) => {
-  const other = LUA.replace("a.lua", "b.lua");
-  const { report } = await measure(t, 0, PORTED + LUA + PORTED + other);
-  assert.equal(fs.readFileSync(report, "utf8"), LUA + other);
-});
-
-test("the coverage gets the TypeScript lines after the Lua lines, and the TypeScript functions a file of their own", async (t) => {
+test("the coverage names the lines of the TypeScript code, and the functions get a file of their own", async (t) => {
   const inputs: unknown[] = [];
   const folders: unknown[] = [];
-  const ported: Module = { file: "src/scripts/ported.ts", code: "", lua: "", map: "" };
-  const find = { file: ported.file, name: "find", complexity: 1, start: 1, end: 3, lines: 1, hit: 1, shared: false };
+  const module: Module = { file: "src/scripts/a.ts", code: "", lua: "", map: "" };
+  const find = { file: module.file, name: "find", complexity: 1, start: 1, end: 3, lines: 1, hit: 1, shared: false };
   const measured = {
     coverage: { ...NOTHING, functions: [find] },
-    lcov: "SF:src/scripts/ported.ts\nDA:3,2\nend_of_record\n",
+    lcov: "SF:src/scripts/a.ts\nDA:3,2\nend_of_record\n",
   };
-  const { folder, report, typescript } = await measure(t, 0, PORTED + LUA, "old", {
+  const { folder, report, functions } = await measure(t, 0, LUA, "old", {
     readCode: (...args) => {
       folders.push(args);
-      return [ported];
+      return [module];
     },
     measure: (...args) => {
       inputs.push(args);
       return measured;
     },
   });
-  assert.deepEqual(inputs, [[[ported], PORTED + LUA]]);
+  assert.deepEqual(inputs, [[[module], LUA]]);
   assert.deepEqual(folders, [
     [folder, "./dist/squirrel_madness"],
     [folder, "./dist/squirrel_madness"],
   ]);
-  assert.equal(fs.readFileSync(report, "utf8"), LUA + measured.lcov);
-  assert.deepEqual(JSON.parse(fs.readFileSync(typescript, "utf8")), measured.coverage);
+  assert.equal(fs.readFileSync(report, "utf8"), measured.lcov);
+  assert.deepEqual(JSON.parse(fs.readFileSync(functions, "utf8")), measured.coverage);
 });
 
-const moduleWith = (lua: string): Module => ({ file: "src/scripts/ported.ts", code: "", lua, map: "" });
+const moduleWith = (lua: string): Module => ({ file: "src/scripts/a.ts", code: "", lua, map: "" });
 
 test("code or a built mod that changes during the run is an error, and leaves no coverage", async (t) => {
   for (const after of [
@@ -112,7 +101,7 @@ test("code or a built mod that changes during the run is an error, and leaves no
     },
   ]) {
     const reads = [() => [moduleWith("old")], after];
-    const { exitCode, report, typescript, errors } = await measure(t, 0, LUA, "old", {
+    const { exitCode, report, functions, errors } = await measure(t, 0, LUA, "old", {
       readCode: () => reads.shift()!(),
     });
     assert.equal(exitCode, 1);
@@ -121,7 +110,7 @@ test("code or a built mod that changes during the run is an error, and leaves no
       /^Error: src\/scripts\/ or the built mod changed during the run.* Run the command again\.$/,
     );
     assert.deepEqual(
-      [report, typescript].map((file) => fs.existsSync(file)),
+      [report, functions].map((file) => fs.existsSync(file)),
       [false, false],
     );
     t.mock.restoreAll();
@@ -131,12 +120,6 @@ test("code or a built mod that changes during the run is an error, and leaves no
 test("a build that fails starts no test", async (t) => {
   const { exitCode, runs } = await measure(t, 0, LUA, "old", { build: async () => 2 });
   assert.deepEqual([exitCode, runs], [2, []]);
-});
-
-test("the coverage of the mod in this repository keeps its Lua files", async (t) => {
-  const lua = LUA.replace("scripts/a.lua", "scripts/tests.lua");
-  const { report } = await measure(t, 0, lua + LUA, "old", { root: undefined });
-  assert.equal(fs.readFileSync(report, "utf8"), lua);
 });
 
 test("the first coverage run needs no older one", async (t) => {
@@ -150,10 +133,10 @@ test("a run that writes no coverage is a failure, also when an older run wrote s
 });
 
 test("the coverage run keeps the exit code of failed tests, and leaves no old coverage behind", async (t) => {
-  const { exitCode, report, typescript, errors } = await measure(t, 3);
+  const { exitCode, report, functions, errors } = await measure(t, 3);
   assert.deepEqual([exitCode, errors], [3, []]);
   assert.deepEqual(
-    [report, typescript].map((file) => fs.existsSync(file)),
+    [report, functions].map((file) => fs.existsSync(file)),
     [false, false],
   );
 });
@@ -171,7 +154,7 @@ test("the signal reaches the build and the game", async (t) => {
     runTests: async (_args, options) => pass(options),
     readCode: () => [],
     report: "/missing/a",
-    typescript: "/missing/b",
+    functions: "/missing/b",
     signal,
   });
   assert.deepEqual(signals, [signal, signal]);

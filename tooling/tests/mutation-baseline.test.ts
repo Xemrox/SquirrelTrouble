@@ -285,7 +285,7 @@ test("the weakest script comes first, and so does the one with the largest share
 
 test("a Node script and a tool in TypeScript can have an excuse, but not a test", () => {
   const others = listOthers();
-  assert.ok(others.includes("scripts/branch-coverage.js"));
+  assert.ok(others.includes("scripts/read-commit.js"));
   assert.ok(others.includes("tooling/mutation/main.ts"));
   assert.ok(!others.some((file) => file.includes("/tests/")));
 });

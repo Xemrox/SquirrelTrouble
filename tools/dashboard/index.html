@@ -294,7 +294,7 @@ function drawMutation(path, mutation) {
     byId("mutation-title").textContent = `Changes that no test notices in ${file}`;
     head(["Line", "num"], ["Code"], ["Change"]);
     const rows = survivors.map((survivor) => el("tr", {},
-      el("td", { class: "num" }, el("a", { href: `${REPO}/blob/${mutation.sha}/squirrel_madness/scripts/${file}#L${survivor.line}` }, String(survivor.line))),
+      el("td", { class: "num" }, el("a", { href: `${REPO}/blob/${mutation.sha}/src/scripts/${file}#L${survivor.line}` }, String(survivor.line))),
       el("td", {}, el("code", {}, survivor.code)),
       el("td", {}, ...describeChange(survivor))));
     byId("mutation-rows").replaceChildren(...(rows.length > 0 ? rows : [el("tr", {}, el("td", { colspan: 3 }, "None: the tests notice every change."))]));
@@ -386,17 +386,17 @@ function drawRisk(functions, limit, github) {
   box.replaceChildren(chart, tip);
 }
 
-// The address holds the selection as #module or #module/file.lua, so the back button and links work.
+// The address holds the selection as #module or #module/file.ts, so the back button and links work.
 function drawDetails({ sha, details, limit }, mutation) {
   const measures = mutation ? [...MEASURES, MUTATION_MEASURE] : MEASURES;
   let measure = measures[0];
   const map = byId("map");
   const tip = el("div", { class: "tip", hidden: "" });
-  const github = (fn) => `${REPO}/blob/${sha}/squirrel_madness/scripts/${fn.file}#L${fn.line}`;
+  const github = (fn) => `${REPO}/blob/${sha}/src/scripts/${fn.file}#L${fn.line}`;
 
   function children(path) {
     const inside = details.filter((fn) => isInside(fn.file, path));
-    const groups = path.endsWith(".lua") ? undefined
+    const groups = path.endsWith(".ts") ? undefined
       : Object.groupBy(inside, (fn) => path ? fn.file : fn.file.split("/")[0]);
     const names = Object.keys(groups ?? {});
     // A module with one file shows its functions at once.
