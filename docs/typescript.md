@@ -218,7 +218,7 @@ A package is a folder in `scripts/`, except `util/`, which holds single modules.
 - **A key that `ensure()` removes** has no type. Only a test or a migration needs one. It uses `// @ts-expect-error` with the reason, or `const stored: Record<string, unknown> = storage`.
 - **Shapes:** the types say what saves hold today. A field is optional when some saves lack it. A change needs a [migration](old-saves.md).
 - **Tables with ids or texts as keys** are a `LuaMap`, or a `LuaSet` when each value is `true`. Read them with `storage.squirrels.get(id)`. Both are plain tables in Lua, their keys stay the same numbers, and TypeScript finds a key of the wrong kind. `delete` on a `Record` is slower, because it calls a helper of TypeScriptToLua. Only a list without gaps is an array.
-- **The types of stored data stay in `storage.ts`**, also after the port of the module that owns the data. When you port that module, add `export` to its types there, and import them in the module with `import type`. Until then they have no `export`, because the Lua type check would find two classes with the same name.
+- **The types of stored data stay in `storage.ts`**, also after the port of the module that owns the data. When you port that module, add `export` to its types there, and import them in the module with `import type`. Until then they have no `export`, because the Lua type check would find two classes with the same name. A ported module that needs such a type before then reads it from `storage` under the same name, without `export`, as [waves.ts](../src/scripts/retaliation/waves.ts) does with `Incident`.
 
 ## Traps
 

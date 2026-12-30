@@ -2,7 +2,6 @@
 // The others use a real forest and show that the values and the choice fit together.
 
 import type { int32, LuaPlayer } from "factorio:runtime";
-import * as retaliation from "scripts.retaliation.module";
 import * as squirrels from "scripts.squirrels.module";
 import {
   fill_region_with_forest,
@@ -16,6 +15,7 @@ import {
 import * as constants from "../scripts/constants";
 import * as regions from "../scripts/regions/module";
 import * as relocation from "../scripts/relocation";
+import * as retaliation from "../scripts/retaliation/module";
 import type { RelocationCandidate } from "../scripts/storage";
 
 type Offset = [dx: int32, dy: int32];

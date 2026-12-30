@@ -240,7 +240,7 @@ interface ForestStash {
 
 type IncidentKind = "death" | "rough-handling" | "relocation";
 
-interface RevengeSource {
+export interface RevengeSource {
   name: string;
   position: MapPosition;
 }
@@ -272,14 +272,14 @@ interface Incident {
   destination_score?: number;
 }
 
-interface RetaliationIncident {
+export interface RetaliationIncident {
   incident_id: uint32;
   tick: uint32;
   severity: number;
   kind: IncidentKind;
 }
 
-interface RetaliationWave {
+export interface RetaliationWave {
   incident_id: uint32;
   trigger: IncidentKind;
   tick: uint32;
@@ -289,7 +289,7 @@ interface RetaliationWave {
   source_position: MapPosition;
 }
 
-interface LaunchedWave extends RetaliationWave {
+export interface LaunchedWave extends RetaliationWave {
   launched_tick: uint32;
   unit_name?: string;
   unit_count: uint32;
@@ -298,7 +298,7 @@ interface LaunchedWave extends RetaliationWave {
 }
 
 /** The incidents of one player on one surface, and the waves that answer them. */
-interface RetaliationState {
+export interface RetaliationState {
   surface_index: uint32;
   player_index: uint32;
   recent_incidents: RetaliationIncident[];
@@ -308,7 +308,7 @@ interface RetaliationState {
 }
 
 /** A pin or an alert that a player sees until it expires. */
-interface RetaliationFeedback {
+export interface RetaliationFeedback {
   kind: "death-site-pin" | "relocation-destination-pin" | "revenge-source-alert";
   player_index: uint32;
   incident_id: uint32;

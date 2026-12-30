@@ -10,12 +10,6 @@ declare module "scripts.incidents.module" {
   ): { kind: string } | undefined;
 }
 
-declare module "scripts.retaliation.module" {
-  import type { uint32 } from "factorio:runtime";
-
-  export function process_feedback_expiry(tick: uint32): uint32;
-}
-
 declare module "scripts.squirrels.module" {
   import type { int32, LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 

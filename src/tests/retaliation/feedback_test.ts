@@ -1,0 +1,575 @@
+// Behavioral tests for scripts/retaliation/feedback.ts: the pins, alerts, and messages after an incident.
+
+import type {
+  Alert,
+  BoundingBox,
+  LocalisedString,
+  LuaCustomChartTag,
+  LuaEntity,
+  LuaForce,
+  LuaPin,
+  LuaPlayer,
+  LuaSurface,
+  MapGenSettings,
+  MapPosition,
+  PlayerIndex,
+  SignalID,
+  uint32,
+} from "factorio:runtime";
+import * as squirrels from "scripts.squirrels.module";
+import { surface } from "tests.scene";
+import * as constants from "../../scripts/constants";
+import * as feedback from "../../scripts/retaliation/feedback";
+import * as waves from "../../scripts/retaliation/waves";
+import type { RetaliationFeedback } from "../../scripts/storage";
+import * as death_scene from "./death_scene";
+import { build_nest, expire_feedback, from_origin, new_incident, ORIGIN, player } from "./death_scene";
+
+const DESTINATION = from_origin(6, 0);
+
+function add_marker(position: MapPosition, text: string): LuaCustomChartTag {
+  const tag = player().force.add_chart_tag(surface(), { position, text });
+  assert.is_not_nil(tag);
+  return tag!;
+}
+
+/** Returns the entry of the pin. */
+function report_death(position: MapPosition): RetaliationFeedback {
+  feedback.notify(surface(), player().force, player().index, new_incident({ position }));
+  const entries = feedback.storage_feedback();
+  return entries[entries.length - 1]!;
+}
+
+function report_relocation(target_player: LuaPlayer, squirrel_id?: uint32): void {
+  feedback.notify_relocation(
+    target_player,
+    squirrel_id,
+    new_incident({
+      kind: "relocation",
+      destination_region_x: 7,
+      destination_region_y: -8,
+      destination_position: DESTINATION,
+    }),
+  );
+}
+
+/** The pin of the only entry, which is a relocation. */
+function relocation_pin(): LuaPin {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the entry of a death has a chart tag
+  return feedback.storage_feedback()[0]!.tag as LuaPin;
+}
+
+/**
+ * The game can chart an area later than the script asks for it. So this runs action with a stand-in for the force, and
+ * checks the area that the script asks for.
+ */
+function assert_charts_around(center: MapPosition, action: (force: LuaForce) => void): void {
+  const areas: BoundingBox[] = [];
+  const force = {
+    chart: (_: LuaSurface, area: BoundingBox) => {
+      areas.push(area);
+    },
+    add_chart_tag: () => undefined,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
+  action(force as unknown as LuaForce);
+
+  assert.equal(1, areas.length);
+  const { left_top, right_bottom } = areas[0]!;
+  for (const axis of ["x", "y"] as const) {
+    const before = center[axis] - left_top[axis];
+    const after = right_bottom[axis] - center[axis];
+    assert.is_true(before > 0 && after > 0, axis + ": the area does not surround the place");
+    assert.is_true(before + after < 32, axis + ": the area is larger than a chunk");
+  }
+}
+
+describe("retaliation marks on the map", () => {
+  before_each(death_scene.set_up);
+  after_each(death_scene.tear_down);
+
+  it("shows the map around the place of a death", () => {
+    assert_charts_around(ORIGIN, (force) => {
+      feedback.notify(surface(), force, undefined, new_incident());
+    });
+  });
+
+  it("shows the map around the destination of a relocation", () => {
+    assert_charts_around(DESTINATION, (force) => {
+      const target_player = { valid: true, index: 1, force, add_pin: () => undefined };
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the fields that the test needs
+      report_relocation(target_player as unknown as LuaPlayer);
+    });
+  });
+
+  it("names a player of the force as the author of a death site when the killer is unknown", () => {
+    feedback.notify(surface(), player().force, undefined, new_incident());
+
+    assert.equal(player(), player().force.find_chart_tags(surface())[0]!.last_user);
+  });
+
+  it("removes a mark that is long over", () => {
+    const pin = report_death(ORIGIN).tag!;
+
+    assert.equal(0, expire_feedback(100));
+    assert.is_false(pin.valid);
+  });
+
+  it("removes only the pin of the expired death when two squirrels died at the same place", () => {
+    const first = report_death(ORIGIN);
+    const second = report_death(ORIGIN);
+    const first_pin = first.tag!;
+    const second_pin = second.tag!;
+    first.expires_tick = second.expires_tick + 1;
+    second.tag = undefined;
+
+    assert.equal(1, expire_feedback());
+    assert.is_true(first_pin.valid);
+    assert.is_false(second_pin.valid);
+  });
+
+  it("keeps all other marks when it searches for a pin by its place and text", () => {
+    const entry = report_death(ORIGIN);
+    const pin = entry.tag!;
+    const text = entry.text!;
+    const others = [
+      add_marker(ORIGIN, "A nice place"),
+      add_marker(ORIGIN, "Zoo"),
+      add_marker(from_origin(-10, 0), text),
+      add_marker(from_origin(10, 0), text),
+      add_marker(from_origin(0, -10), text),
+      add_marker(from_origin(0, 10), text),
+    ];
+    entry.tag = undefined;
+    entry.tag_number = undefined;
+
+    expire_feedback();
+
+    assert.is_false(pin.valid);
+    for (const index of $range(0, others.length - 1)) assert.is_true(others[index]!.valid, `marker ${index + 1}`);
+  });
+
+  it("drops the mark of a death on a surface that is gone", () => {
+    async(60);
+    const settings = { width: 64, height: 64 } as MapGenSettings;
+    const other_surface = game.create_surface(`retaliation-test-${game.tick}`, settings);
+    feedback.notify(
+      other_surface,
+      player().force,
+      player().index,
+      new_incident({ surface_index: other_surface.index, position: { x: 0, y: 0 } }),
+    );
+    assert.equal(1, feedback.storage_feedback().length);
+    game.delete_surface(other_surface);
+
+    after_ticks(2, () => {
+      assert.is_false(other_surface.valid);
+      assert.equal(0, expire_feedback());
+      done();
+    });
+  });
+
+  it("drops the mark of a player who is gone", () => {
+    report_death(ORIGIN).player_index = 99;
+
+    assert.equal(0, expire_feedback());
+  });
+
+  it("drops the alert of a nest that is gone", () => {
+    const nest = build_nest(from_origin(18, 0));
+    const incident = new_incident();
+    incident.revenge_source = waves.escalate(incident).revenge_source;
+    feedback.notify(surface(), player().force, player().index, incident);
+    assert.equal(2, feedback.storage_feedback().length);
+    nest.destroy();
+
+    assert.equal(0, expire_feedback());
+  });
+
+  it("pins a relocated squirrel with its new region until the pin expires", () => {
+    const squirrel_id: uint32 = remote.call(
+      constants.mod_name,
+      "debug_spawn_squirrel",
+      surface().index,
+      ORIGIN.x + 6,
+      ORIGIN.y,
+    );
+    const squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)!;
+    assert.is_not_nil(squirrel_entity);
+    report_relocation(player(), squirrel_id);
+
+    const pin = relocation_pin();
+    const reported: RetaliationFeedback[] = remote.call(
+      constants.mod_name,
+      "debug_get_retaliation_feedback",
+      player().index,
+    );
+    assert.same([squirrel_entity], pin.targets);
+    assert.equal("Relocated squirrel (7, -8)", pin.label);
+    assert.equal(squirrel_entity.unit_number, reported[0]!.entity_unit_number);
+
+    assert.equal(1, expire_feedback(-1));
+    assert.is_true(pin.valid);
+    assert.equal(0, expire_feedback());
+    assert.is_false(pin.valid);
+  });
+
+  it("keeps the pin of a relocation in view, and names also the region 0,0", () => {
+    feedback.notify_relocation(
+      player(),
+      undefined,
+      new_incident({
+        kind: "relocation",
+        destination_region_x: 0,
+        destination_region_y: 0,
+        destination_position: DESTINATION,
+      }),
+    );
+
+    const pin = relocation_pin();
+    assert.equal("Relocated squirrel (0, 0)", pin.label);
+    assert.equal(surface().index, pin.surface_index);
+    assert.is_true(pin.always_visible);
+    assert.equal(256, pin.preview_distance);
+  });
+
+  it("keeps the pin on a relocated squirrel in view, also without a region", () => {
+    const squirrel_id: uint32 = remote.call(
+      constants.mod_name,
+      "debug_spawn_squirrel",
+      surface().index,
+      ORIGIN.x + 6,
+      ORIGIN.y,
+    );
+    feedback.notify_relocation(player(), squirrel_id, new_incident({ kind: "relocation" }));
+
+    const pin = relocation_pin();
+    assert.equal("Relocated squirrel", pin.label);
+    assert.is_true(pin.always_visible);
+    assert.equal(256, pin.preview_distance);
+  });
+
+  it("pins nothing without a player, an incident, a destination, or for another kind of incident", () => {
+    feedback.notify_relocation(undefined, undefined, new_incident({ kind: "relocation" }));
+    feedback.notify_relocation(player(), undefined, undefined);
+    feedback.notify_relocation(player(), undefined, new_incident({ kind: "relocation" }));
+    feedback.notify_relocation(player(), undefined, new_incident({ destination_position: DESTINATION }));
+
+    assert.equal(0, feedback.storage_feedback().length);
+  });
+
+  it("removes all pins with its text that are at most one tile away when its own pin is unknown", () => {
+    const entry = report_death(ORIGIN);
+    const text = entry.text!;
+    const near = [add_marker(from_origin(1, 0), text), add_marker(from_origin(0, -1), text)];
+    const far = [
+      add_marker(from_origin(1, 1), text),
+      add_marker(from_origin(-1, 1), text),
+      add_marker(from_origin(-2, 0), text),
+      add_marker(from_origin(0, 2), text),
+    ];
+    entry.tag = undefined;
+    entry.tag_number = undefined;
+
+    expire_feedback();
+
+    for (const marker of near) assert.is_false(marker.valid);
+    for (const marker of far) assert.is_true(marker.valid);
+  });
+
+  it("removes the expired marks between others, and keeps the order of these", () => {
+    const pins: LuaCustomChartTag[] = [];
+    for (const index of $range(0, 4)) {
+      const entry = report_death(from_origin(index * 3, 0));
+      entry.incident_id = index;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the entry of a death has a chart tag
+      pins.push(entry.tag as LuaCustomChartTag);
+      if (index % 2 === 1) entry.expires_tick -= 1;
+    }
+
+    assert.equal(3, expire_feedback(-1));
+
+    const entries = feedback.storage_feedback();
+    assert.equal(0, entries[0]!.incident_id);
+    assert.equal(2, entries[1]!.incident_id);
+    assert.equal(4, entries[2]!.incident_id);
+    assert.is_nil(entries[3]);
+    for (const index of $range(0, 4)) assert.equal(index % 2 === 0, pins[index]!.valid);
+  });
+
+  it("pins the destination when the relocated squirrel has no entity", () => {
+    report_relocation(player());
+
+    const pin = relocation_pin();
+    assert.same([], pin.targets);
+    assert.same(DESTINATION, pin.position);
+    assert.equal("Relocated squirrel (7, -8)", pin.label);
+  });
+});
+
+function custom_alerts(): Alert[] {
+  const found: Alert[] = [];
+  for (const [, alerts_by_type] of pairs(player().get_alerts({ type: defines.alert_type.custom }))) {
+    for (const [, alerts] of pairs(alerts_by_type)) {
+      for (const alert of alerts) found.push(alert);
+    }
+  }
+  return found;
+}
+
+function report_death_at(position: MapPosition): void {
+  const incident = new_incident({ position });
+  const { retaliation_level, revenge_source } = waves.escalate(incident);
+  incident.retaliation_level = retaliation_level;
+  incident.revenge_source = revenge_source;
+  feedback.notify(surface(), player().force, player().index, incident);
+}
+
+describe("retaliation alerts", () => {
+  before_each(() => {
+    death_scene.set_up();
+    player().remove_alert({ type: defines.alert_type.custom });
+  });
+
+  after_each(death_scene.tear_down);
+
+  it("shows the nest that the revenge comes from, with a nut and the message of the death", () => {
+    build_nest(from_origin(-30, 0));
+    const nest = build_nest(from_origin(18, 0));
+
+    report_death_at(ORIGIN);
+
+    // The game stores each number in a message as a text.
+    const alerts = custom_alerts();
+    assert.equal(1, alerts.length);
+    assert.equal(nest, alerts[0]!.target);
+    assert.equal(constants.names.nut, alerts[0]!.icon!.name);
+    assert.same(
+      ["message.squirrel-madness-squirrel-killed-warning", `${constants.retaliation_death_severity}`],
+      alerts[0]!.message,
+    );
+  });
+
+  it("shows no alert when there is no nest", () => {
+    report_death_at(ORIGIN);
+
+    assert.equal(0, custom_alerts().length);
+    assert.equal(1, feedback.storage_feedback().length);
+  });
+
+  it("shows no alert when the nest is gone before the players hear of the death", () => {
+    const nest = build_nest(from_origin(18, 0));
+    const incident = new_incident();
+    incident.revenge_source = waves.escalate(incident).revenge_source;
+    nest.destroy();
+    // This one is close, but not where the revenge comes from.
+    build_nest(from_origin(28, 0));
+
+    feedback.notify(surface(), player().force, player().index, incident);
+
+    assert.equal(0, custom_alerts().length);
+  });
+});
+
+/** A stand-in for a force. The tests of the marks cover its two functions. The force notes the authors of its marks. */
+interface Force {
+  chart: (this: void) => void;
+  add_chart_tag: (this: void, surface: LuaSurface, tag: { last_user: StandIn }) => object | undefined;
+  authors: StandIn[];
+}
+
+/** A script cannot read what LuaPlayer.print shows. These stand-ins note it. */
+interface StandIn {
+  index: uint32;
+  valid: true;
+  force: Force;
+  messages: LocalisedString[];
+  print: (this: void, message: LocalisedString) => void;
+  alerts: { nest: LuaEntity; message: LocalisedString; on_map: boolean }[];
+  add_custom_alert: (this: void, nest: LuaEntity, icon: SignalID, message: LocalisedString, on_map: boolean) => void;
+}
+
+function new_force(chart_tag?: object): Force {
+  const authors: StandIn[] = [];
+  return {
+    chart: () => {},
+    add_chart_tag: (_, { last_user }) => {
+      authors.push(last_user);
+      return chart_tag;
+    },
+    authors,
+  };
+}
+function stand_in_player(index: uint32, player_force: Force): StandIn {
+  const messages: LocalisedString[] = [];
+  const alerts: StandIn["alerts"] = [];
+  return {
+    index,
+    valid: true,
+    force: player_force,
+    messages,
+    print: (message) => {
+      messages.push(message);
+    },
+    alerts,
+    add_custom_alert: (nest, _, message, on_map) => {
+      alerts.push({ nest, message, on_map });
+    },
+  };
+}
+
+type Kind = "death" | "rough-handling" | "relocation";
+
+/** Runs the action in a game with these players. Only the known one replaces a real player. */
+function with_players(connected_players: StandIn[], known: StandIn | undefined, action: () => void): void {
+  const globals: Record<string, unknown> = _G;
+  const real_game = game;
+  const stand_in = {
+    connected_players,
+    get_player: (index: uint32) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the number is the index of a player
+      known && index === known.index ? known : real_game.get_player(index as PlayerIndex),
+  };
+  rawset(globals, "game", setmetatable(stand_in, { __index: real_game }));
+  const [ok, message] = pcall(action);
+  rawset(globals, "game", real_game);
+  assert(ok, tostring(message));
+}
+
+describe("retaliation messages", () => {
+  const LEVEL = 5;
+
+  let force: Force;
+  let other_force: Force;
+
+  /** Reports an incident that the culprit caused, or a player who is not known. */
+  function notify(kind: Kind, culprit: StandIn | undefined, connected_players: StandIn[], level?: number): void {
+    with_players(connected_players, culprit, () => {
+      feedback.notify(
+        surface(),
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
+        force as unknown as LuaForce,
+        culprit && culprit.index,
+        new_incident({ kind, message_key: "message.test", retaliation_level: level }),
+      );
+    });
+  }
+
+  before_each(() => {
+    death_scene.set_up();
+    force = new_force();
+    other_force = new_force();
+  });
+
+  after_each(death_scene.tear_down);
+
+  it("tells every connected player of the force the retaliation level after a death", () => {
+    const culprit = stand_in_player(1, force);
+    const colleague = stand_in_player(2, force);
+    const stranger = stand_in_player(3, other_force);
+
+    notify("death", culprit, [culprit, colleague, stranger], LEVEL);
+
+    assert.same([["message.test", LEVEL]], culprit.messages);
+    assert.same([["message.test", LEVEL]], colleague.messages);
+    assert.same([], stranger.messages);
+  });
+
+  it("tells the culprit when nobody of the force is connected", () => {
+    const culprit = stand_in_player(1, force);
+    const stranger = stand_in_player(3, other_force);
+
+    notify("death", culprit, [stranger], LEVEL);
+
+    assert.same([["message.test", LEVEL]], culprit.messages);
+    assert.same([], stranger.messages);
+  });
+
+  it("tells only the connected players when the culprit is not connected", () => {
+    const culprit = stand_in_player(1, force);
+    const colleague = stand_in_player(2, force);
+
+    notify("death", culprit, [colleague], LEVEL);
+
+    assert.same([], culprit.messages);
+    assert.same([["message.test", LEVEL]], colleague.messages);
+  });
+
+  it("tells nobody about rough handling", () => {
+    const culprit = stand_in_player(1, force);
+
+    notify("rough-handling", culprit, [culprit]);
+
+    assert.same([], culprit.messages);
+  });
+
+  it("tells the severity of the death when the retaliation level is unknown", () => {
+    const culprit = stand_in_player(1, force);
+
+    notify("death", culprit, [culprit]);
+
+    assert.same([["message.test", constants.retaliation_death_severity]], culprit.messages);
+  });
+
+  it("gives every connected player of the force a mark and an alert that is also on the map", () => {
+    const chart_tag = { valid: true, tag_number: 7, destroy: () => {} };
+    force = new_force(chart_tag);
+    const culprit = stand_in_player(1, force);
+    const colleague = stand_in_player(2, force);
+    const stranger = stand_in_player(3, other_force);
+    const nest = build_nest(from_origin(18, 0));
+    const incident = new_incident({ message_key: "message.test", retaliation_level: LEVEL });
+    incident.revenge_source = { name: nest.name, position: nest.position };
+
+    with_players([culprit, colleague, stranger], culprit, () => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
+      feedback.notify(surface(), force as unknown as LuaForce, culprit.index, incident);
+    });
+
+    const entries = feedback.storage_feedback();
+    const kinds = ["death-site-pin", "revenge-source-alert", "death-site-pin", "revenge-source-alert"];
+    assert.equal(kinds.length, entries.length);
+    for (const index of $range(0, 3)) {
+      assert.equal(kinds[index], entries[index]!.kind);
+      assert.equal(index < 2 ? 1 : 2, entries[index]!.player_index);
+    }
+    assert.equal(7, entries[2]!.tag_number);
+    const alerts = [{ nest, message: ["message.test", LEVEL], on_map: true }];
+    assert.same(alerts, culprit.alerts);
+    assert.same(alerts, colleague.alerts);
+    assert.same([], stranger.alerts);
+    assert.equal(1, force.authors.length);
+  });
+
+  it("names no level for an incident that is no death", () => {
+    const culprit = stand_in_player(1, force);
+
+    notify("relocation", culprit, [culprit], LEVEL);
+
+    assert.same([["message.test"]], culprit.messages);
+    assert.same([], force.authors);
+  });
+
+  it("names the culprit as the author of the death site, also when only others are connected", () => {
+    const culprit = stand_in_player(1, force);
+    const colleague = stand_in_player(2, force);
+
+    notify("death", culprit, [colleague], LEVEL);
+    notify("death", undefined, [colleague], LEVEL);
+
+    assert.equal(2, force.authors.length);
+    assert.equal(culprit, force.authors[0]);
+    assert.equal(colleague, force.authors[1]);
+  });
+
+  it("removes the mark of a player who is not connected any more", () => {
+    feedback.notify(surface(), player().force, player().index, new_incident());
+    const pin = feedback.storage_feedback()[0]!.tag!;
+
+    with_players([], undefined, () => {
+      assert.equal(0, expire_feedback());
+    });
+
+    assert.is_false(pin.valid);
+  });
+});
