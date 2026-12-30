@@ -1,5 +1,6 @@
 // Builds the mod, and runs FactorioTest with it on every system: `node scripts/test-factorio.js run [options] [filter...]`.
 // Other scripts build through buildMod(), start a run through run(), and find its files in DATA.
+// test-mutation.sh starts FactorioTest itself, and judges the end of the game with checkGameEndedWell().
 const { execFileSync, spawn: spawnBeside, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -65,8 +66,9 @@ function checkGameEndedWell(logFile) {
   const error = log.split(/^(?= *\d+\.\d{3} )/m)
     .find((entry) => /^ *\d+\.\d{3} Error /.test(entry) && entry.includes("stack traceback:"));
   // Without a window, Factorio writes that the run passed. This is missing after a crash too. A game with a window does not write it.
-  const hasNoWindow = / "--test-(save|scenario)" /.test(log);
-  if (hasNoWindow ? /^ *\d+\.\d{3} Info .*: Test passed at tick /m.test(log) : !error) return 0;
+  // A log without the arguments of the game is not complete, so it does not show a window either.
+  const hasWindow = log.includes(" Program arguments: ") && !/ "--test-(save|scenario)" /.test(log);
+  if (hasWindow ? !error : /^ *\d+\.\d{3} Info .*: Test passed at tick /m.test(log)) return 0;
   if (error) console.log(error.trim());
   console.error(error
     ? "Error: the error above stopped the game, although the tests ended. For its TypeScript lines, run `pnpm run translate-error`"
@@ -149,6 +151,6 @@ function main([subcommand, ...options], { start = spawnBeside, ...others } = {})
   }
 }
 
-module.exports = { BUILT_MOD, DATA, buildMod, linkPlayerData, main, readEnv, run };
+module.exports = { BUILT_MOD, DATA, buildMod, checkGameEndedWell, linkPlayerData, main, readEnv, run };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

@@ -39,7 +39,7 @@ const captured = (t, method) => {
 const BUILD = "tooling/build-mod.ts";
 
 // Stands in for the build and for FactorioTest: like a real run, that one writes the results and the log of Factorio. With `passed: null`, it writes no results.
-function setUp(t, { passed = 1, log = ALL_FIELDS_USED, status = 0, error, build = { status: 0 }, ...options } = {}) {
+function setUp(t, { passed = 1, log = WINDOW + ALL_FIELDS_USED, status = 0, error, build = { status: 0 }, ...options } = {}) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "factorio-test-"));
   t.after(() => fs.rmSync(data, { recursive: true }));
   const started = [], linked = [];
@@ -93,7 +93,7 @@ test("a run without any results file is no failure", (t) => {
 
 test("a prototype field that Factorio does not use is a failure, and the output names each one", (t) => {
   const unused = ["Value ROOT.recipe.nut-feed.colour was not used.", "Value ROOT.item.acorn.stack was not used."];
-  const { start, output, errors } = setUp(t, { log: `1.0 ${unused[0]}\n1.1 Loading\n1.2 ${unused[1]}\n${ALL_FIELDS_USED}` });
+  const { start, output, errors } = setUp(t, { log: `${WINDOW}1.0 ${unused[0]}\n1.1 Loading\n1.2 ${unused[1]}\n${ALL_FIELDS_USED}` });
   assert.equal(start(), 1);
   assert.equal(output(), unused.join("\n"));
   assert.equal(errors(), "Error: Factorio does not use the prototype fields above");
@@ -136,6 +136,7 @@ for (const [name, log] of [["without", NO_WINDOW], ["with", WINDOW]]) {
 
 for (const [name, log] of [
   ["a game that was killed", NO_WINDOW],
+  ["a game whose log lost its first lines", ""],
   ["a game that was killed in a scenario", SCENARIO],
   ["a crash", `${NO_WINDOW}   3.058 Error CrashHandler.cpp:614: Received SIGSEGV\n`],
   ["a game that was killed after a mod wrote the text of a success", `${NO_WINDOW}   0.500 Script @a.lua:1: 0.400 Info a: Test passed at tick 1\n`],
@@ -149,7 +150,7 @@ for (const [name, log] of [
 }
 
 test("a log without the check for unused prototype fields is a failure", (t) => {
-  const { data, start, errors } = setUp(t, { log: "Checking unused prototype data\n" });
+  const { data, start, errors } = setUp(t, { log: `${WINDOW}Checking unused prototype data\n` });
   assert.equal(start(), 1);
   assert.equal(errors(), `Error: no check for unused prototype fields in ${path.join(data, "factorio-current.log")}`);
 });

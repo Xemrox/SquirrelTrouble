@@ -51,6 +51,11 @@ run_tests() (
       --data-directory "$data" --mod-path "$MOD" --no-output-file --bail 1 "$@" > "$data/output.txt" 2>&1 || status=$?
     if ! grep -q 'no test run started within' "$data/output.txt"; then break; fi
   done
+  # When the game stops after the tests, FactorioTest calls the run a success. The copy of the repository has no node_modules.
+  if [[ $status -eq 0 ]]; then
+    NODE_PATH="$REPO/node_modules" node -e 'process.exitCode = require("./scripts/test-factorio.js").checkGameEndedWell(process.argv[1])' \
+      "$data/factorio-current.log" >> "$data/output.txt" 2>&1 || status=1
+  fi
   # Prints everything at once, because lines from slow parts that run at the same time would mix, and check_parts would miss a test.
   cat "$data/output.txt"
   if grep -q ' 0 passed' "$data/output.txt"; then
