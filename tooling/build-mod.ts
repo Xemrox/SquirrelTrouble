@@ -31,12 +31,13 @@ const listFiles = (folder: string): string[] =>
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
     .toSorted();
 
+/** The TypeScript files that contain code, relative to the folder. */
+export const listCode = (source: string): string[] =>
+  listFiles(source).filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"));
+
 /** The Lua files that TypeScriptToLua writes, relative to the mod. */
-export function listGenerated(source: string): string[] {
-  return listFiles(source)
-    .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
-    .map((file) => file.replace(/\.ts$/, ".lua"));
-}
+export const listGenerated = (source: string): string[] =>
+  listCode(source).map((file) => file.replace(/\.ts$/, ".lua"));
 
 /** Starts TypeScriptToLua, and returns its exit code. */
 export function compile({ source, output }: Folders, forTests = false): number {

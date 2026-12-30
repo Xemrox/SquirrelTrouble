@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { listGenerated } from "./build-mod.ts";
+import { listCode } from "./build-mod.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 
@@ -140,17 +140,12 @@ export function describeForLua(file: string, code: string): string {
 
 export function writeLuaTypes(source = path.join(ROOT, "src"), output = path.join(ROOT, "dist/lua-types")): void {
   fs.rmSync(output, { recursive: true, force: true });
-  for (const file of listModules(source)) {
+  // Nothing loads a file with tests.
+  for (const file of listCode(source).filter((name) => !name.endsWith("_test.ts"))) {
     const target = path.join(output, file.replace(/\.ts$/, ".lua"));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, describeForLua(file, fs.readFileSync(path.join(source, file), "utf8")));
   }
 }
-
-/** All modules that Lua code can load. Nothing loads a file with tests. */
-const listModules = (source: string): string[] =>
-  listGenerated(source)
-    .filter((file) => !file.endsWith("_test.lua"))
-    .map((file) => file.replace(/\.lua$/, ".ts"));
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) writeLuaTypes();
