@@ -12,6 +12,7 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 |---|---|
 | `pnpm run build` | Creates the mod in `dist/squirrel_madness/` from the Lua code and the TypeScript code |
 | `pnpm run build:watch` | Builds, and builds again after each change to a file in `src/` or `squirrel_madness/` |
+| `pnpm run package` | Builds the mod in a folder of its own, and packs it as `dist/squirrel_madness_<version>.zip` for a [release](release-checklist.md) |
 | `pnpm run check:ts` | Checks types, lint rules, and format |
 | `pnpm run format` | Formats the TypeScript code |
 | `pnpm run test:tooling` | Tests the tools in `tooling/` |
@@ -22,7 +23,7 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 
 ### Lines in error messages
 
-The commands that run tests build with `--tests`, the option `sourceMapTraceback` of TypeScriptToLua. `pnpm run build` does not, because a release does not need it.
+The commands that run tests build with `--tests`, the option `sourceMapTraceback` of TypeScriptToLua. `pnpm run build` and `pnpm run package` do not, because a release does not need it.
 
 - **An error in a test**, also while a test file loads or in a handler of an event that the test raises, names the TypeScript file and line.
 - **An error that stops the game** names the generated Lua file and line, for example while the mod loads or in an event during a tick. Factorio writes this message itself, and the option cannot change it. Open the line in `dist/squirrel_madness/`, and search for the same function in `src/`.

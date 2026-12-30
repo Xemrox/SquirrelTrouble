@@ -1,7 +1,5 @@
 # Release Checklist — squirrel_madness
 
-**No release is possible at the moment:** step 6 packs `squirrel_madness/`, which does not load without the modules that are [TypeScript](typescript.md). [Issue 5](https://github.com/Xemrox/SquirrelTrouble/issues/5) changes this.
-
 Follow these steps in order. `<version>` is the new version, and `<last>` is the tag of the previous release. For the first release, skip everything that needs a previous one.
 
 1. Raise `version` in `squirrel_madness/info.json`.
@@ -11,14 +9,8 @@ Follow these steps in order. `<version>` is the new version, and `<last>` is the
    - categories with two spaces in front and a colon at the end, such as `  Features:`
    - entries with four spaces in front, such as `    - Squirrels ride belts.`, and six spaces for further lines of an entry
    - no tabs and no spaces at the end of a line
-4. Run `pnpm test`. Done when all tests pass.
+4. Run `pnpm test` and `pnpm run test:tooling`. Done when all tests pass. The second command also checks which files are in the zip.
 5. Commit and push to `main`, and wait until the checks on GitHub pass.
-6. Build the zip with FMTK. It leaves out the files listed under `package.ignore` in `info.json`:
-
-   ```bash
-   (cd squirrel_madness && node ../node_modules/factoriomod-debug/dist/fmtk-cli.js package --outdir ..)
-   ```
-
-   Done when `squirrel_madness_<version>.zip` is in the repo root. Do not commit it.
+6. Run `pnpm run package`. It builds the mod without the option for tests, and packs it with FMTK, which leaves out the files listed under `package.ignore` in `squirrel_madness/info.json`. Done when the command prints `Created` and the path of `squirrel_madness_<version>.zip` in `dist/`. Without this line, do not use a zip that is there: it can be an older one. Git ignores `dist/`.
 7. Ask the user to check the zip in the game, installed in place of the working folder: start a new game, load a save from the previous release, and open the changelog in the mod list. Then read `factorio-current.log`. Done when the user confirms all three and the log has no error about the mod or its changelog.
 8. Ask the user before you publish. Then tag the commit with `v<version>` and push the tag. The user uploads the zip to the mod portal.

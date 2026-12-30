@@ -97,7 +97,7 @@ function publish(draft: string, output: string): void {
 }
 
 /** Creates a folder that only this build uses, and removes those of builds that were killed long ago. */
-function createDraft(output: string): string {
+export function createDraft(output: string): string {
   const [parent, prefix] = [path.dirname(output), `${path.basename(output)}.new`];
   fs.mkdirSync(parent, { recursive: true });
   for (const name of fs.readdirSync(parent).filter((entry) => entry.startsWith(prefix))) {
