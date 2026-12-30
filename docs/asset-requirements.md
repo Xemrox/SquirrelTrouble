@@ -9,7 +9,7 @@ What new graphics must look like technically, which ones are missing, and what w
 - Draw world sprites at 64 pixels per tile and set `scale = 0.5` in the prototype.
 - Feeders and the forest stash cover 1x1 tile. The forest survey station covers 3x3 tiles, because it is a copy of the radar.
 - When a sprite has other dimensions than the one it replaces, change the size, shift, and frame fields in the prototype too.
-- A radar shows its pictures by rotation. To animate one, use each frame as one direction, as `create_survey_station` in `prototypes/entities.lua` does.
+- A radar shows its pictures by rotation. To animate one, use each frame as one direction, as `create_survey_station` in [entities.ts](../src/prototypes/entities.ts) does.
 - The squirrel sheets and their sources are described in [the squirrel graphics README](../squirrel_madness/graphics/entities/squirrel/README.md).
 
 ## Missing graphics
@@ -20,7 +20,7 @@ These still use base game graphics:
 - world sprites: nut sapling, harvested nut tree
 - technology icons: all five
 
-To find the current list, search the prototypes: `grep -rn '__base__/graphics' squirrel_madness/prototypes src/prototypes`. World sprites do not show up there, because copied prototypes keep the base game sprites.
+To find the current list, search the prototypes: `grep -rn '__base__/graphics' src/prototypes`. World sprites do not show up there, because copied prototypes keep the base game sprites.
 
 Planned features need more graphics. Their issues are under the epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44):
 

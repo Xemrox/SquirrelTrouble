@@ -235,7 +235,7 @@ const messagesOf = (file, source) => linesOf(file, source).map((line) => line.re
 
 test("says which stages have a global and what to do in this one", () => {
   assert.deepEqual(messagesOf("control.lua", "local x = data.raw"), [
-    "data is nil here: this file runs in the runtime stage, and data exists only in the settings and data stage. Read a prototype through prototypes, and change one in prototypes/.",
+    "data is nil here: this file runs in the runtime stage, and data exists only in the settings and data stage. Read a prototype through prototypes, and change one in src/prototypes/.",
   ]);
   assert.deepEqual(messagesOf("settings.lua", "local y = settings.startup"), [
     "settings is nil here: this file runs in the settings stage, and settings exists only in the data and runtime stage. The game reads the settings only after this stage.",

@@ -11,10 +11,10 @@ Before you write code that runs while the game starts or a save loads, or regist
 | Stage | Files | Its globals |
 |---|---|---|
 | settings | `settings*.lua` | `data`, `mods` |
-| data | `data*.lua`, `prototypes/` | `data`, `mods`, `settings.startup` |
+| data | `data*.ts` and `prototypes/`, only in [TypeScript](typescript.md#prototypes) | `data`, `mods`, `settings.startup` |
 | runtime | `control.lua`, `scripts/`, `migrations/` | `game`, `script`, `storage` (once `global`), `prototypes`, `settings`, `remote`, `rendering`, `commands`, `rcon` |
 
-- `prototypes/` also requires `scripts.constants`, which is [constants.ts](../src/scripts/constants.ts). `pnpm run check:ts` finds a global of one stage in it. Another Lua file that both stages load uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
+- `src/prototypes/` also imports [constants.ts](../src/scripts/constants.ts). `pnpm run check:ts` finds a global of one stage in it. Another Lua file that both stages load uses none of these globals while it loads. For `script`, `prototypes`, `settings`, and the other runtime globals, no check sees that.
 - `require` works only while a file loads, not in an event or another function that runs later, so it stands at the top of a file. This also applies to temporary code: `scripts/test-factorio.js` does not start the game while a `require` stands in a function. For cycles, see [Module packages](#module-packages).
 
 ## Module packages
@@ -79,7 +79,7 @@ If none of them exists, ask for the folder. If it has no `doc-html/`, like the h
 ## Types
 
 - Fix the cause of a finding, usually with a type annotation. Turn a finding off only on its own line, with the reason in a comment, and never `undefined-field`: it finds misspelled field names. When a finding makes no sense, read [emmylua-quirks.md](emmylua-quirks.md).
-- In `scripts/` and `prototypes/`, annotate every function with `---@param` and `---@return`. The type check does not see a missing annotation of a function that is a table field or has no parameters. A callback inside a call, such as the comparator of `table.sort`, gets its types from the call.
+- In `scripts/`, annotate every function with `---@param` and `---@return`. The type check does not see a missing annotation of a function that is a table field or has no parameters. A callback inside a call, such as the comparator of `table.sort`, gets its types from the call.
 - Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it, and use it for every parameter that takes the table, for example `RegionReport`. An untyped value is `any`, and no check sees a misspelled field of it. Do not write `any` to get around a finding.
 - EmmyLua does not find a misspelled field behind an optional field without a check for `nil` first: `record.target.item_namee` passes, but after `if record.target then` it is a finding.
 - Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns: only this one promises `x` and `y`. For an area with such corners, return `Area` from [position.ts](../src/scripts/util/position.ts).

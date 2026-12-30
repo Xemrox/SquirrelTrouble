@@ -141,11 +141,12 @@ Lua code that uses a ported module is still checked. `pnpm run check:types` runs
 
 ### Prototypes
 
-The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src/tests/prototypes/recipes_test.ts). The steps are the same, with one difference:
+The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src/tests/prototypes/recipes_test.ts). The steps are the same, with these differences:
 
 - Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field, so the linter reports it. For a list with several types, write `<RecipePrototype | ItemPrototype>`.
 - Write the prototypes directly in this list, or give each variable and each result of a function its type: `const recipe: RecipePrototype = {…}`. The compiler accepts a misspelled field in an object from elsewhere, for example from `map()`, and in `{…} as RecipePrototype`. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
-- Declare a global that the game has only in the data stage, such as `grams`, in [data-globals.d.ts](../src/types/data-globals.d.ts), when `typed-factorio` does not know it.
+- To change a copy of a prototype of the base game, as [entities.ts](../src/prototypes/entities.ts) does, copy it with `table.deepcopy(data.raw.container["wooden-chest"])` after a check that it exists. The copy keeps its type, so a misspelled field is an error. Write `= undefined` to remove a field. Where a field can be an object or a list, ask for the inner field first: `"action_delivery" in action`.
+- Declare a global that the game has only in the data stage, such as `grams` or `util`, in [data-globals.d.ts](../src/types/data-globals.d.ts), when `typed-factorio` does not know it.
 
 ## Checked mistakes
 

@@ -11,11 +11,8 @@ stds.factorio = {
     -- scripts/check-lua-rules.js reports a global that the stage of a file does not have.
     -- runtime stage
     "commands", "prototypes", "remote", "rcon", "rendering", "script",
-    -- settings and data stage
-    "data", "mods",
     -- all stages, but settings is missing in the settings stage
     "defines", "helpers", "localised_print", "log", "serpent", "settings", "table_size",
-    table = {fields = {"deepcopy"}},
     -- Scripts write to objects below game.forces, for example technologies.
     game = {other_fields = true, fields = {forces = {read_only = false, other_fields = true}}},
   },
@@ -27,10 +24,9 @@ stds.factorio_test = {
     "describe", "done", "it", "on_tick", "tags", "test", "ticks_between_tests",
     -- luassert replaces the built-in assert
     assert = {other_fields = true},
+    -- FactorioTest loads the library util of the game, which adds it. Without FactorioTest, it is nil at runtime.
+    table = {fields = {"deepcopy"}},
   },
 }
-
--- The base game defines these for its own data stage code.
-files["squirrel_madness/prototypes"] = {read_globals = {"grams", "util"}}
 
 files["squirrel_madness/tests"] = {std = "+factorio_test"}

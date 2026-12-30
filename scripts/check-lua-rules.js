@@ -21,7 +21,7 @@ const STAGE_GLOBALS = {
 function stageAdvice(name, field, stage) {
   if (name === "script" && field === "active_mods") return 'Read mods["<name>"] instead.';
   if (name === "prototypes") return stage === "data" ? "Read data.raw instead." : "Only the prototypes of settings exist in this stage. Move this code to the data stage and read data.raw there.";
-  if (name === "data") return "Read a prototype through prototypes, and change one in prototypes/.";
+  if (name === "data") return "Read a prototype through prototypes, and change one in src/prototypes/.";
   if (name === "mods") return 'Read script.active_mods["<name>"] instead.';
   if (name === "settings") return "The game reads the settings only after this stage.";
   return "Move this code to scripts/ and call it from an event.";

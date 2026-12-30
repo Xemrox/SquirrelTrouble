@@ -89,6 +89,11 @@
       "rules": { "mod/extend-names-type": "error" }
     },
     {
+      // The game loads this file, and each file that it imports adds its prototypes.
+      "files": ["src/data*.ts"],
+      "rules": { "import/no-unassigned-import": "off" }
+    },
+    {
       // A migration runs when the game is ready.
       "files": ["src/migrations/**"],
       "rules": { "mod/no-game-while-loading": "off" }

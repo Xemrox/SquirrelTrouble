@@ -50,7 +50,7 @@ const uses = (names: string[]) => names.map((name) => `print(${name});`);
 
 test("a global of another stage is an error in every file of the stage", (t) => {
   const RUNTIME = ["commands", "game", "prototypes", "rcon", "remote", "rendering", "script", "storage"];
-  const DATA = ["data", "grams", "mods"];
+  const DATA = ["data", "grams", "mods", "util"];
   const wrong = {
     "settings.ts": [...RUNTIME, "settings"],
     "data.ts": RUNTIME,
@@ -77,6 +77,19 @@ test("the constants can use only the globals of both the data and the runtime st
     "scripts/constants.ts:1 Cannot find name 'game'.",
     "scripts/constants.ts:2 Cannot find name 'data'.",
   ]);
+});
+
+test("only the runtime stage can import a module that is still Lua", (t) => {
+  const code = ['import { a } from "scripts.a";', "print(a);"];
+
+  const errors = check(t, {
+    "types/lua-modules.d.ts": ['declare module "scripts.a" {', "export const a: number;", "}"],
+    "prototypes/a.ts": code,
+    "scripts/b.ts": code,
+  });
+
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0]), /^prototypes\/a\.ts:1 Cannot find module 'scripts\.a'/);
 });
 
 test("a stage can use its own globals", (t) => {
