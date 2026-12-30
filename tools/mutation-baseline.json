@@ -852,6 +852,32 @@
     "timedOut": 0,
     "survivors": []
   },
+  "src/scripts/habitat/lifecycle.ts": {
+    "commit": "f3e3062eb6af1fe15634ebe09e2e9126334f8d49",
+    "score": 97.4,
+    "mutants": 235,
+    "noticed": 229,
+    "timedOut": 0,
+    "survivors": [
+      {"line":43,"column":33,"code":"(first_id === undefined || entry_id < first_id)","operator":"EqualityOperator","original":"entry_id < first_id","replacement":"entry_id <= first_id"},
+      {"line":123,"column":6,"code":"if (replacements.length === 0) return 0;","operator":"ConditionalExpression","original":"replacements.length === 0","replacement":"false"},
+      {"line":143,"column":14,"code":"if (replacement.name === constants.names.nut_tree_harvested) {","operator":"ConditionalExpression","original":"replacement.name === constants.names.nut_tree_harvested","replacement":"true"},
+      {"line":157,"column":42,"code":"for (const index of $range(write_index, replacements.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"replacements.length - 1","replacement":"replacements.length + 1"},
+      {"line":281,"column":16,"code":"const known = source_id !== undefined ? entries.get(source_id) : undefined;","operator":"ConditionalExpression","original":"source_id !== undefined","replacement":"true"},
+      {"line":294,"column":16,"code":"const known = old_id !== undefined ? entries.get(old_id) : undefined;","operator":"ConditionalExpression","original":"old_id !== undefined","replacement":"true"}
+    ]
+  },
+  "src/scripts/habitat/world.ts": {
+    "commit": "cec7763c86007821e9e313663a662c89f6c30ca4",
+    "score": 92.5,
+    "mutants": 27,
+    "noticed": 25,
+    "timedOut": 0,
+    "survivors": [
+      {"line":30,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":31,"column":23,"code":"spawn_decorations: false,","operator":"BooleanLiteral","original":"false","replacement":"true"}
+    ]
+  },
   "src/scripts/living_trees.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
     "score": 100,
