@@ -5,6 +5,11 @@ const os = require("node:os");
 const path = require("node:path");
 const { main } = require("../../scripts/test-branches.js");
 
+// Two of its files have no Lua source, because TypeScriptToLua wrote them.
+const GENERATED = {
+  "scripts/squirrels/ported.lua": "if ported then run() end\n",
+  "lualib_bundle.lua": "if helper then run() end\n",
+};
 const MOD = {
   "control.lua": 'require("scripts.squirrels.flee")\n',
   "scripts/squirrels/flee.lua": "local x = 1\nif near then run() end\nwhile far do walk() end\n",
@@ -19,21 +24,27 @@ const write = (folder, files) => {
     fs.writeFileSync(path.join(folder, name), text);
   }
 };
-const readFiles = (folder) => Object.fromEntries(Object.keys(MOD).map((name) => [name, fs.readFileSync(path.join(folder, name), "utf8")]));
+const readFiles = (folder, files = MOD) => Object.fromEntries(Object.keys(files).map((name) => [name, fs.readFileSync(path.join(folder, name), "utf8")]));
 
-// Stands in for a test run: it returns `status`, and writes the `ids` of the branches. An older run left its files behind.
-function measure(t, { status = 0, ids } = {}) {
+// Stands in for the build and for a test run: the build ends with `buildStatus`, and the run with `status`. The run writes the `ids` of the branches.
+// An older build and an older run left their files behind.
+function measure(t, { buildStatus = 0, status = 0, ids } = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "branches-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));
   const root = path.join(folder, "repo"), data = path.join(folder, "data");
   write(path.join(root, "squirrel_madness"), MOD);
+  write(path.join(root, "dist/squirrel_madness"), { "scripts/squirrels/flee.lua": "old" });
   write(data, { "script-output/branches.txt": "1", "script-output/branches.info": "old", "branches-mod/old.lua": "" });
   const runs = [];
   const { mock } = t.mock.method(console, "error", () => {});
   const exitCode = main({
     root, data,
+    build: () => {
+      if (buildStatus === 0) write(path.join(root, "dist/squirrel_madness"), { ...MOD, ...GENERATED });
+      return buildStatus;
+    },
     runTests: (args) => {
-      runs.push({ args, tested: readFiles(path.join(data, "branches-mod")) });
+      runs.push({ args, tested: readFiles(path.join(data, "branches-mod"), { ...MOD, ...GENERATED }) });
       if (ids) write(data, { "script-output/branches.txt": ids });
       return status;
     },
@@ -41,7 +52,7 @@ function measure(t, { status = 0, ids } = {}) {
   return { root, data, exitCode, runs, report: path.join(data, "script-output/branches.info"), errors: mock.calls.map(({ arguments: [line] }) => line) };
 }
 
-test("the tests run on a copy of the mod that records each condition, and the mod itself stays as it is", (t) => {
+test("the tests run on a copy of the built mod that records each condition, and the mod itself stays as it is", (t) => {
   const { root, data, exitCode, runs, errors } = measure(t, { ids: "1" });
   assert.deepEqual([exitCode, errors, runs.length], [0, [], 1]);
   const [{ args, tested }] = runs;
@@ -52,7 +63,20 @@ test("the tests run on a copy of the mod that records each condition, and the mo
   assert.match(tested["scripts/tests.lua"], /^if DEBUG then require\('tests\.a'\) end\n\nafter_all\([^]*"branches\.txt"/);
   assert.equal(tested["scripts/notes.txt"], MOD["scripts/notes.txt"]);
   assert.deepEqual(readFiles(path.join(root, "squirrel_madness")), MOD);
+  assert.deepEqual(readFiles(path.join(root, "dist/squirrel_madness")), MOD);
   assert.equal(fs.existsSync(path.join(data, "branches-mod/old.lua")), false);
+});
+
+test("code that was generated from TypeScript runs without a change, and is not in the report", (t) => {
+  const { runs: [{ tested }], report } = measure(t, { ids: "1" });
+  for (const [name, code] of Object.entries(GENERATED)) assert.equal(tested[name], code);
+  assert.doesNotMatch(fs.readFileSync(report, "utf8"), /ported|lualib/);
+});
+
+test("when the build fails, no test starts, and no old report stays behind", (t) => {
+  const { exitCode, runs, report } = measure(t, { buildStatus: 2 });
+  assert.deepEqual([exitCode, runs], [2, []]);
+  assert.equal(fs.existsSync(report), false);
 });
 
 test("the report names the outcomes of each condition that happened", (t) => {

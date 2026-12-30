@@ -127,7 +127,7 @@ jobs:
         if: ${{ failure() }}
         run: cat ../.factorio-test/factorio-current.log
 
-  # The code in src/ and tooling/, and all runtime tests with the mod that `pnpm run build` creates.
+  # The code in src/ and tooling/. The job `runtime` runs the runtime tests with the built mod.
   typescript:
     name: TypeScript
     needs: changes
@@ -146,15 +146,6 @@ jobs:
       - run: pnpm run check:ts
       - run: pnpm run test:tooling
         if: ${{ !cancelled() }}
-      - name: Download the headless Factorio server
-        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
-      - name: Install the FactorioTest mod
-        run: |
-          mkdir -p ../.factorio-test/mods
-          cp tools/factorio-test/*.zip ../.factorio-test/mods/
-      - run: node scripts/test-factorio.js run
-        env:
-          FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
 
   # The build and its tests must also work on Windows. Factorio is not needed for them.
   typescript-windows:

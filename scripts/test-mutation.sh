@@ -3,6 +3,7 @@
 #
 #   test-mutation.sh squirrel_madness/scripts/regions/math.lua
 #
+# It builds the mod once, and puts each change into a copy of the built mod.
 # For each change it runs the tests of that file first, then all fast tests, and then the slow ones. It stops at the first failure.
 # It writes the results to mutation-reports/, as a web page and as data. It needs the Linux version of Factorio: FACTORIO_LINUX_PATH in .env.local,
 # or FACTORIO_PATH. Your working files stay unchanged.
@@ -12,13 +13,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 LMUT_VERSION=0.0.7
 LMUT_SHA256=344f97605d7c4522a431e164408bb59147f1428d0f94c1aea4944895ba88f3f6
 
+# The mod in which the tests run. Each change gets a copy of its own, see below.
+MOD="${BUILT_MOD:-}"
+
 # Tests with a tag "slow_…" simulate a long time in the game. All tests with the same tag form one part of the suite,
 # and all tests without such a tag form another one. So no test gets lost when somebody renames or adds a group.
-mapfile -t slow_tags < <(grep -rhoE '\btags\("slow_[a-z_]+"\)' squirrel_madness/tests | cut -d'"' -f2 | sort -u)
-if [[ ${#slow_tags[@]} -eq 0 ]]; then
-  echo "Error: no test has a tag \"slow_…\"" >&2
-  exit 1
-fi
+# The built mod also contains the tests in TypeScript.
+find_slow_tags() {
+  mapfile -t slow_tags < <(grep -rhoE --include='*.lua' '\btags\("slow_[a-z_]+"\)' "$MOD/tests" | cut -d'"' -f2 | sort -u)
+  if [[ ${#slow_tags[@]} -eq 0 ]]; then
+    echo "Error: no test has a tag \"slow_…\"" >&2
+    exit 1
+  fi
+}
 
 # run_tests [option or filter...]
 # Runs in a subshell, so that the lock on the CPU ends with it.
@@ -41,7 +48,7 @@ run_tests() (
     cp tools/factorio-test/*.zip "$data/mods/"
     status=0
     taskset -c "$cpu" node "$REPO/node_modules/factorio-test-cli/cli.js" run --factorio-path "$FACTORIO_PATH" \
-      --data-directory "$data" --no-output-file --bail 1 "$@" > "$data/output.txt" 2>&1 || status=$?
+      --data-directory "$data" --mod-path "$MOD" --no-output-file --bail 1 "$@" > "$data/output.txt" 2>&1 || status=$?
     if ! grep -q 'no test run started within' "$data/output.txt"; then break; fi
   done
   # Prints everything at once, because lines from slow parts that run at the same time would mix, and check_parts would miss a test.
@@ -105,6 +112,12 @@ if [[ "${1:-}" == "--run-tests" ]]; then
   exec > /dev/null 2>&1
   RUN_DIR="$(mktemp -d)"
   trap 'rm -rf "$RUN_DIR"' EXIT
+  # A new build for each change would only copy the changed Lua file, because TypeScript does not read Lua files. So do only that.
+  # Hard links save the time to copy the other files. The option removes the link first, so the built mod itself stays as it is.
+  MOD="$RUN_DIR/squirrel_madness"
+  cp -rl "$BUILT_MOD" "$MOD"
+  cp --remove-destination "$2" "$MOD/${2#squirrel_madness/}"
+  find_slow_tags
   own_tests="${2/scripts/tests}"
   own_tests="${own_tests%.lua}_test.lua"
   if [[ -f "$own_tests" ]]; then
@@ -153,13 +166,26 @@ export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
 
 RUN_DIR="$TMPDIR"
-inputs=(factorio-test.json scripts squirrel_madness tools)
+inputs=(factorio-test.json scripts squirrel_madness src tooling tools tsconfig.base.json)
 commit="$(git rev-parse HEAD)"
 # Also lists new files that git does not know yet, because they are copied too.
 if [[ -n "$(git status --porcelain --untracked-files=all -- "${inputs[@]}" pnpm-lock.yaml)" ]]; then commit+="-dirty"; fi
 mkdir "$TMPDIR/repo"
 cp -r "${inputs[@]}" "$TMPDIR/repo/"
 cd "$TMPDIR/repo"
+
+# Builds in the copy, so that a build at the same time in the repository does not disturb it.
+# Then the built mod leaves the copy, because lua-mutation-test copies all of it again for each change.
+ln -s "$REPO/node_modules" node_modules
+node tooling/build-mod.ts
+rm node_modules
+export BUILT_MOD="$TMPDIR/squirrel_madness"
+mv dist/squirrel_madness "$BUILT_MOD"
+rmdir dist
+# Each change replaces this file in the built mod.
+cmp "$1" "$BUILT_MOD/${1#squirrel_madness/}"
+MOD="$BUILT_MOD"
+find_slow_tags
 check_parts
 
 cat > "$TMPDIR/config.toml" <<TOML

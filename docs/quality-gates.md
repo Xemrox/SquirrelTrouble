@@ -2,6 +2,8 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
+The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure only the Lua code in `squirrel_madness/scripts/`, and results always name these files, not those in `dist/`. No gate measures the TypeScript code yet.
+
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
 **All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. Until then, nothing that this page says about GitHub happens: no checks after a push, no nightly run, no new points on the dashboard, and no `gh workflow run`. So checks that run only on GitHub for your system need WSL or Linux for now.
@@ -65,13 +67,13 @@ The mutation scores are those of the Lua scripts. They come from the [nightly ru
 Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 
 - **Line coverage** is the share of lines that ran. The CRAP check uses it.
-- **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` runs the tests on a copy of the mod in which [branch-coverage.js](../scripts/branch-coverage.js) wrapped every condition. No check fails because of it.
+- **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` runs the tests on a copy of the built mod in which [branch-coverage.js](../scripts/branch-coverage.js) wrapped every condition of the Lua code. No check fails because of it.
 
 ## CRAP check
 
 The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
-`pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it runs the runtime tests and checks the Lua code of the mod. On GitHub, two jobs check the two languages, so a run always shows the results of both.
+`pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the Lua code of the mod. On GitHub, two jobs check the two languages, so a run always shows the results of both.
 
 `tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. Its key is the file path and the function name. Change it in two cases only:
 
@@ -93,6 +95,8 @@ The score of a function rises with its complexity and falls with its line covera
 ## Mutation tests
 
 The script changes one Lua file in many small ways. For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
+
+The script builds the mod only once, in a temporary folder. The tests of each change run in a copy of this built mod that contains the changed Lua file. When the build fails, the script stops.
 
 Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
 

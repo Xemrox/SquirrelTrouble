@@ -1,5 +1,5 @@
 // Builds the mod, and runs FactorioTest with it on every system: `node scripts/test-factorio.js run [options] [filter...]`.
-// Other scripts start a run through run(), and find its files in DATA.
+// Other scripts build through buildMod(), start a run through run(), and find its files in DATA.
 const { execFileSync, spawn: spawnBeside, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -103,20 +103,31 @@ function addWindowsNode(env) {
 
 const isWatch = (arg) => /^(--watch|-\w*w\w*)$/.test(arg);
 
-// Builds the mod before the run, and in watch mode also after each change. Returns the exit code.
-function main([subcommand, ...options], { start = spawnBeside, ...others } = {}) {
-  const { env = readEnv(), system = currentSystem(), spawn = spawnSync, convertPath = toWindowsPath } = others;
-  // The Node that runs FactorioTest also builds, because the Node of WSL does not see when a program of Windows saves a file.
+// Returns the Node that builds. It is the one that runs FactorioTest, because the Node of WSL does not see when a program of Windows saves a file.
+function findBuildNode(env, system, convertPath) {
   const [node] = commandFor([], env.FACTORIO_PATH, isWsl(system) ? convertPath : undefined);
   if (node === "node.exe") addWindowsNode(env);
-  const { status, error } = spawn(node, [BUILD], { cwd: ROOT, env, stdio: "inherit" });
-  if (error) throw error;
-  if (status !== 0) {
-    console.error("Error: no test started, because the build of the mod failed");
-    return status ?? 1;
-  }
+  return node;
+}
 
-  const builder = options.some(isWatch) ? start(node, [BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" }) : undefined;
+// Builds the mod in BUILT_MOD. Returns the exit code.
+function buildMod({ env = readEnv(), system = currentSystem(), spawn = spawnSync, convertPath = toWindowsPath } = {}) {
+  const { status, error } = spawn(findBuildNode(env, system, convertPath), [BUILD], { cwd: ROOT, env, stdio: "inherit" });
+  if (error) throw error;
+  if (status === 0) return 0;
+  console.error("Error: no test started, because the build of the mod failed");
+  return status ?? 1;
+}
+
+// Builds the mod before the run, and in watch mode also after each change. Returns the exit code.
+function main([subcommand, ...options], { start = spawnBeside, ...others } = {}) {
+  const { env = readEnv(), system = currentSystem(), convertPath = toWindowsPath } = others;
+  const status = buildMod({ ...others, env, system });
+  if (status !== 0) return status;
+
+  const builder = options.some(isWatch)
+    ? start(findBuildNode(env, system, convertPath), [BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" })
+    : undefined;
   try {
     // The path comes first, so that another --mod-path wins.
     return run([subcommand, "--mod-path", BUILT_MOD, ...options], { ...others, env, system });
@@ -125,6 +136,6 @@ function main([subcommand, ...options], { start = spawnBeside, ...others } = {})
   }
 }
 
-module.exports = { DATA, commandFor, linkPlayerData, main, readEnv, run };
+module.exports = { BUILT_MOD, DATA, buildMod, commandFor, linkPlayerData, main, readEnv, run };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

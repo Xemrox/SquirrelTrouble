@@ -20,13 +20,12 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
 
-When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests still load the Lua code in `squirrel_madness/` alone, without `src/`.
+When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too, but [measure only the Lua code](quality-gates.md).
 
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
 - Import a module that is still Lua by its Lua name, for example `scripts.util.position`, and declare the functions that you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). The compiler cannot compare this file with the Lua code, so read the Lua code first.
-- Lua code cannot require a TypeScript module while the CRAP check, the branch coverage, and the mutation tests load the Lua code alone. So these must use the built mod before the first module is ported.
 - In Lua, `0` and `""` count as true. So compare numbers and strings in a condition: `count > 0`, not `count`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
