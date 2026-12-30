@@ -2,10 +2,10 @@
 // selected feeder.
 
 import type { LuaPlayer } from "factorio:runtime";
-import * as feeders from "scripts.feeders.module";
 import * as selection from "scripts.selection.module";
 import { set_up, surface, tear_down } from "tests.scene";
 import * as constants from "../../scripts/constants";
+import * as feeders from "../../scripts/feeders/module";
 import type { FeederSelectionState } from "../../scripts/selection/feeder";
 
 const ORIGIN = { x: 1500, y: 1500 };

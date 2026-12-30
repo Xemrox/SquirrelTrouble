@@ -1,7 +1,7 @@
 // The overlay that shows a player the protection radius of a selected feeder.
 
 import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
-import * as feeders from "scripts.feeders.module";
+import * as feeders from "../feeders/module";
 import type { FeederState } from "../storage";
 import * as lifecycle from "./lifecycle";
 import type { SelectionState, SelectionView } from "./lifecycle";

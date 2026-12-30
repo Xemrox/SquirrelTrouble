@@ -116,7 +116,7 @@ interface ForceTutorials {
 
 // From scripts/feeders/module.
 
-interface FeederRecord {
+export interface FeederRecord {
   surface_index: uint32;
   position: MapPosition;
   nut_count: uint32;

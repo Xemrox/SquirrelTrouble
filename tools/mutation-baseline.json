@@ -16,31 +16,6 @@
       {"line":337,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""}
     ]
   },
-  "squirrel_madness/scripts/feeders/module.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 95,
-    "mutants": 121,
-    "noticed": 115,
-    "timedOut": 0,
-    "survivors": [
-      {"line":25,"column":19,"code":"{position.x - 0.2, position.y - 0.2},","operator":"arithmetic_operator","original":"-","replacement":"+"},
-      {"line":25,"column":37,"code":"{position.x - 0.2, position.y - 0.2},","operator":"arithmetic_operator","original":"-","replacement":"+"},
-      {"line":44,"column":18,"code":"if not (entity and entity.valid and entity.unit_number) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":44,"column":35,"code":"if not (entity and entity.valid and entity.unit_number) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":45,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":81,"column":19,"code":"if type(entity) ~= \"number\" then","operator":"relational_operator","original":"~=","replacement":">"}
-    ]
-  },
-  "squirrel_madness/scripts/feeders/nut_overlay.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 95.2,
-    "mutants": 21,
-    "noticed": 20,
-    "timedOut": 0,
-    "survivors": [
-      {"line":28,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"}
-    ]
-  },
   "squirrel_madness/scripts/habitat/lifecycle.lua": {
     "commit": "0e2c4dfaea2697267b763a18966e12e16c7858e1",
     "score": 95.9,

@@ -1,9 +1,9 @@
 // Tests of the entity definitions.
 
 import type { BoundingBox } from "factorio:runtime";
-import * as feeders from "scripts.feeders.module";
 import * as scene from "tests.scene";
 import { feeder_entity_names, names } from "../../scripts/constants";
+import * as feeders from "../../scripts/feeders/module";
 
 const surface = scene.surface;
 const ORIGIN = { x: 300, y: 300 };

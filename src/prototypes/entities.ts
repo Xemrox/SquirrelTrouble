@@ -432,7 +432,7 @@ steel_feeder.picture = feeder_picture(
   7,
 );
 
-// The nuts that scripts/feeders/nut_overlay.lua draws on a feeder. They have the canvas of the feeder, so shift
+// The nuts that scripts/feeders/nut_overlay.ts draws on a feeder. They have the canvas of the feeder, so shift
 // and scale are those of feeder_picture.
 function feeder_nuts(name: string, filename: string, width: number, height: number): SpritePrototype {
   return {
