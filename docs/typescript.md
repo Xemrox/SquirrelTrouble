@@ -152,7 +152,7 @@ It plays 12 rounds. Each one is a game of 1,000 ticks with each version, one aft
 
 A pass needs exit code 0 **and** the line `Result: at most 10 % slower than Lua.` When someone stops the whole group of programs, pnpm can end with 0 although nothing was compared.
 
-To check the benchmark itself, `pnpm run benchmark --same` compares the Lua version with itself, and `--delay 30000` adds an empty loop with 30,000 steps to each tick of a copy of the second mod. That was about 13 to 17 % on our machine, and must be too slow.
+To check the benchmark itself, `pnpm run benchmark --same` compares the Lua version with itself, and `--delay 30000` adds an empty loop with 30,000 steps to each tick of a copy of the second mod. That was about 13 to 19 % on our machine, and must be too slow.
 
 It does not measure everything. In the first 10,000 ticks of the save, of which it plays 1,000, the game calls only the handlers of `on_tick`, `on_nth_tick(600)`, `on_chunk_generated` and `on_player_changed_position`. So the handlers for building, mining, damage, death and hotkeys can become slower without a finding.
 
