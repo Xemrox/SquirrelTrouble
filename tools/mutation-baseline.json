@@ -850,6 +850,36 @@
     "timedOut": 0,
     "survivors": []
   },
+  "src/scripts/feeders/module.ts": {
+    "commit": "7ec06ffeb99e53dedaf7cfaa04487528031639bf",
+    "score": 91.2,
+    "mutants": 149,
+    "noticed": 136,
+    "timedOut": 0,
+    "survivors": [
+      {"line":30,"column":6,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"ConditionalExpression","original":"!(entity && entity.valid && entity.unit_number !== undefined)","replacement":"false"},
+      {"line":30,"column":8,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"LogicalOperator","original":"entity && entity.valid","replacement":"entity || entity.valid"},
+      {"line":30,"column":8,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"ConditionalExpression","original":"entity && entity.valid && entity.unit_number !== undefined","replacement":"true"},
+      {"line":30,"column":8,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"LogicalOperator","original":"entity && entity.valid && entity.unit_number !== undefined","replacement":"entity && entity.valid || entity.unit_number !== undefined"},
+      {"line":30,"column":8,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"ConditionalExpression","original":"entity && entity.valid","replacement":"true"},
+      {"line":30,"column":34,"code":"if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"},
+      {"line":59,"column":17,"code":"const record = unit_number !== undefined ? storage.feeders.get(unit_number) : undefined;","operator":"ConditionalExpression","original":"unit_number !== undefined","replacement":"true"},
+      {"line":92,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
+      {"line":101,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
+      {"line":110,"column":17,"code":"const record = entity!.unit_number !== undefined ? storage.feeders.get(entity!.unit_number) : undefined;","operator":"ConditionalExpression","original":"entity!.unit_number !== undefined","replacement":"true"},
+      {"line":117,"column":25,"code":"const changed_visual = current !== undefined && nut_overlay.sync(current, entity!, inventory_ops.shows_nuts(nuts));","operator":"ConditionalExpression","original":"current !== undefined","replacement":"true"},
+      {"line":126,"column":33,"code":"const unit_numbers: uint64[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":140,"column":12,"code":"if (entity.unit_number !== undefined && entity.unit_number !== unit_number) {","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"}
+    ]
+  },
+  "src/scripts/feeders/nut_overlay.ts": {
+    "commit": "7ec06ffeb99e53dedaf7cfaa04487528031639bf",
+    "score": 100,
+    "mutants": 26,
+    "noticed": 26,
+    "timedOut": 0,
+    "survivors": []
+  },
   "src/scripts/living_trees.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
     "score": 100,
