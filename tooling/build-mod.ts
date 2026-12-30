@@ -47,7 +47,7 @@ export function compile({ source, output }: Folders, forTests = false, recordBra
   const tstl = path.join(ROOT, "node_modules/typescript-to-lua/dist/tstl.js");
   const args = [tstl, "-p", path.join(source, "tsconfig.json"), "--outDir", output];
   // The line printer also for a release, so that it has the same Lua code as the tests.
-  const plugins = ["line-printer.cjs", ...(recordBranches ? ["branch-recorder.cjs"] : [])];
+  const plugins = ["line-printer.mjs", ...(recordBranches ? ["branch-recorder.mjs"] : [])];
   args.push("--luaPlugins", JSON.stringify(plugins.map((name) => ({ name: path.join(ROOT, "tooling", name) }))));
   if (forTests) args.push("--sourceMapTraceback");
   const { status, error } = spawnSync(process.execPath, args, { stdio: "inherit" });

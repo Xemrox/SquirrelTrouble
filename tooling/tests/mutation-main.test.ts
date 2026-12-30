@@ -8,6 +8,8 @@ import { findFactorio, measureTypeScript, readWorkers, toResults, toWebPage } fr
 import type { TestedChange } from "../mutation/measure.ts";
 
 const FILE = "src/scripts/util/a.ts";
+// The mutation tests run this file in a folder without Git.
+const findCommit = () => "abc";
 const SOURCE = "export const f = (a: number) =>\n  a + 1;\n";
 const change = (status: TestedChange["status"], replacement = "a - 1"): TestedChange => ({
   id: "0",
@@ -122,6 +124,7 @@ test("each module gets its own results, and one without a result is named and do
   const { folder, list, errors } = createReports(t);
   const results = await measureTypeScript([NEAREST, "src/scripts/missing.ts", POSITION, POSITION], {
     signal,
+    findCommit,
     folder,
     async measure(modules, { report }) {
       assert.deepEqual(modules, [NEAREST, POSITION]);
@@ -146,6 +149,7 @@ test("results that cannot be written are an error of their module only", async (
   const { folder, errors } = createReports(t);
   const results = await measureTypeScript([NEAREST, POSITION], {
     signal,
+    findCommit,
     folder,
     async measure(_, { report }) {
       fs.mkdirSync(path.join(folder, "util-nearest.ts.json"));
@@ -165,6 +169,7 @@ test("an error that stops the run keeps the results from before it, and no old o
   const { folder, list, errors } = createReports(t);
   const results = await measureTypeScript([NEAREST, POSITION], {
     signal,
+    findCommit,
     folder,
     async measure(_, { report }) {
       report(NEAREST, measured);

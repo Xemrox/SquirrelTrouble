@@ -23,7 +23,11 @@ async function translate(source: string, leftOut = NONE) {
     jsx: JsxEmit.None,
     types: [path.join(import.meta.dirname, "../../node_modules/@typescript-to-lua/language-extensions")],
   });
-  assert.deepEqual(diagnostics, []);
+  // A diagnostic leads to the whole program. To print it after a failure takes more than 12 GB.
+  assert.deepEqual(
+    diagnostics.map(({ messageText }) => messageText),
+    [],
+  );
   return { changes, lua: file?.lua ?? "" };
 }
 

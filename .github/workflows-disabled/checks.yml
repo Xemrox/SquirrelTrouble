@@ -52,9 +52,12 @@ jobs:
   static:
     name: Node tests and luacheck
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The CRAP check judges the tools that changed since the commit before the push.
+          fetch-depth: 0
       # Installs the version that package.json names.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -63,6 +66,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:node
+      - run: git update-ref refs/remotes/origin/main "$BASE"
       - name: Check complexity and coverage of the Node scripts (CRAP)
         run: pnpm run check:crap:node
       - run: pnpm run lint:lua
@@ -209,7 +213,8 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.mutation-node-files != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # One job measures all scripts and the changed tools, and some tools take a quarter of an hour.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
         with:

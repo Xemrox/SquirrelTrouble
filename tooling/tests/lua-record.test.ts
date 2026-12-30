@@ -37,6 +37,7 @@ test("sums up the lines and branches of each module and package", () => {
   assert.deepEqual(Object.keys(modules), ["constants.lua", "runtime.lua", "trees/elm.lua", "trees/oak.lua"]);
   assert.equal(modules["constants.lua"]?.functions, 0);
   assert.equal(modules["constants.lua"].highestCrap, 0);
+  assert.deepEqual([modules["trees/oak.lua"]?.lines, modules["trees/elm.lua"]?.lines], [100, 10]);
   assert.deepEqual(Object.keys(packages), ["trees"]);
   assert.deepEqual(packages["trees"], {
     functions: 3,
@@ -50,6 +51,12 @@ test("sums up the lines and branches of each module and package", () => {
     aboveCrapLimit: 1,
   });
   assert.equal(total.lines, 120);
+});
+
+const above = (limit: number) => createRecord(RUN, { ...METRICS, limit }, MODULES).total.aboveCrapLimit;
+
+test("a function is above the limit only when its score is higher", () => {
+  assert.deepEqual([above(16), above(16.1)], [1, 0]);
 });
 
 test("writes a sorted record with one line for each test and module", () => {

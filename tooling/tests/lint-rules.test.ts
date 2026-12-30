@@ -25,14 +25,19 @@ type Finding = {
 function findings(t: TestContext, files: Record<string, string>): Finding[] {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lint-rules-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  fs.copyFileSync(path.join(ROOT, ".oxlintrc.json"), path.join(root, ".oxlintrc.json"));
+  // With the path of our rules and not with a copy of them, so that the CRAP check sees which of them the tests cover.
+  const settings = fs.readFileSync(path.join(ROOT, ".oxlintrc.json"), "utf8");
+  const rules = JSON.stringify(path.join(ROOT, "tooling/lint-rules.ts"));
+  fs.writeFileSync(
+    path.join(root, ".oxlintrc.json"),
+    settings.replace('"./tooling/lint-rules.ts"', () => rules),
+  );
   // The rules that need types read the settings and the declarations. Windows creates a junction without special rights.
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(root, "node_modules"), "junction");
   fs.copyFileSync(path.join(ROOT, "tsconfig.base.json"), path.join(root, "tsconfig.base.json"));
   fs.cpSync(path.join(ROOT, "src/types"), path.join(root, "src/types"), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "src/tsconfig.json"), path.join(root, "src/tsconfig.json"));
   fs.mkdirSync(path.join(root, "tooling"));
-  fs.copyFileSync(path.join(ROOT, "tooling/lint-rules.ts"), path.join(root, "tooling/lint-rules.ts"));
   for (const [file, code] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), code);

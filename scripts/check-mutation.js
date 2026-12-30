@@ -4,13 +4,14 @@
 //
 //   --since <commit>  Changes after this commit count, also when they are pushed already.
 //   --list            Only prints the changed scripts of the mod as JSON, in Lua and TypeScript, for GitHub Actions.
-//   --list-node       Only prints all Node scripts as JSON, or none when the change does not need them.
+//   --list-node       Only prints what needs no Factorio as JSON: all Node scripts, or none when the change does not need them,
+//                     and the changed tools in tooling/.
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
 const { BASELINE, TARGET, findHarmless, listModScripts } = require("./mutation-baseline.js");
-const { listNodeScripts, measureNodeScripts, measureTypeScript, normalize, runGit } = require("./test-mutation.js");
+const { listNodeScripts, listTools, measureNodeScripts, measureTools, measureTypeScript, normalize, runGit, testOf } = require("./test-mutation.js");
 const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 
 const ROOT = path.join(__dirname, "..");
@@ -26,6 +27,18 @@ function scriptsToTest(changed, scripts) {
     return test ? [`squirrel_madness/scripts/${test[1]}.lua`, `src/scripts/${test[1]}.ts`] : [file];
   });
   return scripts.filter((file) => names.includes(file));
+}
+
+// Returns the tools that changed, or whose own test changed, and a note for each other changed TypeScript file in tooling/, so that
+// no such file is left out silently. Files in other languages have no mutation tests.
+function toolsToTest(changed, tools) {
+  const files = changed.filter((file) => /^tooling\/.+(?<!\.d)\.ts$/.test(file));
+  const isOfTool = (file) => tools.some((tool) => file === tool || file === testOf(tool));
+  return {
+    selected: tools.filter((tool) => files.includes(tool) || files.includes(testOf(tool))),
+    notes: files.filter((file) => !isOfTool(file)).map((file) =>
+      `Not measured, because ${file.startsWith("tooling/tests/") ? "no tool has the name of this test" : "the tool is deleted"}: ${file}`),
+  };
 }
 
 // Returns the numbers of the new and changed lines of each file, from the output of `git diff --unified=0`.
@@ -112,8 +125,8 @@ function scoreChange({ survivors, mutantLines, changeLines = mutantLines.map((li
 // Returns why the score can say too little.
 function listDoubts({ file, timedOut, untranslatable = [] }) {
   const lines = [];
-  // For a TypeScript module, a second run with more time has already checked them.
-  if (timedOut > 0 && !file.endsWith(".ts")) lines.push(`  ${timedOut} changes only ran into the time limit, so the real score can be lower`);
+  // For a TypeScript module of the mod, a second run with more time has already checked them.
+  if (timedOut > 0 && !file.startsWith("src/")) lines.push(`  ${timedOut} changes only ran into the time limit, so the real score can be lower`);
   if (untranslatable.length > 0) {
     lines.push(`  ${untranslatable.length} changes do not count, because TypeScriptToLua cannot translate them. They are in line ${untranslatable.map(({ line }) => line).join(", ")}`);
   }
@@ -147,14 +160,18 @@ async function measureLuaScript(file, { root = ROOT, spawn = runChild, signal } 
   return status === 0 ? JSON.parse(fs.readFileSync(path.join(root, "mutation-reports", `${name}.json`), "utf8")) : undefined;
 }
 
-// Returns a hash of a script and of its tests. For a Node script, these are all Node tests.
-function hashSources(file, root = ROOT) {
+// Returns the tests of a script. For a Node script, these are all Node tests.
+function listTests(file, root) {
+  if (file.startsWith("tooling/")) return [testOf(file)];
   const name = /^(?:squirrel_madness|src)\/scripts\/(.*)\.(?:lua|ts)$/.exec(file)?.[1];
-  const tests = name === undefined
-    ? fs.readdirSync(path.join(root, "tools/tests"), { recursive: true }).map((test) => `tools/tests/${test}`)
-    : [`squirrel_madness/tests/${name}_test.lua`, `src/tests/${name}_test.ts`];
+  if (name !== undefined) return [`squirrel_madness/tests/${name}_test.lua`, `src/tests/${name}_test.ts`];
+  return fs.readdirSync(path.join(root, "tools/tests"), { recursive: true }).map((test) => `tools/tests/${test}`);
+}
+
+// Returns a hash of a script and of its tests.
+function hashSources(file, root = ROOT) {
   const hash = createHash("sha256");
-  for (const source of [file, ...tests]) {
+  for (const source of [file, ...listTests(file, root)]) {
     const isFile = fs.statSync(path.join(root, source), { throwIfNoEntry: false })?.isFile();
     hash.update(`${source} ${isFile}\n`);
     if (isFile) hash.update(fs.readFileSync(path.join(root, source)));
@@ -163,11 +180,12 @@ function hashSources(file, root = ROOT) {
 }
 
 // Returns the verdict of each script. One run measures all TypeScript modules, and one all Node scripts, because this is faster than
-// one run for each.
-async function judgeScripts(files, changes, baseline, { nodeScripts, measureLua, measureTs, measureNode, hash, signal, out }) {
+// one run for each. Each tool in tooling/ has its own run, because each has its own tests.
+async function judgeScripts(files, changes, baseline, { nodeScripts, tools, measureLua, measureTs, measureNode, measureTool, hash, signal, out }) {
   const nodeFiles = files.filter((file) => nodeScripts.includes(file));
-  const modules = files.filter((file) => file.endsWith(".ts"));
-  const runs = files.filter((file) => !nodeFiles.includes(file) && !modules.includes(file)).map((file) => async () => [await measureLua(file, { signal })]);
+  const modules = files.filter((file) => /^src\/.+\.ts$/.test(file));
+  const runs = files.filter((file) => !nodeFiles.includes(file) && !modules.includes(file)).map((file) =>
+    tools.includes(file) ? () => measureTool([file], { signal }) : async () => [await measureLua(file, { signal })]);
   if (modules.length > 0) runs.push(() => measureTs(modules, { signal }));
   if (nodeFiles.length > 0) runs.push(() => measureNode(nodeFiles, { signal }));
 
@@ -224,8 +242,9 @@ function readArguments(args) {
 
 // Returns the exit code. The signal stops the check.
 async function main(args, {
-  find = findChanges, modScripts = listModScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
-  measureLua = measureLuaScript, measureTs = measureTypeScript, measureNode = measureNodeScripts, hash = hashSources, signal, out = console,
+  find = findChanges, modScripts = listModScripts(), nodeScripts = listNodeScripts(), tools = listTools(), readBaseline = loadBaseline,
+  measureLua = measureLuaScript, measureTs = measureTypeScript, measureNode = measureNodeScripts, measureTool = measureTools,
+  hash = hashSources, signal, out = console,
 } = {}) {
   let options, changes;
   try {
@@ -238,15 +257,18 @@ async function main(args, {
   const { since, list, listNode, named } = options;
   const changedMod = scriptsToTest(Object.keys(changes), modScripts);
   const changedNode = Object.keys(changes).some((file) => NODE_CODE.test(file)) ? nodeScripts : [];
+  const changedTools = toolsToTest(Object.keys(changes), tools);
+  const withoutGame = [...changedNode, ...changedTools.selected];
   if (list || listNode) {
-    out.log(JSON.stringify(list ? changedMod : changedNode));
+    out.log(JSON.stringify(list ? changedMod : withoutGame));
     return 0;
   }
   if (since !== undefined) out.log(`Changes after the commit ${since} count`);
-  const files = named.length > 0 ? named : [...changedMod, ...changedNode];
-  return check(files, changes, readBaseline(), { nodeScripts, measureLua, measureTs, measureNode, hash, signal, out });
+  if (named.length === 0) for (const note of changedTools.notes) out.log(note);
+  const files = named.length > 0 ? named : [...changedMod, ...withoutGame];
+  return check(files, changes, readBaseline(), { nodeScripts, tools, measureLua, measureTs, measureNode, measureTool, hash, signal, out });
 }
 
-module.exports = { findChanges, hashSources, judge, main, measureLuaScript, parseChangedLines, scriptsToTest };
+module.exports = { findChanges, hashSources, judge, main, measureLuaScript, parseChangedLines, scriptsToTest, toolsToTest };
 
 if (require.main === module) runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation check: stopped, no result");

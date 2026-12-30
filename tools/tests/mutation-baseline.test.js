@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { findHarmless, listLuaScripts, listModScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
+const { findHarmless, listLuaScripts, listModScripts, listOthers, updateBaseline } = require("../../scripts/mutation-baseline.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -204,6 +204,20 @@ test("an endless loop in a TypeScript module does not make its score uncertain",
   assert.equal(inFolder(t).update([results(T, 85, { timedOut: 60 })], [T]), "Updated 1 of 1 scripts");
 });
 
+test("a tool in TypeScript keeps its excuses like a Node script, and its timeouts make its score uncertain", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  const tool = "tooling/a.ts";
+  update([results(A, 85), results(tool, 70)], [A], [tool]);
+  const baseline = read();
+  baseline[tool].survivors[0].harmless = "It only saves time.";
+  baseline[tool].reason = "Harmless.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  const output = update([results(tool, 75, { timedOut: 60 })], [A], [tool]);
+  assert.match(output, /time limit.*\n  60 of 1000 changes, score between 69 % and 75 %  tooling\/a\.ts/);
+  assert.deepEqual([read()[tool].reason, read()[tool].survivors], ["Harmless.", baseline[tool].survivors]);
+});
+
 test("the output holds only the number of scripts when nothing else is to do", (t) => {
   assert.equal(inFolder(t).update([results(A, 90), results(B, 80)]), "Updated 2 of 2 scripts");
 });
@@ -219,4 +233,11 @@ test("the weakest script comes first, and so does the one with the largest share
     `  30 of 1000 changes, score between 72 % and 75 %  ${C}`,
     `  20 of 1000 changes, score between 68 % and 70 %  ${A}`,
   ].join("\n"));
+});
+
+test("a Node script and a tool in TypeScript can have an excuse, but not a test", () => {
+  const others = listOthers();
+  assert.ok(others.includes("scripts/check-crap.js"));
+  assert.ok(others.includes("tooling/mutation/main.ts"));
+  assert.ok(!others.some((file) => file.includes("/tests/")));
 });

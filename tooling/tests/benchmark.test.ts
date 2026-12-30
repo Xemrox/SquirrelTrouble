@@ -6,7 +6,18 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { describeSources, estimate, findOtherLoad, hasGame, judge, main, median, report } from "../benchmark.ts";
+import {
+  compare,
+  describeSources,
+  estimate,
+  findOtherLoad,
+  hasGame,
+  judge,
+  listPrograms,
+  main,
+  median,
+  report,
+} from "../benchmark.ts";
 import type { Contents } from "../busy-save.ts";
 import type { runIn } from "../lua-version.ts";
 
@@ -162,6 +173,7 @@ test("finds another game in the list of programs", () => {
   assert.ok(hasGame("bash\n/opt/bin/factorio\n"));
   assert.ok(hasGame('"System","4"\r\n"factorio.exe","812","Console"\r\n'));
   assert.ok(!hasGame("bash\nfactorio <defunct>\nnode\n"));
+  assert.ok(!hasGame("bash\nnot-factorio\n"));
 });
 
 function createRepo(t: TestContext): { repo: string; write: (file: string, text: string) => void } {
@@ -197,7 +209,7 @@ for (const file of [
   "pnpm-lock.yaml",
   "tooling/build-mod.ts",
   "tooling/line-printer.ts",
-  "tooling/line-printer.cjs",
+  "tooling/line-printer.mjs",
 ]) {
   test(`marks a change to ${file}, and notices a second one`, (t) => {
     const { repo, write } = createRepo(t);
@@ -457,3 +469,19 @@ test(
     }
   },
 );
+
+test("the list of the programs contains this one", () => {
+  assert.match(listPrograms(), /node/i);
+});
+
+test("compares only versions with the same number of games", () => {
+  const game = { code: "", mods: {}, ticks: 1, times: [1], refresh: 1, queued: 1, before: CONTENTS, after: CONTENTS };
+  const [none, one, two] = [[], [game], [game, game]].map((games) => ({ name: "", folder: "", code: "", games }));
+  for (const versions of [
+    [none, one],
+    [one, none],
+    [one, two],
+  ] as const) {
+    assert.throws(() => compare([versions[0]!, versions[1]!], []), /each version needs the same number of games/);
+  }
+});

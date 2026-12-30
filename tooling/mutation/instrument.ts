@@ -96,12 +96,16 @@ const idOfCondition = (node: ts.Node): string | undefined =>
     ? expectNode(node.arguments[0], ts.isStringLiteral).text
     : undefined;
 
+/** Returns the statements of `(() => { … })()`, or none for another expression. */
+function statementsOfCall(node: ts.Expression): readonly ts.Statement[] {
+  if (!ts.isCallExpression(node) || !ts.isParenthesizedExpression(node.expression)) return [];
+  const wrapper = node.expression.expression;
+  return ts.isArrowFunction(wrapper) && ts.isBlock(wrapper.body) ? wrapper.body.statements : [];
+}
+
 /** `const f = (() => { const f = () => 1; return f; })()` hides the type of `f`. Stryker writes it to give a function a name. */
 function withoutName(node: ts.Expression): ts.Expression {
-  if (!ts.isCallExpression(node) || !ts.isParenthesizedExpression(node.expression)) return node;
-  const wrapper = node.expression.expression;
-  if (!ts.isArrowFunction(wrapper) || !ts.isBlock(wrapper.body)) return node;
-  const [first, second, ...more] = wrapper.body.statements;
+  const [first, second, ...more] = statementsOfCall(node);
   if (!first || !ts.isVariableStatement(first) || !second || !ts.isReturnStatement(second) || more.length > 0) {
     return node;
   }
@@ -119,6 +123,13 @@ const isLiteral = (node: ts.Expression): boolean =>
   ts.isArrayLiteralExpression(node) ||
   node.kind === ts.SyntaxKind.TrueKeyword ||
   node.kind === ts.SyntaxKind.FalseKeyword;
+
+/** Whether a cast to `const` around the node reaches the literals in it. */
+const passesCast = (node: ts.Node): boolean =>
+  ts.isObjectLiteralExpression(node) ||
+  ts.isPropertyAssignment(node) ||
+  ts.isArrayLiteralExpression(node) ||
+  ts.isParenthesizedExpression(node);
 
 interface Changed {
   id: string;
@@ -225,12 +236,8 @@ function rewrite(code: string, types: string[], prefix: string, leftOut: Readonl
         const isFixed = types[Number(name.slice(CAST.length))] === "const";
         return cast(visitExpression(expectNode(node.arguments[0], ts.isExpression), isFixed ? name : undefined), name);
       }
-      const passes =
-        ts.isObjectLiteralExpression(node) ||
-        ts.isPropertyAssignment(node) ||
-        ts.isArrayLiteralExpression(node) ||
-        ts.isParenthesizedExpression(node);
-      return ts.visitEachChild(node, (child) => visit(child, passes ? fixed : undefined), context);
+      const inner = passesCast(node) ? fixed : undefined;
+      return ts.visitEachChild(node, (child) => visit(child, inner), context);
     };
 
     return (root) =>

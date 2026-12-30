@@ -110,24 +110,23 @@ export function checkRun({ data, record, replaced, code }: typeof FILES = FILES)
   return compareTests(recorded, replacements, tests);
 }
 
-function main(args: string[]): number {
+/** Returns the exit code. The tests replace the check of the last run, and the output. */
+export function main(args: string[], check = () => checkRun(), out: Pick<Console, "log" | "error"> = console): number {
   if (args.length > 0) {
     // `pnpm test <filter>` passes the filter to this script.
-    console.error('Error: this needs all tests. Run a group with: node scripts/test-factorio.js run "<filter>"');
+    out.error('Error: this needs all tests. Run a group with: node scripts/test-factorio.js run "<filter>"');
     return 1;
   }
   try {
-    const problems = checkRun();
+    const problems = check();
     if (problems.length === 0) {
-      console.log("Test names: no test of the Lua version is lost");
+      out.log("Test names: no test of the Lua version is lost");
       return 0;
     }
-    console.error(problems.join("\n"));
-    console.error(
-      "Error: these tests of the Lua version are lost. See docs/typescript.md#compare-the-names-of-the-tests",
-    );
+    out.error(problems.join("\n"));
+    out.error("Error: these tests of the Lua version are lost. See docs/typescript.md#compare-the-names-of-the-tests");
   } catch (error) {
-    console.error(
+    out.error(
       `Error: cannot compare the names of the tests: ${error instanceof Error ? error.message : String(error)}`,
     );
   }

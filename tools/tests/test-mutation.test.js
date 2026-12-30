@@ -1,11 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
+const { once } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { summarize } = require("../../scripts/mutation-results.js");
-const { currentCommit, listNodeScripts, main, measureNodeScripts, shorten, strykerPlugins, toLuaReport } = require("../../scripts/test-mutation.js");
+const { currentCommit, listNodeScripts, listTools, main, measureNodeScripts, measureTools, shorten, strykerPlugins, testOf, toLuaReport } = require("../../scripts/test-mutation.js");
 
 const FILE = "scripts/a.js";
 const CODE = "const add = (a, b) => {\r\n  return a + b;\r\n};\r\nif (require.main === module) add(1, 2);\r\n";
@@ -61,6 +62,17 @@ test("the condition of the start block does not count, because a change would ru
   assert.equal(run(plus("Killed"), plus("Ignored", { statusReason })).mutants, 1);
 });
 
+// `import.meta.main ?? process.argv[1] === import.meta.filename`, and the same with another field.
+const metaCondition = (property) => ({
+  node: { type: "LogicalExpression", left: { type: "MemberExpression", object: { type: "MetaProperty" }, property: { type: "Identifier", name: property } } },
+});
+
+test("the condition of the start block of a tool does not count either", () => {
+  const [{ value: ignorer }] = strykerPlugins;
+  assert.equal(ignorer.shouldIgnore(metaCondition("main")), ignorer.shouldIgnore(condition("require", "main")));
+  assert.equal(ignorer.shouldIgnore(metaCondition("filename")), undefined);
+});
+
 test("every other condition counts", () => {
   const [{ value: ignorer }] = strykerPlugins;
   const others = [condition("require", "cache"), condition("process", "main"), { node: { type: "Identifier", name: "a" } },
@@ -81,15 +93,22 @@ function setUp(t, mutants, status = 0, buildStatus = 0) {
     const config = JSON.parse(fs.readFileSync(args.at(-1), "utf8"));
     runs.push({ command, args, options, config });
     const files = Object.fromEntries(config.mutate.map((file) => [file, { source: CODE, mutants }]));
-    if (status === 0) fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ files }));
-    return { status };
+    if (status !== 1) fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ files }));
+    return { status: typeof status === "function" ? status(config) : status };
   };
   const build = () => {
     runsBeforeBuild.push(runs.length);
     return buildStatus;
   };
   const read = (name) => JSON.parse(fs.readFileSync(path.join(root, "mutation-reports-node", name), "utf8"));
-  return { root, runs, runsBeforeBuild, read, measure: (files) => measureNodeScripts(files, { root, build, spawn, commit: "abc", workers: 2 }) };
+  const options = { root, build, spawn, commit: "abc", workers: 2 };
+  // Each tool has a test, except the one that is called untested.
+  const measureTool = (...files) => {
+    fs.mkdirSync(path.join(root, "tooling/tests"), { recursive: true });
+    for (const file of files) if (!file.includes("untested")) fs.writeFileSync(path.join(root, testOf(file)), "");
+    return measureTools(files, options);
+  };
+  return { root, runs, runsBeforeBuild, read, measureTool, measure: (files) => measureNodeScripts(files, options) };
 }
 
 test("each measured script gets its own results, stored and returned", async (t) => {
@@ -181,7 +200,7 @@ test("Stryker changes only the given scripts, and runs the tests that need no Fa
   assert.equal(command, process.execPath);
   assert.match(args[0], /stryker\.js$/);
   assert.equal(args[1], "run");
-  assert.deepEqual(options, { cwd: root, stdio: "inherit" });
+  assert.deepEqual([options.cwd, options.stdio], [root, "inherit"]);
   assert.deepEqual([config.mutate, config.concurrency, config.testRunner], [["scripts/a.js"], 2, "tap"]);
   assert.deepEqual(config.tap, { testFiles: ["tools/tests/!(asset-paths).test.js"], nodeArgs: ["--test-reporter=tap"] });
   assert.equal(path.basename(config.htmlReporter.fileName), "a.html");
@@ -193,8 +212,8 @@ test("Stryker copies only the files that the tests read", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")]);
   await measure(["scripts/a.js"]);
   assert.deepEqual(runs[0].config.ignorePatterns, [
-    "**", "!factorio-test.json", "!factorio-test.json/**", "!scripts", "!scripts/**",
-    "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tooling", "!tooling/**", "!tools", "!tools/**",
+    "**", "!.oxlintrc.json", "!.oxlintrc.json/**", "!factorio-test.json", "!factorio-test.json/**", "!package.json", "!package.json/**", "!scripts", "!scripts/**",
+    "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tooling", "!tooling/**", "!tools", "!tools/**", "!tsconfig.base.json", "!tsconfig.base.json/**",
     "!dist/squirrel_madness", "!dist/squirrel_madness/**",
   ]);
 });
@@ -210,6 +229,95 @@ test("Stryker loads the plugin that protects the start block, and writes both re
   assert.deepEqual(config.reporters, ["json", "html"]);
 });
 
+test("what the tests leave behind when Stryker stops them is deleted with its other files", async (t) => {
+  const { measure, runs } = setUp(t, [plus("Killed")], ({ tempDirName }) => {
+    fs.writeFileSync(path.join(path.dirname(tempDirName), "temp/left"), "");
+    return 0;
+  });
+  await measure(["scripts/a.js"]);
+  const [{ options: { env }, config }] = runs;
+  // Windows uses the last two.
+  for (const name of ["TMPDIR", "TEMP", "TMP"]) assert.equal(env[name], path.join(path.dirname(config.tempDirName), "temp"));
+  assert.equal(fs.existsSync(env.TMPDIR), false);
+});
+
+test("programs that the tests of a changed copy left running are ended, and no others", { skip: process.platform !== "linux" }, async (t) => {
+  const programs = [];
+  const start = (env) => {
+    const program = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { env, stdio: "ignore" });
+    t.after(() => program.kill("SIGKILL"));
+    programs.push(program);
+    return program;
+  };
+  const other = start(process.env);
+  const { measure, runs } = setUp(t, [plus("Killed")], () => {
+    start(runs[0].options.env);
+    return 0;
+  });
+  await measure(["scripts/a.js"]);
+  const [, left] = programs;
+  if (left.signalCode === null) await once(left, "exit", { signal: AbortSignal.timeout(5000) });
+  assert.deepEqual([left.signalCode, other.signalCode, other.exitCode], ["SIGKILL", null, null]);
+});
+
+test("a changed copy cannot find the game", async (t) => {
+  const { measure, measureTool, runs } = setUp(t, [plus("Killed")]);
+  await measure(["scripts/a.js"]);
+  await measureTool("tooling/a.ts");
+  for (const { options: { env }, config } of runs) {
+    assert.equal(env.PATH, process.env.PATH);
+    for (const name of ["FACTORIO_PATH", "FACTORIO_LINUX_PATH"]) assert.equal(env[name], path.join(path.dirname(config.tempDirName), "no-game"));
+    assert.match(env.NODE_OPTIONS, /(^| )--max-old-space-size=2048$/, "an endless change must not use up the memory of the computer");
+  }
+});
+
+test("each tool has its own run, with only the test that has its name, and without a build of the mod", async (t) => {
+  const { measureTool, read, runs, runsBeforeBuild } = setUp(t, [plus("Killed"), plus("Survived")]);
+  const results = await measureTool("tooling/a.ts", "tooling/mutation/b.ts");
+
+  assert.deepEqual(runsBeforeBuild, []);
+  assert.deepEqual(runs.map(({ config }) => [config.mutate, config.tap.testFiles]), [
+    [["tooling/a.ts"], ["tooling/tests/a.test.ts"]], [["tooling/mutation/b.ts"], ["tooling/tests/mutation-b.test.ts"]],
+  ]);
+  assert.deepEqual(results.map(({ file, score }) => [file, score]), [["tooling/a.ts", 50], ["tooling/mutation/b.ts", 50]]);
+  assert.deepEqual([read("tooling-a.json"), read("tooling-mutation-b.json")], results);
+  assert.deepEqual(runs.map(({ config }) => path.basename(config.htmlReporter.fileName)), ["tooling-a.html", "tooling-mutation-b.html"]);
+});
+
+test("the copy for a tool holds no built mod, because nothing has built it", async (t) => {
+  const { measureTool, runs } = setUp(t, [plus("Killed")]);
+  await measureTool("tooling/a.ts");
+  const { ignorePatterns, testRunner, disableTypeChecks, timeoutFactor } = runs[0].config;
+  assert.ok(ignorePatterns.includes("!tooling/**"));
+  assert.deepEqual(ignorePatterns.filter((pattern) => pattern.includes("dist")), []);
+  // Otherwise Stryker writes a comment into the TypeScript files that the tests read.
+  assert.equal(disableTypeChecks, false);
+  assert.equal(testRunner, strykerPlugins[1].name);
+  assert.equal(timeoutFactor, 5);
+});
+
+test("a tool without a test of its own is an error that names the missing file", async (t) => {
+  const { measureTool, runs } = setUp(t, [plus("Killed")]);
+  await assert.rejects(measureTool("tooling/mutation/untested.ts"), /tooling\/mutation\/untested\.ts has no test of its own\. Write tooling\/tests\/mutation-untested\.test\.ts/);
+  assert.deepEqual(runs, []);
+});
+
+test("every change of a tool runs with its test, because Stryker does not see what the test reaches in other processes", async () => {
+  const [, { kind, value, factory }] = strykerPlugins;
+  assert.deepEqual([kind, value, factory.inject], ["TestRunner", undefined, ["$injector"]]);
+  const calls = [];
+  const tapRunner = {
+    capabilities: () => "capabilities", init: () => calls.push("init"),
+    dryRun: async (options) => ({ status: options, tests: ["a"], mutantCoverage: { static: {}, perTest: {} } }),
+    mutantRun: async (options) => ["run", options],
+  };
+  const runner = factory({ injectFunction: (create) => (typeof create === "function" ? tapRunner : assert.fail()) });
+  await runner.init();
+  assert.deepEqual([calls, runner.capabilities()], [["init"], "capabilities"]);
+  assert.deepEqual(await runner.dryRun("complete"), { status: "complete", tests: ["a"], mutantCoverage: undefined });
+  assert.deepEqual(await runner.mutantRun("1"), ["run", "1"]);
+});
+
 test("several scripts share one web page", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")]);
   await measure(["scripts/a.js", "scripts/b.js"]);
@@ -222,6 +330,15 @@ test("a run of Stryker that fails is an error and stores no results", async (t) 
   assert.deepEqual(fs.readdirSync(root), []);
 });
 
+test("a run that fails leaves no older results of its files, but keeps those of others", async (t) => {
+  const { root, measure } = setUp(t, [], 1);
+  const results = path.join(root, "mutation-reports-node");
+  fs.mkdirSync(results);
+  for (const name of ["a.json", "a.html", "b.json"]) fs.writeFileSync(path.join(results, name), "old");
+  await assert.rejects(measure(["scripts/a.js"]), /Stryker failed/);
+  assert.deepEqual(fs.readdirSync(results), ["b.json"]);
+});
+
 test("a commit is marked when a file that the tests can read has uncommitted changes", () => {
   const git = (changed) => (command, ...args) => {
     if (command === "rev-parse") return "abc\n";
@@ -229,7 +346,7 @@ test("a commit is marked when a file that the tests can read has uncommitted cha
     return args.slice(args.indexOf("--") + 1).includes(changed) ? ` M ${changed}\n` : "";
   };
   assert.equal(currentCommit(git("docs")), "abc");
-  for (const input of ["scripts", "src", "tooling", "tools", "squirrel_madness", "factorio-test.json", "tsconfig.base.json", "pnpm-lock.yaml"]) {
+  for (const input of ["package.json", ".oxlintrc.json", "scripts", "src", "tooling", "tools", "squirrel_madness", "factorio-test.json", "tsconfig.base.json", "pnpm-lock.yaml"]) {
     assert.equal(currentCommit(git(input)), "abc-dirty", input);
   }
 });
@@ -255,6 +372,14 @@ test("all Node scripts are found", async () => {
   assert.deepEqual(scripts.filter((file) => !/^scripts\/[\w-]+\.js$/.test(file)), []);
 });
 
+test("all TypeScript tools are found, but not their tests and no other files", () => {
+  const tools = listTools();
+  assert.ok(tools.includes("tooling/build-mod.ts"));
+  assert.ok(tools.includes("tooling/mutation/main.ts"));
+  assert.deepEqual(tools.filter((file) => !/^tooling\/(?!tests\/).+\.ts$/.test(file) || file.endsWith(".d.ts")), []);
+  assert.deepEqual(tools, [...tools].sort());
+});
+
 // Returns the exit code, the output, and what the command started.
 // `tsResults` are the TypeScript modules that get a result.
 async function command(args, tsResults = args) {
@@ -272,6 +397,11 @@ async function command(args, tsResults = args) {
     measureTs: async (files) => {
       started.push(files);
       return tsResults.map((file) => ({ file }));
+    },
+    tools: ["tooling/a.ts", "tooling/mutation/b.ts"],
+    measureTool: ([file]) => {
+      started.push(["tool", file]);
+      return [{ file, score: 50, mutants: 2, noticed: 1, timedOut: 0 }];
     },
     out: { log: (line) => output.push(line), error: (line) => output.push(line) },
   });
@@ -312,6 +442,15 @@ test("a TypeScript module without a result makes the command fail", async () => 
   for (const results of [[], [a], [b]]) assert.equal((await command([a, b], results)).status, 1);
 });
 
+test("one tool can be measured, also with a path as Windows completes it", async () => {
+  for (const name of ["tooling/mutation/b.ts", ".\\tooling\\mutation\\b.ts"]) {
+    assert.deepEqual(await command([name]), {
+      status: 0, started: [["tool", "tooling/mutation/b.ts"]],
+      output: "Mutation score: 50 % (1 of 2 changes noticed, 0 by a timeout)\nResults: mutation-reports-node/tooling-mutation-b.json, mutation-reports-node/tooling-mutation-b.html",
+    });
+  }
+});
+
 test("a signal reaches each run", async () => {
   const { signal } = new AbortController();
   const signals = [];
@@ -325,10 +464,12 @@ test("a signal reaches each run", async () => {
     return { status: 1 };
   };
   await main(["scripts/a.js"], { scripts: ["scripts/a.js"], measure, signal, out });
+  await main(["tooling/a.ts"], { tools: ["tooling/a.ts"], measureTool: measure, signal, out });
   await main(["a.lua"], { spawn, signal, out });
   await main(["src/scripts/a.ts"], { measureTs: measure, signal, out });
   await assert.rejects(measureNodeScripts(["scripts/a.js"], { build: () => 0, spawn, signal, commit: "abc", root: os.tmpdir() }), /Stryker failed/);
-  assert.deepEqual(signals, [signal, signal, signal, signal]);
+  await assert.rejects(measureTools(["tooling/functions.ts"], { spawn, signal, commit: "abc" }), /Stryker failed/);
+  assert.deepEqual(signals, [signal, signal, signal, signal, signal, signal]);
 });
 
 test("a system without bash gets an error for a Lua script", async () => {
@@ -340,7 +481,8 @@ test("a system without bash gets an error for a Lua script", async () => {
 
 test("other arguments print the usage and start nothing", async () => {
   for (const args of [[], ["scripts/missing.js"], ["scripts/a.js", "scripts/b.js"], ["a.lua", "b.lua"],
-    ["src/scripts/a.ts", "scripts/a.js"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"]]) {
+    ["src/scripts/a.ts", "scripts/a.js"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"], ["tooling"], ["tooling/missing.ts"],
+    ["tooling/tests/a.test.ts"], ["tooling/a.ts", "tooling/a.ts"]]) {
     const { status, started, output } = await command(args);
     assert.deepEqual([status, started], [1, []]);
     assert.match(output, /^Usage: /);

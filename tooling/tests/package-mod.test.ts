@@ -193,13 +193,15 @@ test("packs the real mod with only the files that it uses, also after a build fo
 });
 
 test("replaces an older zip of the same version", (t) => {
-  t.mock.method(console, "log", () => {});
+  const log = t.mock.method(console, "log", () => {});
   const { folders, dist } = createMod(t);
 
   assert.equal(
     packageMod(folders, () => 0),
     0,
   );
+  const zip = path.relative(process.cwd(), path.join(dist, "nuts_1.2.3.zip"));
+  assert.equal(log.mock.calls.at(-1)?.arguments[0], `Created ${zip}`);
 
   assert.equal(readZip(path.join(dist, "nuts_1.2.3.zip")).get("nuts_1.2.3/data.lua")?.toString(), "new");
   assert.deepEqual(fs.readdirSync(dist), ["nuts_1.2.3.zip"]);

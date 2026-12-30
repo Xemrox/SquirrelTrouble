@@ -4,6 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import luaparse from "luaparse";
+import ts from "typescript";
+import type * as tstl from "typescript-to-lua";
+import recorder from "../branch-recorder.ts";
 import { findUnrecorded, readModules } from "../branches.ts";
 import { compile } from "../build-mod.ts";
 
@@ -188,4 +191,19 @@ test("a condition for which the compiler writes no code is found", () => {
   const changed = readModules(root);
   fs.writeFileSync(file, CODE);
   assert.deepEqual(findUnrecorded(changed, RECORDED), [`${FILE}:60: item.ok`]);
+});
+
+test("an assignment that cannot be recorded, or a missing option, stops the build", () => {
+  const source = ts.createSourceFile(path.join(root, FILE), "\na ||= b;", ts.ScriptTarget.ESNext, true);
+  // A new version of the compiler could translate the assignment to something that the recorder does not know.
+  const visit = (options: tstl.CompilerOptions) => {
+    const context = { sourceFile: source, options, superTransformStatements: () => [] };
+    const visitor = recorder.visitors?.[ts.SyntaxKind.ExpressionStatement];
+    assert.ok(typeof visitor === "function");
+    Reflect.apply(visitor, undefined, [source.statements[0], context]);
+  };
+  assert.throws(() => visit({}), /needs the option rootDir/);
+  assert.throws(() => visit({ rootDir: path.join(root, "src") }), {
+    message: `${FILE}:2: the branch coverage cannot record this assignment`,
+  });
 });

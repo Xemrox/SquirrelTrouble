@@ -95,7 +95,7 @@ export const findOtherLoad = (
     .map(({ name, counts }) => `${name} ${counts.join(" and ")}`);
 
 /** The programs that run now, as text. On WSL, the game can be a program of Windows. */
-function listPrograms(): string {
+export function listPrograms(): string {
   const windows = process.platform === "win32" || readEnv()["FACTORIO_PATH"]?.endsWith(".exe") === true;
   return windows
     ? execFileSync("tasklist.exe", ["/FO", "CSV", "/NH"], { encoding: "utf8" })
@@ -136,7 +136,7 @@ const CODE = ["src", MOD];
 const BUILD = [
   "tsconfig.base.json",
   "pnpm-lock.yaml",
-  ...["build-mod.ts", "line-printer.cjs", "line-printer.ts"].map((file) => `tooling/${file}`),
+  ...["build-mod.ts", "line-printer.mjs", "line-printer.ts"].map((file) => `tooling/${file}`),
 ];
 
 export interface Sources {
@@ -247,6 +247,81 @@ script.on_event = function(events, handler, filters)
 end
 `;
 
+function checkOptions(delay: number, rounds: number): void {
+  if (!Number.isInteger(delay) || delay < 0) throw new Error("--delay needs a whole number of steps");
+  // An even number, so that each version is the first one equally often.
+  if (!Number.isInteger(rounds) || rounds < 6 || rounds > MOST_ROUNDS || rounds % 2 !== 0) {
+    throw new Error(`--rounds needs an even number from 6 to ${MOST_ROUNDS}`);
+  }
+}
+
+interface SecondOptions {
+  same: boolean;
+  delay: number;
+  buildMod: (output: string) => void;
+  describe: () => Sources;
+}
+
+/** Creates the mod in the folder that the Lua version is compared with: the mod of today, or the Lua version again. */
+function createSecond(lua: Version, folder: string, { same, delay, buildMod, describe }: SecondOptions): Version {
+  let { name } = lua;
+  if (same) {
+    fs.cpSync(lua.folder, folder, { recursive: true });
+  } else {
+    const sources = describe();
+    buildMod(folder);
+    if (!isDeepStrictEqual(describe(), sources)) throw new Error("the code changed during the build. Start again");
+    name = `today ${sources.name}`;
+  }
+  if (delay > 0) {
+    const control = path.join(folder, "control.lua");
+    fs.writeFileSync(control, DELAY.replace("STEPS", String(delay)) + fs.readFileSync(control, "utf8"));
+  }
+  const second = createVersion(delay > 0 ? `${name} with ${delay} steps more` : name, folder);
+  const equal = same && delay === 0;
+  if ((lua.code === second.code) !== equal) {
+    throw new Error(`expected ${equal ? "the same mod twice" : "two different mods"}: ${lua.code}, ${second.code}`);
+  }
+  return second;
+}
+
+interface RoundOptions {
+  rounds: number;
+  look: () => Promise<number>;
+  /** The folder for each game. */
+  place: string;
+  save: string;
+  run: typeof runIn;
+}
+
+/** Plays the games of both versions in turns. Returns how busy the machine was before each game. */
+async function playRounds(
+  [lua, second]: [Version, Version],
+  { rounds, look, place, save, run }: RoundOptions,
+): Promise<number[]> {
+  const modes = readModes(lua.folder);
+  const busy: number[] = [];
+  let start: Contents | undefined;
+  for (let round = 0; round < rounds; round++) {
+    // Each second round starts with the other version. So a machine that slowly changes its speed favors none of them.
+    for (const version of round % 2 === 0 ? [lua, second] : [second, lua]) {
+      busy.push(await look());
+      const game = await measure(place, version.folder, save, { ticks: TICKS, run });
+      if (game.code !== version.code) throw new Error(`the game loaded ${game.code}, not ${version.code}`);
+      checkMeasurement(game, modes);
+      start ??= game.before;
+      if (!isDeepStrictEqual(game.before, start)) throw new Error("the games started with different contents");
+      // The game is deterministic. So this finds a mistake of ours, and never noise.
+      if (!isDeepStrictEqual(game.after, (version.games[0] ?? game).after)) {
+        throw new Error(`two games with the same mod played differently: ${version.name}`);
+      }
+      version.games.push(game);
+      fs.rmSync(place, { recursive: true, force: true });
+    }
+  }
+  return busy;
+}
+
 /** Runs one game after the other. Tests replace all options except the first three. */
 export async function main({
   same = false,
@@ -270,11 +345,7 @@ export async function main({
   create?: () => Promise<unknown>;
   run?: typeof runIn;
 } = {}): Promise<Comparison> {
-  if (!Number.isInteger(delay) || delay < 0) throw new Error("--delay needs a whole number of steps");
-  // An even number, so that each version is the first one equally often.
-  if (!Number.isInteger(rounds) || rounds < 6 || rounds > MOST_ROUNDS || rounds % 2 !== 0) {
-    throw new Error(`--rounds needs an even number from 6 to ${MOST_ROUNDS}`);
-  }
+  checkOptions(delay, rounds);
   await look();
   const save = givenSave ?? findSave();
   if (!fs.existsSync(save)) {
@@ -284,47 +355,9 @@ export async function main({
 
   const checkout = await prepare();
   const lua = createVersion(`Lua ${LUA_COMMIT.slice(0, 7)}`, path.join(checkout.repo, MOD));
-  const folder = path.join(checkout.parent, "second", MOD);
-  let { name } = lua;
-  if (same) {
-    fs.cpSync(lua.folder, folder, { recursive: true });
-  } else {
-    const sources = describe();
-    buildMod(folder);
-    if (!isDeepStrictEqual(describe(), sources)) throw new Error("the code changed during the build. Start again");
-    name = `today ${sources.name}`;
-  }
-  if (delay > 0) {
-    const control = path.join(folder, "control.lua");
-    fs.writeFileSync(control, DELAY.replace("STEPS", String(delay)) + fs.readFileSync(control, "utf8"));
-  }
-  const second = createVersion(delay > 0 ? `${name} with ${delay} steps more` : name, folder);
-  const equal = same && delay === 0;
-  if ((lua.code === second.code) !== equal) {
-    throw new Error(`expected ${equal ? "the same mod twice" : "two different mods"}: ${lua.code}, ${second.code}`);
-  }
-
-  const modes = readModes(lua.folder);
-  const busy: number[] = [];
-  let start: Contents | undefined;
-  for (let round = 0; round < rounds; round++) {
-    // Each second round starts with the other version. So a machine that slowly changes its speed favors none of them.
-    for (const version of round % 2 === 0 ? [lua, second] : [second, lua]) {
-      busy.push(await look());
-      const place = path.join(checkout.parent, "game");
-      const game = await measure(place, version.folder, save, { ticks: TICKS, run });
-      if (game.code !== version.code) throw new Error(`the game loaded ${game.code}, not ${version.code}`);
-      checkMeasurement(game, modes);
-      start ??= game.before;
-      if (!isDeepStrictEqual(game.before, start)) throw new Error("the games started with different contents");
-      // The game is deterministic. So this finds a mistake of ours, and never noise.
-      if (!isDeepStrictEqual(game.after, (version.games[0] ?? game).after)) {
-        throw new Error(`two games with the same mod played differently: ${version.name}`);
-      }
-      version.games.push(game);
-      fs.rmSync(place, { recursive: true, force: true });
-    }
-  }
+  const second = createSecond(lua, path.join(checkout.parent, "second", MOD), { same, delay, buildMod, describe });
+  const place = path.join(checkout.parent, "game");
+  const busy = await playRounds([lua, second], { rounds, look, place, save, run });
   busy.push(await look());
   check(checkout);
   const result = compare([lua, second], busy);

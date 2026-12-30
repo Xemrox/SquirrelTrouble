@@ -135,7 +135,8 @@ export async function measureTypeScript(
     signal,
     measure = measureInGames,
     folder = path.join(ROOT, RESULTS),
-  }: { signal: AbortSignal; measure?: Measure; folder?: string },
+    findCommit = () => currentCommit(),
+  }: { signal: AbortSignal; measure?: Measure; folder?: string; findCommit?: () => string },
 ): Promise<Results[]> {
   const found: Results[] = [];
   const reportOf = (file: string) => path.join(folder, nameOf(file));
@@ -146,7 +147,7 @@ export async function measureTypeScript(
     for (const file of files) if (!isModule(file)) showError(file, "there is no such module");
     const modules = [...new Set(files.filter(isModule))];
     if (modules.length === 0) return [];
-    const commit = currentCommit();
+    const commit = findCommit();
     await measure(modules, {
       signal,
       log,

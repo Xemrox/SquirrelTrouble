@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { checkRun, compareTests, readTestRun } from "../check-test-names.ts";
+import { checkRun, compareTests, main, readTestRun } from "../check-test-names.ts";
 
 const START = Date.parse("2026-12-01T12:00:00Z");
 const HEAD = "   0.000 2026-12-30 13:00:00; Factorio 2.1.28 (build 88205, linux64, headless)\n";
@@ -139,6 +139,17 @@ test("refuses a record without tests", (t) => {
   assert.throws(() => checkRun(files), /no tests/);
 });
 
+test("refuses results when only one of the folders with code changed, but not at the time of the start", (t) => {
+  const { files, code, setTime } = createCheck(t);
+  const other = path.join(files.data, "other");
+  fs.mkdirSync(other);
+  fs.utimesSync(other, new Date(START - 1000), new Date(START - 1000));
+  setTime(START);
+  assert.deepEqual(checkRun({ ...files, code: [code, other] }), []);
+  setTime(START + 1000);
+  assert.throws(() => checkRun({ ...files, code: [code, other] }), /changed after/);
+});
+
 test("refuses results that are older than the code, also after a test file was deleted", (t) => {
   const { files, code, setTime } = createCheck(t);
   setTime(START + 1000);
@@ -147,4 +158,41 @@ test("refuses results that are older than the code, also after a test file was d
   setTime(START - 1000);
   fs.rmSync(path.join(code, "a.lua"));
   assert.throws(() => checkRun(files), /changed after/);
+});
+
+/** Runs the command with a check that returns the problems or throws the error. Returns the exit code and the output. */
+function command(args: string[], problems: string[] | Error) {
+  const lines: string[] = [];
+  const check = () => {
+    if (problems instanceof Error) throw problems;
+    return problems;
+  };
+  const status = main(args, check, {
+    log: (text: string) => lines.push(`log ${text}`),
+    error: (text: string) => lines.push(`error ${text}`),
+  });
+  return { status, lines };
+}
+
+test("the command passes when no test is lost", () => {
+  assert.deepEqual(command([], []), { status: 0, lines: ["log Test names: no test of the Lua version is lost"] });
+});
+
+test("the command fails and prints each lost test", () => {
+  const { status, lines } = command([], ["missing: a", "missing: b"]);
+  assert.deepEqual([status, lines[0], lines.length], [1, "error missing: a\nmissing: b", 2]);
+  assert.match(String(lines[1]), /^error Error: these tests of the Lua version are lost\./);
+});
+
+test("the command fails when the last run says nothing", () => {
+  assert.deepEqual(command([], new Error("no run")), {
+    status: 1,
+    lines: ["error Error: cannot compare the names of the tests: no run"],
+  });
+});
+
+test("the command refuses the filter of `pnpm test`, because it needs all tests", () => {
+  const { status, lines } = command(["nuts"], []);
+  assert.deepEqual([status, lines.length], [1, 1]);
+  assert.match(String(lines[0]), /^error Error: this needs all tests\./);
 });

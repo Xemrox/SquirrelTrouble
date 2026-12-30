@@ -2,11 +2,11 @@
 //
 // It replaces the entry of each script that has new results, and keeps all others. It also keeps the reason that somebody
 // wrote into an entry, until the script reaches the target, and the text in `harmless` of a survivor.
-// Every Lua script and every TypeScript module belongs into the baseline. A Node script needs an entry only when it holds an excuse
-// for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
+// Every Lua script and every TypeScript module belongs into the baseline. A Node script or a tool in tooling/ needs an entry only
+// when it holds an excuse for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
 const fs = require("node:fs");
 const path = require("node:path");
-const { listNodeScripts } = require("./test-mutation.js");
+const { listNodeScripts, listTools } = require("./test-mutation.js");
 
 const TARGET = 80;
 const ROOT = path.join(__dirname, "..");
@@ -26,6 +26,9 @@ const listLuaScripts = () => listFiles("squirrel_madness/scripts").filter((file)
 
 // Every script of the mod that has a mutation score, in both languages.
 const listModScripts = () => [...listLuaScripts(), ...listFiles("src/scripts").filter((file) => /(?<!\.d)\.ts$/.test(file))];
+
+// Everything that needs an entry only for an excuse.
+const listOthers = () => [...listNodeScripts(), ...listTools()];
 
 function findJsonFiles(input) {
   if (!fs.statSync(input).isDirectory()) return [input];
@@ -68,7 +71,7 @@ function format(baseline) {
   return `{\n${entries.join(",\n")}\n}\n`;
 }
 
-// Returns the lines to print. The baseline must hold all `scripts`, and can hold `nodeScripts`.
+// Returns the lines to print. The baseline must hold all `scripts`, and can hold `nodeScripts`, which are also the tools.
 function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
   const known = [...scripts, ...nodeScripts];
   const results = readResults(inputs, known);
@@ -91,7 +94,7 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
   fs.writeFileSync(baselineFile, format(baseline));
-  // A Node script normally has no entry, so it counts only when it has new results.
+  // A Node script or a tool normally has no entry, so it counts only when it has new results.
   const expected = known.filter((file) => scripts.includes(file) || results.has(file));
   output.push(`Updated ${results.size} of ${expected.length} scripts`);
 
@@ -104,9 +107,9 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
     output.push(`Below ${TARGET} % without a reason:`, ...weak.map((file) => `  ${baseline[file].score.toFixed(1).padStart(4)} %  ${file}`));
   }
   // A change that ran into the time limit counts as noticed, but this does not prove that a test noticed it.
-  // For a TypeScript module, a second run with more time has already checked it.
+  // For a TypeScript module of the mod, a second run with more time has already checked it.
   const uncertain = Object.keys(baseline)
-    .filter((file) => baseline[file].timedOut > 0 && !file.endsWith(".ts"))
+    .filter((file) => baseline[file].timedOut > 0 && !file.startsWith("src/"))
     .sort((a, b) => baseline[b].timedOut / baseline[b].mutants - baseline[a].timedOut / baseline[a].mutants);
   if (uncertain.length > 0) output.push("Changes that only ran into the time limit, so the real score can be lower:");
   for (const file of uncertain) {
@@ -117,7 +120,7 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
   return output;
 }
 
-module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, listModScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, listModScripts, listOthers, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -127,6 +130,6 @@ if (require.main === module) {
   } else if (args[0] === "--list") {
     console.log(JSON.stringify(listModScripts()));
   } else {
-    console.log(updateBaseline(BASELINE, listModScripts(), args, listNodeScripts()).join("\n"));
+    console.log(updateBaseline(BASELINE, listModScripts(), args, listOthers()).join("\n"));
   }
 }
