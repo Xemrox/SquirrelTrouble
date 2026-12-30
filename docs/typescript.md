@@ -113,22 +113,43 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 | `Cannot find name 'game'`, or another global of Factorio | The [stage](../src/tsconfig.runtime.json) of this file does not have it. In the settings and data stage, read `mods["<name>"]` instead of `script.active_mods`, and in the data stage `data.raw` instead of `prototypes`. Move other code to `src/scripts/`, and call it from an event. At runtime, read `prototypes` instead of `data.raw`, and `script.active_mods` instead of `mods` |
 | `Property 'global' does not exist on type 'SettingsGlobal'` | The data stage has only `settings.startup`. Read the other settings in `src/scripts/` |
 | `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it |
-| `Cannot find name 'storage'` at runtime | Port `scripts/storage.lua` first. It has no types for TypeScript yet. Do not declare `storage` in another file |
+| `Cannot find name 'storage'` at runtime | The storage has no types yet. Port `scripts/storage.lua` first, and declare `storage` with `declare global` in `src/scripts/storage.ts`, as [below](#types-of-the-storage) |
 | A key does not exist on the type of `storage` | Add the key in the storage module. Otherwise it is nil in a new game and in old saves. A key that `ensure()` removes is always nil in `src/scripts/` |
 
 Each file in `src/` belongs to one stage: `settings*.ts`, `data*.ts` and `prototypes/`, `tests/`, and everything else to the runtime stage.
 
 Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the prefix `mod/`. To add one, write it there, turn it on in [.oxlintrc.json](../.oxlintrc.json), and add an entry to `RULES` in [lint-rules.test.ts](../tooling/tests/lint-rules.test.ts). First look for a rule of oxlint or a type error that finds the mistake.
 
-No check finds these forms, so avoid them: a method of `script` or `game` through a variable (`script[name]`), a function that is called at the top of a file and uses the game inside, and an entity in a variable whose type has `active` without `readonly`.
+A comment that hides findings must be exact: `// @ts-expect-error` with a reason, or `// oxlint-disable-next-line` with the name of the rule. `@ts-ignore`, `@ts-nocheck`, and a comment without the name of a rule are errors.
+
+No check finds these forms, so avoid them: a method of `script` or `game` through a variable (`script[name]`), a function that runs while the file loads and uses the game inside, also in `pcall` or `sort`, and an entity in a variable whose type has `active` without `readonly`.
+
+### Types of the storage
+
+Declare `storage` in `src/scripts/storage.ts`. The linter accepts it only there and in `src/types/storage.d.ts`. The projects of the runtime stage and of the tests both read this file. Tie the lists of `ensure()` to the types, so that a key without a first value is a type error, too:
+
+```ts
+type StoredTables = { squirrels: Record<number, Squirrel> };
+type StoredNumbers = { next_squirrel_id: number };
+
+declare global {
+  const storage: StoredTables & StoredNumbers;
+}
+
+const TABLES: Record<keyof StoredTables, DropEntries> = { squirrels: keep };
+const NUMBERS: StoredNumbers = { next_squirrel_id: 1 };
+```
+
+Do not put a key into the types that `ensure()` removes. A test or a migration that needs one uses `// @ts-expect-error` with the reason.
 
 ## Traps
 
-`pnpm run check:ts` finds the first four.
+`pnpm run check:ts` finds the first three, and circular imports.
 
 - **Conditions:** in Lua, `0` and `""` count as true. So compare numbers and strings: `count > 0`, not `count`.
 - **`Map` and `Set`:** they are slow in Lua, and have a metatable, which a save does not keep. Use `LuaTable`, `LuaMap`, or `LuaSet`, which become plain tables.
 - **Exported variables that change:** a module that imports the variable can keep the old value. Export a function that returns it.
+- **Imported fields that change:** `import { a } from "scripts.b"` copies `a` once. When Lua code or a test sets the field later, for example `constants.debug_squirrel_selection_overlay` or `relocation.find_destination`, the copy keeps the old value, and no check finds it. For such a module, write `import * as b` and use `b.a` at each place.
 - **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
 - **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
 

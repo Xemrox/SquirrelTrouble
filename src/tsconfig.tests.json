@@ -4,5 +4,6 @@
     "noEmit": true,
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/runtime", "factorio-test"]
   },
-  "include": ["tests", "types"]
+  // The storage module declares the global `storage`. Until it is ported, the file does not exist, which is no error.
+  "include": ["tests", "types", "scripts/storage.ts"]
 }

@@ -98,7 +98,11 @@ const noGameWhileLoading: Rule = {
     Program() {
       for (const { references } of context.sourceCode.scopeManager.scopes) {
         for (const { identifier, resolved } of references) {
-          if (!/^(game|rendering|storage)$/.test(identifier.name) || identifier.parent.type === "TSTypeQuery") continue;
+          if (
+            !/^(game|rendering|storage)$/.test(identifier.name) ||
+            /^TS(TypeQuery|QualifiedName)$/.test(identifier.parent.type)
+          )
+            continue;
           // A variable of our own can have the same name.
           const isOwn = resolved?.defs.some(({ node }) => node.type !== "VariableDeclarator" || !isAmbient(node));
           if (isOwn === true || !runsWhileLoading(identifier)) continue;
@@ -107,6 +111,22 @@ const noGameWhileLoading: Rule = {
             message: `Move this into a function that runs in an event, or in a test into it(), before_each() or another hook. This code runs while the file loads, when ${identifier.name} is not ready.`,
           });
         }
+      }
+    },
+  }),
+};
+
+// The rule ban-ts-comment of oxlint misses `/// @ts-nocheck` and `@TS-NoCheck`, which the compiler accepts.
+const noTsNocheck: Rule = {
+  create: (context) => ({
+    Program() {
+      for (const comment of context.sourceCode.getAllComments()) {
+        if (!/^\/*\s*@ts-nocheck/i.test(comment.value)) continue;
+        context.report({
+          node: comment,
+          message:
+            "Remove this comment and fix the type errors. It hides every type error of the file, for example a global of another stage. For a single line, write // @ts-expect-error with the reason.",
+        });
       }
     },
   }),
@@ -188,6 +208,7 @@ export default {
     "contents-are-a-list": contentsAreAList,
     "no-game-while-loading": noGameWhileLoading,
     "no-late-import": noLateImport,
+    "no-ts-nocheck": noTsNocheck,
     "one-storage-type": oneStorageType,
     "spill-names-belts": spillNamesBelts,
   } satisfies Record<string, Rule>,

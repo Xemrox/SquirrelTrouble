@@ -128,26 +128,26 @@ test("active of an entity cannot be written, but the replacement and a field of 
 
 // The type of the storage has no misspelled key, and no key that ensure() removes from old saves.
 test("only a stored key of the storage module can be used", (t) => {
-  const errors = check(t, {
-    "scripts/a.ts": [
-      "export function f(name: string): void {",
-      "print(storage.squirels);",
-      'print(storage["squirels"]);',
-      "print(storage.squirrel_region_targets);",
-      "const { squirels } = storage; print(squirels);",
-      "const stored = storage; print(stored.squirels);",
-      "print(storage[name]);",
-      "print(storage.squirrels);",
-      "}",
-    ],
-  });
+  const code = [
+    "export function f(name: string): void {",
+    "print(storage.squirels);",
+    'print(storage["squirels"]);',
+    "print(storage.squirrel_region_targets);",
+    "const { squirels } = storage; print(squirels);",
+    "const stored = storage; print(stored.squirels);",
+    "print(storage[name]);",
+    "print(storage.squirrels);",
+    "}",
+  ];
+  const isPorted = fs.existsSync(path.join(ROOT, "src/scripts/storage.ts"));
 
-  const lines = [...new Set(errors.map((error) => Number(/:(\d+) /.exec(error)?.[1])))].toSorted((a, b) => a - b);
-  if (fs.existsSync(path.join(ROOT, "src/scripts/storage.ts"))) {
-    assert.deepEqual(lines, [2, 3, 4, 5, 6, 7]);
-  } else {
-    // Until the storage is ported, there is no list of keys for TypeScript, so every use is an error.
-    assert.deepEqual(lines, [2, 3, 4, 5, 6, 7, 8]);
-    for (const error of errors) assert.match(error, /Cannot find name 'storage'/);
+  const errors = check(t, { "scripts/a.ts": code, "tests/a_test.ts": code });
+
+  for (const file of ["scripts/a.ts", "tests/a_test.ts"]) {
+    const found = errors.filter((error) => error.startsWith(file));
+    const lines = [...new Set(found.map((error) => Number(/:(\d+) /.exec(error)?.[1])))].toSorted((a, b) => a - b);
+    assert.deepEqual(lines, isPorted ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6, 7, 8]);
   }
+  // Until the storage is ported, there is no list of keys for TypeScript, so every use is an error.
+  if (!isPorted) for (const error of errors) assert.match(error, /Cannot find name 'storage'/);
 });

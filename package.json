@@ -8,7 +8,7 @@
     "translate-error": "node tooling/translate-error.ts",
     "check:ts": "pnpm run check:ts:types && pnpm run lint:ts && pnpm run format:check",
     "check:ts:types": "tsrs -p src/tsconfig.settings.json && tsrs -p src/tsconfig.data.json && tsrs -p src/tsconfig.runtime.json && tsrs -p src/tsconfig.tests.json && tsrs -p src --noEmit && tsrs -p tooling",
-    "lint:ts": "oxlint --type-aware --deny-warnings src tooling",
+    "lint:ts": "oxlint --type-aware --deny-warnings --report-unused-disable-directives-severity=error src tooling",
     "format": "oxfmt src tooling",
     "format:check": "oxfmt --check src tooling",
     "test:tooling": "node --test tooling/tests/*.test.ts",

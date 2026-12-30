@@ -7,6 +7,8 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 
 const ROOT = path.join(import.meta.dirname, "../..");
+// The settings and arguments of `pnpm run lint:ts`, without the folders at the end.
+const LINT = /"lint:ts": "oxlint (.*) src tooling"/.exec(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))?.[1];
 const OXLINT = path.join(ROOT, "node_modules/oxlint/bin/oxlint");
 
 type Finding = {
@@ -22,19 +24,31 @@ function findings(t: TestContext, files: Record<string, string>): Finding[] {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lint-rules-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
   fs.copyFileSync(path.join(ROOT, ".oxlintrc.json"), path.join(root, ".oxlintrc.json"));
+  // The rules that need types read the settings and the declarations. Windows creates a junction without special rights.
+  fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(root, "node_modules"), "junction");
+  fs.copyFileSync(path.join(ROOT, "tsconfig.base.json"), path.join(root, "tsconfig.base.json"));
+  fs.cpSync(path.join(ROOT, "src/types"), path.join(root, "src/types"), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, "src/tsconfig.json"), path.join(root, "src/tsconfig.json"));
   fs.mkdirSync(path.join(root, "tooling"));
   fs.copyFileSync(path.join(ROOT, "tooling/lint-rules.ts"), path.join(root, "tooling/lint-rules.ts"));
   for (const [file, code] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), code);
   }
-  const { stdout } = spawnSync(process.execPath, [OXLINT, "--format=json", "."], { cwd: root, encoding: "utf8" });
+  const { stdout } = spawnSync(
+    process.execPath,
+    [OXLINT, ...String(LINT).split(" "), "--format=json", "src", "tooling"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
   // Otherwise a linter that did not start would look like one without findings.
   assert.match(stdout, /"diagnostics": \[/);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The format of oxlint.
   const { diagnostics } = JSON.parse(stdout) as { diagnostics: Finding[] };
   // Code that the linter cannot read would look like code without findings.
-  for (const { code, message } of diagnostics) assert.ok(code, message);
+  for (const { code, message } of diagnostics) assert.ok(code ?? message.startsWith("Unused "), message);
   return diagnostics;
 }
 
@@ -155,6 +169,8 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "const entity = prototypes.entity, startup = settings.startup;",
       "class B { tick = game.tick; now() { return game.tick; } }",
       "type Game = typeof game;",
+      "type Squirrels = typeof storage.squirrels;",
+      "interface Players { all: typeof game.players.length; }",
       "const a = { game: 1, storage: 2 }; f(a.game, a.storage);",
       "function g(game: number): number { return game; }",
       'describe("a", () => { before_each(() => { storage.squirrels = {}; }); it("b", () => { f(game.tick); }); });',
@@ -204,6 +220,42 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     advice: /Use the global storage without a declaration here, and add a missing key in src\/scripts\/storage\.ts/,
     bad: ["declare const storage: { squirels: number };", "declare global { const storage: { squirels: number }; }"],
     good: ["declare const other: number;", "function g(): void { const storage = 1; f(storage); }"],
+  },
+  {
+    name: "the contents of an inventory are not read with for…in",
+    rule: "typescript(no-for-in-array)",
+    advice: /for-of/,
+    bad: [
+      'import type { LuaInventory } from "factorio:runtime"; export function f(items: LuaInventory): void { for (const name in items.get_contents()) print(name); }',
+      "export function g(items: { get_contents: () => string[] }): void { const all = items.get_contents(); for (const name in all) print(name); }",
+    ],
+    good: [
+      "export function f(items: { get_contents: () => string[] }): void { for (const item of items.get_contents()) print(item); }",
+    ],
+  },
+  {
+    name: "a cast does not give the storage other keys",
+    rule: "typescript(no-unsafe-type-assertion)",
+    advice: /Unsafe/,
+    bad: [
+      "declare const storage: { squirrels: number }; print((storage as unknown as { squirels: number }).squirels);",
+      "print((storage as { squirrels: number; squirels: number }).squirels);",
+    ],
+    good: ["declare const storage: { squirrels: number }; print(storage.squirrels);"],
+  },
+  {
+    name: "a comment that hides type errors is an error, except an expected error with a reason",
+    rule: "typescript(ban-ts-comment)",
+    advice: /@ts-expect-error/,
+    bad: ["// @ts-ignore", "/* @ts-ignore: the reason */", "/// @ts-ignore", "// @ts-expect-error"],
+    good: ["// @ts-expect-error the test needs a wrong key"],
+  },
+  {
+    name: "no comment turns off the type check of a file",
+    rule: "mod(no-ts-nocheck)",
+    advice: /^Remove this comment/,
+    bad: ["// @ts-nocheck", "/// @ts-nocheck: the reason", "//@TS-NoCheck"],
+    good: ["// Never write @ts-nocheck."],
   },
 ];
 
@@ -261,4 +313,32 @@ test("a declaration of the storage does not hide its use while the file loads", 
   for (const file of ["src/scripts/storage.ts", "src/types/storage.d.ts"]) {
     assert.deepEqual(lint(t, { [file]: code }), ["mod(no-game-while-loading)"]);
   }
+});
+
+test("a comment that turns off a rule without a finding is an error", (t) => {
+  const code = "// oxlint-disable-next-line no-restricted-properties -- the reason\nprint(1);\n";
+
+  const [finding, ...others] = findings(t, { "src/a.ts": code });
+
+  assert.match(String(finding?.message), /Unused oxlint-disable directive/);
+  assert.deepEqual(others, []);
+});
+
+// Each comment has its own file, because it also hides the finding of the next one.
+test("a comment that turns off lint rules names them", (t) => {
+  const bad = [
+    "// eslint-disable-next-line",
+    "// oxlint-disable -- the reason",
+    "/* eslint-disable */",
+    "f(); // oxlint-disable-line",
+  ];
+  const good = "// oxlint-disable-next-line no-restricted-properties -- the reason";
+  const event = "\nscript.on_nth_tick(60, f);\n";
+
+  const files = Object.fromEntries(bad.map((comment, i) => [`src/${i}.ts`, comment + event]));
+  const found = findings(t, files).filter(({ code: rule }) => rule === "unicorn(no-abusive-eslint-disable)");
+
+  assert.equal(found.length, bad.length);
+  for (const { help } of found) assert.match(String(help), /Specify the rules/);
+  assert.deepEqual(lint(t, { "src/a.ts": good + event }), []);
 });
