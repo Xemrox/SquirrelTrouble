@@ -2,5 +2,6 @@
   "modPath": "./squirrel_madness",
   "dataDirectory": "../.factorio-test",
   "factorioArgs": ["--check-unused-prototype-data"],
+  "watchPatterns": ["**/*"],
   "outputTimeout": 60
 }

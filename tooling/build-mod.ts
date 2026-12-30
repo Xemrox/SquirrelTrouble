@@ -1,4 +1,4 @@
-// Builds the mod that Factorio loads: `node tooling/build-mod.ts`.
+// Builds the mod that Factorio loads: `node tooling/build-mod.ts`. With `--watch`, it builds again after each change.
 // It copies squirrel_madness/ to dist/, and TypeScriptToLua adds the Lua files that it generates from src/.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -44,8 +44,26 @@ function compile({ source, output }: Folders): number {
   return status ?? 1;
 }
 
-/** Returns the exit code. Tests replace `start`. */
-export function build(folders: Folders = FOLDERS, start: (folders: Folders) => number = compile): number {
+/** Makes `to` equal to `from`. It writes only the files that differ, because the watch mode of FactorioTest watches `to`. */
+function mirror(from: string, to: string): void {
+  fs.mkdirSync(to, { recursive: true });
+  for (const entry of fs.readdirSync(to, { withFileTypes: true })) {
+    const wanted = fs.statSync(path.join(from, entry.name), { throwIfNoEntry: false });
+    if (wanted?.isDirectory() === entry.isDirectory()) continue;
+    fs.rmSync(path.join(to, entry.name), { recursive: true });
+  }
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    const [source, target] = [path.join(from, entry.name), path.join(to, entry.name)];
+    if (entry.isDirectory()) mirror(source, target);
+    else if (!fs.existsSync(target) || !fs.readFileSync(source).equals(fs.readFileSync(target)))
+      fs.copyFileSync(source, target);
+  }
+}
+
+type Compile = (folders: Folders) => number;
+
+/** Returns the exit code. A build that fails does not change the output. Tests replace `start`. */
+export function build(folders: Folders = FOLDERS, start: Compile = compile): number {
   const { source, mod, output } = folders;
   const generated = listGenerated(source);
   const twice = generated.filter((file) => fs.existsSync(path.join(mod, file)));
@@ -54,17 +72,55 @@ export function build(folders: Folders = FOLDERS, start: (folders: Folders) => n
     return 1;
   }
 
-  // A file that is gone from the sources must not stay in the mod.
-  fs.rmSync(output, { recursive: true, force: true });
-  fs.cpSync(mod, output, { recursive: true });
-  const status = start(folders);
-  if (status !== 0) return status;
+  // Beside the output, because the source maps contain relative paths.
+  const draft = `${output}.new`;
+  fs.rmSync(draft, { recursive: true, force: true });
+  try {
+    fs.cpSync(mod, draft, { recursive: true });
+    const status = start({ ...folders, output: draft });
+    if (status !== 0) return status;
 
-  // FactorioTest runs only the files that scripts/tests.lua requires.
-  const tests = generated.filter((file) => file.endsWith("_test.lua"));
-  const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
-  fs.appendFileSync(path.join(output, TESTS), requires.join(""));
-  return 0;
+    // FactorioTest runs only the files that scripts/tests.lua requires.
+    const tests = generated.filter((file) => file.endsWith("_test.lua"));
+    const requires = tests.map((file) => `require("${file.slice(0, -".lua".length).replaceAll("/", ".")}")\n`);
+    fs.appendFileSync(path.join(draft, TESTS), requires.join(""));
+    mirror(draft, output);
+    return 0;
+  } finally {
+    fs.rmSync(draft, { recursive: true, force: true });
+  }
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = build();
+/** A text that is different after a change to a file in the folder. */
+const describeFiles = (folder: string): string =>
+  listFiles(folder)
+    .map((file) => {
+      const stat = fs.statSync(path.join(folder, file), { throwIfNoEntry: false });
+      return `${file} ${stat?.mtimeMs} ${stat?.size}`;
+    })
+    .join("\n");
+
+/**
+ * Builds now and after each change. Clear the timer to stop it.
+ * It compares the files itself, because on Linux `fs.watch` of Node 22 loses a file that an editor replaces instead of changing it.
+ */
+export function watch(folders: Folders = FOLDERS, start: Compile = compile, interval = 500): NodeJS.Timeout {
+  let last: string | undefined;
+  return setInterval(() => {
+    try {
+      const found = `${describeFiles(folders.source)}\n\n${describeFiles(folders.mod)}`;
+      if (found === last) return;
+      last = found;
+      if (build(folders, start) === 0) console.log("The built mod is up to date.");
+      else console.error("Error: the build failed, so the built mod still has the old code.");
+    } catch (error) {
+      // For example, a file that disappeared during the build. The next change starts a new build.
+      console.error(error);
+    }
+  }, interval);
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+  if (process.argv.includes("--watch")) watch();
+  else process.exitCode = build();
+}

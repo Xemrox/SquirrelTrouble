@@ -11,19 +11,22 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | Command | What it does |
 |---|---|
 | `pnpm run build` | Creates the mod in `dist/squirrel_madness/` from the Lua code and the TypeScript code |
-| `pnpm run build:watch` | Builds, and then compiles each TypeScript file that you save. After a change to a Lua file or a graphic, start it again |
+| `pnpm run build:watch` | Builds, and builds again after each change to a file in `src/` or `squirrel_madness/` |
 | `pnpm run check:ts` | Checks types, lint rules, and format |
 | `pnpm run format` | Formats the TypeScript code |
 | `pnpm run test:tooling` | Tests the tools in `tooling/` |
-| `pnpm run test:build` | Builds the mod and runs all runtime tests with it. For one group, add its name: `pnpm run test:build "TypeScript in"` |
+| `pnpm test` | Runs the Node tests, builds the mod, and runs all runtime tests with the built mod |
+| `node scripts/test-factorio.js run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
+| `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
+| `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
 
-`pnpm test` still runs the Lua code alone, without `src/`.
+When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests still load the Lua code in `squirrel_madness/` alone, without `src/`.
 
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
 - Import a module that is still Lua by its Lua name, for example `scripts.util.position`, and declare the functions that you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). The compiler cannot compare this file with the Lua code, so read the Lua code first.
-- Lua code cannot require a TypeScript module while `pnpm test` runs the Lua code alone. So the first ported module must also change `pnpm test`.
+- Lua code cannot require a TypeScript module while the CRAP check, the branch coverage, and the mutation tests load the Lua code alone. So these must use the built mod before the first module is ported.
 - In Lua, `0` and `""` count as true. So compare numbers and strings in a condition: `count > 0`, not `count`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.

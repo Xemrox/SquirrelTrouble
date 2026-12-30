@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { commandFor, linkPlayerData, readEnv, run } = require("../../scripts/test-factorio.js");
+const { commandFor, linkPlayerData, main, readEnv, run } = require("../../scripts/test-factorio.js");
 
 const CLI = "node_modules/factorio-test-cli/cli.js";
 const ARGS = ["run", "--factorio-args", "--verbose", "--", "a filter"];
@@ -53,23 +53,33 @@ const captured = (t, method) => {
   return () => mock.calls.map(({ arguments: [line] }) => line).join("\n");
 };
 
-// Stands in for FactorioTest: it writes the results and the log of Factorio, where a real run writes them. With `passed: null`, it writes no results.
-function setUp(t, { passed = 1, log = ALL_FIELDS_USED, status = 0, error, ...options } = {}) {
+const BUILD = "tooling/build-mod.ts";
+
+// Stands in for the build and for FactorioTest: like a real run, that one writes the results and the log of Factorio. With `passed: null`, it writes no results.
+function setUp(t, { passed = 1, log = ALL_FIELDS_USED, status = 0, error, build = { status: 0 }, ...options } = {}) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "factorio-test-"));
   t.after(() => fs.rmSync(data, { recursive: true }));
   const started = [], linked = [];
+  // Runs next to FactorioTest until it is stopped.
+  const startBeside = (command, args, spawnOptions) => {
+    started.push({ command, args, options: spawnOptions });
+    return { kill: () => started.push("the build stopped") };
+  };
   const spawn = (command, args, spawnOptions) => {
     started.push({ command, args, options: spawnOptions });
+    if (args[0] === BUILD) return build;
     if (passed !== null) fs.writeFileSync(path.join(data, "test-results.json"), JSON.stringify({ summary: { passed } }));
     fs.writeFileSync(path.join(data, "factorio-current.log"), log);
     return { status, error };
   };
   const output = captured(t, "log"), errors = captured(t, "error");
-  const start = (args = ["run"]) => run(args, {
+  const everything = {
     sources: SOURCES, env: { FACTORIO_PATH: FACTORIO }, system: LINUX, data, spawn, convertPath: toWindowsPath,
     linkLogin: (source) => linked.push(source), ...options,
-  });
-  return { data, started, linked, output, errors, start };
+  };
+  const start = (args = ["run"]) => run(args, everything);
+  const buildAndStart = (args) => main(args, { ...everything, start: startBeside });
+  return { data, started, linked, output, errors, start, buildAndStart };
 }
 
 test("a run in which a test passed is a success and prints nothing of its own", (t) => {
@@ -131,6 +141,68 @@ test("a require that would crash Factorio stops the run before the start", (t) =
   assert.deepEqual(started, []);
   assert.match(output(), /control\.lua.*2/);
   assert.equal(errors(), "Error: Factorio was not started, because the require above would crash it");
+});
+
+const BUILT = ["--mod-path", "./dist/squirrel_madness"];
+
+// [name, arguments]
+for (const [name, args] of [
+  ["a group of tests", ["a filter"]],
+  ["a game window", ["-g"]],
+  ["options that only look like the watch mode", ["--no-warn", "--", "w"]],
+]) {
+  test(`the test command with ${name} builds first, and then runs the tests with the built mod`, (t) => {
+    const { buildAndStart, started, errors } = setUp(t);
+    assert.equal(buildAndStart(["run", ...args]), 0);
+    const options = { cwd: path.join(__dirname, "../.."), env: { FACTORIO_PATH: FACTORIO }, stdio: "inherit" };
+    assert.deepEqual(started, [
+      { command: process.execPath, args: [BUILD], options },
+      { command: process.execPath, args: [CLI, "run", "--factorio-path", FACTORIO, ...BUILT, ...args], options },
+    ]);
+    assert.equal(errors(), "");
+  });
+}
+
+test("the test command returns the exit code of the tests", (t) => {
+  assert.equal(setUp(t, { status: 3 }).buildAndStart(["run"]), 3);
+});
+
+// [how the build ends, exit code]
+for (const [status, code] of [[2, 2], [null, 1]]) {
+  test(`when the build ends with ${status}, no test starts, and the message says why`, (t) => {
+    const { buildAndStart, started, errors } = setUp(t, { build: { status } });
+    assert.equal(buildAndStart(["run", "-w"]), code);
+    assert.deepEqual(started.map(({ args }) => args), [[BUILD]]);
+    assert.equal(errors(), "Error: no test started, because the build of the mod failed");
+  });
+}
+
+test("a build that cannot start is an error", (t) => {
+  const { buildAndStart } = setUp(t, { build: { status: null, error: new Error("spawn node.exe ENOENT") } });
+  assert.throws(() => buildAndStart(["run"]), /ENOENT/);
+});
+
+for (const option of ["-w", "--watch", "-gw", "-wg"]) {
+  test(`with ${option}, the mod is built after each change, until the tests end`, (t) => {
+    const { buildAndStart, started } = setUp(t);
+    assert.equal(buildAndStart(["run", option]), 0);
+    const options = { cwd: path.join(__dirname, "../.."), env: { FACTORIO_PATH: FACTORIO }, stdio: "inherit" };
+    assert.deepEqual(started, [
+      { command: process.execPath, args: [BUILD], options },
+      { command: process.execPath, args: [BUILD, "--watch"], options },
+      { command: process.execPath, args: [CLI, "run", "--factorio-path", FACTORIO, ...BUILT, option], options },
+      "the build stopped",
+    ]);
+  });
+}
+
+test("in WSL with the Factorio of Windows, the Node of Windows builds, because it sees when a program of Windows saves a file", (t) => {
+  const env = { PATH: "/bin", FACTORIO_PATH: "/mnt/c/factorio.exe" };
+  const { buildAndStart, started } = setUp(t, { system: WSL, env });
+  assert.equal(buildAndStart(["run", "-w"]), 0);
+  const programs = started.slice(0, 3);
+  assert.deepEqual(programs.map(({ command }) => command), ["node.exe", "node.exe", "node.exe"]);
+  for (const { options } of programs) assert.equal(options.env.PATH, "/bin:/mnt/c/Program Files/nodejs");
 });
 
 const LOGIN = "/home/me/login/player-data.json";

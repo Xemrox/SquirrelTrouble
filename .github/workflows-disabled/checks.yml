@@ -152,7 +152,7 @@ jobs:
         run: |
           mkdir -p ../.factorio-test/mods
           cp tools/factorio-test/*.zip ../.factorio-test/mods/
-      - run: pnpm run test:build
+      - run: node scripts/test-factorio.js run
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
 

@@ -1,6 +1,6 @@
-// Runs FactorioTest on every system: `node scripts/test-factorio.js run [options] [filter...]`.
+// Builds the mod, and runs FactorioTest with it on every system: `node scripts/test-factorio.js run [options] [filter...]`.
 // Other scripts start a run through run(), and find its files in DATA.
-const { execFileSync, spawnSync } = require("node:child_process");
+const { execFileSync, spawn: spawnBeside, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,6 +10,9 @@ const { findLateRequires, printFindings, readMod } = require("./check-lua-rules.
 const ROOT = path.join(__dirname, "..");
 const DATA = path.join(ROOT, require("../factorio-test.json").dataDirectory);
 const CLI = "node_modules/factorio-test-cli/cli.js";
+const BUILD = "tooling/build-mod.ts";
+const BUILT_MOD = "./dist/squirrel_madness";
+const WINDOWS_NODE = "/mnt/c/Program Files/nodejs";
 
 // The system variables and .env.local. The file wins, so that a checkout can use its own Factorio.
 function readEnv(file = path.join(ROOT, ".env.local")) {
@@ -27,6 +30,7 @@ function commandFor(args, factorio, toWindowsPath) {
   return [leavesWsl ? "node.exe" : process.execPath, [CLI, args[0], ...factorioPath, ...args.slice(1)]];
 }
 
+const currentSystem = () => ({ platform: process.platform, release: os.release() });
 const isWsl = ({ platform, release }) => platform === "linux" && /microsoft/i.test(release);
 const toWindowsPath = (file) => execFileSync("wslpath", ["-w", file], { encoding: "utf8" }).trim();
 
@@ -69,7 +73,7 @@ const modifiedAt = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtime
 
 // Returns the exit code. The tests replace the options, which stand for the system and for everything outside of this script.
 function run(args, {
-  sources = readMod(), env = readEnv(), system = { platform: process.platform, release: os.release() }, data = DATA,
+  sources = readMod(), env = readEnv(), system = currentSystem(), data = DATA,
   spawn = spawnSync, convertPath = toWindowsPath, linkLogin = linkPlayerData,
 } = {}) {
   // Temporary code often starts without a lint run, so the check for this crash runs here too.
@@ -81,7 +85,7 @@ function run(args, {
   }
 
   const [command, commandArgs] = commandFor(args, env.FACTORIO_PATH, isWsl(system) ? convertPath : undefined);
-  if (command === "node.exe") env.PATH += ":/mnt/c/Program Files/nodejs";
+  if (command === "node.exe") addWindowsNode(env);
   else if (system.platform !== "win32" && env.FACTORIO_PLAYER_DATA) linkLogin(env.FACTORIO_PLAYER_DATA);
 
   const results = path.join(data, "test-results.json");
@@ -92,6 +96,35 @@ function run(args, {
   return checkSomeTestPassed(results, modifiedBefore) || checkUnusedPrototypeFields(path.join(data, "factorio-current.log"));
 }
 
-module.exports = { DATA, commandFor, linkPlayerData, readEnv, run };
+// In WSL, the PATH does not always contain the Node of Windows.
+function addWindowsNode(env) {
+  if (!env.PATH.includes(WINDOWS_NODE)) env.PATH += `:${WINDOWS_NODE}`;
+}
 
-if (require.main === module) process.exitCode = run(process.argv.slice(2));
+const isWatch = (arg) => /^(--watch|-\w*w\w*)$/.test(arg);
+
+// Builds the mod before the run, and in watch mode also after each change. Returns the exit code.
+function main([subcommand, ...options], { start = spawnBeside, ...others } = {}) {
+  const { env = readEnv(), system = currentSystem(), spawn = spawnSync, convertPath = toWindowsPath } = others;
+  // The Node that runs FactorioTest also builds, because the Node of WSL does not see when a program of Windows saves a file.
+  const [node] = commandFor([], env.FACTORIO_PATH, isWsl(system) ? convertPath : undefined);
+  if (node === "node.exe") addWindowsNode(env);
+  const { status, error } = spawn(node, [BUILD], { cwd: ROOT, env, stdio: "inherit" });
+  if (error) throw error;
+  if (status !== 0) {
+    console.error("Error: no test started, because the build of the mod failed");
+    return status ?? 1;
+  }
+
+  const builder = options.some(isWatch) ? start(node, [BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" }) : undefined;
+  try {
+    // The path comes first, so that another --mod-path wins.
+    return run([subcommand, "--mod-path", BUILT_MOD, ...options], { ...others, env, system });
+  } finally {
+    builder?.kill();
+  }
+}
+
+module.exports = { DATA, commandFor, linkPlayerData, main, readEnv, run };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
