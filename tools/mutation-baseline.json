@@ -748,7 +748,7 @@
     "survivors": []
   },
   "src/scripts/habitat/lifecycle.ts": {
-    "commit": "f3e3062eb6af1fe15634ebe09e2e9126334f8d49",
+    "commit": "0c22fce56fdbff5fdb8c14628c95e3e17b2faf3f",
     "score": 97.4,
     "mutants": 235,
     "noticed": 229,
@@ -763,7 +763,7 @@
     ]
   },
   "src/scripts/habitat/module.ts": {
-    "commit": "58865d003974844149aae170b9a573306eb5ed41",
+    "commit": "0c22fce56fdbff5fdb8c14628c95e3e17b2faf3f",
     "score": 100,
     "mutants": 0,
     "noticed": 0,
@@ -771,7 +771,7 @@
     "survivors": []
   },
   "src/scripts/habitat/seeding.ts": {
-    "commit": "a2878e866ca0fd6907a74c9ef8281cb3ba116d0d",
+    "commit": "0c22fce56fdbff5fdb8c14628c95e3e17b2faf3f",
     "score": 82.9,
     "mutants": 170,
     "noticed": 141,
@@ -809,7 +809,7 @@
     ]
   },
   "src/scripts/habitat/tutorials.ts": {
-    "commit": "58865d003974844149aae170b9a573306eb5ed41",
+    "commit": "0c22fce56fdbff5fdb8c14628c95e3e17b2faf3f",
     "score": 100,
     "mutants": 86,
     "noticed": 86,
@@ -817,7 +817,7 @@
     "survivors": []
   },
   "src/scripts/habitat/world.ts": {
-    "commit": "cec7763c86007821e9e313663a662c89f6c30ca4",
+    "commit": "0c22fce56fdbff5fdb8c14628c95e3e17b2faf3f",
     "score": 92.5,
     "mutants": 27,
     "noticed": 25,
