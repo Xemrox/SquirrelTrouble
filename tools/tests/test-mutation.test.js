@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -159,6 +160,21 @@ test("a commit is marked when a file that the tests can read has uncommitted cha
   for (const input of ["scripts", "tools", "squirrel_madness", "factorio-test.json", "pnpm-lock.yaml"]) {
     assert.equal(currentCommit(git(input)), "abc-dirty", input);
   }
+});
+
+test("a new file marks the commit, also when the settings of the user hide new files", (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "commit-"));
+  t.after(() => fs.rmSync(repo, { recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  git("init", "--quiet");
+  git("config", "status.showUntrackedFiles", "no");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "--message", "first");
+  const commit = git("rev-parse", "HEAD").trim();
+  assert.equal(currentCommit(git), commit);
+
+  fs.mkdirSync(path.join(repo, "scripts"));
+  fs.writeFileSync(path.join(repo, "scripts/new.js"), "");
+  assert.equal(currentCommit(git), `${commit}-dirty`);
 });
 
 test("all Node scripts are found", () => {
