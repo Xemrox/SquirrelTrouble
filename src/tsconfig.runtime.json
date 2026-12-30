@@ -4,5 +4,7 @@
     "noEmit": true,
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/runtime"]
   },
-  "include": ["control.ts", "scripts", "migrations", "types/lua-modules.d.ts", "types/factorio-lualib.d.ts"]
+  // Every file that belongs to no other stage, so that no file escapes the check.
+  "include": ["."],
+  "exclude": ["settings*.ts", "data*.ts", "prototypes", "tests", "types/lua-test-helpers.d.ts", "types/luassert.d.ts"]
 }

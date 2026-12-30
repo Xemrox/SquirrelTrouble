@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
+  // Our own rules, with the prefix `mod/`.
+  "jsPlugins": ["./tooling/lint-rules.ts"],
   "categories": { "correctness": "error", "suspicious": "error" },
   "rules": {
     "eqeqeq": "error",
@@ -26,13 +28,56 @@
           { "name": "Map", "message": "Use LuaTable or LuaMap." },
           { "name": "Set", "message": "Use LuaSet." },
           { "name": "WeakMap", "message": "Use LuaTable or LuaMap." },
-          { "name": "WeakSet", "message": "Use LuaSet." }
+          { "name": "WeakSet", "message": "Use LuaSet." },
+          {
+            "name": "require",
+            "message": "Import the module at the top of the file. require() crashes in an event, and its result has no type."
+          }
         ],
+        // These names are only in LuaBootstrap and LuaGameScript, so they are found also after `const s = script`.
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "on_event",
+            "message": "Register the event in the module scripts/runtime and call your function from there. A second registration for the same event silently replaces the first one."
+          },
+          {
+            "property": "on_nth_tick",
+            "message": "Register the function in the module scripts/runtime. A second registration for the same interval silently replaces the first one."
+          },
+          {
+            "property": "get_entity_by_unit_number",
+            "message": "Store the LuaEntity itself instead of its unit number. This lookup returns nil unless the prototype has the flag get-by-unit-number, and spawners, belts, containers and our own entities do not have it."
+          }
+        ],
+        "mod/contents-are-a-list": "error",
+        "mod/no-game-while-loading": "error",
+        "mod/no-late-import": "error",
+        "mod/one-storage-type": "error",
+        "mod/spill-names-belts": "error",
         // The other module can keep the old value, because the Lua code copies it during the import.
         "import/no-mutable-exports": "error",
         // Lua stops with an error while the mod loads.
         "import/no-cycle": "error"
       }
+    },
+    {
+      // The one place that registers events. The other entry of the list above still applies.
+      "files": ["src/scripts/runtime.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "get_entity_by_unit_number",
+            "message": "Store the LuaEntity itself instead of its unit number. This lookup returns nil unless the prototype has the flag get-by-unit-number, and spawners, belts, containers and our own entities do not have it."
+          }
+        ]
+      }
+    },
+    {
+      // A migration runs when the game is ready.
+      "files": ["src/migrations/**"],
+      "rules": { "mod/no-game-while-loading": "off" }
     }
   ]
 }

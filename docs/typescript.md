@@ -104,6 +104,24 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 
 - Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
 
+## Checked mistakes
+
+`pnpm run check:ts` also finds the mistakes that [check-lua-rules.js](../scripts/check-lua-rules.js) finds in Lua code. A finding of the linter says what to do. The compiler does not, so do this:
+
+| Message of the compiler | What to do |
+|---|---|
+| `Cannot find name 'game'`, or another global of Factorio | The [stage](../src/tsconfig.runtime.json) of this file does not have it. In the settings and data stage, read `mods["<name>"]` instead of `script.active_mods`, and in the data stage `data.raw` instead of `prototypes`. Move other code to `src/scripts/`, and call it from an event. At runtime, read `prototypes` instead of `data.raw`, and `script.active_mods` instead of `mods` |
+| `Property 'global' does not exist on type 'SettingsGlobal'` | The data stage has only `settings.startup`. Read the other settings in `src/scripts/` |
+| `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it |
+| `Cannot find name 'storage'` at runtime | Port `scripts/storage.lua` first. It has no types for TypeScript yet. Do not declare `storage` in another file |
+| A key does not exist on the type of `storage` | Add the key in the storage module. Otherwise it is nil in a new game and in old saves. A key that `ensure()` removes is always nil in `src/scripts/` |
+
+Each file in `src/` belongs to one stage: `settings*.ts`, `data*.ts` and `prototypes/`, `tests/`, and everything else to the runtime stage.
+
+Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the prefix `mod/`. To add one, write it there, turn it on in [.oxlintrc.json](../.oxlintrc.json), and add an entry to `RULES` in [lint-rules.test.ts](../tooling/tests/lint-rules.test.ts). First look for a rule of oxlint or a type error that finds the mistake.
+
+No check finds these forms, so avoid them: a method of `script` or `game` through a variable (`script[name]`), a function that is called at the top of a file and uses the game inside, and an entity in a variable whose type has `active` without `readonly`.
+
 ## Traps
 
 `pnpm run check:ts` finds the first four.

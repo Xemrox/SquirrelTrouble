@@ -1,4 +1,4 @@
-// The lint rules find the traps that docs/typescript.md names.
+// The lint rules find the traps that docs/typescript.md names. stages.test.ts tests the mistakes that are type errors.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -9,11 +9,21 @@ import { test, type TestContext } from "node:test";
 const ROOT = path.join(import.meta.dirname, "../..");
 const OXLINT = path.join(ROOT, "node_modules/oxlint/bin/oxlint");
 
-/** Returns the rules that the files break. The keys are paths such as `src/a.ts`. */
-function lint(t: TestContext, files: Record<string, string>): string[] {
+type Finding = {
+  code?: string;
+  message: string;
+  help?: string;
+  filename: string;
+  labels: { span: { line: number } }[];
+};
+
+/** Returns what the linter finds in the files. The keys are paths such as `src/a.ts`. */
+function findings(t: TestContext, files: Record<string, string>): Finding[] {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lint-rules-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
   fs.copyFileSync(path.join(ROOT, ".oxlintrc.json"), path.join(root, ".oxlintrc.json"));
+  fs.mkdirSync(path.join(root, "tooling"));
+  fs.copyFileSync(path.join(ROOT, "tooling/lint-rules.ts"), path.join(root, "tooling/lint-rules.ts"));
   for (const [file, code] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), code);
@@ -21,7 +31,18 @@ function lint(t: TestContext, files: Record<string, string>): string[] {
   const { stdout } = spawnSync(process.execPath, [OXLINT, "--format=json", "."], { cwd: root, encoding: "utf8" });
   // Otherwise a linter that did not start would look like one without findings.
   assert.match(stdout, /"diagnostics": \[/);
-  return [...stdout.matchAll(/"code": "([^"]+)"/g)].map((match) => String(match[1])).toSorted();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The format of oxlint.
+  const { diagnostics } = JSON.parse(stdout) as { diagnostics: Finding[] };
+  // Code that the linter cannot read would look like code without findings.
+  for (const { code, message } of diagnostics) assert.ok(code, message);
+  return diagnostics;
+}
+
+/** Returns the rules that the files break. */
+function lint(t: TestContext, files: Record<string, string>): string[] {
+  return findings(t, files)
+    .map(({ code }) => String(code))
+    .toSorted();
 }
 
 for (const name of ["Map", "Set", "WeakMap", "WeakSet"]) {
@@ -54,4 +75,190 @@ test("modules can use the types of each other in a circle, because only types di
   };
 
   assert.deepEqual(lint(t, files), []);
+});
+
+// Each line of `bad` breaks the rule once, and no line of `good` does. The advice is in the message or the help of the rule.
+const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: string[]; good: string[] }[] = [
+  {
+    name: "events are registered only in the runtime module",
+    rule: "eslint(no-restricted-properties)",
+    advice: /Register the (event|function) in the module scripts\/runtime/,
+    bad: [
+      "script.on_event(defines.events.on_tick, f);",
+      "script.on_nth_tick(60, f);",
+      'script["on_event"](defines.events.on_tick, f);',
+      "script[`on_event`](defines.events.on_tick, f);",
+      "script?.on_event(defines.events.on_tick, f);",
+      "script!.on_event(defines.events.on_tick, f);",
+      "(script as Events).on_event(defines.events.on_tick, f);",
+      "const { on_event } = script;",
+      "const { on_nth_tick: register } = script;",
+      "const events = script; events.on_event(defines.events.on_tick, f);",
+    ],
+    good: [
+      "script.on_init(f);",
+      "script.on_configuration_changed(f);",
+      "const on_event = 1;",
+      "f(defines.events.on_tick);",
+    ],
+  },
+  {
+    name: "an entity is not looked up by its unit number",
+    rule: "eslint(no-restricted-properties)",
+    advice: /Store the LuaEntity itself/,
+    // This file may register events, but the other entry of the rule still applies.
+    file: "src/scripts/runtime.ts",
+    bad: ["f(() => game.get_entity_by_unit_number(1));", "f(() => { const { get_entity_by_unit_number } = game; });"],
+    good: ["script.on_event(defines.events.on_tick, f);", "script.on_nth_tick(60, f);", "f(() => game.get_player(1));"],
+  },
+  {
+    name: "a module is not loaded with require()",
+    rule: "eslint(no-restricted-globals)",
+    advice: /Import the module at the top of the file/,
+    bad: [
+      'const a = require("scripts.a");',
+      'function late(): void { require("scripts.a"); }',
+      'pcall(require, "scripts.a");',
+    ],
+    good: ['import * as a from "scripts.a";', "a.require();"],
+  },
+  {
+    name: "a module is not loaded late with import()",
+    rule: "mod(no-late-import)",
+    advice: /Import the module at the top of the file/,
+    bad: ['function late(): void { void import("./a"); }', 'void import("./a").then(f);'],
+    good: ['import * as a from "./a";', 'type A = import("./a").A;'],
+  },
+  {
+    name: "code that runs while the file loads does not use the game",
+    rule: "mod(no-game-while-loading)",
+    advice: /Move this into a function that runs in an event, .* is not ready\./,
+    bad: [
+      "const tick = game.tick;",
+      "const { surfaces } = game;",
+      "const the_game = game;",
+      "storage.squirrels = {};",
+      'f(storage["squirrels"]);',
+      "if (x) rendering.clear();",
+      "for (const p of pairs(game.players)) f(p);",
+      "const now = (() => game.tick)();",
+      "const ticks = [1, 2].map((n) => game.tick + n);",
+      "class A { static tick = game.tick; }",
+      'describe("a", () => { const tick = game.tick; });',
+      'describe.skip("a", () => { describe("b", function () { storage.squirrels = {}; }); });',
+      'describe.each([1, 2])("a %d", (n) => { f(game.tick + n); });',
+    ],
+    good: [
+      "function now(): number { return game.tick; }",
+      "const later = () => game.tick;",
+      "script.on_init(() => { storage.squirrels = {}; });",
+      "const entity = prototypes.entity, startup = settings.startup;",
+      "class B { tick = game.tick; now() { return game.tick; } }",
+      "type Game = typeof game;",
+      "const a = { game: 1, storage: 2 }; f(a.game, a.storage);",
+      "function g(game: number): number { return game; }",
+      'describe("a", () => { before_each(() => { storage.squirrels = {}; }); it("b", () => { f(game.tick); }); });',
+      'for (const n of [1, 2]) it("a", () => { f(game.tick + n); });',
+    ],
+  },
+  {
+    name: "a spill says whether items can land on belts",
+    rule: "mod(spill-names-belts)",
+    advice: /Also pass allow_belts/,
+    bad: [
+      "surface.spill_item_stack({ position, stack });",
+      'surface["spill_item_stack"]({ position, stack });',
+      "surface?.spill_item_stack({ position, stack } as Spill);",
+      "const options = { position, stack }; surface.spill_item_stack(options);",
+    ],
+    good: [
+      "surface.spill_item_stack({ position, stack, allow_belts: false });",
+      "surface.spill_item_stack({ position, stack, allow_belts });",
+      'surface.spill_item_stack({ position, stack, "allow_belts": true });',
+      "surface.spill_item_stack({ ...defaults, position, stack });",
+      "surface.spill_item_stack(unknown_options);",
+      "surface.spill_inventory({ position, inventory });",
+    ],
+  },
+  {
+    name: "the contents of an inventory are read as a list",
+    rule: "mod(contents-are-a-list)",
+    advice: /Write for \(const \{ name, count \} of/,
+    bad: [
+      "for (const [name, count] of pairs(inventory.get_contents())) f(name, count);",
+      "for (const name of Object.keys(inventory.get_contents())) f(name);",
+      "for (const [name, count] of Object.entries(inventory.get_contents())) f(name, count);",
+      "const contents = inventory.get_contents(); for (const [name] of pairs(contents)) f(name);",
+    ],
+    good: [
+      "for (const { name, count } of inventory.get_contents()) f(name, count);",
+      "const items = inventory.get_contents(); for (const item of items) f(item);",
+      "for (const [key] of pairs(counts)) f(key);",
+      "for (const [i, item] of ipairs(inventory.get_contents())) f(i, item);",
+      "f(Object.keys(counts), pairs(f()));",
+    ],
+  },
+  {
+    name: "only the storage module says what the storage has",
+    rule: "mod(one-storage-type)",
+    advice: /Use the global storage without a declaration here, and add a missing key in src\/scripts\/storage\.ts/,
+    bad: ["declare const storage: { squirels: number };", "declare global { const storage: { squirels: number }; }"],
+    good: ["declare const other: number;", "function g(): void { const storage = 1; f(storage); }"],
+  },
+];
+
+for (const { name, rule, advice, file = "src/scripts/bad.ts", bad, good } of RULES) {
+  test(name, (t) => {
+    const found = findings(t, { [file]: bad.join("\n") }).filter(({ code }) => code === rule);
+    assert.deepEqual(
+      found.map(({ labels }) => labels[0]?.span.line).toSorted((a, b) => Number(a) - Number(b)),
+      bad.map((_, i) => i + 1),
+    );
+    for (const { message, help } of found) assert.match(`${message} ${help}`, advice);
+
+    const wrong = findings(t, { [file]: good.join("\n") }).filter(({ code }) => code === rule);
+    assert.deepEqual(wrong, []);
+  });
+}
+
+test("the rules check every folder of the mod, and leave the tools alone", (t) => {
+  const code = "script.on_nth_tick(60, f);\nvoid import('./a');\nsurface.spill_item_stack({ stack });\n";
+  const places = [
+    "control.ts",
+    "data.ts",
+    "settings.ts",
+    "migrations/a.ts",
+    "prototypes/a.ts",
+    "scripts/a/b.ts",
+    "tests/a_test.ts",
+  ];
+  const files = Object.fromEntries(
+    [...places.map((place) => `src/${place}`), "tooling/a.ts"].map((file) => [file, code]),
+  );
+
+  const found = findings(t, files).filter(({ code: rule }) => /restricted-properties|^mod/.test(String(rule)));
+
+  const counts = places.map(
+    (place) => found.filter(({ filename }) => filename.replaceAll("\\", "/") === `src/${place}`).length,
+  );
+  assert.deepEqual(
+    counts,
+    places.map(() => 3),
+  );
+  assert.equal(found.length, 3 * places.length);
+});
+
+test("a migration can use the game at once, because it runs when the game is ready", (t) => {
+  const code = "storage.squirrels = { tick: game.tick };\n";
+
+  assert.deepEqual(lint(t, { "src/migrations/a.ts": code }), []);
+  assert.deepEqual(lint(t, { "src/control.ts": code }), ["mod(no-game-while-loading)", "mod(no-game-while-loading)"]);
+});
+
+test("a declaration of the storage does not hide its use while the file loads", (t) => {
+  const code = "declare const storage: { squirrels: number };\nexport const a = storage.squirrels;\n";
+
+  for (const file of ["src/scripts/storage.ts", "src/types/storage.d.ts"]) {
+    assert.deepEqual(lint(t, { [file]: code }), ["mod(no-game-while-loading)"]);
+  }
 });
