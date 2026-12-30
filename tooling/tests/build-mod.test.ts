@@ -24,6 +24,7 @@ const read = ({ output }: Folders, file: string) => fs.readFileSync(path.join(ou
 /** Stands in for TypeScriptToLua: it copies each TypeScript file to its Lua file. */
 function copyTypeScript({ source, output }: Folders): number {
   for (const file of listGenerated(source)) {
+    fs.mkdirSync(path.dirname(path.join(output, file)), { recursive: true });
     fs.copyFileSync(path.join(source, file.replace(/\.lua$/, ".ts")), path.join(output, file));
   }
   return 0;
@@ -32,10 +33,7 @@ function copyTypeScript({ source, output }: Folders): number {
 test("copies the mod, and removes files of an earlier build", (t) => {
   const folders = createMod(t, { "src/a.ts": "", "mod/graphics/nut.png": "png", "dist/mod/old.lua": "" });
 
-  assert.equal(
-    build(folders, () => 0),
-    0,
-  );
+  assert.equal(build(folders, copyTypeScript), 0);
 
   assert.equal(read(folders, "graphics/nut.png"), "png");
   assert.equal(fs.existsSync(path.join(folders.output, "old.lua")), false);
@@ -44,7 +42,7 @@ test("copies the mod, and removes files of an earlier build", (t) => {
 test("registers the TypeScript tests after the Lua tests", (t) => {
   const folders = createMod(t, { "src/tests/util/new_test.ts": "", "src/tests/scene.ts": "" });
 
-  build(folders, () => 0);
+  build(folders, copyTypeScript);
 
   assert.equal(read(folders, "scripts/tests.lua"), 'require("tests.old_test")\nrequire("tests.util.new_test")\n');
   assert.equal(fs.readFileSync(path.join(folders.mod, "scripts/tests.lua"), "utf8"), 'require("tests.old_test")\n');
@@ -98,6 +96,48 @@ test("a migration that needs a missing module fails the build", (t) => {
   const message = String(messages.mock.calls[0]?.arguments[0]);
   assert.match(message, /^Error: .*old saves.*\nmigrations\/first\.lua:2: scripts\/gone\.lua does not exist$/);
   assert.equal(read(folders, "data.lua"), "old");
+});
+
+test("a compiler that succeeds without writing a file does not change the output", (t) => {
+  const messages = t.mock.method(console, "error", () => {});
+  const folders = createMod(t, { "src/a.ts": "", "src/scripts/b.ts": "", "dist/mod/a.lua": "old" });
+
+  const status = build(folders, ({ output }) => {
+    fs.writeFileSync(path.join(output, "a.lua"), "new");
+    return 0;
+  });
+
+  assert.equal(status, 1);
+  assert.match(String(messages.mock.calls[0]?.arguments[0]), /^Error: .*warning.*\nscripts\/b\.lua$/);
+  assert.equal(read(folders, "a.lua"), "old");
+  assert.deepEqual(fs.readdirSync(path.join(folders.output, "..")), ["mod"]);
+});
+
+test("builds again when a TypeScript file disappears during the build", (t) => {
+  const folders = createMod(t, { "src/a.ts": "a", "src/b.ts": "b" });
+
+  const status = build(folders, (draft) => {
+    fs.rmSync(path.join(folders.source, "b.ts"), { force: true });
+    return copyTypeScript(draft);
+  });
+
+  assert.equal(status, 0);
+  assert.equal(read(folders, "a.lua"), "a");
+  assert.equal(fs.existsSync(path.join(folders.output, "b.lua")), false);
+});
+
+// The compiler prints its warnings itself, so this test shows one in its output.
+test("a warning of the real compiler stops the build", (t) => {
+  t.mock.method(console, "error", () => {});
+  const folders = createMod(t, {
+    "src/tsconfig.json":
+      '{ "compilerOptions": { "target": "esnext", "strict": true, "noEmitOnError": true, "types": [] }, "tstl": { "luaTarget": "5.2" } }',
+    "src/a.ts": "declare const size: number;\nexport const a = size ? 1 : 2;",
+    "dist/mod/a.lua": "old",
+  });
+
+  assert.equal(build(folders), 1);
+  assert.equal(read(folders, "a.lua"), "old");
 });
 
 /**
@@ -209,10 +249,7 @@ test("a folder can take the name of a file, and a file the name of a folder", (t
     "dist/mod/tree": "",
   });
 
-  assert.equal(
-    build(folders, () => 0),
-    0,
-  );
+  assert.equal(build(folders, copyTypeScript), 0);
 
   assert.equal(read(folders, "nut"), "file");
   assert.equal(read(folders, "tree/oak.png"), "png");
@@ -278,11 +315,11 @@ test("watching goes on after a build that failed", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   const folders = createMod(t, { "src/a.ts": "", "mod/data.lua": "one" });
   let failures = 0;
-  const failTwice = (): number => {
+  const failTwice = (draft: Folders): number => {
     failures += 1;
     if (failures === 1) return 1;
     if (failures === 2) throw new Error("no compiler");
-    return 0;
+    return copyTypeScript(draft);
   };
   const watcher = watch(folders, failTwice, 5);
   t.after(() => clearInterval(watcher));
@@ -297,8 +334,8 @@ test("watching goes on after a build that failed", async (t) => {
   assert.equal(errors.mock.callCount(), 2);
 });
 
-test("watching ends together with the program that started it", async (t) => {
-  const folders = createMod(t, { "src/a.ts": "" });
+test("watching ends together with the program that started it", { timeout: 20_000 }, async (t) => {
+  const folders = createMod(t, { "src/types.d.ts": "" });
   const code = `
     import { stopWithParent, watch } from ${JSON.stringify(new URL("../build-mod.ts", import.meta.url).href)};
     watch(JSON.parse(process.argv[1]), () => 0, 5);

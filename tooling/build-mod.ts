@@ -142,6 +142,16 @@ export function build(folders: Folders = FOLDERS, start: Compile = compile): num
     fs.cpSync(mod, draft, { recursive: true });
     const status = start({ ...folders, output: draft });
     if (status !== 0) return status;
+    // After any warning, TypeScriptToLua writes no file at all, but still succeeds.
+    const missing = generated.filter((file) => !fs.existsSync(path.join(draft, file)));
+    if (missing.length > 0) {
+      // Someone deleted or renamed a TypeScript file since the start of this build.
+      if (describeSources(folders) !== sources) return build(folders, start);
+      console.error(
+        `Error: the compiler did not write these files. If it shows a warning above, fix that first:\n${missing.join("\n")}`,
+      );
+      return 1;
+    }
     // Here and not before the tests, because no other build changes the draft, and watching goes on after a build that failed.
     const problems = findMigrationProblems(draft);
     if (problems.length > 0) {
