@@ -4,9 +4,7 @@ import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime
 import * as scene from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";
-import type { RetaliationState } from "../../scripts/storage";
-
-interface Incident extends NonNullable<ReturnType<typeof storage.squirrel_incidents.get>> {}
+import type { Incident, RetaliationState } from "../../scripts/storage";
 
 export const ORIGIN: MapPosition = { x: 2400, y: 2400 };
 

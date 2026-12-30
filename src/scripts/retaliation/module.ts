@@ -1,14 +1,11 @@
-// The two parts of retaliation do not know each other: scripts/incidents/module.lua hands the result of
+// The two parts of retaliation do not know each other: scripts/incidents/module.ts hands the result of
 // escalate to notify.
 
 import type { LuaForce, LuaPlayer, LuaSurface, uint32 } from "factorio:runtime";
-import type { RetaliationFeedback, RetaliationState } from "../storage";
+import type { Incident, RetaliationFeedback, RetaliationState } from "../storage";
 import * as feedback from "./feedback";
 import * as waves from "./waves";
 import type { Escalation } from "./waves";
-
-// The Lua type check knows this type from scripts/incidents/module.lua, so it must not leave this file.
-type Incident = NonNullable<ReturnType<typeof storage.squirrel_incidents.get>>;
 
 // The functions themselves, so that a call through this module costs nothing more.
 export const state: (this: void, surface_index: uint32, player_index: uint32) => RetaliationState = waves.state;

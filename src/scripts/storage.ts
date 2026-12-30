@@ -238,14 +238,14 @@ interface ForestStash {
 
 // From scripts/incidents/module, and from scripts/retaliation/: waves and feedback.
 
-type IncidentKind = "death" | "rough-handling" | "relocation";
+export type IncidentKind = "death" | "rough-handling" | "relocation";
 
 export interface RevengeSource {
   name: string;
   position: MapPosition;
 }
 
-interface Incident {
+export interface Incident {
   incident_id: uint32;
   surface_index: uint32;
   player_index: uint32;

@@ -1,20 +1,19 @@
 // The modules that are still Lua, as far as TypeScript code uses them. A module leaves this file when it is ported.
 
-declare module "scripts.incidents.module" {
-  import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
-
-  export function report_rough_handling(
-    squirrel: LuaEntity | undefined,
-    player: LuaPlayer,
-    tick: uint32,
-  ): { kind: string } | undefined;
-}
-
 declare module "scripts.squirrels.module" {
   import type { int32, LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 
   export function is_squirrel_entity(entity: LuaEntity | undefined): boolean | undefined;
   export function squirrel_id_for_entity(entity: LuaEntity | undefined): uint32 | undefined;
+  /** The squirrel flees from the player. Returns its entity, which can be another one after that. */
+  export function on_hurt(entity: LuaEntity, tick: uint32 | undefined, player: LuaPlayer): LuaEntity;
+  /** The squirrel lives in the other region from now on. Returns nil when nothing moved. */
+  export function relocate_squirrel(
+    squirrel_id: uint32,
+    region_x: int32,
+    region_y: int32,
+    tick?: uint32,
+  ): { position: MapPosition; region_x: int32; region_y: int32 } | undefined;
   /** The squirrel flees from the player, unless this player scared it a short time ago. */
   export function on_step(entity: LuaEntity, tick: uint32, player: LuaPlayer): void;
   export function entity_for_squirrel_id(squirrel_id: uint32 | undefined): LuaEntity | undefined;

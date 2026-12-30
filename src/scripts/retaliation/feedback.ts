@@ -15,11 +15,8 @@ import type {
 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../constants";
-import type { RetaliationFeedback, RevengeSource } from "../storage";
+import type { Incident, RetaliationFeedback, RevengeSource } from "../storage";
 import * as position_util from "../util/position";
-
-// The Lua type check knows this type from scripts/incidents/module.lua, so it must not leave this file.
-type Incident = NonNullable<ReturnType<typeof storage.squirrel_incidents.get>>;
 
 const DEATH_SITE_TEXT = "Squirrel death site";
 // The game removes an alert only when it gets the same icon and message again.

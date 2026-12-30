@@ -5,6 +5,7 @@ declare namespace assert {
   function not_equal(this: void, expected: unknown, actual: unknown, message?: string): void;
   /** Compares the content of tables. */
   function same(this: void, expected: unknown, actual: unknown, message?: string): void;
+  function not_same(this: void, expected: unknown, actual: unknown, message?: string): void;
   function near(this: void, expected: number, actual: number, tolerance: number): void;
   function is_true(this: void, value: unknown, message?: string): void;
   function is_false(this: void, value: unknown, message?: string): void;

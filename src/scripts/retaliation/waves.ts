@@ -2,12 +2,16 @@
 
 import type { Command, LuaEntity, LuaForce, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
-import type { LaunchedWave, RetaliationIncident, RetaliationState, RetaliationWave, RevengeSource } from "../storage";
+import type {
+  Incident,
+  LaunchedWave,
+  RetaliationIncident,
+  RetaliationState,
+  RetaliationWave,
+  RevengeSource,
+} from "../storage";
 import * as nearest from "../util/nearest";
 import * as position_util from "../util/position";
-
-// The Lua type check knows this type from scripts/incidents/module.lua, so it must not leave this file.
-type Incident = NonNullable<ReturnType<typeof storage.squirrel_incidents.get>>;
 
 export type Escalation = { retaliation_level: number; revenge_source?: RevengeSource };
 

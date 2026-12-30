@@ -11,7 +11,6 @@ import type {
   MapPosition,
   uint32,
 } from "factorio:runtime";
-import * as incidents from "scripts.incidents.module";
 import * as squirrels from "scripts.squirrels.module";
 import {
   create_second_surface,
@@ -24,6 +23,7 @@ import {
 } from "tests.scene";
 import * as theft_scene from "tests.squirrels.theft_scene";
 import * as constants from "../../scripts/constants";
+import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";
 import * as relocation from "../../scripts/relocation";
 import * as selection from "../../scripts/selection/module";
