@@ -3,8 +3,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { linkFolder, play, toPatterns, type Run } from "../mutation/game.ts";
-import { buildChanges, createFolder as createRunFolder, findLimits } from "../mutation/measure.ts";
+import { setTimeout } from "node:timers/promises";
+import { OutputReader } from "../mutation/output.ts";
+import { linkFolder, play, toPatterns, type Game, type Run } from "../mutation/game.ts";
+import {
+  createTranslator,
+  createFolder as createRunFolder,
+  findGroups,
+  findLimits,
+  testChanges,
+  type Measured,
+} from "../mutation/measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 
@@ -19,18 +28,24 @@ const write = (file: string, content: string, mode?: number) => {
   fs.writeFileSync(file, content, { mode });
 };
 
-/** A small mod with one module. */
+/** A small mod with two modules. */
 function createMod(t: TestContext) {
   const root = createFolder(t);
   for (const file of ["tsconfig.base.json", "src/tsconfig.json"]) {
     write(path.join(root, file), fs.readFileSync(path.join(ROOT, file), "utf8"));
   }
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(root, "node_modules"), "junction");
-  write(path.join(root, "src/scripts/a.ts"), "");
-  const [source, mod, module] = [path.join(root, "src"), path.join(root, "mod"), path.join(root, "src/scripts/a.ts")];
+  write(path.join(root, "src/scripts/a.ts"), "export const name = () => 'a';");
+  write(path.join(root, "src/scripts/b.ts"), 'import { name } from "./a";\nexport const twice = name() + name();');
+  const mod = path.join(root, "mod");
+  const translate = createTranslator(path.join(root, "src"), mod);
   return {
-    build: (code: string) => buildChanges(source, mod, module, instrumented(code)),
-    read: () => fs.readFileSync(path.join(mod, "scripts/a.lua"), "utf8"),
+    build: (code: string, file = "a") => {
+      const { changes, write: writeCode } = instrumented(code);
+      return translate(`scripts/${file}.ts`, changes, writeCode);
+    },
+    mod,
+    read: (file = "a") => fs.readFileSync(path.join(mod, `scripts/${file}.lua`), "utf8"),
   };
 }
 
@@ -83,6 +98,160 @@ test("the code with the changes gets a line for each operand, like the normal bu
   const { build, read } = createMod(t);
   build('export const f = (a: boolean, b: boolean) => a &&\n  (__changes("0", !b), b);');
   assert.match(read(), /a and\n/);
+});
+
+test("each module is translated beside the normal code of the others, so it has the same Lua code as alone", async (t) => {
+  // With this change of the type in a.ts, the `+` in b.ts would add numbers.
+  const [first, second] = ['export const name = () => (__changes("0", 1), 2);', 'import { name } from "./a";\n'];
+  const code = `${second}export const twice = (__changes("1", 1), name() + name());`;
+  const [both, alone] = [createMod(t), createMod(t)];
+  both.build(first);
+  assert.equal(fs.existsSync(path.join(both.mod, "scripts/b.lua")), false);
+  both.build(code, "b");
+  alone.build(code, "b");
+  assert.match(both.read("b"), /name\(\) \.\. .*name\(\)/);
+  assert.equal(both.read("b"), alone.read("b"));
+});
+
+test("the changes can use each helper function of TypeScriptToLua", (t) => {
+  const { build, mod } = createMod(t);
+  build('export const a = (list: number[]) => (__changes("0", list.reverse()), list);');
+  const library = fs.readFileSync(path.join(mod, "lualib_bundle.lua"), "utf8");
+  for (const name of ["__TS__ArrayReverse", "__TS__ArraySort"]) assert.ok(library.includes(name), name);
+});
+
+test("a module that is not part of the mod is an error", (t) => {
+  assert.throws(() => createMod(t).build("export const a = 1;", "missing"), /does not contain .*missing\.ts/);
+});
+
+const moduleOf = (name: string, count: number) => ({
+  file: `src/scripts/${name}.ts`,
+  source: "",
+  changes: Array.from({ length: count }, (_, index) => ({ ...CHANGE, id: `${name}:${index}` })),
+  leftOut: [],
+});
+
+const describeResult = (result: Measured | Error) =>
+  result instanceof Error ? result.message : result.mutants.map(({ statusReason }) => statusReason).join();
+
+/** Tests the changes of three modules in two builds. */
+async function testAll(task: (change: string) => Promise<void>, stop = new AbortController()) {
+  const first: Game = { reading: new OutputReader().reading, stuck: false, output: "" };
+  const groups = [
+    { modules: [moduleOf("a", 2), moduleOf("none", 0)], mod: "1", first },
+    { modules: [moduleOf("b", 3)], mod: "2", first },
+  ];
+  const results: string[] = [];
+  const createTest =
+    ({ mod }: { mod: string }, testFile: string) =>
+    async (change: string) => {
+      await task(change);
+      return { status: "Killed", reason: `${mod} ${testFile} ${change}` } as const;
+    };
+  const report = (file: string, result: Measured | Error) => results.push(`${file} ${describeResult(result)}`);
+  await testChanges(groups, createTest, { workers: 4, log: () => {}, report }, stop);
+  return results;
+}
+
+test("the changes of all modules share the workers, and each module gets its own verdicts", async () => {
+  let running = 0;
+  let most = 0;
+  const results = await testAll(async () => {
+    most = Math.max(most, ++running);
+    await setTimeout(10);
+    running--;
+  });
+  assert.equal(most, 4);
+  assert.deepEqual(results.toSorted(), [
+    "src/scripts/a.ts 1 tests/a_test a:0,1 tests/a_test a:1",
+    "src/scripts/b.ts 2 tests/b_test b:0,2 tests/b_test b:1,2 tests/b_test b:2",
+    "src/scripts/none.ts ",
+  ]);
+});
+
+test("a change without a clear result is an error of its module only, which is reported once", async () => {
+  const results = await testAll(async (change) => {
+    if (change.startsWith("a")) throw new Error("no memory");
+  });
+  assert.deepEqual(results.toSorted(), [
+    'src/scripts/a.ts src/scripts/a.ts:1 "": no memory',
+    "src/scripts/b.ts 2 tests/b_test b:0,2 tests/b_test b:1,2 tests/b_test b:2",
+    "src/scripts/none.ts ",
+  ]);
+});
+
+test("a signal stops the changes, and is not an error of a module", async () => {
+  const stop = new AbortController();
+  const run = testAll(async () => {
+    stop.abort(new Error("Stopped by SIGINT"));
+    stop.signal.throwIfAborted();
+  }, stop);
+  await assert.rejects(run, /Stopped by SIGINT/);
+});
+
+/** Searches the builds that work. The build of a group has the names of its modules, and `isGood` says whether its tests pass. */
+async function search(names: string[], isGood: (mod: string) => boolean) {
+  const runs: string[][] = [];
+  const errors = new Map<string, string>();
+  const output: string[] = [];
+  const gameOf = (mod: string): Game => {
+    const { reading } = new OutputReader();
+    const passed = [{ path: "a", file: "", ms: 1, steps: 0 }];
+    const failures = isGood(mod) ? [] : [`${mod} is broken`];
+    return { reading: { ...reading, passed, failures, finished: isGood(mod) }, stuck: false, output: "" };
+  };
+  const found = await findGroups(
+    names.map((file) => ({ file })),
+    "normal",
+    (modules) => modules.map(({ file }) => file).join(""),
+    async (mods) => {
+      runs.push(mods);
+      return mods.map(gameOf);
+    },
+    {
+      log: (message) => output.push(message),
+      report: (file, result) => errors.set(file, result instanceof Error ? result.message : "a result"),
+    },
+  );
+  const groups = found.map(({ modules, mod }) => {
+    assert.equal(modules.map(({ file }) => file).join(""), mod);
+    return mod;
+  });
+  return { groups, runs, errors, output: output.join("\n") };
+}
+
+test("all modules share one build and one run of all tests", async () => {
+  const { groups, runs, errors, output } = await search(["a", "b", "c"], () => true);
+  assert.deepEqual([groups, runs, errors.size, output], [["abc"], [["normal", "abc"]], 0, ""]);
+});
+
+test("a module that breaks the shared build is named, and the others still get a build", async () => {
+  const { groups, runs, errors, output } = await search(["a", "b", "c", "d", "e"], (mod) => !mod.includes("b"));
+  assert.deepEqual(groups, ["de", "c", "a"]);
+  assert.deepEqual(runs, [
+    ["normal", "abcde"],
+    ["abc", "de"],
+    ["ab", "c"],
+    ["a", "b"],
+  ]);
+  assert.deepEqual([...errors.keys()], ["b"]);
+  assert.match(errors.get("b")!, /1 tests failed on the build with the changes:\n {2}b is broken/);
+  assert.match(
+    output,
+    /^These modules do not work in one build.*:\n {2}a\n {2}b\n {2}c\n {2}d\n {2}e\n.*\n {2}abcde is broken/,
+  );
+});
+
+test("modules that only break the build together are measured in two builds", async () => {
+  const { groups, errors } = await search(["a", "b"], (mod) => mod !== "ab");
+  assert.deepEqual([groups, errors.size], [["a", "b"], 0]);
+});
+
+test("a test that fails on the normal build stops the command, and no module is blamed", async () => {
+  await assert.rejects(
+    search(["a", "b"], (mod) => mod !== "normal"),
+    /1 tests failed on the normal build/,
+  );
 });
 
 test("a patient run allows much more work and time", () => {
@@ -171,6 +340,19 @@ test("a game gets the tests and the change, and leaves no files", posix, async (
   assert.deepEqual(fs.readdirSync(setup.folder), []);
 });
 
+test(
+  "only a game with the switch gets the functions for debugging, which make the normal build slow",
+  posix,
+  async (t) => {
+    for (const hasSwitch of [true, false]) {
+      const { setup, run, args } = createGame(t, []);
+      const { switch: options, ...normal } = run;
+      await play(setup, hasSwitch ? { ...normal, switch: options! } : normal, new AbortController().signal);
+      assert.equal(args().includes("--enable-unsafe-lua-debug-api"), hasSwitch);
+    }
+  },
+);
+
 test("a game ends at the first failure, and in an endless loop", posix, async (t) => {
   for (const line of [FAILED, "MUTATION:endless"]) {
     const { setup, run } = createGame(t, [line], true);
@@ -189,14 +371,14 @@ test("a game that does not end is stopped after the time limit", posix, async (t
 test("the output says when something else stopped the game", posix, async (t) => {
   const { setup, run, pid } = createGame(t, ["hello", FAILED.replace("testFailed", "testSkipped")], true);
   const game = play(setup, { ...run, switch: { record: true } }, new AbortController().signal);
-  setTimeout(() => process.kill(pid(), "SIGKILL"), 1000);
+  globalThis.setTimeout(() => process.kill(pid(), "SIGKILL"), 1000);
   assert.match((await game).output, /^hello\nSomething else stopped the game with SIGKILL/);
 });
 
 test("an interrupted game is stopped and leaves no files", posix, async (t) => {
   const { setup, run, pid } = createGame(t, ["hello"], true);
   const stop = new AbortController();
-  setTimeout(() => stop.abort(new Error("Stopped by SIGINT")), 1000);
+  globalThis.setTimeout(() => stop.abort(new Error("Stopped by SIGINT")), 1000);
   await assert.rejects(play(setup, run, stop.signal), /Stopped by SIGINT/);
   assert.equal(isRunning(pid()), false);
   assert.deepEqual(fs.readdirSync(setup.folder), []);

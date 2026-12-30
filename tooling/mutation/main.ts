@@ -1,9 +1,9 @@
-// The command `pnpm run test:mutation src/scripts/<path>.ts`: measures one module, and writes the results in the format of the
-// Lua scripts to mutation-reports/, as data and as a web page.
+// The command `pnpm run test:mutation src/scripts/<path>.ts`: measures one or several modules, and writes the results of each in the
+// format of the Lua scripts to mutation-reports/, as data and as a web page. `pnpm run check:mutation` uses it too.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { measureModule, type Measured } from "./measure.ts";
+import { measureModules, type Measured, type Options } from "./measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 const RESULTS = "mutation-reports";
@@ -109,29 +109,70 @@ export function readWorkers(value = "4"): number {
 
 const log = (message: string) => console.log(message);
 
-/** Returns the exit code. The signal stops the run. */
-export async function main(file: string, signal: AbortSignal): Promise<number> {
-  const report = path.join(ROOT, RESULTS, nameOf(file));
+const isModule = (file: string) =>
+  /^src\/scripts\/.+\.ts$/.test(file) && fs.statSync(path.join(ROOT, file), { throwIfNoEntry: false })?.isFile();
+
+type Measure = (modules: string[], options: Pick<Options, "signal" | "log" | "report">) => Promise<void>;
+
+const measureInGames: Measure = (modules, options) =>
+  measureModules(modules, {
+    ...options,
+    factorio: findFactorio(readEnv()),
+    workers: readWorkers(process.env["WORKERS"]),
+  });
+
+const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const showError = (file: string, message: string) => console.error(`Error: no result for ${file}: ${message}`);
+
+/**
+ * Returns the results of each module that could be measured, in any order. For each other one it prints the reason.
+ * The signal stops the run.
+ */
+export async function measureTypeScript(
+  files: string[],
+  {
+    signal,
+    measure = measureInGames,
+    folder = path.join(ROOT, RESULTS),
+  }: { signal: AbortSignal; measure?: Measure; folder?: string },
+): Promise<Results[]> {
+  const found: Results[] = [];
+  const reportOf = (file: string) => path.join(folder, nameOf(file));
   try {
     // First, so that nobody reads old results after a run that stops.
-    for (const type of ["json", "html"]) fs.rmSync(`${report}.${type}`, { force: true });
-    if (!fs.existsSync(path.join(ROOT, file))) throw new Error(`${file} does not exist`);
+    for (const file of files)
+      for (const type of ["json", "html"]) fs.rmSync(`${reportOf(file)}.${type}`, { force: true });
+    for (const file of files) if (!isModule(file)) showError(file, "there is no such module");
+    const modules = [...new Set(files.filter(isModule))];
+    if (modules.length === 0) return [];
     const commit = currentCommit();
-    const measured = await measureModule(file, {
-      factorio: findFactorio(readEnv()),
-      workers: readWorkers(process.env["WORKERS"]),
+    await measure(modules, {
       signal,
       log,
+      report(file, measured) {
+        if (measured instanceof Error) {
+          showError(file, measured.message);
+          return;
+        }
+        // An error here must not stop the other modules.
+        try {
+          const results = toResults(measured, file, commit);
+          const report = reportOf(file);
+          fs.mkdirSync(path.dirname(report), { recursive: true });
+          fs.writeFileSync(`${report}.html`, toWebPage(measured, file));
+          fs.writeFileSync(`${report}.json`, `${JSON.stringify(results, null, 2)}\n`);
+          found.push(results);
+          log(
+            `${file}\n${scoreLine(results)}\nResults: ${RESULTS}/${nameOf(file)}.json, ${RESULTS}/${nameOf(file)}.html`,
+          );
+        } catch (error) {
+          showError(file, describe(error));
+        }
+      },
     });
-
-    const results = toResults(measured, file, commit);
-    fs.mkdirSync(path.dirname(report), { recursive: true });
-    fs.writeFileSync(`${report}.html`, toWebPage(measured, file));
-    fs.writeFileSync(`${report}.json`, `${JSON.stringify(results, null, 2)}\n`);
-    log(`${scoreLine(results)}\nResults: ${RESULTS}/${nameOf(file)}.json, ${RESULTS}/${nameOf(file)}.html`);
-    return 0;
   } catch (error) {
-    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
-    return 1;
+    console.error(`Error: ${describe(error)}`);
   }
+  return found;
 }

@@ -176,3 +176,18 @@ test("a comment that turns off changes is an error", async () => {
     await assert.rejects(instrument(`${comment}\nexport const a = 1 + 2;`), /line 2: a comment turns off a change/);
   }
 });
+
+test("each id starts with the prefix of the module, also when a change is left out", async () => {
+  const { changes, write } = await instrument("export const f = (a: number) => {\n  return a > 1;\n};\n", "7:");
+  const ids = changes.map(({ id }) => id);
+  assert.deepEqual(
+    ids,
+    ids.map((_, index) => `7:${index}`),
+  );
+  const [first = "", ...others] = ids;
+  const all = write(new Set());
+  for (const id of ids) assert.ok(all.includes(`"${id}"`), id);
+  const rest = write(new Set([first]));
+  assert.ok(!rest.includes(`"${first}"`));
+  for (const id of others) assert.ok(rest.includes(`"${id}"`), id);
+});

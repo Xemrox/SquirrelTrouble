@@ -256,7 +256,8 @@ test("all Node scripts are found", async () => {
 });
 
 // Returns the exit code, the output, and what the command started.
-async function command(...args) {
+// `tsResults` are the TypeScript modules that get a result.
+async function command(args, tsResults = args) {
   const started = [], output = [];
   const status = await main(args, {
     scripts: ["scripts/a.js", "scripts/b.js"],
@@ -268,9 +269,9 @@ async function command(...args) {
       started.push([program, ...programArgs]);
       return { status: 3 };
     },
-    measureTs: (file) => {
-      started.push(file);
-      return 4;
+    measureTs: async (files) => {
+      started.push(files);
+      return tsResults.map((file) => ({ file }));
     },
     out: { log: (line) => output.push(line), error: (line) => output.push(line) },
   });
@@ -279,7 +280,7 @@ async function command(...args) {
 
 test("one Node script can be measured, also with a path as Windows completes it", async () => {
   for (const name of ["scripts/a.js", "./scripts/a.js", ".\\scripts\\a.js"]) {
-    const { status, started, output } = await command(name);
+    const { status, started, output } = await command([name]);
     assert.deepEqual([status, started], [0, [["scripts/a.js"]]]);
     assert.equal(output, "Mutation score: 50 % (1 of 2 changes noticed, 0 by a timeout)\nResults: mutation-reports-node/a.json, mutation-reports-node/a.html");
   }
@@ -287,7 +288,7 @@ test("one Node script can be measured, also with a path as Windows completes it"
 
 test("the folder stands for all Node scripts, and the output names each of them", async () => {
   for (const name of ["scripts", "scripts/"]) {
-    const { status, started, output } = await command(name);
+    const { status, started, output } = await command([name]);
     assert.deepEqual([status, started], [0, [["scripts/a.js", "scripts/b.js"]]]);
     assert.match(output, /^Mutation score: 50 % .*\nResults: mutation-reports-node\/a\.json, mutation-reports-node\/index\.html\nMutation score: .*\nResults: .*b\.json/);
   }
@@ -295,13 +296,20 @@ test("the folder stands for all Node scripts, and the output names each of them"
 
 test("a Lua script goes to the script for Linux, which decides the exit code", async () => {
   const file = "squirrel_madness/scripts/a.lua";
-  assert.deepEqual(await command(file), { status: 3, started: [["bash", "scripts/test-mutation.sh", file]], output: "" });
+  assert.deepEqual(await command([file]), { status: 3, started: [["bash", "scripts/test-mutation.sh", file]], output: "" });
 });
 
-test("a TypeScript module goes to its own tool, which decides the exit code, also with a path as Windows completes it", async () => {
-  for (const file of ["src/scripts/util/a.ts", ".\\src\\scripts\\util\\a.ts"]) {
-    assert.deepEqual(await command(file), { status: 4, started: ["src/scripts/util/a.ts"], output: "" });
+test("TypeScript modules go to their own tool in one run, also with a path as Windows completes it", async () => {
+  const [a, b] = ["src/scripts/util/a.ts", "src/scripts/b.ts"];
+  for (const file of [a, ".\\src\\scripts\\util\\a.ts"]) {
+    assert.deepEqual(await command([file], [a]), { status: 0, started: [[a]], output: "" });
   }
+  assert.deepEqual(await command([a, b], [b, a]), { status: 0, started: [[a, b]], output: "" });
+});
+
+test("a TypeScript module without a result makes the command fail", async () => {
+  const [a, b] = ["src/scripts/a.ts", "src/scripts/b.ts"];
+  for (const results of [[], [a], [b]]) assert.equal((await command([a, b], results)).status, 1);
 });
 
 test("a signal reaches each run", async () => {
@@ -318,7 +326,7 @@ test("a signal reaches each run", async () => {
   };
   await main(["scripts/a.js"], { scripts: ["scripts/a.js"], measure, signal, out });
   await main(["a.lua"], { spawn, signal, out });
-  await main(["src/scripts/a.ts"], { measureTs: (file, given) => signals.push(given), signal, out });
+  await main(["src/scripts/a.ts"], { measureTs: measure, signal, out });
   await assert.rejects(measureNodeScripts(["scripts/a.js"], { build: () => 0, spawn, signal, commit: "abc", root: os.tmpdir() }), /Stryker failed/);
   assert.deepEqual(signals, [signal, signal, signal, signal]);
 });
@@ -332,8 +340,8 @@ test("a system without bash gets an error for a Lua script", async () => {
 
 test("other arguments print the usage and start nothing", async () => {
   for (const args of [[], ["scripts/missing.js"], ["scripts/a.js", "scripts/b.js"], ["a.lua", "b.lua"],
-    ["src/scripts/a.ts", "src/scripts/b.ts"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"]]) {
-    const { status, started, output } = await command(...args);
+    ["src/scripts/a.ts", "scripts/a.js"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"]]) {
+    const { status, started, output } = await command(args);
     assert.deepEqual([status, started], [1, []]);
     assert.match(output, /^Usage: /);
   }

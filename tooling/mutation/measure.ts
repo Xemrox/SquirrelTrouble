@@ -1,8 +1,9 @@
-// Mutation test of a TypeScript module of the mod. Start it with `pnpm run test:mutation src/scripts/<path>.ts`.
+// Mutation test of TypeScript modules of the mod. Start it with `pnpm run test:mutation src/scripts/<path>.ts`.
 //
-// 1. One build holds all changes of the module, see instrument.ts.
+// 1. One build holds all changes of all modules, see instrument.ts.
 // 2. All tests run on this build while no change is on. This must give the same result as the normal build, and it shows which
-//    tests reach which change.
+//    tests reach which change. When the result is different, each half of the modules gets a build and a run of its own, until
+//    only the modules that are the reason are left.
 // 3. Each change gets a game of its own, in which it is on from the start. Only the tests that reach it run there.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,12 +11,12 @@ import os from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import ts from "typescript";
-import { transpileProject } from "typescript-to-lua";
+import { LuaLibImportKind, parseConfigFileWithSystem, Transpiler } from "typescript-to-lua";
 import { build, compile, type Folders } from "../build-mod.ts";
 import linePrinter from "../line-printer.ts";
 import { createTester, findProblem, type Play, type Verdict } from "./changes.ts";
 import { play, type Game, type Setup } from "./game.ts";
-import { instrument, type Change, type Instrumented } from "./instrument.ts";
+import { instrument, type Change } from "./instrument.ts";
 import { findChange, luaSwitch } from "./lua-switch.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -42,15 +43,19 @@ export interface Measured {
   leftOut: (Change & { reason: string })[];
 }
 
-interface Options {
+export interface Options {
   factorio: string;
   workers: number;
   signal: AbortSignal;
   log: (message: string) => void;
+  /** Gets the result of each module as soon as it is clear, or the reason why there is none. */
+  report: (file: string, result: Measured | Error) => void;
 }
 
 const describeChange = (file: string, { location, replacement }: Change) =>
   `${file}:${location.start.line} ${JSON.stringify(replacement)}`;
+
+const toLua = (file: string) => file.replace(/\.ts$/, ".lua");
 
 const describe = (diagnostic: ts.Diagnostic): string =>
   ts.formatDiagnostic(diagnostic, {
@@ -59,45 +64,70 @@ const describe = (diagnostic: ts.Diagnostic): string =>
     getNewLine: () => "\n",
   });
 
+type Write = (leftOut: ReadonlySet<string>) => string;
+
 /**
- * Translates the TypeScript code again, with all changes of the module, into a built mod. Returns the changes that TypeScriptToLua
- * cannot translate, with its reason. The mod is without them.
+ * Returns a function that translates one module with all its changes into a folder. All other modules have their normal code
+ * meanwhile, because a changed type could give another module other Lua code. So a build with the changes of several modules
+ * contains the same code for each of them as a build for this module alone.
+ * The function returns the changes that TypeScriptToLua cannot translate, with its reason. The Lua code is without them.
  */
-export function buildChanges(
-  source: string,
-  mod: string,
-  module: string,
-  { changes, write }: Instrumented,
-): Map<string, string> {
-  const leftOut = new Map<string, string>();
-  for (;;) {
-    fs.writeFileSync(module, write(new Set(leftOut.keys())));
-    const { diagnostics } = transpileProject(path.join(source, "tsconfig.json"), {
-      outDir: mod,
-      // Otherwise a warning, for example about a condition that is always true in Lua, keeps the compiler from writing any file.
-      noEmitOnError: false,
-      sourceMapTraceback: true,
-      luaPlugins: [{ plugin: linePrinter }, { plugin: luaSwitch }],
-    });
-    const errors = diagnostics.filter(({ category }) => category === ts.DiagnosticCategory.Error);
-    if (errors.length === 0) break;
-    const known = leftOut.size;
-    for (const error of errors) {
-      const isHere = error.file && path.resolve(error.file.fileName) === path.resolve(module);
-      const id = isHere ? findChange(error.file!, error.start ?? 0) : undefined;
-      if (id !== undefined) leftOut.set(id, ts.flattenDiagnosticMessageText(error.messageText, " "));
+export function createTranslator(source: string, output: string) {
+  const { fileNames, options, errors } = parseConfigFileWithSystem(path.join(source, "tsconfig.json"), {
+    outDir: output,
+    // Otherwise a warning, for example about a condition that is always true in Lua, keeps the compiler from writing any file.
+    noEmitOnError: false,
+    sourceMapTraceback: true,
+    // All helper functions, because a change can need one that no normal code needs.
+    luaLibImport: LuaLibImportKind.Require,
+    luaPlugins: [{ plugin: linePrinter }, { plugin: luaSwitch }],
+  });
+  if (errors.length > 0) throw new Error(errors.map(describe).join(""));
+  // Reads each file only once for all modules.
+  const files = new Map<string, ts.SourceFile | undefined>();
+  const host = ts.createCompilerHost(options);
+  const read = host.getSourceFile.bind(host);
+
+  /** Translates this code instead of the code in the file. */
+  const translate = (module: string, code: string) => {
+    host.getSourceFile = (name, version) => {
+      if (path.resolve(name) === module) return ts.createSourceFile(name, code, version);
+      if (!files.has(name)) files.set(name, read(name, version));
+      return files.get(name);
+    };
+    const program = ts.createProgram(fileNames, options, host);
+    const file = program.getSourceFile(module);
+    if (!file) throw new Error(`The build of the mod does not contain ${module}`);
+    const { diagnostics } = new Transpiler().emit({ program, sourceFiles: [file] });
+    return [...ts.getPreEmitDiagnostics(program, file), ...diagnostics].filter(
+      ({ category }) => category === ts.DiagnosticCategory.Error,
+    );
+  };
+
+  return (file: string, changes: readonly Change[], write: Write): Map<string, string> => {
+    const module = path.resolve(source, file);
+    const leftOut = new Map<string, string>();
+    for (;;) {
+      const found = translate(module, write(new Set(leftOut.keys())));
+      if (found.length === 0) break;
+      const known = leftOut.size;
+      for (const error of found) {
+        const isHere = error.file && path.resolve(error.file.fileName) === module;
+        const id = isHere ? findChange(error.file!, error.start ?? 0) : undefined;
+        if (id !== undefined) leftOut.set(id, ts.flattenDiagnosticMessageText(error.messageText, " "));
+      }
+      if (leftOut.size === known) {
+        throw new Error(
+          `The build with the changes failed, but not because of a single change:\n${found.map(describe).join("")}`,
+        );
+      }
     }
-    if (leftOut.size === known) {
-      throw new Error(
-        `The build with the changes failed, but not because of a single change:\n${errors.map(describe).join("")}`,
-      );
+    const lua = path.join(output, toLua(file));
+    if (changes.length > leftOut.size && !fs.readFileSync(lua, "utf8").includes("mutation_active(")) {
+      throw new Error(`The build does not contain the changes: ${lua}`);
     }
-  }
-  const lua = path.join(mod, path.relative(source, module).replace(/\.ts$/, ".lua"));
-  if (changes.length > leftOut.size && !fs.readFileSync(lua, "utf8").includes("mutation_active(")) {
-    throw new Error(`The build does not contain the changes: ${lua}`);
-  }
-  return leftOut;
+    return leftOut;
+  };
 }
 
 /** Puts switch.lua into a built mod, so that it runs before all other code. */
@@ -192,60 +222,171 @@ function createPlay(setup: Setup, mod: string, { reading }: Game, signal: AbortS
   };
 }
 
-async function measureIn(folder: string, file: string, { factorio, workers, log }: Options, stop: AbortController) {
+const toError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
+
+interface Module {
+  file: string;
+  source: string;
+  changes: Change[];
+  leftOut: Measured["leftOut"];
+}
+
+/** Modules whose changes are in the same build, and its run of all tests without a change. */
+interface Group<Item = Module> {
+  modules: Item[];
+  mod: string;
+  first: Game;
+}
+
+/**
+ * Finds builds that pass the same tests as the normal build while no change is on: one for all modules, or when this fails, one for
+ * each half. So a module that breaks a build is alone in the end, and only this module gets no result. `runAll` runs all tests once
+ * on each build, and `combine` builds the mod with the changes of the modules.
+ */
+export async function findGroups<Item extends { file: string }>(
+  modules: Item[],
+  normal: string,
+  combine: (modules: Item[]) => string,
+  runAll: (mods: string[]) => Promise<Game[]>,
+  { log, report }: Pick<Options, "log" | "report">,
+): Promise<Group<Item>[]> {
+  const found: Group<Item>[] = [];
+  let expected: Game | undefined;
+  for (let open = [modules]; open.length > 0;) {
+    const mods = open.map(combine);
+    const games = await runAll(expected ? mods : [normal, ...mods]);
+    if (!expected) {
+      expected = games.shift()!;
+      const problem = findProblem(expected, expected);
+      if (problem !== undefined) throw new Error(problem);
+    }
+    const next = [];
+    for (const [index, group] of open.entries()) {
+      const problem = findProblem(expected, games[index]!);
+      if (problem === undefined) {
+        found.push({ modules: group, mod: mods[index]!, first: games[index]! });
+      } else if (group.length === 1) {
+        report(group[0]!.file, new Error(problem));
+      } else {
+        const names = group.map(({ file }) => `  ${file}`).join("\n");
+        log(`These modules do not work in one build, so each half of them gets its own:\n${names}\n${problem}`);
+        const half = Math.ceil(group.length / 2);
+        next.push(group.slice(0, half), group.slice(half));
+      }
+    }
+    open = next;
+  }
+  return found;
+}
+
+/** Tests all changes, those of all modules in one queue, so that no worker waits for the last change of a module. */
+export async function testChanges(
+  groups: Group[],
+  createTest: (group: Group, testFile: string) => (change: string) => Promise<Verdict>,
+  { workers, log, report }: Pick<Options, "workers" | "log" | "report">,
+  stop: AbortController,
+): Promise<void> {
+  const total = groups.flatMap(({ modules }) => modules.flatMap(({ changes }) => changes)).length;
+  let tested = 0;
+  const tasks = groups.flatMap((group) =>
+    group.modules.flatMap(({ file, source, changes, leftOut }) => {
+      const testChange = createTest(group, file.replace("src/scripts/", "tests/").replace(/\.ts$/, "_test"));
+      const verdicts = new Map<string, Verdict>();
+      let isBroken = false;
+      const finish = () => {
+        const mutants = changes.map((change): TestedChange => {
+          const { status, reason } = verdicts.get(change.id)!;
+          return { ...change, status, statusReason: reason };
+        });
+        report(file, { source, mutants, leftOut });
+      };
+      if (changes.length === 0) finish();
+      return changes.map((change) => async () => {
+        if (isBroken) return;
+        try {
+          verdicts.set(change.id, await testChange(change.id));
+        } catch (error) {
+          if (stop.signal.aborted) throw error;
+          // The other modules still get their results.
+          if (!isBroken) {
+            report(file, new Error(`${describeChange(file, change)}: ${toError(error).message}`, { cause: error }));
+          }
+          isBroken = true;
+          return;
+        }
+        if (++tested % 50 === 0) log(`${tested} of ${total} changes tested`);
+        if (verdicts.size === changes.length) finish();
+      });
+    }),
+  );
+  await forEach(tasks, workers, stop, (task) => task());
+}
+
+async function measureIn(folder: string, files: string[], options: Options, stop: AbortController) {
+  const { factorio, log, report } = options;
   // Copies, because somebody can save a file during the run.
   for (const input of INPUTS) fs.cpSync(path.join(ROOT, input), path.join(folder, input), { recursive: true });
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(folder, "node_modules"), "junction");
-  const module = path.join(folder, file);
-  const source = fs.readFileSync(module, "utf8").replaceAll("\r\n", "\n");
-  const instrumented = await instrument(source);
-  const typescript = path.join(folder, "src");
-  const [normal, changed] = [path.join(folder, "normal"), path.join(folder, "changed")];
+  const [typescript, normal] = [path.join(folder, "src"), path.join(folder, "normal")];
   const folders: Folders = { source: typescript, mod: path.join(folder, "squirrel_madness"), output: normal };
-  if (build(folders, (draft) => compile(draft, true)) !== 0) throw new Error("The build of the mod failed");
-  fs.cpSync(normal, changed, { recursive: true });
-  const reasons = buildChanges(typescript, changed, module, instrumented);
-  addSwitch(changed);
-  const changes = instrumented.changes.filter(({ id }) => !reasons.has(id));
-  const leftOut = instrumented.changes
-    .filter(({ id }) => reasons.has(id))
-    .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
-  if (leftOut.length > 0) {
-    log(
-      `${leftOut.length} of ${instrumented.changes.length} changes do not count, because TypeScriptToLua cannot translate them:`,
-    );
-    for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
+  const status = build(folders, (draft) => compile(draft, true));
+  // Node reports a signal only now, for example Ctrl+C, which also stops the build.
+  await setImmediate();
+  stop.signal.throwIfAborted();
+  if (status !== 0) throw new Error("The build of the mod failed");
+
+  const translated = path.join(folder, "translated");
+  const translate = createTranslator(typescript, translated);
+  const modules: Module[] = [];
+  for (const [index, file] of files.entries()) {
+    await setImmediate();
+    stop.signal.throwIfAborted();
+    try {
+      const source = fs.readFileSync(path.join(folder, file), "utf8").replaceAll("\r\n", "\n");
+      const { changes, write } = await instrument(source, `${index}:`);
+      const reasons = translate(path.relative("src", file), changes, write);
+      const leftOut = changes
+        .filter(({ id }) => reasons.has(id))
+        .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
+      if (leftOut.length > 0) {
+        log(
+          `${leftOut.length} of ${changes.length} changes do not count, because TypeScriptToLua cannot translate them:`,
+        );
+        for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
+      }
+      modules.push({ file, source, changes: changes.filter(({ id }) => !reasons.has(id)), leftOut });
+    } catch (error) {
+      report(file, toError(error));
+    }
   }
+  if (modules.length === 0) return;
 
   const setup: Setup = { factorio, data: await createData(factorio, folder, normal, stop.signal), folder };
-  log(`${changes.length} changes. All tests run without a change first.`);
-  const suites = new Map<string, Game>();
-  await forEach([normal, changed], 2, stop, async (mod) => {
-    suites.set(mod, await play(setup, { mod, switch: { record: true }, seconds: SUITE_SECONDS }, stop.signal));
-  });
-  const first = suites.get(changed)!;
-  const problem = findProblem(suites.get(normal)!, first);
-  if (problem !== undefined) throw new Error(problem);
-  log(`${first.reading.passed.length} tests passed. Now each change runs in its own game.`);
-
-  const testFile = file.replace("src/scripts/", "tests/").replace(/\.ts$/, "_test");
-  const testChange = createTester(createPlay(setup, changed, first, stop.signal), first.reading, testFile);
-  const verdicts = new Map<string, Verdict>();
-  await forEach(changes, workers, stop, async (change) => {
-    try {
-      verdicts.set(change.id, await testChange(change.id));
-    } catch (error) {
-      if (stop.signal.aborted) throw error;
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`${describeChange(file, change)}: ${message}`, { cause: error });
+  const combine = (group: Module[]): string => {
+    const mod = fs.mkdtempSync(path.join(folder, "changed-"));
+    fs.cpSync(normal, mod, { recursive: true });
+    for (const file of ["lualib_bundle.lua", ...group.map((module) => toLua(path.relative("src", module.file)))]) {
+      fs.copyFileSync(path.join(translated, file), path.join(mod, file));
     }
-    if (verdicts.size % 50 === 0) log(`${verdicts.size} of ${changes.length} changes tested`);
-  });
-  const mutants = changes.map((change): TestedChange => {
-    const { status, reason } = verdicts.get(change.id)!;
-    return { ...change, status, statusReason: reason };
-  });
-  return { source, mutants, leftOut };
+    addSwitch(mod);
+    return mod;
+  };
+  const runAll = async (mods: string[]) => {
+    const games = new Map<string, Game>();
+    await forEach(mods, 2, stop, async (mod) => {
+      const run = { mod, seconds: SUITE_SECONDS, ...(mod !== normal && { switch: { record: true } as const }) };
+      games.set(mod, await play(setup, run, stop.signal));
+    });
+    return mods.map((mod) => games.get(mod)!);
+  };
+  const count = modules.flatMap(({ changes }) => changes).length;
+  log(`${count} changes in ${modules.length} modules. All tests run without a change first.`);
+  const groups = await findGroups(modules, normal, combine, runAll, options);
+  if (groups.length === 0) return;
+  log(`${groups[0]!.first.reading.passed.length} tests passed. Now each change runs in its own game.`);
+  const createTest = ({ mod, first }: Group, testFile: string) =>
+    createTester(createPlay(setup, mod, first, stop.signal), first.reading, testFile);
+  await testChanges(groups, createTest, options, stop);
 }
 
 const PREFIX = "squirrel-mutation-";
@@ -261,14 +402,14 @@ export function createFolder(parent = os.tmpdir()): string {
   return fs.mkdtempSync(path.join(parent, PREFIX));
 }
 
-/** Measures one module, for example `src/scripts/util/position.ts`. The signal stops all games. */
-export async function measureModule(file: string, options: Options): Promise<Measured> {
+/** Measures modules, for example `src/scripts/util/position.ts`. The signal stops all games. An error counts for all modules. */
+export async function measureModules(files: string[], options: Options): Promise<void> {
   const folder = createFolder();
   const stop = new AbortController();
   const abort = () => stop.abort(options.signal.reason);
   options.signal.addEventListener("abort", abort);
   try {
-    return await measureIn(folder, file, options, stop);
+    await measureIn(folder, files, options, stop);
   } finally {
     options.signal.removeEventListener("abort", abort);
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

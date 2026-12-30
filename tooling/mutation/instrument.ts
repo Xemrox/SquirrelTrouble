@@ -159,8 +159,8 @@ const isOfStryker = (statement: ts.Statement) =>
     ? /^stry\w+_9fa48$/.test(statement.name?.text ?? "")
     : ts.isExpressionStatement(statement) && calledName(statement.expression) === "stryNS_9fa48";
 
-/** Brings the output of Stryker into our form, see above, and brings the casts back. */
-function rewrite(code: string, types: string[], leftOut: ReadonlySet<string>): string {
+/** Brings the output of Stryker into our form, see above, and brings the casts back. Each id gets the prefix. */
+function rewrite(code: string, types: string[], prefix: string, leftOut: ReadonlySet<string>): string {
   const transform: ts.TransformerFactory<ts.SourceFile> = (context) => {
     const visitExpression = (node: ts.Expression, fixed?: string): ts.Expression =>
       ts.visitNode(node, (child) => visit(child, fixed), ts.isExpression);
@@ -168,8 +168,8 @@ function rewrite(code: string, types: string[], leftOut: ReadonlySet<string>): s
       statements.map((statement) => ts.visitNode(statement, (child) => visit(child), ts.isStatement));
     const visitChanges = (changes: Changed[]): Changed[] =>
       changes
-        .filter(({ id }) => !leftOut.has(id))
-        .map(({ id, changed }) => ({ id, changed: visitExpression(changed) }));
+        .filter(({ id }) => !leftOut.has(prefix + id))
+        .map(({ id, changed }) => ({ id: prefix + id, changed: visitExpression(changed) }));
 
     // `fixed` is the cast to `const` around the node. It reaches the literals in a literal, but not through our form.
     const rewriteExpression = (node: ts.ConditionalExpression, fixed: string | undefined): ts.Expression => {
@@ -199,8 +199,8 @@ function rewrite(code: string, types: string[], leftOut: ReadonlySet<string>): s
         return factory.createBlock(visitStatements(expectNode(node, ts.isBlock).statements.slice(1)));
       }
       const rest = rewriteStatement(expectNode(node.elseStatement, ts.isStatement));
-      if (leftOut.has(id)) return rest;
-      const marker = factory.createExpressionStatement(call(CHANGE, [factory.createStringLiteral(id)]));
+      if (leftOut.has(prefix + id)) return rest;
+      const marker = factory.createExpressionStatement(call(CHANGE, [factory.createStringLiteral(prefix + id)]));
       const changed = visitStatements(expectNode(node.thenStatement, ts.isBlock).statements);
       return factory.createIfStatement(
         factory.createFalse(),
@@ -247,7 +247,7 @@ function rewrite(code: string, types: string[], leftOut: ReadonlySet<string>): s
 /** Brings the casts back into the new code of a change. */
 function showCasts(replacement: string, types: string[]): string {
   if (!replacement.includes(CAST)) return replacement;
-  const code = rewrite(`(${replacement})`, types, new Set()).trim();
+  const code = rewrite(`(${replacement})`, types, "", new Set()).trim();
   return code.slice(1, code.lastIndexOf(")"));
 }
 
@@ -267,7 +267,8 @@ const LOGGER = {
   fatal: ignore,
 };
 
-export async function instrument(source: string): Promise<Instrumented> {
+/** The ids of the changes start with the prefix, so that a build can hold the changes of several modules. */
+export async function instrument(source: string, prefix = ""): Promise<Instrumented> {
   const { code, types, toOriginal } = hideCasts(source);
   const { files, mutants } = await new Instrumenter(LOGGER).instrument(
     [{ name: "module.ts", mutate: true, content: code }],
@@ -281,8 +282,8 @@ export async function instrument(source: string): Promise<Instrumented> {
         `line ${start.line}: a comment turns off a change (${statusReason}). Remove it, because it would hide a survivor.`,
       );
     }
-    return { id, mutatorName, replacement: showCasts(replacement, types), location: { start, end } };
+    return { id: prefix + id, mutatorName, replacement: showCasts(replacement, types), location: { start, end } };
   });
   // The changed code has errors that say nothing about the module, for example an operator that does not fit the types.
-  return { changes, write: (leftOut) => `// @ts-nocheck\n${rewrite(files[0]!.content, types, leftOut)}` };
+  return { changes, write: (leftOut) => `// @ts-nocheck\n${rewrite(files[0]!.content, types, prefix, leftOut)}` };
 }

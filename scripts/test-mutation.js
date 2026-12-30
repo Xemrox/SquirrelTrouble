@@ -1,7 +1,7 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
 //   test-mutation.js squirrel_madness/scripts/squirrels/variant.lua  a Lua script, needs Linux: see test-mutation.sh
-//   test-mutation.js src/scripts/regions/math.ts                     a TypeScript module of the mod: see tooling/mutation/
+//   test-mutation.js src/scripts/regions/math.ts...                  one or several TypeScript modules of the mod: see tooling/mutation/
 //   test-mutation.js scripts/check-crap.js                           a Node script, works on every system without Factorio
 //   test-mutation.js scripts                                         all Node scripts
 //
@@ -25,7 +25,7 @@ const INPUTS = ["factorio-test.json", "scripts", "squirrel_madness", "src", "too
 const BUILD_SOURCES = ["tsconfig.base.json"];
 const USAGE = `Usage: test-mutation.js <script>
   squirrel_madness/scripts/<path of the Lua file>
-  src/scripts/<path of the TypeScript file>
+  src/scripts/<path of the TypeScript file>...  (several share the first run of all tests)
   scripts/<name>.js
   scripts  (all Node scripts)`;
 
@@ -157,11 +157,12 @@ async function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn 
 // Returns the path of a script as our lists name it, also from a path as Windows completes it.
 const normalize = (file) => path.posix.join(file.replaceAll("\\", "/"), ".");
 
-// Loaded only for a TypeScript module, because it needs the packages of the build.
-const measureModule = (file, signal) => require("../tooling/mutation/main.ts").main(file, signal);
+// Measures TypeScript modules together, and returns the results of those that have one. It is loaded only here, because it needs the
+// packages of the build.
+const measureTypeScript = (files, options) => require("../tooling/mutation/main.ts").measureTypeScript(files, options);
 
 // Returns the exit code. The signal stops the run.
-async function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, measureTs = measureModule, spawn = runChild, signal, out = console } = {}) {
+async function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, measureTs = measureTypeScript, spawn = runChild, signal, out = console } = {}) {
   const [target = ""] = args;
   if (args.length === 1 && target.endsWith(".lua")) {
     const { status, error } = await spawn("bash", ["scripts/test-mutation.sh", target], { cwd: ROOT, stdio: "inherit" }, signal);
@@ -169,8 +170,13 @@ async function main(args, { scripts = listNodeScripts(), measure = measureNodeSc
     return status ?? 1;
   }
 
-  const name = normalize(target);
-  if (args.length === 1 && /^src\/scripts\/.+\.ts$/.test(name)) return measureTs(name, signal);
+  const names = args.map(normalize);
+  if (names.length > 0 && names.every((file) => /^src\/scripts\/.+\.ts$/.test(file))) {
+    const results = await measureTs(names, { signal });
+    return names.every((name) => results.some(({ file }) => file === name)) ? 0 : 1;
+  }
+
+  const [name] = names;
 
   const files = scripts.filter((file) => name === "scripts" || file === name);
   if (args.length !== 1 || files.length === 0) {
@@ -183,6 +189,6 @@ async function main(args, { scripts = listNodeScripts(), measure = measureNodeSc
   return 0;
 }
 
-module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, runGit, shorten, strykerPlugins, toLuaReport };
+module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, measureTypeScript, normalize, runGit, shorten, strykerPlugins, toLuaReport };
 
 if (require.main === module) runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation tests: stopped, no result");

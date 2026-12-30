@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { instrument } from "../mutation/instrument.ts";
-import { findFactorio, readWorkers, toResults, toWebPage } from "../mutation/main.ts";
+import { findFactorio, measureTypeScript, readWorkers, toResults, toWebPage } from "../mutation/main.ts";
 import type { TestedChange } from "../mutation/measure.ts";
 
 const FILE = "src/scripts/util/a.ts";
@@ -96,4 +96,92 @@ test("a Factorio of Windows works only on Windows", (t) => {
 test("the number of games at the same time must be a positive integer", () => {
   assert.deepEqual([readWorkers(), readWorkers("2")], [4, 2]);
   for (const value of ["0", "-1", "1.5", "many", ""]) assert.throws(() => readWorkers(value), /WORKERS must be/, value);
+});
+
+const POSITION = "src/scripts/util/position.ts";
+const NEAREST = "src/scripts/util/nearest.ts";
+const { signal } = new AbortController();
+const measured = { source: SOURCE, mutants: [change("Killed")], leftOut: [] };
+
+function createReports(t: TestContext) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-test-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  for (const name of ["util-position.ts.json", "util-position.ts.html", "util-nearest.ts.json", "missing.ts.json"]) {
+    fs.writeFileSync(path.join(folder, name), "old");
+  }
+  t.mock.method(console, "log", () => {});
+  const { mock } = t.mock.method(console, "error", () => {});
+  return {
+    folder,
+    list: () => fs.readdirSync(folder).toSorted(),
+    errors: () => mock.calls.map(({ arguments: [message] }) => String(message)),
+  };
+}
+
+test("each module gets its own results, and one without a result is named and does not hide the others", async (t) => {
+  const { folder, list, errors } = createReports(t);
+  const results = await measureTypeScript([NEAREST, "src/scripts/missing.ts", POSITION, POSITION], {
+    signal,
+    folder,
+    async measure(modules, { report }) {
+      assert.deepEqual(modules, [NEAREST, POSITION]);
+      assert.deepEqual(list(), [], "old results are deleted before the run");
+      report(POSITION, measured);
+      assert.deepEqual(list(), ["util-position.ts.html", "util-position.ts.json"]);
+      report(NEAREST, new Error("The build broke"));
+    },
+  });
+  assert.deepEqual(
+    results.map(({ file, score }) => [file, score]),
+    [[POSITION, 100]],
+  );
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, "util-position.ts.json"), "utf8")), results[0]);
+  assert.deepEqual(errors(), [
+    "Error: no result for src/scripts/missing.ts: there is no such module",
+    `Error: no result for ${NEAREST}: The build broke`,
+  ]);
+});
+
+test("results that cannot be written are an error of their module only", async (t) => {
+  const { folder, errors } = createReports(t);
+  const results = await measureTypeScript([NEAREST, POSITION], {
+    signal,
+    folder,
+    async measure(_, { report }) {
+      fs.mkdirSync(path.join(folder, "util-nearest.ts.json"));
+      report(NEAREST, measured);
+      report(POSITION, measured);
+    },
+  });
+  assert.deepEqual(
+    results.map(({ file }) => file),
+    [POSITION],
+  );
+  assert.equal(errors().length, 1);
+  assert.match(errors()[0]!, /^Error: no result for src\/scripts\/util\/nearest\.ts: EISDIR/);
+});
+
+test("an error that stops the run keeps the results from before it, and no old ones", async (t) => {
+  const { folder, list, errors } = createReports(t);
+  const results = await measureTypeScript([NEAREST, POSITION], {
+    signal,
+    folder,
+    async measure(_, { report }) {
+      report(NEAREST, measured);
+      throw new Error("The disk is full");
+    },
+  });
+  assert.deepEqual(
+    results.map(({ file }) => file),
+    [NEAREST],
+  );
+  assert.deepEqual(list(), ["missing.ts.json", "util-nearest.ts.html", "util-nearest.ts.json"]);
+  assert.deepEqual(errors(), ["Error: The disk is full"]);
+});
+
+test("without a module nothing runs", async (t) => {
+  const { folder } = createReports(t);
+  const files = ["src/tests/scene.ts", "src/scripts"];
+  const options = { signal, folder, measure: () => assert.fail("nothing to measure") };
+  assert.deepEqual(await measureTypeScript(files, options), []);
 });

@@ -16,11 +16,13 @@ export interface Setup {
   folder: string;
 }
 
+type Switch = { record: true } | { active: string; limit: number; depth: number };
+
 export interface Run {
   /** The built mod. */
   mod: string;
-  /** What switch.lua does in this run. */
-  switch: { record: true } | { active: string; limit: number; depth: number };
+  /** What switch.lua does in this run. Without it, the mod is the normal build, which has no switch. */
+  switch?: Switch;
   /** The paths of the tests to run. Without it, all tests run. */
   tests?: string[];
   /** The last resort against a game that does not end. */
@@ -74,7 +76,7 @@ export function findSelected(tests: PassedTest[], all: PassedTest[]): PassedTest
   return all.filter(({ path: name }) => groups.some((group) => name.startsWith(group)));
 }
 
-const toLua = (options: Run["switch"]) =>
+const toLua = (options: Switch) =>
   "record" in options
     ? "return { record = true }\n"
     : `return { active = ${JSON.stringify(options.active)}, limit = ${options.limit}, depth = ${options.depth} }\n`;
@@ -89,7 +91,7 @@ function prepare({ data, folder }: Setup, run: Run): string {
   );
   const mod = path.join(own, "mods", MOD);
   linkFolder(run.mod, mod);
-  fs.writeFileSync(path.join(mod, "scripts/mutation_run.lua"), toLua(run.switch));
+  if (run.switch) fs.writeFileSync(path.join(mod, "scripts/mutation_run.lua"), toLua(run.switch));
   return own;
 }
 
@@ -97,7 +99,7 @@ function prepare({ data, folder }: Setup, run: Run): string {
 export async function play(setup: Setup, run: Run, signal: AbortSignal): Promise<Game> {
   signal.throwIfAborted();
   const own = prepare(setup, run);
-  const isChange = "active" in run.switch;
+  const isChange = run.switch !== undefined && "active" in run.switch;
   const config = { ...(run.tests && { test_pattern: toPatterns(run.tests) }), ...(isChange && { bail: 1 }) };
   const args = [
     "--test-save",
@@ -106,7 +108,8 @@ export async function play(setup: Setup, run: Run, signal: AbortSignal): Promise
     path.join(own, "mods"),
     "--config",
     path.join(own, "config.ini"),
-    "--enable-unsafe-lua-debug-api",
+    // Only the switch needs it. Without the switch, tests/coverage.lua would use it to count each line, which takes a minute.
+    ...(run.switch ? ["--enable-unsafe-lua-debug-api"] : []),
     "--test-arg",
     `FACTORIO_TEST:${JSON.stringify({ mod: MOD, config })}`,
   ];

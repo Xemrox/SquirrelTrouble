@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
 const { BASELINE, TARGET, findHarmless, listModScripts } = require("./mutation-baseline.js");
-const { listNodeScripts, measureNodeScripts, normalize, runGit } = require("./test-mutation.js");
+const { listNodeScripts, measureNodeScripts, measureTypeScript, normalize, runGit } = require("./test-mutation.js");
 const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 
 const ROOT = path.join(__dirname, "..");
@@ -139,11 +139,10 @@ function judge(result, entry, changedLines = []) {
   return { passed, lines };
 }
 
-// Runs the mutation tests of a script of the mod and returns its results, or undefined when the run failed.
-async function measureModScript(file, { root = ROOT, spawn = runChild, signal } = {}) {
-  const [command, tool] = file.endsWith(".ts") ? [process.execPath, "scripts/test-mutation.js"] : ["bash", "scripts/test-mutation.sh"];
-  const name = file.replace(/^(squirrel_madness|src)\/scripts\//, "").replace(/\.lua$/, "").replaceAll("/", "-");
-  const { status } = await spawn(command, [tool, file], { cwd: root, stdio: "inherit" }, signal);
+// Runs the mutation tests of a Lua script and returns its results, or undefined when the run failed.
+async function measureLuaScript(file, { root = ROOT, spawn = runChild, signal } = {}) {
+  const name = file.replace(/^squirrel_madness\/scripts\//, "").replace(/\.lua$/, "").replaceAll("/", "-");
+  const { status } = await spawn("bash", ["scripts/test-mutation.sh", file], { cwd: root, stdio: "inherit" }, signal);
   // After a failed run, the file can hold older results.
   return status === 0 ? JSON.parse(fs.readFileSync(path.join(root, "mutation-reports", `${name}.json`), "utf8")) : undefined;
 }
@@ -163,10 +162,13 @@ function hashSources(file, root = ROOT) {
   return hash.digest("hex");
 }
 
-// Returns the verdict of each script. One run measures all Node scripts, because this is faster than one run for each.
-async function judgeScripts(files, changes, baseline, { nodeScripts, measure, measureNode, hash, signal, out }) {
+// Returns the verdict of each script. One run measures all TypeScript modules, and one all Node scripts, because this is faster than
+// one run for each.
+async function judgeScripts(files, changes, baseline, { nodeScripts, measureLua, measureTs, measureNode, hash, signal, out }) {
   const nodeFiles = files.filter((file) => nodeScripts.includes(file));
-  const runs = files.filter((file) => !nodeFiles.includes(file)).map((file) => async () => [await measure(file, { signal })]);
+  const modules = files.filter((file) => file.endsWith(".ts"));
+  const runs = files.filter((file) => !nodeFiles.includes(file) && !modules.includes(file)).map((file) => async () => [await measureLua(file, { signal })]);
+  if (modules.length > 0) runs.push(() => measureTs(modules, { signal }));
   if (nodeFiles.length > 0) runs.push(() => measureNode(nodeFiles, { signal }));
 
   const hashes = new Map(files.map((file) => [file, hash(file)]));
@@ -223,7 +225,7 @@ function readArguments(args) {
 // Returns the exit code. The signal stops the check.
 async function main(args, {
   find = findChanges, modScripts = listModScripts(), nodeScripts = listNodeScripts(), readBaseline = loadBaseline,
-  measure = measureModScript, measureNode = measureNodeScripts, hash = hashSources, signal, out = console,
+  measureLua = measureLuaScript, measureTs = measureTypeScript, measureNode = measureNodeScripts, hash = hashSources, signal, out = console,
 } = {}) {
   let options, changes;
   try {
@@ -242,9 +244,9 @@ async function main(args, {
   }
   if (since !== undefined) out.log(`Changes after the commit ${since} count`);
   const files = named.length > 0 ? named : [...changedMod, ...changedNode];
-  return check(files, changes, readBaseline(), { nodeScripts, measure, measureNode, hash, signal, out });
+  return check(files, changes, readBaseline(), { nodeScripts, measureLua, measureTs, measureNode, hash, signal, out });
 }
 
-module.exports = { findChanges, hashSources, judge, main, measureModScript, parseChangedLines, scriptsToTest };
+module.exports = { findChanges, hashSources, judge, main, measureLuaScript, parseChangedLines, scriptsToTest };
 
 if (require.main === module) runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation check: stopped, no result");

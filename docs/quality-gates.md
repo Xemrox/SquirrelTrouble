@@ -183,19 +183,19 @@ The results go to `mutation-reports-node/`, with one `.json` file for each scrip
 
 ### Mutation tests of the TypeScript modules
 
-The same command measures the tests of one ported module:
+The same command measures the tests of ported modules. Name several modules in one command, because they share the first run of all tests, which takes most of the time of a small module:
 
 ```bash
-pnpm run test:mutation src/scripts/util/position.ts
+pnpm run test:mutation src/scripts/util/position.ts src/scripts/util/nearest.ts
 ```
 
 It needs Factorio, but no other setup. The code is in [tooling/mutation/](../tooling/mutation/measure.ts), and works like this:
 
-1. [Stryker](https://stryker-mutator.io) finds the changes. One build of the mod, in a temporary folder, contains all of them, and a [switch](../tooling/mutation/switch.lua) turns on one at a time.
-2. All tests run once on the normal build and once on this build, while no change is on. Both runs must pass the same tests. Otherwise the command stops and says why. This run also shows which tests reach which change.
-3. Each change runs in its own game, 4 at the same time. To use fewer, set the variable `WORKERS`. Only the tests that reach the change run: first those of the module, then the other fast ones, then those that need more than a second. The first failure ends the game.
+1. [Stryker](https://stryker-mutator.io) finds the changes. One build of the mod, in a temporary folder, contains those of all modules, and a [switch](../tooling/mutation/switch.lua) turns on one at a time.
+2. All tests run once on the normal build and once on this build, while no change is on. Both runs must pass the same tests. This run also shows which tests reach which change. When a test fails on the normal build, the command stops. When only the build with the changes is broken, each half of the modules gets a build and a run of its own, and so on. In the end, the command names each module that is broken alone, and measures all others.
+3. Each change runs in its own game, 4 at the same time for all modules together. To use fewer, set the variable `WORKERS`. Only the tests that reach the change run: first those of the module, then the other fast ones, then those that need more than a second. The first failure ends the game.
 
-The first two steps take almost 2 minutes, also for a small module. With 150 changes, the third one takes 1 to 5 minutes more, and longer when a change starts an endless loop.
+The first two steps take about 1 minute, also for a small module and for many modules together. With 150 changes, the third one takes 1 to 5 minutes more, and longer when a change starts an endless loop.
 
 A change counts as noticed in these cases:
 
@@ -205,9 +205,9 @@ A change counts as noticed in these cases:
 
 Each of these cases counts only when the same tests pass without the change. The command checks this once for each list of tests. When they do not pass, they need a test that did not run, so all tests run for this change. This takes longer, so let each test prepare all that it needs.
 
-When something else stops the game three times, for example the system because no memory is free, the command stops with an error that names the change. This proves nothing about the tests. Set `WORKERS` to a lower number, and run it again. A change that itself uses up all memory ends the command each time. Then write this code in another way, so that the change cannot do this.
+When something else stops the game three times, for example the system because no memory is free, the module gets no result, and an error names the change. This proves nothing about the tests. Set `WORKERS` to a lower number, and run it again. A change that itself uses up all memory causes this error each time. Then write this code in another way, so that the change cannot do this.
 
-A run first deletes the old results of the module. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. As for the [Node scripts](#mutation-tests-of-the-node-scripts), a change that no test reaches is a survivor, the `.json` file shortens a change over several lines, and a comment such as `// Stryker disable` makes the run fail. These differences matter when you read the results:
+A run first deletes the old results of its modules. When one of them gets no result, the command fails, but the others keep theirs. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. As for the [Node scripts](#mutation-tests-of-the-node-scripts), a change that no test reaches is a survivor, the `.json` file shortens a change over several lines, and a comment such as `// Stryker disable` makes the run fail. These differences matter when you read the results:
 
 - The `.json` file counts an endless loop in `timedOut`. The second run already checked it with 100 times the work, so a new measurement gives the same.
 - The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
@@ -218,7 +218,7 @@ The [mutation check](#mutation-check) and the [baseline](#baseline-of-the-mutati
 
 ### Mutation check
 
-Run `pnpm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each Lua script, TypeScript module, and Node script that changed since your branch left `main`, also when only its test file changed. This also counts when you deleted the test file, or renamed the script or its test file. Uncommitted changes count too. After a [port](typescript.md#port-a-module), all lines of the new module count as changed. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
+Run `pnpm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each Lua script, TypeScript module, and Node script that changed since your branch left `main`, also when only its test file changed. This also counts when you deleted the test file, or renamed the script or its test file. Uncommitted changes count too. After a [port](typescript.md#port-a-module), all lines of the new module count as changed. Most scripts need a few minutes, the largest about 15. All TypeScript modules run together, because they share the first run of all tests. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
 
 **Work with several pushes:** when a package or a spec takes more than one push, run the check once, on the last commit and before its push. It then has to cover all commits of the work, but it compares with `origin/main`, which already contains the earlier ones. So name the last commit before the work. All changes after it count, also the pushed and the uncommitted ones:
 
