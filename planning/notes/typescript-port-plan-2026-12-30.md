@@ -97,7 +97,7 @@ Order from the modules with the fewest dependencies to the hub. The tests of a p
 
 | Order | Package | Lua lines: code | Lua lines: tests |
 |---|---|---|---|
-| 1 | `constants`, `storage`, `util`, other small root modules | about 780 | with the root tests |
+| 1 | `constants`, `storage`, `util`, other small root modules | about 700 | with the root tests |
 | 2 | `prototypes`, `data.lua` | 900 | 280 |
 | 3 | `regions` | 1,470 | 1,940 |
 | 4 | `habitat`, `feeders` | 1,220 | 2,470 |
@@ -106,7 +106,7 @@ Order from the modules with the fewest dependencies to the hub. The tests of a p
 | 7 | `selection`, `debug` | 1,610 | 1,930 |
 | 8 | `runtime`, `control`, migrations, root tests | 400 | 3,290 |
 
-`squirrels` is the largest risk, with 27 files that depend on each other. It is split into data and types, movement, theft, and decisions.
+`squirrels` is the largest risk, with 28 files that depend on each other. It is split into data and types, movement, theft, and decisions.
 
 ### 4. Tooling
 
