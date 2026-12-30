@@ -1,5 +1,6 @@
 // Describes the ported modules for the Lua type check: `node tooling/lua-types.ts`.
-// For each module it writes a Lua file to dist/lua-types/, with the types of its exports and without code.
+// For each module it writes a Lua file to dist/lua-types/, with the types of its exports and the values of its
+// constants, but without the code of the functions.
 // It stops at a type that it cannot translate, because Lua code could then use the module wrongly without a finding.
 import fs from "node:fs";
 import path from "node:path";
@@ -30,6 +31,8 @@ function describeType(type: ts.TypeNode, fromLua: boolean): string {
   const keyword = KEYWORDS.get(type.kind);
   if (keyword !== undefined) return keyword;
   if (ts.isParenthesizedTypeNode(type)) return describeType(type.type, fromLua);
+  if (ts.isTypeReferenceNode(type) && type.typeName.getText() === "Record" && type.typeArguments?.length === 2)
+    return `table<${type.typeArguments.map((part) => describeType(part, fromLua)).join(", ")}>`;
   if (ts.isArrayTypeNode(type)) return `${describeType(type.elementType, fromLua)}[]`;
   if (ts.isUnionTypeNode(type)) return `(${type.types.map((part) => describeType(part, fromLua)).join("|")})`;
   if (ts.isLiteralTypeNode(type)) return type.getText();
@@ -102,6 +105,90 @@ function describeFunction(name: string, signatures: ts.FunctionDeclaration[]): s
   ].join("\n");
 }
 
+type Constants = ReadonlyMap<string, ts.VariableDeclaration>;
+
+const CALCULATIONS = new Map<ts.SyntaxKind, (left: number, right: number) => number>([
+  [ts.SyntaxKind.PlusToken, (left, right) => left + right],
+  [ts.SyntaxKind.MinusToken, (left, right) => left - right],
+  [ts.SyntaxKind.AsteriskToken, (left, right) => left * right],
+  [ts.SyntaxKind.SlashToken, (left, right) => left / right],
+]);
+
+/** Follows the name of a constant, or `a.b` for an object `a`, to the value in the same file. */
+function findValue(value: ts.Expression, constants: Constants): ts.Expression {
+  if (ts.isParenthesizedExpression(value)) return findValue(value.expression, constants);
+  if (ts.isAsExpression(value) && value.type.getText() === "const") return findValue(value.expression, constants);
+  if (ts.isIdentifier(value)) {
+    const constant = constants.get(value.text);
+    if (constant?.initializer && !constant.type) return findValue(constant.initializer, constants);
+  }
+  if (ts.isPropertyAccessExpression(value)) {
+    const object = findValue(value.expression, constants);
+    const field = ts.isObjectLiteralExpression(object)
+      ? object.properties.find((property) => property.name?.getText() === value.name.text)
+      : undefined;
+    if (field && ts.isPropertyAssignment(field)) return findValue(field.initializer, constants);
+  }
+  return value;
+}
+
+function calculate(expression: ts.Expression, constants: Constants): number | undefined {
+  const value = findValue(expression, constants);
+  if (ts.isNumericLiteral(value)) return Number(value.text);
+  if (ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken) {
+    const operand = calculate(value.operand, constants);
+    return operand === undefined ? undefined : -operand;
+  }
+  if (!ts.isBinaryExpression(value)) return undefined;
+  const left = calculate(value.left, constants);
+  const right = calculate(value.right, constants);
+  if (left === undefined || right === undefined) return undefined;
+  return CALCULATIONS.get(value.operatorToken.kind)?.(left, right);
+}
+
+/** Writes the value in Lua, so that EmmyLua finds the same type as for a constant in a Lua file. */
+function writeValue(expression: ts.Expression, constants: Constants): string {
+  const number = calculate(expression, constants);
+  if (Number.isFinite(number)) return String(number);
+
+  const value = findValue(expression, constants);
+  if (ts.isStringLiteral(value)) return JSON.stringify(value.text);
+  if (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword) return value.getText();
+  if (ts.isArrayLiteralExpression(value))
+    return `{${value.elements.map((element) => writeValue(element, constants)).join(", ")}}`;
+  return refuse(value, "write the type of the constant, because lua-types.ts cannot find it from this value");
+}
+
+function writeFields(object: ts.ObjectLiteralExpression, constants: Constants): string {
+  const fields = object.properties.map((field) =>
+    ts.isPropertyAssignment(field) && ts.isIdentifier(field.name)
+      ? `${field.name.text} = ${writeValue(field.initializer, constants)}`
+      : refuse(field, "write the type of the constant, because this is not a field with a plain name and a value"),
+  );
+  return `{${fields.join(", ")}}`;
+}
+
+function describeConstant(module: string, declaration: ts.VariableDeclaration, constants: Constants): string {
+  const { name, type, initializer } = declaration;
+  if (!ts.isIdentifier(name) || !initializer) return refuse(name, "export each constant with its own name and value");
+  if (type) return `---@type ${describeType(type, false)}\nM.${name.text} = nil`;
+
+  const value = findValue(initializer, constants);
+  if (!ts.isObjectLiteralExpression(value)) return `M.${name.text} = ${writeValue(value, constants)}`;
+  // EmmyLua reports a misspelled field only when the object is a class. So writeValue() refuses an object in another value.
+  return `---@class (exact) ${module}.${name.text}\nM.${name.text} = ${writeFields(value, constants)}`;
+}
+
+const isConstant = (node: ts.Node): node is ts.VariableStatement =>
+  ts.isVariableStatement(node) && Boolean(node.declarationList.flags & ts.NodeFlags.Const);
+
+function listConstants(statements: readonly ts.Statement[]): Constants {
+  const declarations = statements
+    .filter(isConstant)
+    .flatMap(({ declarationList }) => [...declarationList.declarations]);
+  return new Map(declarations.map((declaration) => [declaration.name.getText(), declaration]));
+}
+
 const has = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
 
@@ -112,7 +199,10 @@ const has = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
 export function describeForLua(file: string, code: string): string {
   const parts: string[] = [];
   const functions = new Map<string, ts.FunctionDeclaration[]>();
-  for (const node of ts.createSourceFile(file, code, ts.ScriptTarget.ESNext, true).statements) {
+  const { statements } = ts.createSourceFile(file, code, ts.ScriptTarget.ESNext, true);
+  const constants = listConstants(statements);
+  const module = file.replace(/\.ts$/, "").replaceAll("/", ".");
+  for (const node of statements) {
     if (ts.isExportAssignment(node) || ts.isExportDeclaration(node))
       refuse(node, "export each function and type where it is declared");
     if (!has(node, ts.SyntaxKind.ExportKeyword)) continue;
@@ -125,6 +215,10 @@ export function describeForLua(file: string, code: string): string {
       parts.push([`---@class (exact) ${node.name.text}`, ...fields].join("\n"));
     } else if (ts.isTypeAliasDeclaration(node) && !node.typeParameters) {
       parts.push(`---@alias ${node.name.text} ${describeType(node.type, false)}`);
+    } else if (isConstant(node)) {
+      parts.push(
+        ...node.declarationList.declarations.map((declaration) => describeConstant(module, declaration, constants)),
+      );
     } else {
       refuse(node, "Lua code cannot use this export yet, see tooling/lua-types.ts");
     }
