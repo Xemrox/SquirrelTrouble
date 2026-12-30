@@ -173,7 +173,10 @@ function writeLibrary(t: TestContext, runtime: string): string {
   t.after(() => fs.rmSync(library, { recursive: true }));
   fs.mkdirSync(path.join(library, "runtime-api"));
   fs.writeFileSync(path.join(library, "runtime-api/a.lua"), runtime);
-  fs.writeFileSync(path.join(library, "data.lua"), "---@class (exact) RecipePrototype:Prototype\n");
+  fs.writeFileSync(
+    path.join(library, "data.lua"),
+    "---@class (exact) RecipePrototype:Prototype\n---@class EntitySearchFilters\n---@alias TriggerEffect (string)\n",
+  );
   return library;
 }
 
@@ -184,7 +187,15 @@ test("refuses a type with the name of a type of Factorio, and says what to do", 
   );
   const names = readFactorioNames(library);
 
-  assert.deepEqual([...names].toSorted(), ["ForceID", "LuaEntity", "LuaForce", "RecipePrototype", "Side"]);
+  assert.deepEqual([...names].toSorted(), [
+    "EntitySearchFilters",
+    "ForceID",
+    "LuaEntity",
+    "LuaForce",
+    "RecipePrototype",
+    "Side",
+    "TriggerEffect",
+  ]);
   for (const [name, code] of Object.entries({
     LuaEntity: "export interface LuaEntity { a: number }",
     LuaForce: "export type LuaForce = { a: number };",
@@ -207,6 +218,11 @@ test("stops when the types of Factorio are missing", (t) => {
 
   assert.throws(() => readFactorioNames(path.join(library, "nothing")), /ENOENT/);
   assert.throws(() => readFactorioNames(library), /do not contain LuaEntity/);
+  fs.writeFileSync(path.join(library, "runtime-api/a.lua"), "---@class LuaEntity\n");
+  fs.writeFileSync(path.join(library, "data.lua"), "---@class RecipePrototype\n---@alias TriggerEffect (string)\n");
+  assert.throws(() => readFactorioNames(library), /do not contain EntitySearchFilters/);
+  fs.writeFileSync(path.join(library, "data.lua"), "---@class RecipePrototype\n---@class EntitySearchFilters\n");
+  assert.throws(() => readFactorioNames(library), /do not contain TriggerEffect/);
   fs.writeFileSync(path.join(library, "runtime-api/a.lua"), "---@class LuaEntity\n");
   fs.rmSync(path.join(library, "data.lua"));
   assert.throws(() => readFactorioNames(library), /do not contain RecipePrototype/);

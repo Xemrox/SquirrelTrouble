@@ -55,7 +55,6 @@
           }
         ],
         "mod/contents-are-a-list": "error",
-        "mod/extend-names-type": "error",
         "mod/no-game-while-loading": "error",
         "mod/no-late-import": "error",
         "mod/one-storage-type": "error",
@@ -79,6 +78,15 @@
           }
         ]
       }
+    },
+    {
+      // It is empty while no TypeScript code uses a Lua module.
+      "files": ["src/types/lua-modules.d.ts"],
+      "rules": { "unicorn/no-empty-file": "off" }
+    },
+    {
+      "files": ["src/data*.ts", "src/prototypes/**"],
+      "rules": { "mod/extend-names-type": "error" }
     },
     {
       // A migration runs when the game is ready.

@@ -399,6 +399,22 @@ test("the rules check every folder of the mod, and leave the tools alone", (t) =
   assert.equal(found.length, 3 * places.length);
 });
 
+test("only the data stage must name the type for extend, because other code can have a method with this name", (t) => {
+  const code = "export const a = f.extend([]);\n";
+  const files = ["data.ts", "data-updates.ts", "prototypes/a.ts", "prototypes/a/b.ts", "control.ts", "scripts/a.ts"];
+
+  const found = findings(t, Object.fromEntries(files.map((file) => [`src/${file}`, code])));
+
+  const places = found.filter(({ code: rule }) => rule === "mod(extend-names-type)").map(({ filename }) => filename);
+  assert.deepEqual(
+    places.map((file) => file.replaceAll("\\", "/")).toSorted(),
+    files
+      .slice(0, 4)
+      .map((file) => `src/${file}`)
+      .toSorted(),
+  );
+});
+
 test("a ported module is imported by its path, and its package keeps its inside", (t) => {
   const files = {
     "src/scripts/regions/queue.ts": "export const a = 1;",
@@ -450,13 +466,13 @@ function innerUses(folder: string, ending: string, imports: RegExp): string[] {
 const permits = ({ from, to }: (typeof INNER_IMPORTS)[number], use: string): boolean =>
   from.endsWith("/") ? use.startsWith(from) && use.endsWith(` -> ${to}`) : use === `${from} -> ${to}`;
 
-// Otherwise the linter stops the translation of a package in the middle of the work.
-test("the rule for packages lists each place where Lua code uses the inside of another package", () => {
+// The linter accepts the Lua name of an inner module while it is Lua. Without this test, it later stops the translation of a package in the middle of the work.
+test("the rule for packages lists each place where our code uses the inside of another package", () => {
   const lua = innerUses("squirrel_madness", ".lua", /\brequire\s*\(?\s*["']([^"']+)["']/g);
-  const typescript = innerUses("src", ".ts", /\bfrom "([^"]+)"/g);
+  const typescript = innerUses("src", ".ts", /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g);
 
   assert.deepEqual(
-    lua.filter((use) => !INNER_IMPORTS.some((entry) => permits(entry, use))),
+    [...lua, ...typescript].filter((use) => !INNER_IMPORTS.some((entry) => permits(entry, use))),
     [],
   );
   // An entry without a use would allow a new one. Delete it.

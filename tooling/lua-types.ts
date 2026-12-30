@@ -201,8 +201,8 @@ export function readFactorioNames(library: string): Set<string> {
     for (const [, name = ""] of code.matchAll(/^\s*---@(?:class|alias|enum)\s+(?:\([^)]*\)\s*)?([\w.]+)/gm))
       names.add(name);
   }
-  // One of the runtime stage and one of the data stage. Without them, the check would find nothing.
-  for (const name of ["LuaEntity", "RecipePrototype"])
+  // One of the classes, one of the prototypes, and one of the concepts of each stage. Without them, the check would miss names.
+  for (const name of ["LuaEntity", "RecipePrototype", "EntitySearchFilters", "TriggerEffect"])
     if (!names.has(name)) throw new Error(`The types of Factorio in ${library} do not contain ${name}`);
   return names;
 }

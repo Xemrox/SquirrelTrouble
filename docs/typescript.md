@@ -67,7 +67,7 @@ When the line is hard to find, or moves with each change, write a temporary `deb
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, for example `scripts.regions.math`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
+- Import a module that is still Lua by its Lua name, for example `scripts.relocation`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.scene`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - Import another package only through `scripts/<name>/module`, or `scripts/<name>/debug` for its debug functions. [Imports of packages](#imports-of-packages) has the exceptions.
@@ -109,7 +109,7 @@ The check refuses a run of selected tests, a run with a game window, and a run t
 
 ### Types for the Lua code
 
-Lua code that uses a ported module is still checked. `pnpm run check:types` first runs [lua-types.ts](../tooling/lua-types.ts), which writes the types of all exports to `dist/lua-types/`, where EmmyLua reads them. When the editor shows old types, run `node tooling/lua-types.ts`.
+Lua code that uses a ported module is still checked. `pnpm run check:types` runs [lua-types.ts](../tooling/lua-types.ts), which writes the types of all exports to `dist/lua-types/`, where EmmyLua reads them. When the editor shows old types, run `node tooling/lua-types.ts`.
 
 - Do not give a type the name of a type of Factorio, such as `LuaEntity`. The Lua type check would merge both without a finding, so `pnpm run check:types` stops at the name. It reads the names from the types that it generates for our version of Factorio. EmmyLua itself reports two types of our own with the same name, as `duplicate-type`.
 - Write the types of all parameters and results of an exported function, and export the types that it uses. A type that `lua-types.ts` cannot translate stops the check, because a mistake in the Lua code would stay hidden otherwise. Then use a simpler type, or extend `lua-types.ts` and its test. Never replace the type by `any`.
@@ -148,8 +148,10 @@ No check finds these forms, so avoid them: a method of `script` or `game` throug
 
 A package is a folder in `scripts/`, except `util/`, which holds single modules. The rule `mod/package-interface` allows an import of the inside of a package only in the package itself and in its tests in `tests/<name>/`. This also applies to `import type`. So declare a type that other packages need in `module.ts`, and let the inner modules read it with `import type`.
 
-- **A module that is still Lua** can be imported by its Lua name as before, also an inner one. Once it is TypeScript, the rule refuses the Lua name, and the import needs a relative path.
-- **The exceptions** are in `INNER_IMPORTS` in [lint-rules.ts](../tooling/lint-rules.ts), each with its spec. Most of them are places where the Lua code uses the inside of another package today, so that the first step of a port can keep them. The second step of the imported package removes them. `pnpm run test:tooling` fails when Lua code has a place that is not in the list, and when an entry is not used any more. Add an entry only when a spec names it.
+- **A module that is still Lua** is imported by its Lua name. Once it is TypeScript, the linter refuses the Lua name, and the import needs a relative path.
+- **The exceptions** are in `INNER_IMPORTS` in [lint-rules.ts](../tooling/lint-rules.ts). `pnpm run test:tooling` fails when code in Lua or TypeScript uses the inside of another package and is not in the list, also by a Lua name, and when an entry is not used any more. The list has two kinds of entries:
+  - **Named by a spec.** Add a new entry only when a spec names it.
+  - **From the Lua code before the port.** Six uses in tests are named by no spec. They are there because the [first step of a port](https://github.com/Xemrox/SquirrelTrouble/issues/2) keeps the structure. The second step of the imported package removes them. Do not add more of them.
 
 ### Types of the storage
 

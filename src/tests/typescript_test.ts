@@ -1,17 +1,20 @@
 // The generated Lua works in the game, and next to the modules that are still Lua.
 
-import { clamp } from "scripts.regions.math";
+import { noting } from "tests.player_messages";
 
-function limits(value: number): LuaMultiReturn<[number, number]> {
-  return $multi(clamp(value, 0, 64), clamp(value, -32, 0));
+/** Returns the message that the stand-in of the Lua module noted, and how many it noted. */
+function note(message: string): LuaMultiReturn<[string | undefined, number]> {
+  const shown: string[] = [];
+  noting(game.forces["player"]!, shown).print([message]);
+  return $multi(shown[0], shown.length);
 }
 
 describe("TypeScript in the mod", () => {
   it("calls a Lua module, and gets several results from a function", () => {
-    const [positive, negative] = limits(100);
+    const [message, count] = note("a message");
 
-    assert.equal(64, positive);
-    assert.equal(0, negative);
+    assert.equal("a message", message);
+    assert.equal(1, count);
   });
 
   it("uses the helper library of TypeScriptToLua", () => {
