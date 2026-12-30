@@ -16,24 +16,6 @@
       {"line":337,"column":9,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""}
     ]
   },
-  "squirrel_madness/scripts/feeders/coverage.lua": {
-    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
-    "score": 98.3,
-    "mutants": 62,
-    "noticed": 61,
-    "timedOut": 0,
-    "survivors": [
-      {"line":103,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
-    ]
-  },
-  "squirrel_madness/scripts/feeders/inventory.lua": {
-    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
-    "score": 100,
-    "mutants": 47,
-    "noticed": 47,
-    "timedOut": 0,
-    "survivors": []
-  },
   "squirrel_madness/scripts/feeders/module.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 95,
