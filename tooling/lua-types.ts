@@ -136,6 +136,17 @@ function describeSignature(node: ts.SignatureDeclaration, fromLua: boolean): str
   return `fun(${parameters.join(", ")})${results.length > 0 ? `: ${results.join(", ")}` : ""}`;
 }
 
+/** After `a is B`, Lua code can use the value of `a` as a `B` when the result is true. */
+function describeProof(signatures: ts.FunctionDeclaration[]): string[] | undefined {
+  const type = signatures.at(-1)?.type;
+  if (!type || !ts.isTypePredicateNode(type)) return undefined;
+  // `@return_cast` belongs to the whole function, not to one overload.
+  if (signatures.length > 1 || type.assertsModifier || !type.type || !ts.isIdentifier(type.parameterName))
+    return refuse(type, "Lua code can use only `a is B`, in a function without overloads");
+  // The value comes from the Lua code.
+  return ["---@return boolean", `---@return_cast ${type.parameterName.text} ${describeType(type.type, true)}`];
+}
+
 /** `signatures` are the overloads of the function, or only the function itself. */
 function describeFunction(name: string, signatures: ts.FunctionDeclaration[]): string {
   const last = signatures.at(-1)!;
@@ -143,7 +154,7 @@ function describeFunction(name: string, signatures: ts.FunctionDeclaration[]): s
   return [
     ...signatures.slice(0, -1).map((signature) => `---@overload ${describeSignature(signature, false)}`),
     ...parameters.map(({ name: parameter, optional, type }) => `---@param ${parameter}${optional ? "?" : ""} ${type}`),
-    ...describeResults(last, false).map((type) => `---@return ${type}`),
+    ...(describeProof(signatures) ?? describeResults(last, false).map((type) => `---@return ${type}`)),
     `function M.${name}(${parameters.map(({ name: parameter }) => parameter).join(", ")}) end`,
   ].join("\n");
 }

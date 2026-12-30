@@ -125,6 +125,22 @@ test("describes each overload, but not the signature of the implementation", () 
   );
 });
 
+test("describes a function that proves the type of its parameter, so that Lua code can use it after the check", () => {
+  const source = `
+    export function is_usable(tick: uint32, surface: LuaSurface | undefined): surface is LuaSurface {}
+    export function is_place(value?: MapPosition | string): value is MapPosition {}
+  `;
+
+  const code = describeForLua("a.ts", source);
+
+  assert.match(
+    code,
+    /---@param surface \(LuaSurface\|nil\)\n---@return boolean\n---@return_cast surface LuaSurface\nfunction M\.is_usable\(/,
+  );
+  // Lua code can pass a list too, and this check does not turn it into a table with fields.
+  assert.match(code, /---@return boolean\n---@return_cast value MapPosition\nfunction M\.is_place\(/);
+});
+
 test("writes the values of constants, so that the Lua type check finds their types", () => {
   const source = `
     const hidden = 60;
@@ -184,6 +200,10 @@ for (const [what, code] of Object.entries({
   "a constant with another name": "export { a as new }; const a = 1;",
   "a function of another module": 'export { f as new } from "./b"; function f(): void {}',
   "a missing parameter type": "export function f(a): void {}",
+  "a function that proves a type by an error": "export function f(a: B | undefined): asserts a is B {}",
+  "a function that proves a type, and has overloads":
+    "export function f(a: string): boolean;export function f(a: B): a is B;export function f(a: B): a is B {}",
+  "a constant that is a function which proves a type": "export const a: (this: void, b?: B) => b is B = c;",
   "a parameter that is taken apart": "export function f({ a }: B): void {}",
   "a rest parameter": "export function f(...a: number[]): void {}",
   "a type parameter": "export function f<T>(a: T): void {}",
