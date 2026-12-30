@@ -6,9 +6,9 @@
 
 ## Repo Layout
 
-- The mod is written in TypeScript: [docs/typescript.md](docs/typescript.md). `src/` holds its code, and `squirrel_madness/` all files that are not code, such as graphics and locale.
-- Factorio loads neither of them, but the built mod in `dist/squirrel_madness/`. `pnpm run build` and all commands that run tests create it from both folders, so never edit files there.
-- `tooling/` holds the tools in TypeScript, and `scripts/` those in JavaScript and Bash.
+- `src/` holds the code of the mod and its tests, in TypeScript: [docs/typescript.md](docs/typescript.md). `squirrel_madness/` holds all files of the mod that are not code, such as graphics, sounds, and locale.
+- Factorio loads neither of them, but the built mod in `dist/squirrel_madness/`. `pnpm run build` and all commands that run tests create it, so never edit files there.
+- `tooling/` holds the tools in TypeScript, with their tests. `scripts/` holds the other scripts. `tools/tests/` holds the Node tests of these scripts and of the files of the mod.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
 - [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. The epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44) holds the open milestones, one sub-issue each, and their order.
 - `planning/notes/` holds dated notes and long agent replies. They are snapshots; the code and `docs/` win over them.
@@ -18,7 +18,7 @@
 - Prefer repo evidence over stale prose. When behavior docs and code disagree, update the docs or note the mismatch.
 - Internal helper entities should stay hidden from normal player interaction unless a task explicitly calls for debug visibility.
 - In markdown and repo documentation, keep paths and links repo-relative unless an absolute path is genuinely necessary.
-- Commit only paths that exist on every contributor's machine. Before changing the debug setup, read [how the debugger finds its profile](README.md#get-the-factorio-debugger-running) and [.vscode/settings.json.example](.vscode/settings.json.example): `.vscode/settings.json` is gitignored and personal; shared changes go into the example file.
+- Commit only paths that exist on every contributor's machine. Before changing the debug setup, read [how the debugger finds its profile](README.md#debugger) and [.vscode/settings.json.example](.vscode/settings.json.example): `.vscode/settings.json` is gitignored and personal; shared changes go into the example file.
 - Contributors work on Windows, WSL, and Linux, so every setup step, script, and example must work on all three. Where they differ, give the command for each system. Before you shorten setup docs, check that each system still has all its steps. In the commit message, name the systems you did not test.
 - If an assistant response would exceed roughly 30 lines, write it to a markdown file in `planning/notes/` and point the user to that file instead of sending it as chat prose.
 
@@ -30,35 +30,47 @@
 
 ## Testing
 
-- Write and test the mod and its behavior in the language of the module: Lua, or TypeScript for a [ported module](docs/typescript.md#port-a-module). Write and test tools and checks of files in Node.
+### Checks
+
+While you work, run the smallest command that covers the change. Before a push, run all checks of each row that fits:
+
+| You changed | Run |
+|---|---|
+| `src/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test` |
+| `src/scripts/` | the row above, `pnpm run check:crap`, and at the end `pnpm run check:mutation` |
+| only the tests of a module in `src/scripts/` | the row for `src/`, and at the end `pnpm run check:mutation` |
+| `tooling/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
+| Node scripts in `scripts/`, or `tools/tests/` | `pnpm run test:node`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
+| sprites or locale | `pnpm run test:node` |
+| other files in `squirrel_madness/` | `pnpm test` |
+| a sprite or sound added, renamed, or removed | also `pnpm run test:tooling`, which checks the files in the release zip |
+| only documentation | none, but try each command and link that you changed |
+
+- **One group of tests:** `node tooling/test-factorio.ts run "incidents"`. All commands are in [docs/typescript.md](docs/typescript.md#commands).
+- **Start Factorio only through these commands**, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
+- **`check:crap`** finds complex functions that are badly tested, and includes `check:crap:node`. It passes only when its last line says `0 new or worse`. When it fails, add tests or split the function: [docs/quality-gates.md](docs/quality-gates.md#crap-check). It judges only the tools that changed since `origin/main`, so run it before the push.
+- **`check:mutation`** measures whether the tests notice wrong code, in your changed lines and in the whole file. Run it in the background, once the implementation is complete and all other checks pass. Only a last line with `0 failed` counts as passed.
+  - **Several pushes for one package or spec:** run it [once for all of them](docs/quality-gates.md#mutation-check), before the last push, with `--since <commit before the work>`.
+  - **A score below 80 %**, in your changed lines or in the whole file: add tests for the survivors that it prints, and run it again. [`pnpm run test:mutation <file>`](docs/quality-gates.md#mutation-tests) measures one file. Never change the target, and never change code only to raise the score.
+  - **Only harmless survivors are left:** [write the reason](docs/quality-gates.md#harmless-survivors) and tell it to the user. Commit it only after the user approved it in the chat.
+- **Work directly on `main`**, without pull requests. Push only when every check of the change is green for the code that you push: the check has ended, and you have read its result. Only `check:mutation` can wait for the last push. When a check cannot run on this machine, tell the user before you push.
+- **All GitHub Actions are off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done, so no check runs after a push. Do not move their files back without the user.
+- Keep the zip in `tools/factorio-test/`: [its README](tools/factorio-test/README.md) says why it is committed.
+- On WSL with a Windows `factorio.exe`, Factorio logs and errors show Windows paths (`C:\…`). Convert them with `wslpath -u` before reading the files.
+
+### Tests
+
 - Every new behavior of the mod gets a runtime test that goes red without the change. Report missing tests you notice; add them when the task touches that feature.
-- Verify the behavior of the mod through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
-- Run the smallest command that covers the change:
-  - mod change, in Lua or TypeScript: `pnpm test` (builds the mod and runs the Node static tests, then [tooling/test-factorio.ts](tooling/test-factorio.ts) builds the mod and runs the Factorio integration tests with the built mod, then a check that [no test of the Lua version is lost](docs/typescript.md#compare-the-names-of-the-tests))
-  - change to only sprite files, locale files, Node scripts in the root folder `scripts/`, or `tools/tests/`: `pnpm run test:node`, which builds the mod first. After adding, renaming, or removing a sprite or sound, also `pnpm run test:tooling`, which checks the files in the release zip
-  - one group of tests while you work: `node tooling/test-factorio.ts run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space). It builds the mod first too
-  - watch mode: `pnpm run test:watch`, which builds the mod and runs the tests again after each saved change
-  - with a game window: `pnpm run test:gui`
-- After a change in `src/scripts/`, also run `pnpm run check:crap` (about 3 minutes). It fails when a function is complex and badly tested. When it fails, to set up a new machine (Windows, WSL, or Linux), and to find weak tests with mutation tests, read and follow [docs/quality-gates.md](docs/quality-gates.md).
-- After a change to a module in `src/scripts/`, or to the tests of one, finish with `pnpm run check:mutation`, once the implementation is complete and all other checks pass. When the work on a package or a spec takes several pushes, run it [once for all of them](docs/quality-gates.md#mutation-check), before the last push, and not before each one, with `pnpm run check:mutation --since <commit before the work>`. Only a last line with `0 failed` counts as passed, because pnpm can report a stopped check as a success. It measures whether the tests notice wrong code in the lines that you changed, and in the whole script. This takes a few minutes for each script, so run it in the background. While your changed lines or the whole script score below 80 %, add tests for the survivors that it prints, and run it again. Never change the target, and never change code only to raise the score. When the remaining survivors are harmless, follow the [mutation check](docs/quality-gates.md#mutation-check), and tell the user the reason that you wrote. Commit a new reason only after the user approved it in the chat.
-- After a change in `src/` or `tooling/`, run `pnpm run check:ts`, `pnpm run test:tooling`, and `pnpm test`. After a change in `tooling/`, also run `pnpm run check:crap:node`, and finish with `pnpm run check:mutation`, with the same rules as for a module in `src/scripts/`. Before you write TypeScript, read and follow [docs/typescript.md](docs/typescript.md). After porting the regions or a later package, also run the [benchmark](docs/typescript.md#benchmark), with nothing else running on the machine.
-- After a change to a Node script in the root folder `scripts/`, or to its test in `tools/tests/`, run `pnpm run check:crap:node` (about 1.5 minutes, on every system, without Factorio). It is the part of `pnpm run check:crap` for the Node scripts and the tools in `tooling/`. When it fails, add tests or split the function. Of the tools, it judges only those that changed since `origin/main`, so run it before the push. Only the last line `0 above 15` counts as passed.
-- To find missing tests of a module in `src/scripts/`, run `pnpm run test:mutation src/scripts/<path>.ts` (a few minutes, needs Factorio). Name several modules in one command, because this is much faster than one command for each. [Mutation tests of the TypeScript modules](docs/quality-gates.md#mutation-tests-of-the-typescript-modules) explains the results.
-- To find missing tests of a tool in `tooling/`, run `pnpm run test:mutation tooling/<path>.ts` (without Factorio). It runs only the test with the [name of the tool](docs/quality-gates.md#mutation-tests-of-the-tools-in-tooling), so every tool needs one.
-- To find missing tests of a Node script, run `pnpm run test:mutation scripts/<name>.js` (about 1 minute, on every system, without Factorio). [Mutation tests of the Node scripts](docs/quality-gates.md#mutation-tests-of-the-node-scripts) explains the results.
-- After a change to a Node script in the root folder `scripts/`, or to a file in `tools/tests/`, first run `pnpm run test:mutation scripts/<name>.js` for each changed script and add the missing tests, before you start the full checks. Then finish with `pnpm run check:mutation` too, with the same rules as for a module in `src/scripts/`. It measures all Node scripts in one run, which takes a few minutes, on every system and without Factorio.
-- Work directly on `main`, without pull requests. Push only when every check above that your change needs is green for the code that you push, except that `check:mutation` can wait for the last push of a package or a spec: the check has ended, and you have read its result. While one still runs in the background, wait for it. When a check cannot run on this machine, tell the user before you push.
-- All GitHub Actions are turned off until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done, so no check runs after a push. Do not move their files back without the user. When they are on, GitHub Actions runs the Node tests, all runtime tests, the CRAP check, and the mutation check of the changed scripts after every push to `main` ([.github/workflows-disabled/checks.yml](.github/workflows-disabled/checks.yml)). A failure blocks nothing, because the code is already on `main`, so fix it before other work. When only documentation changed, it runs just the Node tests and the CRAP check of the Node scripts and tools ([needs-tests.js](scripts/needs-tests.js) decides that). Keep the zip in `tools/factorio-test/`: it is the FactorioTest mod that this job installs, not a release of our mod, and [its README](tools/factorio-test/README.md) says why it is committed.
-- Start Factorio only through these commands, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
-- Test files live in `src/tests/`. Tests for `src/scripts/<pkg>/<sub>.ts` go in `src/tests/<pkg>/<sub>_test.ts`, one focused file per submodule. All other tests go in the file named after the behavior they test, for example `src/tests/research_progression_test.ts`; the behavior decides, not the module that runs last. Tests that only check definitions, such as the values of a prototype or recipe, go in `src/tests/prototypes/`. Never name a test file or a `describe` after a milestone. The build registers each file, so do not add it to `scripts/tests.lua`.
-- On WSL with a Windows `factorio.exe` (`FACTORIO_PATH` points to an `.exe`), Factorio logs and errors show Windows paths (`C:\…`). Convert them with `wslpath -u` before reading the files.
+- Verify the behavior of the mod through runtime tests. Node tests are only for external artifacts, such as whether a file exists, and for the tools.
+- Tests for `src/scripts/<pkg>/<sub>.ts` go in `src/tests/<pkg>/<sub>_test.ts`, one focused file per module. All other tests go in the file named after the behavior they test, for example `src/tests/research_progression_test.ts`; the behavior decides, not the module that runs last. Tests that only check definitions, such as the values of a prototype or recipe, go in `src/tests/prototypes/`. Never name a test file or a `describe` after a milestone.
+- Each tool `tooling/<name>.ts` needs its own test `tooling/tests/<name>.test.ts`, because its [mutation tests](docs/quality-gates.md#mutation-tests-of-the-tools) run only that file.
 
 ## Rule Files and References
 
 - Before your first file change in a session, and before any git work, read and follow [docs/git.md](docs/git.md). It requires you to commit finished work without being asked.
 - Before designing or changing gameplay, read the relevant sections of [docs/Roadmap.md](docs/Roadmap.md) and [docs/QUESTIONS.md](docs/QUESTIONS.md).
 - Before naming a domain concept in code, tests, issues, or docs, use the term defined in [GLOSSARY.md](GLOSSARY.md).
-- When working in `squirrel_madness/**/*.lua`, including splitting or growing a module package, read and follow [docs/lua-guidelines.md](docs/lua-guidelines.md).
+- Before you write TypeScript, read and follow [docs/typescript.md](docs/typescript.md). For code of the mod, in `src/`, also [docs/factorio-guidelines.md](docs/factorio-guidelines.md).
 - Before adding an entity that players can place, writing code that replaces, moves, or removes an entity, or storing data about an entity, read and follow your cases in [docs/entity-checklist.md](docs/entity-checklist.md).
 - Before changing the shape of data in `storage`, a migration, or `on_configuration_changed`, read and follow [docs/old-saves.md](docs/old-saves.md).
 - Before adding or changing a prototype, recipe, crafting machine, or technology, read and follow [docs/prototype-guidelines.md](docs/prototype-guidelines.md).

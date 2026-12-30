@@ -1,104 +1,73 @@
 # SquirrelTrouble
 
-Factorio 2.1 mod workspace for `squirrel_madness`.
+`squirrel_madness` is a Factorio 2.1 mod about squirrels in the forests around a growing factory. It is written in TypeScript, and a build turns it into the Lua code that the game runs.
 
-## Getting Started
+- [AGENTS.md](AGENTS.md): the layout of the repository, and which checks a change needs
+- [docs/typescript.md](docs/typescript.md): all commands, and the rules for the code
+- [docs/quality-gates.md](docs/quality-gates.md): the CRAP check and the mutation tests
+- [docs/Roadmap.md](docs/Roadmap.md): where the mod is heading
 
-This repo uses a split workflow:
+## Setup
 
-- do coding, scripting, and test runs from **WSL**, from **Windows** without WSL, or from **Linux**
-- do in-game debugging from **VS Code on the system where the game runs**: Windows for Windows and WSL, Linux for Linux
+You can work on Windows, in WSL, and on Linux. **Tested so far: only Linux.** Nobody has tried the commands on Windows or in WSL since the mod is written in TypeScript.
 
-The tests run on all three systems, while the `factoriomod-debug` VS Code extension needs to launch the full game.
+| | Windows | WSL | Linux |
+|---|---|---|---|
+| Build, all tests, and the CRAP check | yes | yes | yes |
+| Mutation tests of the tools | yes | yes | yes |
+| Mutation tests of the mod | yes | needs [a second Factorio](#mutation-tests-in-wsl) | yes |
+| [Debugger](#debugger) | yes | with VS Code on Windows | yes |
 
-### Prerequisites
+1. Install **Factorio 2.1**: the game for Windows, also when you work in WSL, or the game for Linux. For tests on Linux, the [headless server](https://factorio.com/download) is enough. `bash scripts/install-factorio.sh <folder>` downloads the right version into a folder that exists.
+2. Install **Node.js 22.18 or newer** on the system where you run the commands. In WSL, also install it on Windows, because the game for Windows needs it.
+3. In WSL, check out the repository on the Windows file system, for example at `/mnt/c/Code/SquirrelTrouble`, which is `C:\Code\SquirrelTrouble` on Windows.
+4. Install pnpm, and then the packages in the root of the repository:
 
-Install these first:
+   ```bash
+   npm install --global pnpm
+   pnpm install
+   ```
 
-- optional: **WSL** with this repo checked out on the Windows filesystem, typically at `C:\Code\SquirrelTrouble` and visible in WSL as `/mnt/c/Code/SquirrelTrouble`
-- **Node.js 22.18 or newer, and pnpm** (see [below](#install-dependencies)), in WSL, on Windows, or on Linux, where you run the tests
-- **Factorio 2.1** installed on Windows, or on Linux if you work there
-- **VS Code** on the same system as the game
-- the VS Code extension `justarandomgeek.factoriomod-debug`
+   pnpm switches to the version that `package.json` names. If the folder `node_modules` comes from npm, delete it first. Do not use `npm install` in this repository, because it ignores `pnpm-lock.yaml`.
 
-The repo already includes:
+5. Create `.env.local` in the root of the repository with the whole path to Factorio, without variables such as `$HOME`. Use only the line for your system:
 
-- `.vscode/launch.json` with Factorio debug launch entries, and `.vscode/tasks.json` with the build that they start
-- `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
-- `tooling/test-factorio.ts` to build the mod and run its Factorio tests on Windows, WSL, and Linux
+   ```bash
+   # Windows, with forward slashes
+   FACTORIO_PATH="C:/Program Files/Factorio/bin/x64/factorio.exe"
+   # WSL
+   FACTORIO_PATH="/mnt/c/Program Files/Factorio/bin/x64/factorio.exe"
+   # Linux
+   FACTORIO_PATH="/home/me/factorio/bin/x64/factorio"
+   ```
 
-### Contributor Workflow
+   If you use one checkout on Windows and in WSL, leave `FACTORIO_PATH` out of this file, because both systems write paths differently. Set it as an environment variable in each system instead. Do not run the tests on both systems at the same time: they share the folder `../.factorio-test/`.
 
-- Use WSL, Windows, or Linux terminals for `git`, editing support tools, `pnpm install`, and `pnpm test`.
-- Use the VS Code on the system where the game runs for live in-game debugging.
-- If you open VS Code from WSL, the debugger path handling will break on Windows-vs-WSL path translation for `config.ini`, `modsPath`, and related debug arguments.
+6. If `../.factorio-test/mods/` contains no `factorio-test_*.zip`, create the folder and copy the zip from `tools/factorio-test/` into it. The automatic download needs a Factorio login.
+7. Run `pnpm test`. The setup is done when it ends without an error, and the output contains `Tests: <n> passed`.
 
-### Install Dependencies
+### Mutation tests in WSL
 
-Install pnpm once. This works on Windows, in WSL, and on Linux:
+They need a Factorio for Linux.
 
-```bash
-npm install --global pnpm
-```
+1. Download and unpack the headless server in the Linux file system, because `/mnt/c` is slow:
 
-Then, in the repo root:
+   ```bash
+   mkdir -p ~/factorio-headless
+   bash scripts/install-factorio.sh ~/factorio-headless
+   ```
 
-```bash
-pnpm install
-```
+2. Add a second path to `.env.local`, and leave `FACTORIO_PATH` on the Windows game:
 
-pnpm switches to the version that `package.json` names. If the folder `node_modules` comes from npm, delete it first. Do not use `npm install` in this repo, because it ignores `pnpm-lock.yaml`.
+   ```bash
+   FACTORIO_LINUX_PATH="/home/me/factorio-headless/factorio/bin/x64/factorio"
+   ```
 
-This installs the local Node dependencies. `factorio-test-cli` finds the local `factoriomod-debug` (fmtk) by itself; no patch is needed.
+3. Run `pnpm run test:mutation src/scripts/squirrels/cooldowns.ts`. The setup is done when the output contains `Mutation score:`.
 
-### Configure Factorio Test Runs
+## Debugger
 
-Create a local `.env.local` in the repo root with your Factorio path.
-
-Typical WSL setup:
-
-```bash
-FACTORIO_PATH="/mnt/c/Program Files/Factorio/bin/x64/factorio.exe"
-```
-
-If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `factorio.exe`. The lines for Windows without WSL and for Linux are in [docs/quality-gates.md](docs/quality-gates.md#setup).
-
-Notes:
-
-- `pnpm test` builds the mod, runs the Node tests, and then calls `tooling/test-factorio.ts`, which builds the mod in `dist/` and tests the built mod. Then it checks that no test of the Lua version is lost
-- when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the script starts the build and the tests with the Node.js of Windows, so install Node.js there too
-- write the whole path into `.env.local`: the script does not replace variables such as `$HOME`
-- the Factorio test scratch directory is `../.factorio-test`
-
-Run the full suite with:
-
-```bash
-pnpm test
-```
-
-Useful variants:
-
-```bash
-pnpm run test:watch
-pnpm run test:gui
-```
-
-### Get The Factorio Tests Running
-
-1. Install Windows Factorio.
-2. Install the Node.js dependencies with `pnpm install`.
-3. Set `FACTORIO_PATH` in `.env.local`.
-4. Run `pnpm test`.
-
-If tests fail because the Factorio path is wrong, fix `FACTORIO_PATH` first. The test script already handles the WSL-to-Windows launch path once the executable path is correct.
-
-### Quality Gates
-
-The [dashboard](https://yulivee.github.io/SquirrelTrouble/metrics/) shows their state on `main`. Setup and use on Windows, WSL and Linux: [docs/quality-gates.md](docs/quality-gates.md).
-
-### Get The Factorio Debugger Running
-
-The debugger loads the built mod in `dist/squirrel_madness/`, and stops only in the Lua files there. It cannot use source maps, so for TypeScript code read [Debug TypeScript code](docs/typescript.md#debug-typescript-code) after the setup.
+The debugger loads the built mod in `dist/squirrel_madness/`, and stops only in the Lua files there. After the setup, read [Debug TypeScript code](docs/typescript.md#debug-typescript-code).
 
 **Not tried with a game window yet:** the debugger of the game stopped at breakpoints in the headless Linux game, without VS Code. [Issue 38](https://github.com/Xemrox/SquirrelTrouble/issues/38) is the try with VS Code, and will name the system. Nobody has tried the built mod with the debugger on Windows.
 
@@ -119,13 +88,13 @@ The game always starts with its default profile, which holds the config, mods, s
 
 Prefer a standalone game: it keeps debug sessions away from your own saves and mods.
 
-1. Open the repo in the VS Code from the first table, and install the recommended extension.
-2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game, and the Factorio extension has created `.luarc.json` in the repo root. If it is missing, select your game again in the status bar. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
+1. Install the VS Code from the first table, open the repo in it, and install the recommended extension `justarandomgeek.factoriomod-debug`.
+2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game.
 3. Start that game once without the debugger. Done when the profile contains `config/config.ini`, which the extension needs.
 4. Build the mod once with `pnpm run build`, in the repo root on any of the systems. Done when `dist/squirrel_madness/info.json` exists.
 5. Link the built mod into the `mods` folder of the profile. Replace `<profile>`, and the repo path if yours is different. When `<profile>/mods/squirrel_madness` is a real folder and not a link, move it away first. A build changes the files in the folder and keeps the folder itself, so you create the link only once.
 
-   Windows and WSL, in PowerShell on Windows. The second line removes only an older link, for example one to the Lua folder `squirrel_madness`. When there is none, it says that it cannot find the file:
+   Windows and WSL, in PowerShell on Windows. The second line removes only an older link. When there is none, it says that it cannot find the file:
 
    ```powershell
    New-Item -ItemType Directory -Force -Path "<profile>\mods"
@@ -149,22 +118,7 @@ Prefer a standalone game: it keeps debug sessions away from your own saves and m
 If something else happens:
 
 - **VS Code says that the task `build mod` failed:** its terminal shows the reason. When it does not find `node`, start VS Code from a terminal in which `node --version` works. Do not choose `Debug Anyway`, because the game then runs the old code.
-- **The breakpoint stays grey, and the game does not stop:** check that the file is in `dist/`. A breakpoint in `squirrel_madness/` or `src/` never stops. Then look into `factorio-current.log` in the profile: it shows which profile the game used (`Write data path`) and which mods it loaded.
-- **The game reports that a module of the mod is not found:** the link still leads to the Lua folder. Repeat step 5.
+- **The breakpoint stays grey, and the game does not stop:** check that the file is in `dist/`. A breakpoint in `src/` never stops. Then look into `factorio-current.log` in the profile: it shows which profile the game used (`Write data path`) and which mods it loaded.
+- **The game reports that a module of the mod is not found:** the link leads to another folder. Repeat step 5.
 
 After a build while the game runs, start the debugger again. The open map keeps the old code, but a new game or a loaded save uses the new code with the old prototypes, and VS Code shows the new file. The commands that run tests also replace the build, with other Lua lines, so do not run them while you debug.
-
-### Repository Paths
-
-Most repo documentation assumes this layout:
-
-- Windows repo path: `C:\Code\SquirrelTrouble`
-- WSL repo path: `/mnt/c/Code/SquirrelTrouble`
-
-## Verification
-
-Run the integration suite with:
-
-```bash
-pnpm test
-```
