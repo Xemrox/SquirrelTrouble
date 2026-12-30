@@ -23,9 +23,19 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run record:lua` | Measures the [Lua version](#record-of-the-lua-version) again (about 2 minutes) |
 | `pnpm run create:busy-save` | Creates [a save in which the mod has much to do](#busy-save) (under 1 minute) |
 | `pnpm run benchmark` | [Compares the speed](#benchmark) of today's code with the Lua version (about 80 seconds, and half a minute more when it must create the save first) |
-| `node scripts/test-factorio.js run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
+| `node tooling/test-factorio.ts run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
+
+### Stop a test run
+
+Press Ctrl+C, also to leave the watch mode. On Linux, it is enough to end only the command, for example with `kill <pid>` for the process `node tooling/test-factorio.ts`: the build, FactorioTest and the game end with it. The last line of the command is then `Tests: stopped, no result`, and its exit code is 1. `pnpm run test:coverage` and `pnpm run test:branches` stop in the same way.
+
+Nothing can pass on `kill -9`. Then the tests go on until their end, and in the watch mode, FactorioTest goes on until you end it. On Windows, ending only the command does not end the game, and in WSL with the Factorio of Windows, this is not certain. Nobody tried a stop on these two systems yet.
+
+A game that hangs can stay after Ctrl+C or after you close the terminal, because FactorioTest gets the signal too and can end first. Then nothing connects the game with the command any more. Look for a process with the name `factorio`, and end it.
+
+A stop during the build can leave a folder `dist/squirrel_madness.new-*`. A later build deletes it when it is a day old.
 
 ### Lines in error messages
 

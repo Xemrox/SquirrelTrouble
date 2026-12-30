@@ -53,7 +53,7 @@ run_tests() (
   done
   # When the game stops after the tests, FactorioTest calls the run a success. The copy of the repository has no node_modules.
   if [[ $status -eq 0 ]]; then
-    NODE_PATH="$REPO/node_modules" node -e 'process.exitCode = require("./scripts/test-factorio.js").checkGameEndedWell(process.argv[1])' \
+    NODE_PATH="$REPO/node_modules" node -e 'process.exitCode = require("./tooling/test-factorio.ts").checkGameEndedWell(process.argv[1])' \
       "$data/factorio-current.log" >> "$data/output.txt" 2>&1 || status=1
   fi
   # Prints everything at once, because lines from slow parts that run at the same time would mix, and check_parts would miss a test.

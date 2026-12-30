@@ -11,7 +11,7 @@ const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const luaparse = require("luaparse");
 const { hashCode } = require("../tooling/typescript-coverage.ts");
-const { DATA } = require("./test-factorio.js");
+const { DATA } = require("../tooling/test-factorio.ts");
 
 const LIMIT = 15;
 const ROOT = path.join(__dirname, "..");

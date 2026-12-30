@@ -114,7 +114,7 @@ export function checkRun({ data, record, replaced, code }: typeof FILES = FILES)
 export function main(args: string[], check = () => checkRun(), out: Pick<Console, "log" | "error"> = console): number {
   if (args.length > 0) {
     // `pnpm test <filter>` passes the filter to this script.
-    out.error('Error: this needs all tests. Run a group with: node scripts/test-factorio.js run "<filter>"');
+    out.error('Error: this needs all tests. Run a group with: node tooling/test-factorio.ts run "<filter>"');
     return 1;
   }
   try {

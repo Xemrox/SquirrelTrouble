@@ -26,7 +26,7 @@ export interface Checkout {
 const git = (repo: string, ...args: string[]): string =>
   execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-/** The variables of the system and of .env.local, as in scripts/test-factorio.js. They contain the path to Factorio. */
+/** The variables of the system and of .env.local, as in tooling/test-factorio.ts. They contain the path to Factorio. */
 export function readEnv(file = path.join(ROOT, ".env.local")): NodeJS.ProcessEnv {
   const own = fs.existsSync(file) ? parseEnv(fs.readFileSync(file, "utf8")) : {};
   const env = { ...process.env, ...own };

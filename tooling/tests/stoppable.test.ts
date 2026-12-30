@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { runChild } from "../stoppable.ts";
 
 const MODULE = path.join(import.meta.dirname, "../stoppable.ts");
@@ -84,4 +85,13 @@ test("a program gives its exit code, and a missing one an error", async () => {
   const { status, error } = await runChild("this-program-does-not-exist", [], {});
   assert.equal(status, null);
   assert.match(String(error), /ENOENT/);
+});
+
+test("a signal while the task calculates at its end counts too", { skip: NO_SIGNALS }, () => {
+  // The task ends before Node looks for signals again.
+  const program = `import { runStoppable } from ${JSON.stringify(pathToFileURL(MODULE).href)};
+const task = async () => { process.kill(process.pid, "SIGTERM"); return 0; };
+await runStoppable(task, "stopped");`;
+  const { status, stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8" });
+  assert.deepEqual([status, stdout], [1, "stopped\n"]);
 });

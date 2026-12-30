@@ -1,5 +1,5 @@
 // Behavioral tests for feeders and space platforms. Surface conditions exist only with Space Age, so the normal
-// run skips these tests. Run them with: node scripts/test-factorio.js run "space.platforms" --mods space-age
+// run skips these tests. Run them with: node tooling/test-factorio.ts run "space.platforms" --mods space-age
 
 import type { LuaSurface, MapPosition } from "factorio:runtime";
 import * as scene from "../scene";

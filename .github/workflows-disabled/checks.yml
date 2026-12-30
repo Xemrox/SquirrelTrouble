@@ -111,7 +111,7 @@ jobs:
         run: |
           mkdir -p ../.factorio-test/mods
           cp tools/factorio-test/*.zip ../.factorio-test/mods/
-      - run: node scripts/test-factorio.js run
+      - run: node tooling/test-factorio.ts run
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - run: pnpm run check:test-names

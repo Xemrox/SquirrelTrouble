@@ -6,7 +6,8 @@ const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { addRecorder, findUnrecorded, readModules, report: reportTypeScript } = require("../tooling/branches.ts");
 const { RECORDER, WRITER, instrument, toLcov } = require("./branch-coverage.js");
-const { DATA, buildMod, run } = require("./test-factorio.js");
+const { DATA, buildMod, run } = require("../tooling/test-factorio.ts");
+const { runStoppable } = require("../tooling/stoppable.ts");
 
 // Wraps the conditions of the Lua code in the built mod. Returns the {file, line} of each one.
 // Only the files in `source` are Lua code of ours. TypeScriptToLua wrote the others, and its plugin already records their conditions.
@@ -26,8 +27,8 @@ function instrumentMod(copy, source) {
   return conditions;
 }
 
-// Returns the exit code.
-function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".."), data = DATA } = {}) {
+// Returns the exit code. The signal stops the build and the game.
+async function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".."), data = DATA, signal } = {}) {
   const outcomesFile = path.join(data, "script-output/branches.txt");
   const report = path.join(data, "script-output/branches.info");
   const copy = path.join(data, "branches-mod");
@@ -40,7 +41,7 @@ function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".
 
   for (const old of [outcomesFile, report, copy]) fs.rmSync(old, { recursive: true, force: true });
   const modules = readModules(root);
-  const buildStatus = build({ args: ["--branches", mod] });
+  const buildStatus = await build({ args: ["--branches", mod], signal });
   if (buildStatus !== 0) return buildStatus;
   const unrecorded = findUnrecorded(modules, copy);
   if (unrecorded.length > 0) {
@@ -49,7 +50,7 @@ function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".
   addRecorder(copy);
   const conditions = instrumentMod(copy, path.join(root, "squirrel_madness"));
 
-  const status = runTests(["run", `--mod-path=${mod}`]);
+  const status = await runTests(["run", `--mod-path=${mod}`], { signal });
   if (status !== 0) return status;
   if (!fs.existsSync(outcomesFile)) return fail(`the test run wrote no branches to ${outcomesFile}`);
   if (!isDeepStrictEqual(readModules(root), modules)) {
@@ -69,4 +70,4 @@ function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".
 
 module.exports = { main };
 
-if (require.main === module) process.exitCode = main();
+if (require.main === module) runStoppable((signal) => main({ signal }), "Branch coverage: stopped, no result");

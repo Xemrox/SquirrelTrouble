@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { scoreLine, summarize } = require("./mutation-results.js");
-const { buildMod } = require("./test-factorio.js");
+const { buildMod } = require("../tooling/test-factorio.ts");
 const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 
 const ROOT = path.join(__dirname, "..");
@@ -231,7 +231,7 @@ async function runStryker(files, tests, { root = ROOT, spawn = runChild, signal,
 
 // Measures the given Node scripts together, for example ["scripts/check-crap.js"], and returns the results of each.
 async function measureNodeScripts(files, { build = buildMod, ...options } = {}) {
-  if (build() !== 0) throw new Error("The build of the mod failed, see the output above");
+  if ((await build({ signal: options.signal })) !== 0) throw new Error("The build of the mod failed, see the output above");
   return runStryker(files, NODE_TESTS, options);
 }
 

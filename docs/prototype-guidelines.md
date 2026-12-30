@@ -4,7 +4,7 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 
 ## Data stage
 
-- Factorio ignores unknown prototype fields, so a misspelled field does nothing. Every run of `scripts/test-factorio.js` lists such fields at the end, for example `Value ROOT.recipe.nut-feeder.enabeld was not used.`, and fails.
+- Factorio ignores unknown prototype fields, so a misspelled field does nothing. Every run of `tooling/test-factorio.ts` lists such fields at the end, for example `Value ROOT.recipe.nut-feeder.enabeld was not used.`, and fails.
 - `data.raw` contains only what is loaded so far. In `data.ts`, a check for another mod's prototype misses everything that mod adds in `data-updates.lua` or `data-final-fixes.lua`. Run the check in a later stage, and list the mod as an optional dependency (`? mod-name`) so that it loads first.
 - `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. The types do not say so. Always write `data.raw["some-type"]?.["name"]`, and check the result before you use it.
 - `data.raw.item` does not contain all items. Tools, ammo, capsules, modules, armor, and guns have their own types.

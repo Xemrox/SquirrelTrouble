@@ -25,7 +25,7 @@ if (log !== undefined) fs.writeFileSync(path.join(data, "factorio-current.log"),
 console.log(output);
 process.exitCode = status;
 `;
-const BUILD = 'require("node:fs").cpSync("squirrel_madness", "dist/squirrel_madness", { recursive: true });';
+const BUILD = 'import fs from "node:fs";\nfs.cpSync("squirrel_madness", "dist/squirrel_madness", { recursive: true });';
 
 // A small repository with the real scripts, in which one test is slow. So the suite has two parts.
 function setUp(t, runs) {
@@ -35,7 +35,8 @@ function setUp(t, runs) {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     fs.writeFileSync(path.join(repo, file), text, { mode });
   };
-  for (const file of ["scripts/test-mutation.sh", "scripts/test-factorio.js", "scripts/check-lua-rules.js", "factorio-test.json"]) {
+  const tools = ["package.json", "test-factorio.ts", "check-test-names.ts", "stoppable.ts"].map((name) => `tooling/${name}`);
+  for (const file of ["scripts/test-mutation.sh", "scripts/check-lua-rules.js", "factorio-test.json", ...tools]) {
     write(file, fs.readFileSync(path.join(ROOT, file)));
   }
   write(FILE, "return 1\n");

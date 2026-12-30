@@ -1,5 +1,6 @@
 // Lets a command stop cleanly. pnpm reports a command that a signal ended as a success, so such a command must end with an exit code.
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { setImmediate } from "node:timers/promises";
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
@@ -13,6 +14,9 @@ export async function runStoppable(task: (signal: AbortSignal) => Promise<number
   } catch (error) {
     if (!stop.signal.aborted) throw error;
   }
+  // Node gives us a signal only between two steps. Without a full round, one that came while the task calculated would be lost.
+  await setImmediate();
+  await setImmediate();
   if (stop.signal.aborted) {
     console.log(message);
     process.exitCode = 1;

@@ -23,7 +23,7 @@ async function checkScripts(t, scripts, { report = "", write = true, status = 0,
     if (write) fs.writeFileSync(destinations[0], report);
     return { status };
   };
-  const build = () => {
+  const build = async () => {
     runs.push("build");
     return buildStatus;
   };
@@ -114,16 +114,20 @@ test("without Git, the command itself fails, so it asks Git what changed", async
   assert.match(lines.join("\n"), /^Error: cannot find the changed tools: /);
 });
 
-test("a stopped check is no pass, and the signal reaches the tests", async (t) => {
+test("a stopped check is no pass, and the signal reaches the build and the tests", async (t) => {
   const stop = new AbortController();
   const start = (command, args, options, signal) => {
     assert.equal(signal, stop.signal);
     stop.abort();
     return { status: null };
   };
+  const build = async ({ signal }) => {
+    assert.equal(signal, stop.signal);
+    return 0;
+  };
   const lines = [];
   const out = { log: (text) => lines.push(text), error: (text) => lines.push(text) };
-  assert.equal(await main({ scripts: [], tools: [], find: () => ({}), build: () => 0, start, signal: stop.signal, out }), 1);
+  assert.equal(await main({ scripts: [], tools: [], find: () => ({}), build, start, signal: stop.signal, out }), 1);
   assert.deepEqual(lines, []);
 });
 

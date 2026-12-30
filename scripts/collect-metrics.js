@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("./check-crap.js");
 const { readCommit } = require("./read-commit.js");
-const { DATA } = require("./test-factorio.js");
+const { DATA } = require("../tooling/test-factorio.ts");
 
 // Adds `branches` and `taken` to each function. A branch belongs to the innermost function around it.
 function countBranches(functions, report) {

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {DATA, readEnv} = require('../../scripts/test-factorio.js');
+const {DATA, readEnv} = require('../../tooling/test-factorio.ts');
 const {BUILT_MOD} = require('./built-mod.js');
 
 const rootDir = path.resolve(__dirname, '..', '..');

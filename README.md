@@ -25,7 +25,7 @@ The repo already includes:
 
 - `.vscode/launch.json` with Factorio debug launch entries, and `.vscode/tasks.json` with the build that they start
 - `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
-- `scripts/test-factorio.js` to build the mod and run its Factorio tests on Windows, WSL, and Linux
+- `tooling/test-factorio.ts` to build the mod and run its Factorio tests on Windows, WSL, and Linux
 - `scripts/factorio-debug-wrapper.sh` for Windows `factorio.exe` launch compatibility
 
 ### Contributor Workflow
@@ -66,7 +66,7 @@ If your Windows install lives somewhere else, point `FACTORIO_PATH` at that `fac
 
 Notes:
 
-- `pnpm test` builds the mod, runs the Node tests, and then calls `scripts/test-factorio.js`, which builds the mod in `dist/` and tests the built mod. Then it checks that no test of the Lua version is lost
+- `pnpm test` builds the mod, runs the Node tests, and then calls `tooling/test-factorio.ts`, which builds the mod in `dist/` and tests the built mod. Then it checks that no test of the Lua version is lost
 - when `FACTORIO_PATH` points to a Windows `.exe` from WSL, the script starts the build and the tests with the Node.js of Windows, so install Node.js there too
 - write the whole path into `.env.local`: the script does not replace variables such as `$HOME`
 - the Factorio test scratch directory is `../.factorio-test`

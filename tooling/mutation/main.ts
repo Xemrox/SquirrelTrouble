@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { readEnv } from "../test-factorio.ts";
 import { measureModules, type Measured, type Options } from "./measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -20,8 +21,6 @@ const { currentCommit, shorten, toLuaReport } = require("../../scripts/test-muta
   shorten: (code: string) => string;
   toLuaReport: (measured: Measured) => object;
 };
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
-const { readEnv } = require("../../scripts/test-factorio.js") as { readEnv: () => NodeJS.ProcessEnv };
 
 export interface Results {
   file: string;

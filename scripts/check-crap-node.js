@@ -9,7 +9,7 @@ const path = require("node:path");
 const { measureFunctions } = require("../tooling/functions.ts");
 const { LIMIT, check, parseLcov, scoreFunctions } = require("./check-crap.js");
 const { findChanges, toolsToTest } = require("./check-mutation.js");
-const { buildMod } = require("./test-factorio.js");
+const { buildMod } = require("../tooling/test-factorio.ts");
 const { listNodeScripts, listTools } = require("./test-mutation.js");
 const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 
@@ -74,7 +74,7 @@ async function main({
   }
   const files = [...scripts, ...tools];
   // Some of the Node tests read the built mod.
-  if (build() !== 0) return 1;
+  if ((await build({ signal })) !== 0) return 1;
   const report = await measureCoverage(root, start, signal);
   if (signal?.aborted) return 1;
   if (report === undefined) {

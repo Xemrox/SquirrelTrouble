@@ -96,7 +96,7 @@ function setUp(t, mutants, status = 0, buildStatus = 0) {
     if (status !== 1) fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ files }));
     return { status: typeof status === "function" ? status(config) : status };
   };
-  const build = () => {
+  const build = async () => {
     runsBeforeBuild.push(runs.length);
     return buildStatus;
   };
@@ -463,13 +463,17 @@ test("a signal reaches each run", async () => {
     signals.push(given);
     return { status: 1 };
   };
+  const build = async (options) => {
+    signals.push(options.signal);
+    return 0;
+  };
   await main(["scripts/a.js"], { scripts: ["scripts/a.js"], measure, signal, out });
   await main(["tooling/a.ts"], { tools: ["tooling/a.ts"], measureTool: measure, signal, out });
   await main(["a.lua"], { spawn, signal, out });
   await main(["src/scripts/a.ts"], { measureTs: measure, signal, out });
-  await assert.rejects(measureNodeScripts(["scripts/a.js"], { build: () => 0, spawn, signal, commit: "abc", root: os.tmpdir() }), /Stryker failed/);
+  await assert.rejects(measureNodeScripts(["scripts/a.js"], { build, spawn, signal, commit: "abc", root: os.tmpdir() }), /Stryker failed/);
   await assert.rejects(measureTools(["tooling/functions.ts"], { spawn, signal, commit: "abc" }), /Stryker failed/);
-  assert.deepEqual(signals, [signal, signal, signal, signal, signal, signal]);
+  assert.deepEqual(signals, [signal, signal, signal, signal, signal, signal, signal]);
 });
 
 test("a system without bash gets an error for a Lua script", async () => {
