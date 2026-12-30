@@ -13,6 +13,7 @@ const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { scoreLine, summarize } = require("./mutation-results.js");
 const { buildMod } = require("../tooling/test-factorio.ts");
 const { runChild, runStoppable } = require("../tooling/stoppable.ts");
@@ -20,6 +21,8 @@ const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 const ROOT = path.join(__dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
 const RESULTS = "mutation-reports-node";
+// A changed copy could end all programs on the computer. A URL has no spaces, which NODE_OPTIONS would split.
+const GUARD = pathToFileURL(path.join(ROOT, "tooling/mutation-guard.ts")).href;
 // Everything that the tests read. Stryker runs them in a copy of these files.
 const INPUTS = [".oxlintrc.json", "factorio-test.json", "package.json", "scripts", "squirrel_madness", "src", "tooling", "tools", "tsconfig.base.json"];
 // Only the tests of the Node scripts read it. Git ignores it, and the files that it is built from are above.
@@ -161,7 +164,7 @@ function currentCommit(git = runGit) {
 }
 
 // Ends the programs that the tests of a changed copy left running, for example an endless loop in a stand-in for the game. They are those
-// with our temporary folder in their variables. Only Linux shows these, so on other systems such programs stay.
+// with our temporary folder, or one inside of it, in their variables. Only Linux shows these, so on other systems such programs stay.
 function endLeftovers(temp) {
   if (process.platform !== "linux") return;
   // One of them can start another one in the meantime, so it looks again. An ended program has no variables. The limit is for one that
@@ -170,7 +173,8 @@ function endLeftovers(temp) {
     found = false;
     for (const pid of listPrograms()) {
       try {
-        if (fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`TMPDIR=${temp}`)) {
+        const variables = fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+        if (variables.some((variable) => `${variable}/`.startsWith(`TMPDIR=${temp}/`))) {
           process.kill(Number(pid), "SIGKILL");
           found = true;
         }
@@ -208,7 +212,8 @@ async function runStryker(files, tests, { root = ROOT, spawn = runChild, signal,
     // A changed script can start what its tests never start. So it finds no game, and the copy has no .env.local.
     const noGame = path.join(folder, "no-game");
     // An endless change can use up all memory. Then the system ends any process, and an innocent change would count as noticed.
-    const nodeOptions = `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=2048`.trim();
+    // The guard is not a changed copy, because the path leads to this checkout.
+    const nodeOptions = [process.env.NODE_OPTIONS, `--import=${GUARD}`, "--max-old-space-size=2048"].filter(Boolean).join(" ");
     const env = { ...process.env, NODE_OPTIONS: nodeOptions, FACTORIO_PATH: noGame, FACTORIO_LINUX_PATH: noGame, TMPDIR: temp, TEMP: temp, TMP: temp };
     const { status, error } = await spawn(process.execPath, [STRYKER, "run", config], { cwd: root, env, stdio: "inherit" }, signal);
     if (status !== 0) throw new Error("Stryker failed, see the output above", { cause: error });

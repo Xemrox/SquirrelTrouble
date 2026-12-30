@@ -178,6 +178,7 @@ The results go to `mutation-reports-node/`, with one `.json` file for each scrip
 
 - A change that no test reaches is a survivor too. The web page shows it as "no coverage".
 - Of a change over several lines, the `.json` file holds only the first and the last line, and a number that changes with the text between them.
+- On Linux and WSL, `process.kill` in a test reaches only programs that the test started. Otherwise, a changed copy of code that ends programs could end all programs on the computer. [mutation-guard.ts](../tooling/mutation-guard.ts) does this. It does not work on macOS, so do not run the mutation tests there. Start the programs of a test with the variables of the test, or it cannot end them.
 - The condition `require.main === module` does not count. With a change there, each test that loads the script would start it, and with it Factorio or Stryker. So start a script only behind this condition, and keep the code there short: no test reaches it.
 - No changed script can start the game: the copy has no `.env.local`, and `FACTORIO_PATH` names a file that does not exist.
 - A comment such as `// Stryker disable` in a script makes the run fail, because it would hide a survivor.

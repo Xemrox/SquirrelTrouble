@@ -5,6 +5,7 @@ const { once } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { summarize } = require("../../scripts/mutation-results.js");
 const { currentCommit, listNodeScripts, listTools, main, measureNodeScripts, measureTools, shorten, strykerPlugins, testOf, toLuaReport } = require("../../scripts/test-mutation.js");
 
@@ -249,15 +250,22 @@ test("programs that the tests of a changed copy left running are ended, and no o
     programs.push(program);
     return program;
   };
-  const other = start(process.env);
+  start(process.env);
   const { measure, runs } = setUp(t, [plus("Killed")], () => {
-    start(runs[0].options.env);
+    const { env } = runs[0].options;
+    start({ ...env, TMPDIR: `${env.TMPDIR}-other` });
+    start(env);
+    // Some tests give their programs a temporary folder of their own.
+    start({ ...env, TMPDIR: path.join(env.TMPDIR, "own") });
     return 0;
   });
   await measure(["scripts/a.js"]);
-  const [, left] = programs;
-  if (left.signalCode === null) await once(left, "exit", { signal: AbortSignal.timeout(5000) });
-  assert.deepEqual([left.signalCode, other.signalCode, other.exitCode], ["SIGKILL", null, null]);
+  const [other, similar, left, inner] = programs;
+  for (const program of [left, inner]) {
+    if (program.signalCode === null) await once(program, "exit", { signal: AbortSignal.timeout(5000) });
+  }
+  assert.deepEqual([left.signalCode, inner.signalCode], ["SIGKILL", "SIGKILL"]);
+  assert.deepEqual([other, similar].map(({ signalCode, exitCode }) => signalCode ?? exitCode), [null, null]);
 });
 
 test("a changed copy cannot find the game", async (t) => {
@@ -269,6 +277,24 @@ test("a changed copy cannot find the game", async (t) => {
     for (const name of ["FACTORIO_PATH", "FACTORIO_LINUX_PATH"]) assert.equal(env[name], path.join(path.dirname(config.tempDirName), "no-game"));
     assert.match(env.NODE_OPTIONS, /(^| )--max-old-space-size=2048$/, "an endless change must not use up the memory of the computer");
   }
+});
+
+test("a changed copy cannot end other programs, because each of its processes loads the guard, and the options of the user stay", async (t) => {
+  const { NODE_OPTIONS } = process.env;
+  t.after(() => {
+    if (NODE_OPTIONS === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = NODE_OPTIONS;
+  });
+  const { measure, runs } = setUp(t, [plus("Killed")]);
+  delete process.env.NODE_OPTIONS;
+  await measure(["scripts/a.js"]);
+  process.env.NODE_OPTIONS = "--no-warnings";
+  await measure(["scripts/a.js"]);
+
+  const guard = path.join(__dirname, "../../tooling/mutation-guard.ts");
+  assert.ok(fs.existsSync(guard));
+  const own = `--import=${pathToFileURL(guard).href} --max-old-space-size=2048`;
+  assert.deepEqual(runs.map(({ options: { env } }) => env.NODE_OPTIONS), [own, `--no-warnings ${own}`]);
 });
 
 test("each tool has its own run, with only the test that has its name, and without a build of the mod", async (t) => {
