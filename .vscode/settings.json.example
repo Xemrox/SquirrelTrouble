@@ -1,7 +1,12 @@
 {
     "//": "Copy this file to .vscode/settings.json and correct the paths for your machine. The real",
-    "//_2": "settings.json is gitignored because every value below is an absolute install path. Keep only",
+    "//_2": "settings.json is gitignored because the versions below are absolute install paths. Keep only",
     "//_3": "the version entries you actually have; the picker in the status bar chooses between them.",
+
+    "//_4": "The debugger opens the files of the built mod. The next build replaces them, so do not edit them.",
+    "files.readonlyInclude": {
+        "dist/squirrel_madness/**": true
+    },
 
     "factorio.versions": [
         {

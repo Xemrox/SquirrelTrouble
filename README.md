@@ -23,7 +23,7 @@ Install these first:
 
 The repo already includes:
 
-- `.vscode/launch.json` with Factorio debug launch entries
+- `.vscode/launch.json` with Factorio debug launch entries, and `.vscode/tasks.json` with the build that they start
 - `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
 - `scripts/test-factorio.js` to build the mod and run its Factorio tests on Windows, WSL, and Linux
 - `scripts/factorio-debug-wrapper.sh` for Windows `factorio.exe` launch compatibility
@@ -99,9 +99,11 @@ The [dashboard](https://yulivee.github.io/SquirrelTrouble/metrics/) shows their 
 
 ### Get The Factorio Debugger Running
 
-**The debugger does not work at the moment:** it loads `squirrel_madness/`, which does not load without the modules that are [TypeScript](docs/typescript.md). [Issue 5](https://github.com/Xemrox/SquirrelTrouble/issues/5) changes this.
+The debugger loads the built mod in `dist/squirrel_madness/`, and stops only in the Lua files there. It cannot use source maps, so for TypeScript code read [Debug TypeScript code](docs/typescript.md#debug-typescript-code) after the setup.
 
-The debugger needs the full game, because the headless server refuses to start with it. Which VS Code to use depends on where the game runs:
+**Not tried with a game window yet:** the debugger of the game stopped at breakpoints in the headless Linux game, without VS Code. [Issue 38](https://github.com/Xemrox/SquirrelTrouble/issues/38) is the try with VS Code, and will name the system. Nobody has tried the built mod with the debugger on Windows.
+
+The debugger needs the full game, because the headless game has no window to play in. Which VS Code to use depends on where the game runs:
 
 | You work on | VS Code | Game |
 |---|---|---|
@@ -121,26 +123,37 @@ Prefer a standalone game: it keeps debug sessions away from your own saves and m
 1. Open the repo in the VS Code from the first table, and install the recommended extensions. Disable `sumneko.lua` for this repo: EmmyLua replaces it.
 2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game, and the Factorio extension has created `.luarc.json` in the repo root. That file gives EmmyLua the types of the Factorio API. If it is missing, select your game again in the status bar. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
 3. Start that game once without the debugger. Done when the profile contains `config/config.ini`, which the extension needs.
-4. Link the mod into the `mods` folder of the profile. Replace `<profile>`, and the repo path if yours is different. The game then always loads the files of the repo, so there is no copy to update.
+4. Build the mod once with `pnpm run build`, in the repo root on any of the systems. Done when `dist/squirrel_madness/info.json` exists.
+5. Link the built mod into the `mods` folder of the profile. Replace `<profile>`, and the repo path if yours is different. When `<profile>/mods/squirrel_madness` is a real folder and not a link, move it away first. A build changes the files in the folder and keeps the folder itself, so you create the link only once.
 
-   Windows and WSL, in PowerShell on Windows:
+   Windows and WSL, in PowerShell on Windows. The second line removes only an older link, for example one to the Lua folder `squirrel_madness`. When there is none, it says that it cannot find the file:
 
    ```powershell
-   New-Item -ItemType Junction -Path "<profile>\mods\squirrel_madness" -Target "C:\Code\SquirrelTrouble\squirrel_madness"
+   New-Item -ItemType Directory -Force -Path "<profile>\mods"
+   cmd /c rmdir "<profile>\mods\squirrel_madness"
+   New-Item -ItemType Junction -Path "<profile>\mods\squirrel_madness" -Target "C:\Code\SquirrelTrouble\dist\squirrel_madness"
    ```
 
-   Linux, in the root of the repo:
+   Linux, in the root of the repo. This replaces an older link:
 
    ```bash
    mkdir -p "<profile>/mods"
-   ln -s "$PWD/squirrel_madness" "<profile>/mods/squirrel_madness"
+   ln -sfn "$PWD/dist/squirrel_madness" "<profile>/mods/squirrel_madness"
    ```
 
-5. Select your game in the status bar, set a breakpoint on line 1 of `squirrel_madness/data.lua`, and start `Factorio Mod Debug`. Done when VS Code stops at the breakpoint while the game loads.
+   Done when `<profile>/mods/squirrel_madness` contains `scripts/util/position.lua`. Only the built mod has this file.
+6. Select your game in the status bar, open `dist/squirrel_madness/data.lua` in the explorer of VS Code, and set a breakpoint on line 1. The quick search does not find files in `dist/`, because Git ignores them.
+7. Start `Factorio Mod Debug` in the view `Run and Debug`. VS Code first runs the task `build mod`, with the Node.js of its own system: on Windows and for WSL that is Node.js for Windows, 22.18 or newer. Done when the terminal shows the task without an error, the game starts, and VS Code stops at line 1 of `dist/squirrel_madness/data.lua` while the game loads.
 
-`.vscode/launch.json` has two more launch configs: `hook Debug Console` also hooks the debug console, and `trace DAP` logs the messages between VS Code and the game.
+`.vscode/launch.json` has two more launch configs: `hook Debug Console` also hooks the debug console, and `trace DAP` writes the messages between VS Code and the game to `dap-trace.log` in the repo root.
 
-If the game does not stop at the breakpoint, `factorio-current.log` in the profile shows which profile the game used (`Write data path`) and which mods it loaded.
+If something else happens:
+
+- **VS Code says that the task `build mod` failed:** its terminal shows the reason. When it does not find `node`, start VS Code from a terminal in which `node --version` works. Do not choose `Debug Anyway`, because the game then runs the old code.
+- **The breakpoint stays grey, and the game does not stop:** check that the file is in `dist/`. A breakpoint in `squirrel_madness/` or `src/` never stops. Then look into `factorio-current.log` in the profile: it shows which profile the game used (`Write data path`) and which mods it loaded.
+- **The game reports that a module of the mod is not found:** the link still leads to the Lua folder. Repeat step 5.
+
+After a build while the game runs, start the debugger again. The open map keeps the old code, but a new game or a loaded save uses the new code with the old prototypes, and VS Code shows the new file. The commands that run tests also replace the build, with other Lua lines, so do not run them while you debug.
 
 The entry `Factorio (WSL wrapper)` in the example starts `factorio.exe` from a VS Code that runs in WSL, through `scripts/factorio-debug-wrapper.sh`. It is not confirmed to work with the current extension, so use VS Code on Windows.
 

@@ -27,6 +27,9 @@ mutation-reports/
 mutation-reports-node/
 .stryker-tmp/
 
+# Messages of the debugger, from the launch config `trace DAP`
+/dap-trace.log
+
 # Common OS and language caches
 .DS_Store
 Thumbs.db
@@ -34,8 +37,8 @@ __pycache__/
 .pytest_cache/
 
 # VS Code workspace settings hold absolute Factorio install paths and per-machine
-# language-server paths, so they are personal. launch.json and extensions.json stay
-# tracked because they are portable. Copy .vscode/settings.json.example to get started.
+# language-server paths, so they are personal. launch.json, tasks.json and extensions.json
+# stay tracked because they are portable. Copy .vscode/settings.json.example to get started.
 .vscode/settings.json
 
 # The Factorio extension generates this config for EmmyLua, with absolute paths.

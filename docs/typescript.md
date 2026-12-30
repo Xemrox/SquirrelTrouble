@@ -49,6 +49,21 @@ The command uses the build that is in `dist/squirrel_madness/` now, so translate
 
 When the build fails, no test starts. The build also fails when a [migration](old-saves.md) needs a module or a function that does not exist. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too, but [measure only the Lua code](quality-gates.md).
 
+### Debug TypeScript code
+
+First [set up the debugger](../README.md#get-the-factorio-debugger-running). Factorio has its own debugger, and the VS Code extension only starts it. It does not know source maps. So a breakpoint in a file in `src/` never stops, and the debugger shows the generated Lua code.
+
+Set the breakpoint in the generated file instead. It has the same path in `dist/squirrel_madness/`: for `src/scripts/util/position.ts`, open `dist/squirrel_madness/scripts/util/position.lua`.
+
+- **Find the Lua line:** search for the name of the function or variable. The names and the order of the code stay the same. `if (accept(center)) return center;` becomes `if accept(center) then`.
+- **Find the TypeScript line** of a Lua line: start `pnpm run translate-error -`, and paste for example `__squirrel_madness__/scripts/util/position.lua:17`.
+- **Variables** have their TypeScript names. Names that start with `____` come from the compiler. Lists start at 1.
+- **After a change in `src/`**, start the debugger again. It builds the mod first, and the Lua lines can move, so check your breakpoints.
+
+The same holds for modules that are still Lua: set the breakpoint in `dist/squirrel_madness/`, not in `squirrel_madness/`. There the lines are the same. Never edit a file in `dist/`, because the next build replaces it.
+
+When the line is hard to find, or moves with each change, write a temporary `debugadapter?.breakpoint();` into the TypeScript code. `typed-factorio` declares it. The game stops there, in the generated Lua file. The list of calls shows `breakpoint` at the top, and your function below it. Without the debugger, the line does nothing. Delete it before you commit.
+
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.

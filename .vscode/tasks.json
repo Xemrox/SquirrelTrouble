@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build mod",
+            "detail": "Creates the mod in dist/squirrel_madness, which the debugger loads",
+            "type": "process",
+            "command": "node",
+            "args": ["tooling/build-mod.ts"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$tsc"
+        }
+    ]
+}

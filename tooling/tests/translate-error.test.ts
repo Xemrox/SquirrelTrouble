@@ -141,27 +141,77 @@ const translateLine = ({ output }: Folders, line: number) => {
   return findLine(map, lua, line);
 };
 
-test("finds a line in each part of the code for which the option sourceMapTraceback has one", (t) => {
+/** Builds the mod of this repo in a folder of its own, and returns how to read its files and translate their lines. */
+function buildMod(t: TestContext, forTests: boolean) {
   const output = path.join(createBuild(t).output, "../real");
   assert.equal(
-    build({ ...FOLDERS, output }, (draft) => compile(draft, true)),
+    build({ ...FOLDERS, output }, (draft) => compile(draft, forTests)),
     0,
   );
+  return (file: string) => {
+    const code = fs.readFileSync(path.join(output, file), "utf8");
+    const lines = code.split("\n");
+    const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
+    return { code, lines, find: (line: number) => findLine(map, lines, line) };
+  };
+}
+
+test("finds a line in each part of the code for which the option sourceMapTraceback has one", (t) => {
+  const read = buildMod(t, true);
 
   for (const file of listGenerated(FOLDERS.source)) {
-    const code = fs.readFileSync(path.join(output, file), "utf8");
+    const { code, lines, find } = read(file);
     const table = /__TS__SourceMapTraceBack\(.*?, \{(.*)\}\);/.exec(code)?.[1];
     assert.ok(table, file);
-    const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
-    const lines = code.split("\n");
     for (const [, lua, first] of table.matchAll(/\["(\d+)"\] = (\d+)/g)) {
-      const found = findLine(map, lines, Number(lua));
+      const found = find(Number(lua));
       // The option names the start of a table or a call, and this names the line in it.
       assert.ok(found !== undefined && found >= Number(first), `${file}:${lua}: ${found} instead of ${first}`);
       if (/^\s*(local|if|for|return|function)\b/.test(lines[Number(lua) - 1]!))
         assert.equal(found, Number(first), file);
     }
   }
+});
+
+// A normal build has no table to compare with. So this compares it with the build for tests, which the test above checks.
+test("finds the same lines in a normal build as in a build for tests", (t) => {
+  const [normal, forTests] = [buildMod(t, false), buildMod(t, true)];
+  const translateAll = ({ lines, find }: ReturnType<typeof normal>) =>
+    lines
+      .map((text, index) => `${find(index + 1)}: ${text}`)
+      // The import and the call that only a build for tests has.
+      .filter((line) => !line.includes("__TS__SourceMapTraceBack") && !line.includes('require("lualib_bundle")'));
+
+  for (const file of listGenerated(FOLDERS.source)) {
+    const found = translateAll(normal(file));
+    assert.deepEqual(found, translateAll(forTests(file)), file);
+    assert.ok(
+      found.some((line) => /^\d/.test(line)),
+      file,
+    );
+  }
+});
+
+// The two tests above compare source maps with each other. This one looks at the code itself.
+test("leads from a function in Lua to the same function in TypeScript", (t) => {
+  const read = buildMod(t, false);
+  let functions = 0;
+
+  for (const file of listGenerated(FOLDERS.source)) {
+    const { lines, find } = read(file);
+    const typeScript = fs.readFileSync(path.join(FOLDERS.source, file.replace(/\.lua$/, ".ts")), "utf8").split("\n");
+    for (const [index, line] of lines.entries()) {
+      const name = /^function ____exports\.(\w+)\(/.exec(line)?.[1];
+      if (name === undefined) continue;
+      functions += 1;
+      assert.match(
+        typeScript[find(index + 1)! - 1]!,
+        new RegExp(`^export function ${name}\\b`),
+        `${file}:${index + 1}`,
+      );
+    }
+  }
+  assert.ok(functions > 0);
 });
 
 test("names the line of a field, and not the start of its table", (t) => {

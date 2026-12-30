@@ -4,17 +4,20 @@
         {
             "type": "factorio",
             "request": "launch",
+            "preLaunchTask": "build mod",
             "name": "Factorio Mod Debug"
         },
         {
             "type": "factorio",
             "request": "launch",
+            "preLaunchTask": "build mod",
             "name": "Factorio Mod Debug (hook Debug Console)",
             "hookDebugConsole": true
         },
         {
             "type": "factorio",
             "request": "launch",
+            "preLaunchTask": "build mod",
             "name": "Factorio Mod Debug (trace DAP)",
             "trace": true
         }
