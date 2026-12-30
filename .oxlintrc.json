@@ -50,6 +50,18 @@
             "message": "Register the function in the module scripts/runtime. A second registration for the same interval silently replaces the first one."
           },
           {
+            "property": "on_init",
+            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+          },
+          {
+            "property": "on_load",
+            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+          },
+          {
+            "property": "on_configuration_changed",
+            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+          },
+          {
             "property": "get_entity_by_unit_number",
             "message": "Store the LuaEntity itself instead of its unit number. This lookup returns nil unless the prototype has the flag get-by-unit-number, and spawners, belts, containers and our own entities do not have it."
           }

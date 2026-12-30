@@ -120,13 +120,12 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "const { on_event } = script;",
       "const { on_nth_tick: register } = script;",
       "const events = script; events.on_event(defines.events.on_tick, f);",
-    ],
-    good: [
       "script.on_init(f);",
+      "script.on_load(f);",
       "script.on_configuration_changed(f);",
-      "const on_event = 1;",
-      "f(defines.events.on_tick);",
+      "const { on_init: start } = script;",
     ],
+    good: ["const on_event = 1;", "f(defines.events.on_tick);"],
   },
   {
     name: "an entity is not looked up by its unit number",
@@ -135,7 +134,12 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     // This file may register events, but the other entry of the rule still applies.
     file: "src/scripts/runtime.ts",
     bad: ["f(() => game.get_entity_by_unit_number(1));", "f(() => { const { get_entity_by_unit_number } = game; });"],
-    good: ["script.on_event(defines.events.on_tick, f);", "script.on_nth_tick(60, f);", "f(() => game.get_player(1));"],
+    good: [
+      "script.on_event(defines.events.on_tick, f);",
+      "script.on_nth_tick(60, f);",
+      "script.on_init(f); script.on_load(f); script.on_configuration_changed(f);",
+      "f(() => game.get_player(1));",
+    ],
   },
   {
     name: "a module is not loaded with require()",

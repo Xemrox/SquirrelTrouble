@@ -139,8 +139,7 @@ function incidents_by_kind(): Record<string, number> {
 }
 
 interface RecordedHandlers {
-  on_init?: Action;
-  on_configuration_changed?: Action;
+  setup: LuaMap<"on_init" | "on_configuration_changed", Action>;
   nth_tick: LuaMap<uint32, Handler>;
   events: LuaMap<EventName, Handler>;
 }
@@ -150,13 +149,13 @@ interface RecordedHandlers {
  * test can reach on_init and on_configuration_changed.
  */
 function recorded_handlers(): RecordedHandlers {
-  const handlers: RecordedHandlers = { events: new LuaMap(), nth_tick: new LuaMap() };
+  const handlers: RecordedHandlers = { setup: new LuaMap(), events: new LuaMap(), nth_tick: new LuaMap() };
   const recorder = {
     on_init: (handler: Action) => {
-      handlers.on_init = handler;
+      handlers.setup.set("on_init", handler);
     },
     on_configuration_changed: (handler: Action) => {
-      handlers.on_configuration_changed = handler;
+      handlers.setup.set("on_configuration_changed", handler);
     },
     on_nth_tick: (interval: uint32, handler: Handler) => {
       handlers.nth_tick.set(interval, handler);
@@ -1501,7 +1500,7 @@ describe("runtime start of a game or a new mod version", () => {
     prepare_untracked_world();
     player().force.set_spawn_position(ORIGIN, surface());
 
-    recorded_handlers().on_init!();
+    recorded_handlers().setup.get("on_init")!();
 
     check_tracked_world();
     assert.equal(
@@ -1521,7 +1520,7 @@ describe("runtime start of a game or a new mod version", () => {
     storage.squirrels.get(squirrel_id)!.entity = spawn(constants.names.squirrel_panicked, at(0, 10));
     storage.player_region_centers = new LuaMap();
 
-    recorded_handlers().on_configuration_changed!();
+    recorded_handlers().setup.get("on_configuration_changed")!();
 
     check_tracked_world();
     assert.equal(constants.names.squirrel, squirrels.entity_for_squirrel_id(squirrel_id)!.name);
@@ -1536,7 +1535,7 @@ describe("runtime start of a game or a new mod version", () => {
     it(`draws the nuts of the feeders again: ${setup}`, () => {
       prepare_untracked_world();
 
-      recorded_handlers()[setup]!();
+      recorded_handlers().setup.get(setup)!();
 
       assert.is_true(only_entry(storage.feeders).nuts_drawing!.valid);
     });
@@ -1546,7 +1545,7 @@ describe("runtime start of a game or a new mod version", () => {
       storage.region_refresh_queue = [];
       storage.region_refresh_enqueued = new LuaMap();
 
-      recorded_handlers()[setup]!();
+      recorded_handlers().setup.get(setup)!();
 
       assert.equal(queued, storage.region_refresh_queue.length);
     });
