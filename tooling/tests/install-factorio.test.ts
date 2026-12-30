@@ -20,6 +20,8 @@ function write(file: string, text: string): void {
 interface StandIn extends Pick<Options, "platform" | "signal"> {
   /** The version that the repository names. Its download holds the text `game <version>`. */
   version?: string;
+  /** The checksum that the repository names, instead of the one of this version. */
+  checksum?: string;
   /** What curl downloads instead. */
   download?: string;
   curlStatus?: number;
@@ -42,9 +44,13 @@ function setUp(t: TestContext) {
     const { version = "2.1.28", curlStatus = 0, tarStatus = 0, unpacked = PROGRAM, missing, duringTar } = standIn;
     const archive = `game ${version}`;
     const versionFile = path.join(root, "version.sh");
-    write(versionFile, `# The version\nFACTORIO_VERSION=${version}\nFACTORIO_SHA256=${sha256(archive)}\n`);
+    write(
+      versionFile,
+      `# The version\nFACTORIO_VERSION=${version}\nFACTORIO_SHA256=${standIn.checksum ?? sha256(archive)}\n`,
+    );
     const started: string[][] = [];
-    const spawn: Options["spawn"] = async (command, given) => {
+    const spawn: Options["spawn"] = async (command, given, _options, signal) => {
+      assert.equal(signal, standIn.signal, `a stop also ends ${command}`);
       if (command === missing) return { status: null, error: new Error("ENOENT") };
       if (given[0] === "--version") return { status: 0 };
       started.push([command, ...given]);
@@ -116,6 +122,16 @@ test("another version in the repository is downloaded, and the old installation 
   assert.deepEqual((await install({ version: "2.1.29" })).programs, []);
 });
 
+test("the same version with another checksum is not taken for installed", async (t) => {
+  const { read, install } = setUp(t);
+  await install();
+
+  const { exitCode, programs } = await install({ download: "new build", checksum: sha256("new build") });
+
+  assert.deepEqual([exitCode, programs], [0, ["curl", "tar"]]);
+  assert.equal(read(PROGRAM), "new build");
+});
+
 test("an installation without its program is not complete, so it is replaced", async (t) => {
   const { target, read, install } = setUp(t);
   await install();
@@ -138,6 +154,19 @@ test("a folder that the script did not create stays as it is, because it can hol
   ]);
   assert.equal(read(PROGRAM), "by hand");
   assert.deepEqual(fs.readdirSync(target), ["factorio"]);
+});
+
+// Windows creates a link only with special rights.
+test("a link to a missing folder stays as it is", { skip: process.platform === "win32" }, async (t) => {
+  const { root, target, install } = setUp(t);
+  fs.mkdirSync(target, { recursive: true });
+  const folder = path.join(target, "factorio");
+  fs.symlinkSync(path.join(root, "other-disk"), folder);
+
+  const { exitCode, programs } = await install();
+
+  assert.deepEqual([exitCode, programs], [1, []]);
+  assert.equal(fs.readlinkSync(folder), path.join(root, "other-disk"));
 });
 
 test("a download with a wrong checksum is deleted before anything unpacks it", async (t) => {

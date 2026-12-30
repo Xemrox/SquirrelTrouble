@@ -152,7 +152,10 @@ test("a tool in TypeScript is measured like a script, with the same limit", asyn
 });
 
 test("a bad function fails the check only in a script, in a changed tool, and in a tool whose test changed", async (t) => {
-  const scripts = { "scripts/a.js": "const one = () => 1;\n", "tooling/mutation/b.ts": COMPLEX };
+  const scripts = {
+    "scripts/a.js": "const one = () => 1;\n",
+    "tooling/mutation/b.ts": `${COMPLEX}const small = () => 1;\n`,
+  };
   const report = "SF:scripts/a.js\nFN:1,one\nFNDA:1,one\nDA:1,1\nend_of_record\n";
   for (const changed of [["tooling/mutation/b.ts"], ["tooling/tests/mutation-b.test.ts"]]) {
     assert.equal((await checkScripts(t, scripts, { report, changed })).exitCode, 1, changed[0]);
