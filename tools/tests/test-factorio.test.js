@@ -29,7 +29,7 @@ const WSL = { platform: "linux", release: "6.6.87.2-microsoft-standard-WSL2" };
 const LINUX = { platform: "linux", release: "6.8.0-60-generic" };
 
 // The rules for Lua code need this file.
-const SOURCES = { "scripts/storage.lua": "local TABLES, NUMBERS = {}, {}" };
+const SOURCES = { "src/scripts/storage.ts": "const TABLES = {}, NUMBERS = {}, REMOVED = [];" };
 
 const captured = (t, method) => {
   const { mock } = t.mock.method(console, method, () => {});

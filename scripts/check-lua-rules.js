@@ -5,7 +5,8 @@ const path = require("node:path");
 const luaparse = require("luaparse");
 
 const MOD = "squirrel_madness";
-const STORAGE_FILE = "scripts/storage.lua";
+// The only file that this check reads as TypeScript. Its path starts at the root of the repository.
+const STORAGE_FILE = "src/scripts/storage.ts";
 const EVENTS_FILE = "scripts/runtime.lua";
 
 // The stages that have a global, for the globals that some stage of Factorio lacks.
@@ -80,12 +81,19 @@ function storageKey(node) {
 }
 
 // The names in the lists TABLES, NUMBERS, and REMOVED of the storage file.
-function readStorageKeys(ast) {
-  const fieldsOf = (list) => ast.body.find((node) => node.type === "LocalStatement" && node.variables[0].name === list)?.init[0].fields ?? [];
-  return {
-    ensured: new Set(["TABLES", "NUMBERS"].flatMap(fieldsOf).map((field) => field.key.name)),
-    removed: new Set(fieldsOf("REMOVED").map((field) => field.value.raw.slice(1, -1))),
+function readStorageKeys(source) {
+  // Here and not at the top, because it takes 0.2 s, and many scripts load this file without a check.
+  const ts = require("typescript");
+  const file = ts.createSourceFile(STORAGE_FILE, source, ts.ScriptTarget.ESNext);
+  const variables = file.statements.filter(ts.isVariableStatement).flatMap(({ declarationList }) => declarationList.declarations);
+  const namesIn = (list) => {
+    const value = variables.find(({ name }) => name.text === list)?.initializer;
+    const entries = value?.properties?.map(({ name }) => name) ?? value?.elements?.map((entry) => (ts.isStringLiteralLike(entry) ? entry : undefined));
+    // Without its names, every use of a stored key would be a finding.
+    if (!entries?.every((entry) => entry?.text)) throw new Error(`Cannot read the list ${list} in ${STORAGE_FILE}. Write each name directly into it.`);
+    return entries.map(({ text }) => text);
   };
+  return { ensured: new Set([...namesIn("TABLES"), ...namesIn("NUMBERS")]), removed: new Set(namesIn("REMOVED")) };
 }
 
 function checkFile(file, ast, storageKeys) {
@@ -129,11 +137,10 @@ function checkFile(file, ast, storageKeys) {
 
   function checkStorageKey(node, scope) {
     const key = storageKey(node);
-    // Without keys, storage.lua itself has a syntax error.
-    if (!key || scope.storage || stage !== "runtime" || !storageKeys || storageKeys.ensured.has(key)) return;
+    if (!key || scope.storage || stage !== "runtime" || storageKeys.ensured.has(key)) return;
     if (!storageKeys.removed.has(key)) report(node, MESSAGES.storage(key));
     // Tests and migrations may use removed keys, because old saves have them.
-    else if (inScripts && file !== STORAGE_FILE) report(node, MESSAGES.removedStorage(key));
+    else if (inScripts) report(node, MESSAGES.removedStorage(key));
   }
 
   // The field is undefined unless the code reads `name.field`.
@@ -275,9 +282,9 @@ function checkFile(file, ast, storageKeys) {
   return findings.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-// Takes {path inside the mod: source}, returns [{file, line, column, message}].
-function checkRules(sources) {
-  if (!(STORAGE_FILE in sources)) throw new Error(`Cannot find ${STORAGE_FILE}, which lists the storage keys`);
+// Takes {path inside the mod: source} of the Lua files, and STORAGE_FILE. Returns [{file, line, column, message}].
+function checkRules({ [STORAGE_FILE]: storage, ...sources }) {
+  if (storage === undefined) throw new Error(`Cannot find ${STORAGE_FILE}, which lists the storage keys`);
   const asts = {};
   const syntaxErrors = [];
   for (const [file, source] of Object.entries(sources)) {
@@ -290,7 +297,7 @@ function checkRules(sources) {
     }
   }
 
-  const keys = asts[STORAGE_FILE] ? readStorageKeys(asts[STORAGE_FILE]) : undefined;
+  const keys = readStorageKeys(storage);
   const findings = Object.entries(asts).flatMap(([file, ast]) => {
     try {
       return checkFile(file, ast, keys);
@@ -304,9 +311,12 @@ function checkRules(sources) {
 // The findings that stop a test run before the game starts: a require that would crash the game later.
 const findLateRequires = (sources) => checkRules(sources).filter(({ message }) => message === MESSAGES.require);
 
-function readMod(root = path.join(__dirname, "..", MOD)) {
-  const files = fs.readdirSync(root, { recursive: true }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".lua")).sort();
-  return Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]));
+// Returns what checkRules takes.
+function readMod(root = path.join(__dirname, "..")) {
+  const mod = path.join(root, MOD);
+  const files = fs.readdirSync(mod, { recursive: true }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".lua")).sort();
+  const paths = [...files.map((file) => [file, path.join(mod, file)]), [STORAGE_FILE, path.join(root, STORAGE_FILE)]];
+  return Object.fromEntries(paths.map(([file, full]) => [file, fs.readFileSync(full, "utf8")]));
 }
 
 function printFindings(findings, { out = console, env = process.env } = {}) {
@@ -320,7 +330,7 @@ function printFindings(findings, { out = console, env = process.env } = {}) {
 // Returns the exit code.
 function main({ sources = readMod(), out = console } = {}) {
   const findings = checkRules(sources);
-  const count = Object.keys(sources).length;
+  const count = Object.keys(sources).filter((file) => file !== STORAGE_FILE).length;
   printFindings(findings, { out });
   out.log(`lua rules: ${findings.length} finding(s) in ${count} files`);
   return findings.length === 0 ? 0 : 1;

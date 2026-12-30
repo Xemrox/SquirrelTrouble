@@ -198,7 +198,7 @@ const oneStorageType: Rule = {
       context.report({
         node,
         message:
-          "Use the global storage without a declaration here, and add a missing key in src/scripts/storage.ts. A second type hides a key that no game has. While scripts/storage.lua is not ported, port it first.",
+          "Use the global storage without a declaration here, and add a missing key in src/scripts/storage.ts. A second type hides a key that no game has.",
       });
     },
   }),

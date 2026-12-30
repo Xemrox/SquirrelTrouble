@@ -5,7 +5,6 @@ require("tests.coverage")
 
 require("tests.smoke_test")
 require("tests.scene_test")
-require("tests.storage_test")
 require("tests.runtime_test")
 require("tests.squirrel_steps_test")
 require("tests.surface_data_test")

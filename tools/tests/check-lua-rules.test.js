@@ -6,20 +6,17 @@ const path = require("node:path");
 const { checkRules, findLateRequires, main, printFindings, readMod } = require("../../scripts/check-lua-rules.js");
 
 const STORAGE = `
-local TABLES = {
-  squirrels = keep
-}
-local NUMBERS = {
-  next_squirrel_id = 1
-}
-local REMOVED = {
-  "old_panels"
-}
-function storage_lib.ensure()
-end`;
+const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
+  squirrels: keep,
+};
+const NUMBERS: StoredNumbers = {
+  next_squirrel_id: 1,
+};
+const REMOVED = ["old_panels"];
+export function ensure(): void {}`;
 
 const linesOf = (file, source) =>
-  checkRules({ "scripts/storage.lua": STORAGE, [file]: source }).map(({ line, message }) => `${line} ${message}`);
+  checkRules({ "src/scripts/storage.ts": STORAGE, [file]: source }).map(({ line, message }) => `${line} ${message}`);
 
 // [rule, file, bad code, line and start of the message, good code]
 const RULES = [
@@ -140,21 +137,16 @@ test("checks calls with braces or a text instead of parentheses", () => {
 
 test("stops a test run for a require in an event, but not for other findings", () => {
   const control = 'script.on_nth_tick(60, function()\n  pcall(function()\n    require("scripts.b")\n  end)\nend)';
-  const findings = findLateRequires({ "scripts/storage.lua": STORAGE, "control.lua": control });
+  const findings = findLateRequires({ "src/scripts/storage.ts": STORAGE, "control.lua": control });
   assert.deepEqual(findings.map(({ file, line }) => `${file}:${line}`), ["control.lua:3"]);
 });
 
 test("names the file that it cannot check", () => {
-  assert.throws(() => checkRules({ "scripts/storage.lua": STORAGE, "scripts/a.lua": Symbol("no text") }), /Cannot check scripts\/a\.lua/);
+  assert.throws(() => checkRules({ "src/scripts/storage.ts": STORAGE, "scripts/a.lua": Symbol("no text") }), /Cannot check scripts\/a\.lua/);
 });
 
 test("fails without the file that lists the storage keys", () => {
-  assert.throws(() => checkRules({ "scripts/a.lua": "" }), /Cannot find scripts\/storage\.lua/);
-});
-
-test("reports only the syntax error when storage.lua has one", () => {
-  const findings = checkRules({ "scripts/storage.lua": "x = 1 // 2", "scripts/a.lua": "function f() return storage.squirrels end" });
-  assert.deepEqual(findings.map(({ file }) => file), ["scripts/storage.lua"]);
+  assert.throws(() => checkRules({ "scripts/a.lua": "" }), /Cannot find src\/scripts\/storage\.ts/);
 });
 
 test("allows game and storage at the top of a migration", () => {
@@ -208,31 +200,35 @@ test("prints a finding in GitHub Actions as an error at its line", () => {
 
 test("passes and counts the files without a finding", () => {
   const out = output();
-  assert.equal(main({ sources: { "scripts/storage.lua": STORAGE }, out }), 0);
-  assert.deepEqual(out.rows, ["lua rules: 0 finding(s) in 1 files"]);
+  assert.equal(main({ sources: { "src/scripts/storage.ts": STORAGE }, out }), 0);
+  assert.deepEqual(out.rows, ["lua rules: 0 finding(s) in 0 files"]);
 });
 
 test("fails and prints the findings", () => {
   const out = output();
-  assert.equal(main({ sources: { "scripts/storage.lua": STORAGE, "scripts/a.lua": "a.active = 1" }, out }), 1);
+  assert.equal(main({ sources: { "src/scripts/storage.ts": STORAGE, "scripts/a.lua": "a.active = 1" }, out }), 1);
   assert.match(out.rows[0], /scripts\/a\.lua(:|,line=)1\b/);
-  assert.equal(out.rows[1], "lua rules: 1 finding(s) in 2 files");
+  assert.equal(out.rows[1], "lua rules: 1 finding(s) in 1 files");
 });
 
 test("does not pass when it read no file, for example after a wrong path", () => {
-  assert.throws(() => main({ sources: {}, out: output() }), /Cannot find scripts\/storage\.lua/);
+  assert.throws(() => main({ sources: {}, out: output() }), /Cannot find src\/scripts\/storage\.ts/);
 });
 
-test("reads the Lua files of the mod, sorted and with forward slashes", (t) => {
+test("reads the Lua files of the mod and the storage file, sorted and with forward slashes", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lua-rules-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  fs.mkdirSync(path.join(root, "a"));
-  for (const file of ["b.lua", "a/z.lua", "c.lua.txt"]) fs.writeFileSync(path.join(root, file), `-- ${file}`);
-  assert.deepEqual(Object.entries(readMod(root)), [["a/z.lua", "-- a/z.lua"], ["b.lua", "-- b.lua"]]);
+  for (const folder of ["squirrel_madness/a", "src/scripts"]) fs.mkdirSync(path.join(root, folder), { recursive: true });
+  for (const file of ["squirrel_madness/b.lua", "squirrel_madness/a/z.lua", "squirrel_madness/c.lua.txt", "src/scripts/storage.ts", "src/scripts/a.ts"])
+    fs.writeFileSync(path.join(root, file), `-- ${file}`);
+  assert.deepEqual(Object.entries(readMod(root)), [
+    ["a/z.lua", "-- squirrel_madness/a/z.lua"], ["b.lua", "-- squirrel_madness/b.lua"], ["src/scripts/storage.ts", "-- src/scripts/storage.ts"],
+  ]);
 });
 
 test("reads the mod of this repository without an argument", () => {
-  assert.ok("scripts/storage.lua" in readMod());
+  assert.ok("scripts/runtime.lua" in readMod());
+  assert.ok(checkRules(readMod()).every(({ message }) => !message.startsWith("Add ")));
 });
 
 const messagesOf = (file, source) => linesOf(file, source).map((line) => line.replace(/^\d+ /, ""));
@@ -260,32 +256,51 @@ test("takes the stage from the whole path", () => {
 
 test("reports the line and the column, sorted by both", () => {
   const source = 'local b = require("scripts.b")\nlocal run = b.run; a.active = 1\n  a.active = 1\nlocal half = 1';
-  const findings = checkRules({ "scripts/storage.lua": STORAGE, "scripts/a.lua": source });
+  const findings = checkRules({ "src/scripts/storage.ts": STORAGE, "scripts/a.lua": source });
   assert.deepEqual(findings.map(({ line, column }) => `${line}:${column}`), ["2:1", "2:20", "3:3"]);
 });
 
 test("reports a syntax error at its place, without the place in the message", () => {
-  const [{ line, column, message }] = checkRules({ "scripts/storage.lua": STORAGE, "scripts/a.lua": "local x = 1\nlocal y = )" });
+  const [{ line, column, message }] = checkRules({ "src/scripts/storage.ts": STORAGE, "scripts/a.lua": "local x = 1\nlocal y = )" });
   assert.deepEqual([line, column], [2, 11]);
   assert.match(message, /^(?!\[).* near '\)'\. Factorio runs Lua 5\.2/);
 });
 
 test("keeps the reason why it cannot check a file", () => {
-  assert.throws(() => checkRules({ "scripts/storage.lua": STORAGE, "scripts/a.lua": Symbol("no text") }), (error) => error.cause instanceof TypeError);
+  assert.throws(() => checkRules({ "src/scripts/storage.ts": STORAGE, "scripts/a.lua": Symbol("no text") }), (error) => error.cause instanceof TypeError);
   // So many terms parse, but are too deep to walk.
   const deep = `local x = 1${" + 1".repeat(30000)}`;
-  assert.throws(() => checkRules({ "scripts/storage.lua": STORAGE, "scripts/a.lua": deep }),
+  assert.throws(() => checkRules({ "src/scripts/storage.ts": STORAGE, "scripts/a.lua": deep }),
     (error) => error.message.startsWith("Cannot check scripts/a.lua: ") && error.cause instanceof RangeError);
 });
 
-test("reads a storage file with only some of its lists", () => {
-  const storage = "function storage_lib.f() end\nlocal TABLES = { squirrels = keep }";
-  assert.deepEqual(checkRules({ "scripts/storage.lua": storage, "scripts/a.lua": "function f() return storage.squirrels end" }), []);
+test("fails when it cannot read a list of the storage file", () => {
+  const uses = "function f() return storage.squirrels end";
+  const others = "const NUMBERS = {};\nconst REMOVED = [];";
+  for (const [list, code] of [
+    ["TABLES", others],
+    ["TABLES", `const TABLES = makeTables();\n${others}`],
+    ["TABLES", `const TABLES = { ...more };\n${others}`],
+    ["TABLES", `const TABLES = { [name]: keep };\n${others}`],
+    ["NUMBERS", "const TABLES = {};\nconst REMOVED = [];"],
+    ["REMOVED", "const TABLES = {}, NUMBERS = {};\nconst REMOVED = [...more];"],
+    // The name of a constant is not the key.
+    ["REMOVED", "const TABLES = {}, NUMBERS = {};\nconst REMOVED = [OLD_PANELS];"],
+  ]) {
+    assert.throws(() => checkRules({ "src/scripts/storage.ts": code, "scripts/a.lua": uses }),
+      { message: `Cannot read the list ${list} in src/scripts/storage.ts. Write each name directly into it.` });
+  }
+});
+
+test("names the storage file and the key", () => {
+  assert.deepEqual(messagesOf("scripts/a.lua", "local function f()\n  return storage.squirels, storage.old_panels\nend"), [
+    "Add squirels to TABLES or NUMBERS in src/scripts/storage.ts. Otherwise storage.squirels is nil in a new game and in old saves.",
+    "Do not use storage.old_panels: ensure() in src/scripts/storage.ts removes this old key, so it is always nil here.",
+  ]);
 });
 
 // Each of these lines is allowed.
 const ALLOWED = [
-  ["a removed storage key in storage.lua", "scripts/storage.lua", `${STORAGE}\nfunction f() storage.old_panels = nil end`],
   ["a field of the result of another call", "scripts/a.lua", "local a = f()\nlocal x = a.b"],
   ["a method of another table with the name of an event", "scripts/a.lua", "other.script.on_event(1, f)\nscript.on_event_filter(1)"],
   ["pairs over anything else", "scripts/a.lua", "for k in pairs(t) do end\npairs()\nfor k in pairs(f()) do end"],

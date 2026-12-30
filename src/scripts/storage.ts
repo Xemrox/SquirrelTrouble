@@ -1,0 +1,595 @@
+// Everything that the mod stores. A new table or number needs its type, and one line in TABLES or NUMBERS. The Lua
+// check of the stored keys reads TABLES, NUMBERS and REMOVED too: scripts/check-lua-rules.js.
+//
+// The types describe the tables as they are in saves, so a change here needs a migration. Each table is plain data:
+// a LuaMap or a LuaSet is only a table in Lua, without a metatable. The modules that own the data are still Lua, so
+// their types stand here, without `export`. When a module is ported, move its types there, and import them.
+
+import type {
+  LocalisedString,
+  LuaCustomChartTag,
+  LuaEntity,
+  LuaPin,
+  LuaRenderObject,
+  MapPosition,
+  uint32,
+  uint64,
+} from "factorio:runtime";
+
+// From scripts/regions/: factors, events, store, and queue.
+
+interface RegionFactors {
+  tree_count: number;
+  sapling_count: number;
+  nut_tree_count: number;
+  harvested_nut_tree_count: number;
+  feeder_count: number;
+  stocked_feeders: number;
+  empty_feeders: number;
+  recent_tree_loss: number;
+  recent_squirrel_deaths: number;
+  recent_rough_handling: number;
+  recent_relocations: number;
+  instant_pollution: number;
+  canopy_score: number;
+  nut_tree_bonus: number;
+  stocked_feeder_bonus: number;
+  reforestation_bonus: number;
+  relocation_bonus: number;
+  empty_feeder_penalty: number;
+  recent_tree_loss_penalty: number;
+  squirrel_death_penalty: number;
+  rough_handling_penalty: number;
+  rolling_pollution_penalty: number;
+  forest_health: number;
+  forest_health_band: string;
+  squirrel_unrest: number;
+  squirrel_unrest_band: string;
+  squirrel_trust: number;
+  squirrel_trust_band: string;
+  habitat_pressure: number;
+  habitat_pressure_band: string;
+  drivers: string[];
+}
+
+interface RegionEvent {
+  tick: uint32;
+  amount: number;
+}
+
+interface Region extends RegionFactors {
+  surface_index: uint32;
+  region_x: number;
+  region_y: number;
+  last_updated_tick: uint32;
+  dirty: boolean;
+  /** The reports call it rolling_pollution. */
+  pollution: number;
+  last_pollution_sample_tick?: uint32;
+  pollution_samples: number[];
+  tree_loss_events: RegionEvent[];
+  squirrel_death_events: RegionEvent[];
+  rough_handling_events: RegionEvent[];
+  relocation_events: RegionEvent[];
+}
+
+interface QueuedRegion {
+  surface_index: uint32;
+  region_x: number;
+  region_y: number;
+}
+
+interface PlayerRegionCenter {
+  surface_index: uint32;
+  x: number;
+  y: number;
+}
+
+// From scripts/habitat/: lifecycle and tutorials.
+
+/** A sapling or a harvested nut tree that becomes a nut tree. */
+interface TrackedTree {
+  surface_index: uint32;
+  position: MapPosition;
+  mature_tick: uint32;
+}
+
+interface PendingReplacement {
+  surface_index: uint32;
+  position: MapPosition;
+  name: string;
+  due_tick: uint32;
+}
+
+/** The hints that a force has already seen. */
+interface ForceTutorials {
+  deforestation_hint?: boolean;
+  sapling_hint?: boolean;
+  harvest_hint?: boolean;
+  arboriculture_hint?: boolean;
+  wildlife_diversion_hint?: boolean;
+}
+
+// From scripts/feeders/module.
+
+interface FeederRecord {
+  surface_index: uint32;
+  position: MapPosition;
+  nut_count: uint32;
+  stocked: boolean;
+  nuts_drawing?: LuaRenderObject;
+}
+
+// From scripts/squirrels/: target, carrying, belt, state, intent, record, storage, and stash.
+
+interface SquirrelTarget {
+  target_type: "belt" | "chest" | "feeder" | "stash";
+  /** It can be invalid. */
+  entity: LuaEntity;
+  unit_number?: uint64;
+  name: string;
+  position: MapPosition;
+  item_name?: string;
+  count: uint32;
+  /** The transport line of the item on a belt. */
+  line_index?: uint32;
+  /** How much the squirrel likes the target, while it compares targets. */
+  score?: number;
+}
+
+/** The stolen items that a squirrel carries. */
+interface SquirrelLoot {
+  name: string;
+  count: uint32;
+  /** It is missing in a save of an older version, where the items are normal. */
+  quality?: string;
+}
+
+interface BeltRide {
+  /** The belt under the squirrel. */
+  belt: SquirrelTarget;
+  /** The transport line of this belt that carries the squirrel. */
+  line_index: uint32;
+  /** The distance to the end of this line. */
+  remaining: number;
+  last_tick: uint32;
+}
+
+interface RegionActivity {
+  last_theft_tick: uint32;
+  grief_until_tick: uint32;
+  last_spawn_tick: uint32;
+}
+
+type SquirrelState = "calm" | "curious" | "mischievous" | "agitated" | "grieving";
+type SquirrelMode = "idle" | "roam" | "approach" | "inspect" | "blocking" | "retreat" | "flee";
+type SquirrelIntent = "feed" | "inspect" | "steal" | "deposit";
+
+interface SquirrelRecord {
+  squirrel_id: uint32;
+  /** It can be invalid. */
+  entity: LuaEntity;
+  entity_unit_number?: uint64;
+  surface_index: uint32;
+  region_x: number;
+  region_y: number;
+  home_position: MapPosition;
+  /** A player relocated the squirrel, so it stays when no player is near. */
+  relocated?: true;
+  state: SquirrelState;
+  mode: SquirrelMode;
+  /** When it is missing in the mode "blocking", it means "steal". */
+  intent?: SquirrelIntent;
+  target?: SquirrelTarget;
+  carrying?: SquirrelLoot;
+  destination?: MapPosition;
+  arrival_distance?: number;
+  excursion_target?: SquirrelTarget;
+  excursion_intent?: SquirrelIntent;
+  next_decision_tick: uint32;
+  action_due_tick: uint32;
+  last_action_tick: uint32;
+  blocking_until_tick?: uint32;
+  last_loot_name?: string;
+  stash_id?: uint32;
+  render_id?: LuaRenderObject;
+  render_count_id?: LuaRenderObject;
+  roam_step?: uint32;
+  feeder_nibbles_remaining?: uint32;
+  belt_ride?: BeltRide;
+  feared_player_index?: uint32;
+  fear_until_tick?: uint32;
+  fear_position?: MapPosition;
+  flight_goal_position?: MapPosition;
+  /** The least distance to the goal so far. */
+  flight_nearest_goal_distance?: number;
+  /** When the squirrel reached that distance. */
+  flight_nearest_goal_tick?: uint32;
+  /** How near the engineer can come to the goal. When it is missing, the default distance counts. */
+  flight_goal_min_distance_squared?: number;
+  flee_last_progress_tick?: uint32;
+  flee_last_progress_position?: MapPosition;
+}
+
+interface RegionSquirrels {
+  /** The squirrel ids. */
+  ids: LuaSet<uint32>;
+  count: uint32;
+}
+
+interface RegionStashes {
+  /** The stash ids. */
+  ids: LuaSet<uint32>;
+}
+
+interface ForestStash {
+  stash_id: uint32;
+  /** It can be invalid. */
+  entity: LuaEntity;
+  surface_index: uint32;
+  region_x: number;
+  region_y: number;
+  position: MapPosition;
+}
+
+// From scripts/incidents/module, and from scripts/retaliation/: waves and feedback.
+
+type IncidentKind = "death" | "rough-handling" | "relocation";
+
+interface RevengeSource {
+  name: string;
+  position: MapPosition;
+}
+
+interface Incident {
+  incident_id: uint32;
+  surface_index: uint32;
+  player_index: uint32;
+  kind: IncidentKind;
+  tick: uint32;
+  region_x: number;
+  region_y: number;
+  position: MapPosition;
+  marker_position: MapPosition;
+  message_key: string;
+  /** A relocation has none. */
+  severity?: number;
+  /** Only a death has it. */
+  retaliation_level?: number;
+  /** Only a death has it. */
+  revenge_source?: RevengeSource;
+  destination_region_x?: number;
+  destination_region_y?: number;
+  destination_position?: MapPosition;
+  destination_forest_health?: number;
+  destination_squirrel_trust?: number;
+  destination_habitat_pressure?: number;
+  destination_tree_mass?: number;
+  destination_score?: number;
+}
+
+interface RetaliationIncident {
+  incident_id: uint32;
+  tick: uint32;
+  severity: number;
+  kind: IncidentKind;
+}
+
+interface RetaliationWave {
+  incident_id: uint32;
+  trigger: IncidentKind;
+  tick: uint32;
+  severity: number;
+  retaliation_level: number;
+  target_position: MapPosition;
+  source_position: MapPosition;
+}
+
+interface LaunchedWave extends RetaliationWave {
+  launched_tick: uint32;
+  unit_name?: string;
+  unit_count: uint32;
+  unit_positions: MapPosition[];
+  status: "no-source" | "no-units" | "launched";
+}
+
+/** The incidents of one player on one surface, and the waves that answer them. */
+interface RetaliationState {
+  surface_index: uint32;
+  player_index: uint32;
+  recent_incidents: RetaliationIncident[];
+  total_severity: number;
+  pending_wave?: RetaliationWave;
+  last_wave?: LaunchedWave;
+}
+
+/** A pin or an alert that a player sees until it expires. */
+interface RetaliationFeedback {
+  kind: "death-site-pin" | "relocation-destination-pin" | "revenge-source-alert";
+  player_index: uint32;
+  incident_id: uint32;
+  expires_tick: uint32;
+  /** Only a pin has it. */
+  surface_index?: uint32;
+  /** Only a pin has it. */
+  tag?: LuaCustomChartTag | LuaPin;
+  /** Only a death site has it. */
+  tag_number?: uint32;
+  /** Only a pin has it. */
+  position?: MapPosition;
+  /** Only a death site has it. */
+  text?: string;
+  /** Only an alert has it. */
+  entity?: LuaEntity;
+  entity_unit_number?: uint64;
+  /** Only an alert has it. */
+  message?: LocalisedString;
+}
+
+// From scripts/selection/: lifecycle, survey, feeder, and squirrel. And from scripts/relocation.
+
+interface SelectionPanel {
+  caption: LocalisedString;
+  width: uint32;
+  labels: LocalisedString[];
+}
+
+interface SelectionContent<State> {
+  /** A kind of entity without a panel has none. */
+  panel?: SelectionPanel;
+  state: State;
+}
+
+/** What a player sees while an entity is selected. */
+interface SelectionRecord<Content> {
+  unit_number?: uint64;
+  surface_index: uint32;
+  render_ids: uint64[];
+  /** Overlays from before 2026-12-22 have none, until `on_configuration_changed` removes them. */
+  content?: Content;
+}
+
+interface SurveyState {
+  powered?: boolean;
+  region_count: uint32;
+  member_regions: { region_x: number; region_y: number }[];
+  exact_radius: number;
+  tree_count: number;
+  forest_health: number;
+  squirrel_unrest: number;
+  squirrel_trust: number;
+  habitat_pressure: number;
+}
+
+interface FeederState {
+  stocked: boolean;
+  radius: number;
+}
+
+interface SquirrelPanelState {
+  region_x: number;
+  region_y: number;
+  state: SquirrelState;
+  habitat_pressure: number;
+  habitat_pressure_band: string;
+  relocation_available: boolean;
+  relocation_locked: boolean;
+  relocation_region_x?: number;
+  relocation_region_y?: number;
+  relocation_forest_health?: number;
+  relocation_squirrel_trust?: number;
+  relocation_habitat_pressure?: number;
+  relocation_tree_mass?: number;
+  relocation_candidate_count: uint32;
+  local_radius?: number;
+  belt_interest_radius?: number;
+}
+
+interface RelocationCandidate {
+  region_x: number;
+  region_y: number;
+  forest_health: number;
+  squirrel_trust: number;
+  habitat_pressure: number;
+  tree_mass: number;
+  score: number;
+}
+
+interface SquirrelSelectionContent extends SelectionContent<SquirrelPanelState> {
+  /** It is missing until the force has the technology for the relocation. */
+  found?: { destination?: RelocationCandidate; candidate_count: uint32 };
+}
+
+/** While a lock is there, the squirrel stays selected although the cursor has left it. */
+interface SquirrelSelectionLock {
+  squirrel_id?: uint32;
+  squirrel_unit_number?: uint64;
+  surface_index: uint32;
+  expires_tick: uint32;
+  next_refresh_tick: uint32;
+  clear_candidate_tick?: uint32;
+  skip_extend_until_tick?: uint32;
+}
+
+// The tables. A LuaMap<uint32, …> has gaps, and its keys are the same numbers in Lua. A list has no gaps.
+
+/** The key is the surface index. */
+type BySurface<Value> = LuaMap<uint32, Value>;
+/** The key is `x,y` of a region or a chunk. */
+type ByPlace<Value> = LuaMap<string, Value>;
+
+type StoredTables = {
+  /** A region of an old save has only some fields, until the store of the regions reads it and adds the others. */
+  regions: BySurface<ByPlace<Partial<Region>>>;
+  seeded_chunks: BySurface<LuaSet<string>>;
+  /** By sapling id. */
+  saplings: LuaMap<uint32, TrackedTree>;
+  /** By the id of the harvested nut tree. */
+  harvested_nut_trees: LuaMap<uint32, TrackedTree>;
+  pending_entity_replacements: PendingReplacement[];
+  /** By force index. */
+  force_tutorials: LuaMap<uint32, ForceTutorials>;
+  /** By unit number. */
+  feeders: LuaMap<uint64, FeederRecord>;
+  /** By squirrel id. */
+  squirrels: LuaMap<uint32, SquirrelRecord>;
+  /** The inner key is the stash id. */
+  squirrel_stashes: BySurface<LuaMap<uint32, ForestStash>>;
+  squirrel_region_activity: BySurface<ByPlace<RegionActivity>>;
+  /** The last tick of the cooldown. The key is the unit number of the target as a text, or `surface:name:x:y`. */
+  squirrel_target_cooldowns: LuaMap<string, uint32>;
+  squirrel_region_index: BySurface<ByPlace<RegionSquirrels>>;
+  /** The squirrel id by unit number. */
+  squirrel_entity_index: LuaMap<uint64, uint32>;
+  squirrel_stashes_by_region: BySurface<ByPlace<RegionStashes>>;
+  /** How many squirrels are on their way to a stash, by stash id. */
+  squirrel_stash_target_counts: LuaMap<uint32, uint32>;
+  /** The tick of the last rough handling. The key is `unit number of the squirrel:player`. */
+  squirrel_damage_attribution: LuaMap<string, uint32>;
+  /** By incident id. */
+  squirrel_incidents: LuaMap<uint32, Incident>;
+  /** The key is `surface:player`. */
+  squirrel_retaliation: LuaMap<string, RetaliationState>;
+  squirrel_retaliation_feedback: RetaliationFeedback[];
+  region_refresh_queue: QueuedRegion[];
+  /** The key is `surface:x:y`. */
+  region_refresh_enqueued: LuaMap<string, true>;
+  /** The key is the player index, or `player:view` for the place that a player looks at in remote view. */
+  player_region_centers: LuaMap<uint32 | string, PlayerRegionCenter>;
+  /** By player index, like the next three. */
+  survey_station_overlays: LuaMap<uint32, SelectionRecord<SelectionContent<SurveyState>>>;
+  feeder_selection_overlays: LuaMap<uint32, SelectionRecord<SelectionContent<FeederState>>>;
+  squirrel_selection_overlays: LuaMap<uint32, SelectionRecord<SquirrelSelectionContent>>;
+  squirrel_selection_locks: LuaMap<uint32, SquirrelSelectionLock>;
+  /** The ids of the squirrels. */
+  squirrel_active_belt_riders: LuaSet<uint32>;
+  /** How many squirrels block a belt. The key is like the one of squirrel_target_cooldowns. */
+  squirrel_belt_block_counts: LuaMap<string, uint32>;
+};
+
+type StoredNumbers = {
+  version: uint32;
+  last_refresh_tick: uint32;
+  next_sapling_id: uint32;
+  next_harvested_nut_tree_id: uint32;
+  next_squirrel_id: uint32;
+  next_squirrel_stash_id: uint32;
+  next_squirrel_incident_id: uint32;
+  squirrel_last_cleanup_tick: uint32;
+};
+
+declare global {
+  const storage: StoredTables & StoredNumbers;
+}
+
+// What happens to the entries of a surface that is gone. A new surface can get the same index.
+
+export type IsGone = (surface_index: uint32) => boolean;
+
+/** The names of the tables with this type. */
+type NameOf<Table> = {
+  [Name in keyof StoredTables]: StoredTables[Name] extends Table ? Name : never;
+}[keyof StoredTables];
+
+/** The key is the surface index. */
+function drop_by_key(name: NameOf<ReadonlyLuaMap<uint32, unknown>>, is_gone: IsGone): void {
+  for (const [surface_index] of storage[name]) {
+    if (is_gone(surface_index)) storage[name].delete(surface_index);
+  }
+}
+
+/** The key starts with the surface index and a colon. A target cooldown can also have a unit number as its key. */
+function drop_by_key_start(name: NameOf<ReadonlyLuaMap<string, unknown>>, is_gone: IsGone): void {
+  for (const [key] of storage[name]) {
+    const [start] = string.match(key, "^(%d+):");
+    const surface_index = tonumber(start);
+    if (surface_index !== undefined && is_gone(surface_index)) storage[name].delete(key);
+  }
+}
+
+/** The table is a list, and each entry has a surface_index. */
+function drop_from_list(name: NameOf<{ surface_index: uint32 }[]>, is_gone: IsGone): void {
+  const lists: Record<typeof name, { surface_index: uint32 }[]> = storage;
+  const kept: { surface_index: uint32 }[] = [];
+  for (const entry of lists[name]) {
+    if (!is_gone(entry.surface_index)) kept.push(entry);
+  }
+  lists[name] = kept;
+}
+
+/** The entries have no surface, or the module that writes them also drops them. */
+function keep(): void {}
+
+type DropEntries<Name> = (name: Name, is_gone: IsGone) => void;
+
+const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
+  regions: drop_by_key,
+  seeded_chunks: drop_by_key,
+  saplings: keep,
+  harvested_nut_trees: keep,
+  pending_entity_replacements: drop_from_list,
+  force_tutorials: keep,
+  feeders: keep,
+  squirrels: keep,
+  squirrel_stashes: drop_by_key,
+  squirrel_region_activity: drop_by_key,
+  squirrel_target_cooldowns: drop_by_key_start,
+  squirrel_region_index: drop_by_key,
+  squirrel_entity_index: keep,
+  squirrel_stashes_by_region: drop_by_key,
+  squirrel_stash_target_counts: keep,
+  squirrel_damage_attribution: keep,
+  squirrel_incidents: keep,
+  squirrel_retaliation: drop_by_key_start,
+  squirrel_retaliation_feedback: keep,
+  region_refresh_queue: drop_from_list,
+  region_refresh_enqueued: drop_by_key_start,
+  player_region_centers: keep,
+  survey_station_overlays: keep,
+  feeder_selection_overlays: keep,
+  squirrel_selection_overlays: keep,
+  squirrel_selection_locks: keep,
+  squirrel_active_belt_riders: keep,
+  squirrel_belt_block_counts: keep,
+};
+
+const NUMBERS: StoredNumbers = {
+  version: 8,
+  last_refresh_tick: 0,
+  next_sapling_id: 1,
+  next_harvested_nut_tree_id: 1,
+  next_squirrel_id: 1,
+  next_squirrel_stash_id: 1,
+  next_squirrel_incident_id: 1,
+  squirrel_last_cleanup_tick: 0,
+};
+
+// Old saves still have these keys.
+const REMOVED = [
+  "squirrel_region_targets",
+  "survey_station_panels",
+  "squirrel_selection_panels",
+  "squirrel_step_feedback",
+  "squirrel_ignored_removals",
+];
+
+export function ensure(): void {
+  // Before this function, any key can be missing, and a removed one can be there.
+  const tables: { [Name in keyof StoredTables]?: object } = storage;
+  for (const [name] of pairs(TABLES)) tables[name] = tables[name] ?? {};
+
+  const numbers: Partial<StoredNumbers> = storage;
+  for (const [name, first_value] of pairs(NUMBERS)) numbers[name] = numbers[name] ?? first_value;
+
+  const old: Record<string, unknown> = storage;
+  for (const name of REMOVED) old[name] = undefined;
+}
+
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- it ties the name to the function in TABLES
+function drop_entries<Name extends keyof StoredTables>(name: Name, is_gone: IsGone): void {
+  TABLES[name](name, is_gone);
+}
+
+export function drop_surfaces(is_gone: IsGone): void {
+  for (const [name] of pairs(TABLES)) drop_entries(name, is_gone);
+}

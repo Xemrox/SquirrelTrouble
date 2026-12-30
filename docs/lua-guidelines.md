@@ -37,7 +37,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 
 ## Storage
 
-- `scripts/storage.lua` names each stored table and number once, with its first value. For a table, say there how the entries of a deleted surface leave it. `on_init`, `on_configuration_changed`, and the periodic refresh call `ensure()`, which adds what is missing. When you remove a key, add it to `REMOVED`, so that old saves drop it.
+- [storage.ts](../src/scripts/storage.ts) names each stored table and number, with its [type](typescript.md#types-of-the-storage) and its first value. For a table, say there how the entries of a deleted surface leave it. `on_init`, `on_configuration_changed`, and the periodic refresh call `ensure()`, which adds what is missing. When you remove a key, add it to `REMOVED`, so that old saves drop it.
 - Before you store a new kind of value, read `auxiliary/storage.html`.
 - Store the `LuaEntity` itself, not its unit number: the game cannot find most entities by it.
 - Before you change the shape of stored data, read [old-saves.md](old-saves.md).

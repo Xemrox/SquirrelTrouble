@@ -144,8 +144,7 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 | `Cannot find name 'game'`, or another global of Factorio | The [stage](../src/tsconfig.runtime.json) of this file does not have it. In the settings and data stage, read `mods["<name>"]` instead of `script.active_mods`, and in the data stage `data.raw` instead of `prototypes`. Move other code to `src/scripts/`, and call it from an event. At runtime, read `prototypes` instead of `data.raw`, and `script.active_mods` instead of `mods` |
 | `Property 'global' does not exist on type 'SettingsGlobal'` | The data stage has only `settings.startup`. Read the other settings in `src/scripts/` |
 | `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it |
-| `Cannot find name 'storage'` at runtime | The storage has no types yet. Port `scripts/storage.lua` first, and declare `storage` with `declare global` in `src/scripts/storage.ts`, as [below](#types-of-the-storage) |
-| A key does not exist on the type of `storage` | Add the key in the storage module. Otherwise it is nil in a new game and in old saves. A key that `ensure()` removes is always nil in `src/scripts/` |
+| A key does not exist on the type of `storage` | Add the key in the [storage module](#types-of-the-storage). Otherwise it is nil in a new game and in old saves. A key that `ensure()` removes is always nil in `src/scripts/` |
 
 Each file in `src/` belongs to one stage: `settings*.ts`, `data*.ts` and `prototypes/`, `tests/`, and everything else to the runtime stage.
 
@@ -166,21 +165,13 @@ A package is a folder in `scripts/`, except `util/`, which holds single modules.
 
 ### Types of the storage
 
-Declare `storage` in `src/scripts/storage.ts`. The linter accepts it only there and in `src/types/storage.d.ts`. The projects of the runtime stage and of the tests both read this file. Tie the lists of `ensure()` to the types, so that a key without a first value is a type error, too:
+[storage.ts](../src/scripts/storage.ts) declares `storage`, and names every stored key. The linter accepts a declaration only there and in `src/types/storage.d.ts`.
 
-```ts
-type StoredTables = { squirrels: Record<number, Squirrel> };
-type StoredNumbers = { next_squirrel_id: number };
-
-declare global {
-  const storage: StoredTables & StoredNumbers;
-}
-
-const TABLES: Record<keyof StoredTables, DropEntries> = { squirrels: keep };
-const NUMBERS: StoredNumbers = { next_squirrel_id: 1 };
-```
-
-Do not put a key into the types that `ensure()` removes. A test or a migration that needs one uses `// @ts-expect-error` with the reason.
+- **A new key** needs its type in `StoredTables` or `StoredNumbers`, and a line in `TABLES` or `NUMBERS`. When one of the two is missing, or when the function that drops the entries of a deleted surface does not fit the table, it is a type error. Write each name directly into `TABLES`, `NUMBERS` and `REMOVED`, because [check-lua-rules.js](../scripts/check-lua-rules.js) reads them there for the Lua code.
+- **A key that `ensure()` removes** has no type. Only a test or a migration needs one. It uses `// @ts-expect-error` with the reason, or `const stored: Record<string, unknown> = storage`.
+- **Shapes:** the types say what saves hold today. A field is optional when some saves lack it. A change needs a [migration](old-saves.md).
+- **Tables with ids or texts as keys** are a `LuaMap`, or a `LuaSet` when each value is `true`. Read them with `storage.squirrels.get(id)`. Both are plain tables in Lua, their keys stay the same numbers, and TypeScript finds a key of the wrong kind. `delete` on a `Record` is slower, because it calls a helper of TypeScriptToLua. Only a list without gaps is an array.
+- **When you port a module that owns a type** in `storage.ts`, move the type there, export it, and import it with `import type` in `storage.ts`. Until then it has no `export`, because the Lua type check would find two classes with the same name.
 
 ## Traps
 

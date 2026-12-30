@@ -1086,14 +1086,6 @@
       {"line":103,"column":80,"code":"local belt_interest_radius = intent_ops.state_wander_distance(state, report) + local_radius","operator":"arithmetic_operator","original":"+","replacement":"*"}
     ]
   },
-  "squirrel_madness/scripts/storage.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 100,
-    "mutants": 11,
-    "noticed": 11,
-    "timedOut": 0,
-    "survivors": []
-  },
   "squirrel_madness/scripts/surface_data.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 93.7,

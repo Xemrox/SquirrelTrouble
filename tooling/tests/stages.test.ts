@@ -148,15 +148,11 @@ test("only a stored key of the storage module can be used", (t) => {
     "print(storage.squirrels);",
     "}",
   ];
-  const isPorted = fs.existsSync(path.join(ROOT, "src/scripts/storage.ts"));
-
   const errors = check(t, { "scripts/a.ts": code, "tests/a_test.ts": code });
 
   for (const file of ["scripts/a.ts", "tests/a_test.ts"]) {
     const found = errors.filter((error) => error.startsWith(file));
     const lines = [...new Set(found.map((error) => Number(/:(\d+) /.exec(error)?.[1])))].toSorted((a, b) => a - b);
-    assert.deepEqual(lines, isPorted ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6, 7, 8]);
+    assert.deepEqual(lines, [2, 3, 4, 5, 6, 7]);
   }
-  // Until the storage is ported, there is no list of keys for TypeScript, so every use is an error.
-  if (!isPorted) for (const error of errors) assert.match(error, /Cannot find name 'storage'/);
 });
