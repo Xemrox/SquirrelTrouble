@@ -12,43 +12,6 @@
       {"line":159,"column":130,"code":"entity = belt_theft.start_belt_block(record, entity, belt, current_tick) or target_ops.resolve_entity_reference(record.entity) or entity","operator":"logical_operator","original":"or","replacement":"and"}
     ]
   },
-  "squirrel_madness/scripts/squirrels/decisions.lua": {
-    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
-    "score": 96,
-    "mutants": 127,
-    "noticed": 122,
-    "timedOut": 0,
-    "survivors": [
-      {"line":54,"column":12,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":102,"column":51,"code":"elseif target_type == \"chest\" and record.intent == \"steal\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":183,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":">="}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/module.lua": {
-    "commit": "58b0750379c41aeb256489c6310f6a517b279862",
-    "score": 87.1,
-    "mutants": 109,
-    "noticed": 95,
-    "timedOut": 0,
-    "survivors": [
-      {"line":119,"column":48,"code":"if tick % constants.squirrel_update_interval == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":129,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":141,"column":11,"code":"(tick or game.tick) + constants.squirrel_grief_duration","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":159,"column":22,"code":"if fear_until_tick and fear_position then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":161,"column":3,"code":"elseif record.carrying then","operator":"control_flow","original":"elseif record.carrying then\n    modes.start_retreat(record, entity, current_tick)","replacement":""},
-      {"line":161,"column":10,"code":"elseif record.carrying then","operator":"condition_negation","original":"record.carrying","replacement":"not (record.carrying)"},
-      {"line":163,"column":3,"code":"else","operator":"control_flow","original":"else\n    modes.send_home(record, entity, current_tick)","replacement":""},
-      {"line":216,"column":18,"code":"if not (record and entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":216,"column":29,"code":"if not (record and entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":217,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":233,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":244,"column":33,"code":"record.action_due_tick = tick or game.tick","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":246,"column":34,"code":"record.last_action_tick = tick or game.tick","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":263,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
-    ]
-  },
   "squirrel_madness/scripts/squirrels/population.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 90.6,
@@ -94,16 +57,6 @@
       {"line":293,"column":25,"code":"if remaining_capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
       {"line":294,"column":5,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""},
       {"line":304,"column":17,"code":"while created < spawn_budget do","operator":"relational_operator","original":"<","replacement":"~="}
-    ]
-  },
-  "squirrel_madness/scripts/surface_data.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 93.7,
-    "mutants": 16,
-    "noticed": 15,
-    "timedOut": 0,
-    "survivors": [
-      {"line":17,"column":18,"code":"return index == surface_index","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
   "src/scripts/debug/module.ts": {

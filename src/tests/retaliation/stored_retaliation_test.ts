@@ -2,7 +2,7 @@
 // turns this test red needs a migration. The test uses only the interface of the package, and reads the storage as data.
 
 import type { uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import { surface } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";

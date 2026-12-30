@@ -16,7 +16,7 @@ import type {
   SignalID,
   uint32,
 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import { surface } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as feedback from "../../scripts/retaliation/feedback";

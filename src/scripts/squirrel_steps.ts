@@ -1,9 +1,9 @@
 // What happens when the engineer steps on a squirrel. The runtime and the debug commands both report steps.
 
 import type { LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "./constants";
 import * as selection from "./selection/module";
+import * as squirrels from "./squirrels/module";
 import * as nearest from "./util/nearest";
 
 /** A step of the player at the position scares the squirrel there, if there is one. It is not rough handling. */

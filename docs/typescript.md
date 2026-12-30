@@ -82,7 +82,7 @@ When the line is hard to find, or moves with each change, write a temporary `deb
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, for example `scripts.squirrels.module`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.squirrels.field`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
+- Import a module that is still Lua by its Lua name, for example `scripts.squirrels.debug`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). Declare a test helper that is still Lua, for example `tests.squirrels.field`, in [lua-test-helpers.d.ts](../src/types/lua-test-helpers.d.ts). The compiler cannot compare these files with the Lua code, so read the Lua code first.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`, after the tests that are still Lua. Do not add it to `scripts/tests.lua`.
 - Prepare the places of a test with [scene.ts](../src/tests/scene.ts), and read the messages to players with [player_messages.ts](../src/tests/player_messages.ts). Tests that are still Lua load them as `tests.scene` and `tests.player_messages`.

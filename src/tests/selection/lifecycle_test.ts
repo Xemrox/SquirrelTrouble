@@ -2,7 +2,7 @@
 // goes away together with the selected entity.
 
 import type { LuaEntity, LuaPlayer, uint32, uint64 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import { set_region_values, set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";

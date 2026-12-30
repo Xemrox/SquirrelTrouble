@@ -11,7 +11,7 @@ import type {
   MapPosition,
   uint32,
 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import {
   create_second_surface,
   fill_region_with_forest,

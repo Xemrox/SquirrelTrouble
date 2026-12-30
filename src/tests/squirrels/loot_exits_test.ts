@@ -11,9 +11,9 @@ import type {
   TileWrite,
   uint32,
 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as scene from "../scene";
 
 const ORIGIN = { x: 3400, y: 3400 };

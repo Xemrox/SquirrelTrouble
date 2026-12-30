@@ -2,10 +2,10 @@
 
 import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
-import * as squirrels from "scripts.squirrels.module";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
 import * as chest_theft from "../../scripts/squirrels/chest_theft";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelRecord } from "../../scripts/storage";

@@ -2,7 +2,7 @@
 // The others use a real forest and show that the values and the choice fit together.
 
 import type { int32, LuaPlayer } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../scripts/squirrels/module";
 import {
   fill_region_with_forest,
   set_region_values,

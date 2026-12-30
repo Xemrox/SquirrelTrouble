@@ -4,7 +4,6 @@
 import type { Command, LuaEntity, MapPosition } from "factorio:runtime";
 import { position as position_math } from "math2d";
 import * as excursion from "../../scripts/squirrels/excursion";
-import type { SquirrelSnapshot } from "scripts.squirrels.module";
 import * as variant_ops from "../../scripts/squirrels/variant";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
@@ -14,6 +13,7 @@ import * as modes from "../../scripts/squirrels/modes";
 import * as roam_ops from "../../scripts/squirrels/roam";
 import * as stash_ops from "../../scripts/squirrels/stash";
 import * as target_ops from "../../scripts/squirrels/target";
+import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
 import type {
   SquirrelFear,
   SquirrelInAnyMode,

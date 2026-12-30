@@ -3,11 +3,12 @@
 
 import type { Command, LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as excursion from "../../scripts/squirrels/excursion";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as flee from "../../scripts/squirrels/flee";
+import * as squirrels from "../../scripts/squirrels/module";
+import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelMode, SquirrelRecord } from "../../scripts/storage";
 import * as scene from "../scene";
@@ -661,7 +662,7 @@ function debug_spawn_squirrel(dx: number, dy: number): uint32 {
   return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y);
 }
 
-function get_snapshot(squirrel_id: uint32): squirrels.SquirrelSnapshot {
+function get_snapshot(squirrel_id: uint32): SquirrelSnapshot {
   const snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id);
   assert.is_table(snapshot);
   return snapshot;

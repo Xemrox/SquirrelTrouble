@@ -48,5 +48,5 @@ The old entity goes away without an event. Does anything still point to it: reco
 - Does each way clean up? Events: `on_player_mined_entity`, `on_robot_mined_entity`, `on_entity_died`, `script_raised_destroy`, `on_space_platform_mined_entity` ✗.
 - What cleans up when it vanishes without an event, through another mod, a command, or a deleted chunk?
 - Does its loot land somewhere? On a surface without chunks, `spill_item_stack` without `max_radius` freezes the game.
-- Is its data gone when its surface is deleted or cleared? A new surface can get the same index. Add each new table with a surface index to `scripts/surface_data.lua`; nothing reports a forgotten one.
+- Is its data gone when its surface is deleted or cleared? A new surface can get the same index. Each new table needs a line in `TABLES` in `src/scripts/storage.ts`, which says how the entries of the surface leave it. Use `keep` only for entries without a surface, or when another module removes them; nothing reports a wrong `keep`.
 - Does every entry about it go away, also far from all players: cooldowns, counters, event lists? Store the entity, and also its unit number if a table uses it as a key.

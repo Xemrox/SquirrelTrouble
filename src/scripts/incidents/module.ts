@@ -1,10 +1,10 @@
 import type { LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
 import * as relocation from "../relocation";
 import * as retaliation from "../retaliation/module";
 import * as selection from "../selection/module";
+import * as squirrels from "../squirrels/module";
 import type { Incident, IncidentKind } from "../storage";
 import * as position_util from "../util/position";
 import * as technologies from "../util/technologies";

@@ -15,8 +15,6 @@ import type {
   PlayerIndex,
   ScriptRaisedTeleportedEvent,
 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
-import * as surface_data from "scripts.surface_data";
 import * as constants from "./constants";
 import * as debug from "./debug/module";
 import * as feeders from "./feeders/module";
@@ -27,7 +25,9 @@ import * as regions from "./regions/module";
 import * as retaliation from "./retaliation/module";
 import * as selection from "./selection/module";
 import * as squirrel_steps from "./squirrel_steps";
+import * as squirrels from "./squirrels/module";
 import * as storage_lib from "./storage";
+import * as surface_data from "./surface_data";
 
 /** What the four events have in common when an entity appears. Only on_built_entity has a player. */
 interface EntityCreatedEvent {

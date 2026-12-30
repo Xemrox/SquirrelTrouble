@@ -3,12 +3,12 @@
 // cause of a squirrel's death.
 
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as habitat from "../../scripts/habitat/module";
 import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
 import * as selection from "../../scripts/selection/module";
+import * as squirrels from "../../scripts/squirrels/module";
 import type { Incident, SquirrelMode, SquirrelSelectionLock, SquirrelState } from "../../scripts/storage";
 import { set_up, spawn_forest, surface, tear_down } from "../scene";
 

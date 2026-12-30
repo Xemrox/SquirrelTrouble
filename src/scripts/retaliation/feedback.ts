@@ -13,8 +13,8 @@ import type {
   SignalID,
   uint32,
 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../constants";
+import * as squirrels from "../squirrels/module";
 import type { Incident, RetaliationFeedback, RevengeSource } from "../storage";
 import * as position_util from "../util/position";
 

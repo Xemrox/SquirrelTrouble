@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/selection/module.ts: when the overlays of the selection are refreshed.
 
 import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as selection from "../../scripts/selection/module";

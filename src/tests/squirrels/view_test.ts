@@ -3,10 +3,10 @@
 // functions as they are.
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as carrying from "../../scripts/squirrels/carrying";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as view from "../../scripts/squirrels/view";
 import type { SquirrelState } from "../../scripts/storage";

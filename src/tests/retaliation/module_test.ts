@@ -2,7 +2,7 @@
 // The tests read the queued waves, the launched waves, the map pins, and the alerts.
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
+import * as squirrels from "../../scripts/squirrels/module";
 import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";

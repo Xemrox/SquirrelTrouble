@@ -4,7 +4,6 @@
 // as a key press or on_init, and where a test must choose the tick.
 
 import type { EventId, ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as util from "util";
 import * as constants from "../scripts/constants";
 import * as feeders from "../scripts/feeders/module";
@@ -12,6 +11,7 @@ import * as habitat from "../scripts/habitat/module";
 import * as regions from "../scripts/regions/module";
 import * as runtime from "../scripts/runtime";
 import * as selection from "../scripts/selection/module";
+import * as squirrels from "../scripts/squirrels/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as squirrel_storage from "../scripts/squirrels/storage";
 import * as variant from "../scripts/squirrels/variant";

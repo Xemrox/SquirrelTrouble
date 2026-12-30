@@ -2,14 +2,15 @@
 
 import type { LuaEntity, LuaInventory, LuaPlayer, uint32 } from "factorio:runtime";
 import * as excursion from "../../scripts/squirrels/excursion";
-import * as squirrels from "scripts.squirrels.module";
 import * as variant_ops from "../../scripts/squirrels/variant";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as feeder_visit from "../../scripts/squirrels/feeder_visit";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as movement_ops from "../../scripts/squirrels/movement";
 import * as target_ops from "../../scripts/squirrels/target";
+import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
 import type { SquirrelInAnyMode, SquirrelRecord } from "../../scripts/storage";
 import * as scene from "../scene";
 import * as theft_scene from "./theft_scene";
@@ -240,7 +241,7 @@ describe("squirrels.feeder_visit in the game loop", () => {
         constants.squirrel_idle_pause_max + constants.squirrel_move_timeout + constants.squirrel_feeder_visit_duration,
       );
 
-      const snapshot: squirrels.SquirrelSnapshot | undefined = remote.call(
+      const snapshot: SquirrelSnapshot | undefined = remote.call(
         constants.mod_name,
         "debug_get_squirrel_snapshot",
         squirrel_id,

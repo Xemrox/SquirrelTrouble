@@ -5,7 +5,6 @@ import type { ItemStackDefinition, LuaEntity, LuaPlayer, MapPosition, uint32 } f
 import { position as position_math } from "math2d";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as excursion from "../../scripts/squirrels/excursion";
-import * as squirrels from "scripts.squirrels.module";
 import * as targeting from "../../scripts/squirrels/targeting";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
@@ -13,10 +12,12 @@ import * as regions from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import * as modes from "../../scripts/squirrels/modes";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as movement_ops from "../../scripts/squirrels/movement";
 import * as stash_ops from "../../scripts/squirrels/stash";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as target_ops from "../../scripts/squirrels/target";
+import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
 import type { SquirrelIntent, SquirrelMode, SquirrelRecord } from "../../scripts/storage";
 import * as scene from "../scene";
 import * as theft_scene from "./theft_scene";
@@ -565,7 +566,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
 
 // The next functions are for the tests in the game loop.
 
-function get_snapshot(squirrel_id: uint32): squirrels.SquirrelSnapshot | undefined {
+function get_snapshot(squirrel_id: uint32): SquirrelSnapshot | undefined {
   return remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id);
 }
 
@@ -573,7 +574,7 @@ function debug_spawn_squirrel(dx: number): uint32 {
   return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + dx, BELT_ORIGIN.y);
 }
 
-function debug_grab(squirrel_id: uint32, belt: LuaEntity): squirrels.SquirrelSnapshot | undefined {
+function debug_grab(squirrel_id: uint32, belt: LuaEntity): SquirrelSnapshot | undefined {
   const { x, y } = belt.position;
   return remote.call(constants.mod_name, "debug_force_single_belt_grab", surface().index, squirrel_id, x, y);
 }
@@ -927,7 +928,7 @@ describe("squirrels.belt_theft in the game loop", () => {
     player().teleport({ x: BELT_ORIGIN.x - 10, y: BELT_ORIGIN.y }, surface());
 
     const { x, y } = belts[0]!.position;
-    const initial: squirrels.SquirrelSnapshot = remote.call(
+    const initial: SquirrelSnapshot = remote.call(
       constants.mod_name,
       "debug_force_belt_sit",
       surface().index,

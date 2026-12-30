@@ -1,72 +1,88 @@
 // The modules that are still Lua, as far as TypeScript code uses them. A module leaves this file when it is ported.
 
-declare module "scripts.squirrels.module" {
-  import type {
-    BoundingBox,
-    ChunkPosition,
-    int32,
-    LuaEntity,
-    LuaPlayer,
-    LuaSurface,
-    MapPosition,
-    uint32,
-  } from "factorio:runtime";
+// The inner modules of the squirrels. Outside of the package, only the tests in INNER_IMPORTS of tooling/lint-rules.ts can
+// use them.
 
-  type SquirrelState = import("../scripts/storage").SquirrelState;
-  type DebugReport = { squirrels: { squirrel_id: uint32 }[]; stashes: { stash_id: uint32 }[]; tick: uint32 };
+declare module "scripts.squirrels.debug" {
+  import type { int32, MapPosition, uint32 } from "factorio:runtime";
 
-  export function is_squirrel_entity(entity: LuaEntity | undefined): boolean | undefined;
-  export function squirrel_id_for_entity(entity: LuaEntity | undefined): uint32 | undefined;
-  /** The squirrel flees from the player. Returns its entity, which can be another one after that. */
-  export function on_hurt(entity: LuaEntity, tick: uint32 | undefined, player: LuaPlayer): LuaEntity;
-  /** The squirrel lives in the other region from now on. Returns nil when nothing moved. */
-  export function relocate_squirrel(
-    squirrel_id: uint32,
-    region_x: int32,
-    region_y: int32,
-    tick?: uint32,
-  ): { position: MapPosition; region_x: int32; region_y: int32 } | undefined;
-  /** The squirrel flees from the player, unless this player scared it a short time ago. */
-  export function on_step(entity: LuaEntity, tick: uint32, player: LuaPlayer): void;
-  export function entity_for_squirrel_id(squirrel_id: uint32 | undefined): LuaEntity | undefined;
-  export interface SquirrelSnapshot {
-    surface_index: uint32;
-    region_x: int32;
-    region_y: int32;
-    entity_name: string;
+  type SnapshotOrNil = ReturnType<typeof import("../scripts/squirrels/module").snapshot>;
+
+  interface SquirrelDebugTarget {
+    target_type: import("../scripts/storage").SquirrelTargetType;
+    item_name?: string;
+    count: uint32;
     position: MapPosition;
-    home_position: MapPosition;
-    mode: import("../scripts/storage").SquirrelMode;
-    intent?: import("../scripts/storage").SquirrelIntent;
-    destination?: MapPosition;
-    belt_riding: boolean;
-    /** Whether the squirrel has its sitting variant. */
-    belt_pose_render: boolean;
-    feared_player_index?: uint32;
-    fear_until_tick?: uint32;
-    fear_position?: MapPosition;
-    /** Whether the picture of the loot is there. */
-    render_sprite: boolean;
-    /** Whether the count of the loot is there. */
-    render_count: boolean;
-    carrying?: { name: string; count: uint32 };
   }
 
-  export function snapshot(squirrel_id: uint32): SquirrelSnapshot | undefined;
-  export function selection_overlay_state(
-    entity: LuaEntity | undefined,
+  export interface SquirrelTargetReport {
+    state: import("../scripts/storage").SquirrelState;
+    local_target?: SquirrelDebugTarget;
+    local_intent?: import("../scripts/storage").SquirrelIntent;
+    excursion_target?: SquirrelDebugTarget;
+    excursion_intent?: import("../scripts/storage").SquirrelIntent;
+    chosen_target?: SquirrelDebugTarget;
+  }
+
+  interface SquirrelReportEntry {
+    squirrel_id: uint32;
+    entity_name: string;
+    state: import("../scripts/storage").SquirrelState;
+    mode: import("../scripts/storage").SquirrelMode;
+    intent?: import("../scripts/storage").SquirrelIntent;
+    region_x: int32;
+    region_y: int32;
+    /** The name of the item. */
+    carrying?: string;
+    stash_id?: uint32;
+    belt_riding: boolean;
+    position: MapPosition;
+    home_position: MapPosition;
+    last_action_tick: uint32;
+  }
+
+  interface StashReportEntry {
+    stash_id: uint32;
+    region_x: int32;
+    region_y: int32;
+    position: MapPosition;
+    item_count: uint32;
+  }
+
+  export interface SquirrelDebugReport {
+    squirrels: SquirrelReportEntry[];
+    stashes: StashReportEntry[];
+    tick: uint32;
+  }
+
+  export function debug_clear_surface(surface_index?: uint32): uint32;
+  export function debug_force_belt_sit(
+    surface_index: uint32,
+    squirrel_id: uint32,
+    position: MapPosition,
     tick?: uint32,
-  ):
-    | {
-        state: SquirrelState;
-        local_radius: number;
-        belt_interest_radius: number;
-        region_x: int32;
-        region_y: int32;
-        habitat_pressure?: number;
-      }
-    | undefined;
-  /** Returns how many squirrels it added. With `fill_now`, it adds all that are missing at once. */
+  ): SnapshotOrNil;
+  export function debug_force_single_belt_grab(
+    surface_index: uint32,
+    squirrel_id: uint32,
+    position: MapPosition,
+    tick?: uint32,
+  ): SnapshotOrNil;
+  export function debug_target_for_squirrel(squirrel_id: uint32, tick?: uint32): SquirrelTargetReport | undefined;
+  export function debug_report(surface_index?: uint32, tick?: uint32): SquirrelDebugReport;
+  export function debug_state_for_position(
+    surface_index: uint32,
+    position: MapPosition,
+    tick?: uint32,
+  ): import("../scripts/storage").SquirrelState;
+  export function debug_item_desirability(item_name: string): number;
+  export function debug_belt_block_count(surface_index: uint32, position: MapPosition): uint32;
+  export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
+}
+
+declare module "scripts.squirrels.population" {
+  import type { BoundingBox, ChunkPosition, int32, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+
   export function ensure_population_in_region(
     surface: LuaSurface,
     region_x: int32,
@@ -80,44 +96,12 @@ declare module "scripts.squirrels.module" {
     area?: BoundingBox,
     tick?: uint32,
   ): uint32;
-  /** Returns how many stashes it removed. */
-  export function cleanup_empty_stashes(surface_index?: uint32): uint32;
-  /** Returns how many squirrels it removed. */
-  export function debug_clear_surface(surface_index?: uint32): uint32;
-  export function debug_report(surface_index?: uint32, tick?: uint32): DebugReport;
-  /** Calls `on_tick` for each tick of the time, without the game loop. It begins after the start tick. */
-  export function debug_advance_runtime(duration: uint32, start_tick?: uint32): DebugReport;
-  export function debug_target_for_squirrel(squirrel_id: uint32, tick?: uint32): { state: SquirrelState } | undefined;
-  export function debug_state_for_position(surface_index: uint32, position: MapPosition, tick?: uint32): SquirrelState;
-  export function debug_item_desirability(item_name: string): number;
-  export function debug_belt_block_count(surface_index: uint32, position: MapPosition): uint32;
-  /** The position is only a wish: the squirrel appears at a free place near it. */
-  export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
-  export function rebuild_indexes(): void;
-  export function on_tick(tick: uint32): void;
-  export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32): void;
-  export function register_cloned_stash(entity: LuaEntity): void;
-  export function forget_expired_targets(tick: uint32): void;
-  export function forget_unused_belt_blocks(): void;
-  /** Gives each squirrel that looks panicked its normal entity again. */
-  export function normalize_entity_variants(): void;
-  export function debug_force_belt_sit(
-    surface_index: uint32,
+  export function relocate(
     squirrel_id: uint32,
-    position: MapPosition,
+    region_x: int32,
+    region_y: int32,
     tick?: uint32,
-  ): SquirrelSnapshot | undefined;
-  /** Puts the squirrel on the belt at the position, where it grabs once. Returns nil when it finds nothing there. */
-  export function debug_force_single_belt_grab(
-    surface_index: uint32,
-    squirrel_id: uint32,
-    position: MapPosition,
-    tick?: uint32,
-  ): SquirrelSnapshot | undefined;
-}
-
-declare module "scripts.surface_data" {
-  import type { uint32 } from "factorio:runtime";
-
-  export function remove(surface_index: uint32): void;
+  ): { position: MapPosition; region_x: int32; region_y: int32 } | undefined;
+  /** Puts away the squirrels that are far from every player, and then adds some to the regions around the players. */
+  export function update(tick: uint32): void;
 }

@@ -1,8 +1,8 @@
 import type { LocalisedString, LuaEntity, LuaPlayer, PlayerIndex, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
 import * as relocation from "../relocation";
+import * as squirrels from "../squirrels/module";
 import type {
   FoundRelocation,
   RelocationCandidate,

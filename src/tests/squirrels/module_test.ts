@@ -1,0 +1,232 @@
+// Behavioral tests for scripts/squirrels/module.ts: the game loop over all squirrels and regions.
+// decisions_test.ts covers what a single squirrel does.
+
+import type { LuaPlayer } from "factorio:runtime";
+import type { SquirrelDebugReport } from "scripts.squirrels.debug";
+import * as constants from "../../scripts/constants";
+import * as regions from "../../scripts/regions/module";
+import * as squirrels from "../../scripts/squirrels/module";
+import * as stash from "../../scripts/squirrels/stash";
+import * as scene from "../scene";
+import { change_mode } from "./records";
+import * as theft_scene from "./theft_scene";
+
+const BELT_ORIGIN = theft_scene.BELT_ORIGIN;
+const spawn_forest = scene.spawn_forest;
+const surface = scene.surface;
+
+function player(): LuaPlayer {
+  return game.players[1]!;
+}
+
+function squirrel_report(): SquirrelDebugReport {
+  return remote.call(constants.mod_name, "debug_get_squirrel_report", surface().index);
+}
+
+function advance_runtime(duration: number): SquirrelDebugReport {
+  return remote.call(constants.mod_name, "debug_advance_squirrel_runtime", duration);
+}
+
+describe("squirrels.module game loop", () => {
+  before_each(theft_scene.set_up);
+  after_each(theft_scene.tear_down);
+
+  it("updates a fleeing squirrel in every tick, and an idle one only at the update interval", () => {
+    const tick = theft_scene.TICK - 1;
+    const [, fleeing] = theft_scene.spawn_squirrel();
+    const [, idle] = theft_scene.spawn_squirrel();
+    change_mode(fleeing, "flee");
+    fleeing.fear_until_tick = tick + 100;
+    fleeing.fear_position = BELT_ORIGIN;
+    fleeing.action_due_tick = tick;
+    idle.next_decision_tick = tick;
+
+    squirrels.on_tick(tick);
+
+    assert.is_not_nil(fleeing.destination);
+    assert.is_true(fleeing.action_due_tick > tick);
+    assert.equal("idle", idle.mode);
+
+    squirrels.on_tick(tick + 1);
+
+    assert.not_equal("idle", idle.mode);
+  });
+
+  it("refills active squirrel populations gradually instead of spawning a full region burst", () => {
+    spawn_forest(18, BELT_ORIGIN);
+    player().teleport(BELT_ORIGIN, surface());
+    remote.call(constants.mod_name, "force_recompute_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y);
+
+    squirrels.on_tick(constants.squirrel_update_interval);
+    const first = squirrel_report();
+
+    squirrels.on_tick(constants.squirrel_update_interval * 2);
+    const second = squirrel_report();
+
+    assert.equal(1, first.squirrels.length);
+    assert.is_true(second.squirrels.length >= 2);
+  });
+
+  it("keeps spawned squirrels present across multiple runtime updates", () => {
+    spawn_forest(24, BELT_ORIGIN);
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y);
+    player().teleport(BELT_ORIGIN, surface());
+
+    const before = squirrel_report();
+    const before_ids = new LuaSet<number>();
+
+    for (const squirrel of before.squirrels) before_ids.add(squirrel.squirrel_id);
+
+    const after = advance_runtime(constants.squirrel_move_timeout + constants.squirrel_decision_interval + 180);
+
+    assert.is_true(before.squirrels.length >= 2);
+    assert.is_true(after.squirrels.length >= before.squirrels.length);
+
+    for (const squirrel of after.squirrels) before_ids.delete(squirrel.squirrel_id);
+
+    assert.equal(0, table_size(before_ids));
+  });
+
+  it("removes squirrels outside the active player region set", () => {
+    spawn_forest(24, BELT_ORIGIN);
+    player().teleport(BELT_ORIGIN, surface());
+    remote.call(constants.mod_name, "debug_force_region_squirrels", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y);
+
+    const before = squirrel_report();
+
+    player().teleport({ x: 0, y: 0 }, surface());
+
+    const after = advance_runtime(constants.squirrel_update_interval);
+
+    assert.is_true(before.squirrels.length >= 2);
+    assert.equal(0, after.squirrels.length);
+  });
+
+  it("removes an empty stash that no squirrel uses at the update interval", () => {
+    const coord = regions.position_to_region_coord(BELT_ORIGIN);
+    const empty = scene.track_entity(
+      surface().create_entity({ name: constants.names.stash, position: BELT_ORIGIN, force: "neutral" }),
+    )!;
+    stash.register_stash(empty, coord.x, coord.y);
+
+    squirrels.on_tick(theft_scene.TICK - 1);
+    assert.is_true(empty.valid);
+
+    squirrels.on_tick(theft_scene.TICK);
+    assert.is_false(empty.valid);
+  });
+
+  it("throttles the invalid-squirrel safety sweep instead of scanning every tick", () => {
+    spawn_forest(18, BELT_ORIGIN);
+    player().teleport(BELT_ORIGIN, surface());
+
+    const squirrel_id: number = remote.call(
+      constants.mod_name,
+      "debug_spawn_squirrel",
+      surface().index,
+      BELT_ORIGIN.x,
+      BELT_ORIGIN.y,
+    );
+    const report = squirrel_report();
+    const entity = surface().find_entities_filtered({
+      position: report.squirrels[0]!.position,
+      name: constants.names.squirrel,
+      limit: 1,
+    })[0];
+
+    assert.is_number(squirrel_id);
+    assert.is_not_nil(entity);
+
+    const baseline_tick = game.tick;
+    entity!.destroy();
+    storage.squirrel_last_cleanup_tick = baseline_tick;
+
+    assert.is_not_nil(storage.squirrels.get(squirrel_id));
+    advance_runtime(constants.squirrel_update_interval);
+    assert.equal(baseline_tick, storage.squirrel_last_cleanup_tick);
+    assert.is_not_nil(storage.squirrels.get(squirrel_id));
+
+    advance_runtime(constants.squirrel_cleanup_interval);
+
+    assert.is_true(storage.squirrel_last_cleanup_tick > baseline_tick);
+    assert.is_nil(storage.squirrels.get(squirrel_id));
+  });
+
+  it("removes every vanished squirrel in one sweep, and keeps the others", () => {
+    const tick = theft_scene.TICK - 1;
+    const vanished: number[] = [];
+    const kept: number[] = [];
+    for (const index of $range(1, 8)) {
+      const [squirrel_id, record] = theft_scene.spawn_squirrel();
+      record.next_decision_tick = tick + 100;
+      if (index % 4 === 0) {
+        kept.push(squirrel_id);
+      } else {
+        vanished.push(squirrel_id);
+        record.entity.destroy();
+      }
+    }
+    storage.squirrel_last_cleanup_tick = tick - constants.squirrel_cleanup_interval;
+
+    squirrels.on_tick(tick);
+
+    for (const squirrel_id of vanished) assert.is_nil(storage.squirrels.get(squirrel_id));
+    for (const squirrel_id of kept) assert.is_not_nil(squirrels.entity_for_squirrel_id(squirrel_id));
+  });
+});
+
+describe("squirrels.module reaction to pain", () => {
+  before_each(theft_scene.set_up);
+  after_each(theft_scene.tear_down);
+
+  it("returns the new entity of a squirrel that gets up from a belt", () => {
+    const [squirrel_id, record] = theft_scene.spawn_squirrel();
+    theft_scene.place("transport-belt", theft_scene.BELT_POSITION);
+    squirrels.debug_force_belt_sit(surface().index, squirrel_id, theft_scene.BELT_POSITION, theft_scene.TICK);
+    const sitting = record.entity;
+    assert.equal(constants.names.squirrel_sitting, sitting.name);
+
+    const current = squirrels.on_hurt(sitting, theft_scene.TICK, player());
+
+    assert.is_false(sitting.valid);
+    assert.is_true(current.valid);
+    assert.equal(record.entity, current);
+    assert.equal(constants.names.squirrel, current.name);
+    assert.equal("flee", record.mode);
+  });
+
+  it("returns the same entity for a squirrel without a record", () => {
+    const stranger = theft_scene.place(constants.names.squirrel, BELT_ORIGIN);
+
+    assert.equal(stranger, squirrels.on_hurt(stranger, theft_scene.TICK, player()));
+    assert.is_true(stranger.valid);
+  });
+});
+
+describe("squirrel death", () => {
+  before_each(() => {
+    scene.set_up(BELT_ORIGIN);
+  });
+  after_each(scene.tear_down);
+
+  it("leaves a dedicated squirrel corpse behind when a squirrel dies", () => {
+    assert.is_not_nil(prototypes.entity[constants.names.squirrel_corpse]);
+
+    const squirrel = surface().create_entity({
+      name: constants.names.squirrel,
+      position: BELT_ORIGIN,
+      force: "player",
+    });
+
+    assert.is_not_nil(squirrel);
+    assert.is_true(squirrel!.die("player"));
+
+    const corpses = surface().find_entities_filtered({
+      name: constants.names.squirrel_corpse,
+      position: BELT_ORIGIN,
+      radius: 2,
+    });
+
+    assert.equal(1, corpses.length);
+  });
+});

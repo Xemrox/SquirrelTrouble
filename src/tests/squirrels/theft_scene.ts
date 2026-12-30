@@ -2,10 +2,10 @@
 // one step. Others run real game ticks and count what was stolen.
 
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as squirrels from "../../scripts/squirrels/module";
 import type { SquirrelInAnyMode, SquirrelMode, SquirrelRecord, SquirrelTarget } from "../../scripts/storage";
 import type { Area } from "../../scripts/util/position";
 import * as scene from "../scene";

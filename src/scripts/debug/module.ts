@@ -1,5 +1,4 @@
 import type { int32, LuaEntity, LuaRemote, LuaSurface, PlayerIndex, uint32 } from "factorio:runtime";
-import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../constants";
 import * as feeders from "../feeders/module";
 import * as habitat from "../habitat/module";
@@ -10,6 +9,7 @@ import * as relocation from "../relocation";
 import * as retaliation from "../retaliation/module";
 import * as selection from "../selection/module";
 import * as squirrel_steps from "../squirrel_steps";
+import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
 import type { RetaliationFeedback } from "../storage";
 
