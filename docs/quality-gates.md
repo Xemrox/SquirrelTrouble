@@ -12,7 +12,7 @@ The score of a function rises with its complexity and falls with its line covera
 
 `pnpm run check:crap:node` checks only the tools (about 1.5 minutes, without Factorio). A tool in `tooling/` counts only when the tool or [its own test](#mutation-tests-of-the-tools) changed since `origin/main`, so run it before the push. The check only lists the functions above the limit in the other tools, because they are older than this check.
 
-Only a last line with `0 new or worse` counts as passed.
+Only a last line with `0 above 15` counts as passed.
 
 ### What counts
 
