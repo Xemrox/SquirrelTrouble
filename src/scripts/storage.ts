@@ -332,28 +332,33 @@ interface RetaliationFeedback {
 
 // From scripts/selection/: lifecycle, survey, feeder, and squirrel. And from scripts/relocation.
 
-interface SelectionPanel {
+export interface SelectionPanel {
   caption: LocalisedString;
   width: uint32;
   labels: LocalisedString[];
 }
 
-interface SelectionContent<State> {
+export interface StoredSelectionContent {
   /** A kind of entity without a panel has none. */
   panel?: SelectionPanel;
-  state: State;
+  /** Each kind of entity has its own values. */
+  state: object;
 }
 
 /** What a player sees while an entity is selected. */
-interface SelectionRecord<Content> {
+export interface SelectionRecord {
   unit_number?: uint64;
   surface_index: uint32;
   render_ids: uint64[];
   /** Overlays from before 2026-12-22 have none, until `on_configuration_changed` removes them. */
+  content?: StoredSelectionContent;
+}
+
+interface RecordOf<Content extends StoredSelectionContent> extends SelectionRecord {
   content?: Content;
 }
 
-interface SurveyState {
+export interface SurveyState {
   powered?: boolean;
   region_count: uint32;
   member_regions: { region_x: number; region_y: number }[];
@@ -365,7 +370,7 @@ interface SurveyState {
   habitat_pressure: number;
 }
 
-interface FeederState {
+export interface FeederState {
   stocked: boolean;
   radius: number;
 }
@@ -399,7 +404,16 @@ export interface RelocationCandidate {
   score: number;
 }
 
-interface SquirrelSelectionContent extends SelectionContent<SquirrelPanelState> {
+interface SurveySelectionContent extends StoredSelectionContent {
+  state: SurveyState;
+}
+
+interface FeederSelectionContent extends StoredSelectionContent {
+  state: FeederState;
+}
+
+interface SquirrelSelectionContent extends StoredSelectionContent {
+  state: SquirrelPanelState;
   /** It is missing until the force has the technology for the relocation. */
   found?: { destination?: RelocationCandidate; candidate_count: uint32 };
 }
@@ -461,9 +475,9 @@ type StoredTables = {
   /** The key is the player index, or `player:view` for the place that a player looks at in remote view. */
   player_region_centers: LuaMap<uint32 | string, PlayerRegionCenter>;
   /** By player index, like the next three. */
-  survey_station_overlays: LuaMap<uint32, SelectionRecord<SelectionContent<SurveyState>>>;
-  feeder_selection_overlays: LuaMap<uint32, SelectionRecord<SelectionContent<FeederState>>>;
-  squirrel_selection_overlays: LuaMap<uint32, SelectionRecord<SquirrelSelectionContent>>;
+  survey_station_overlays: LuaMap<uint32, RecordOf<SurveySelectionContent>>;
+  feeder_selection_overlays: LuaMap<uint32, RecordOf<FeederSelectionContent>>;
+  squirrel_selection_overlays: LuaMap<uint32, RecordOf<SquirrelSelectionContent>>;
   squirrel_selection_locks: LuaMap<uint32, SquirrelSelectionLock>;
   /** The ids of the squirrels. */
   squirrel_active_belt_riders: LuaSet<uint32>;

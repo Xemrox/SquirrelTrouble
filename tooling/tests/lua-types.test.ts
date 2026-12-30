@@ -89,6 +89,29 @@ test("describes tables with any keys, and tables of which fields can be missing"
   assert.match(code, /---@param positions table<uint32, MapPosition>\n---@param counts Partial<Counts>\n/);
 });
 
+test("describes a function by the name that Lua code uses, when a function in TypeScript cannot have it", () => {
+  const source = `
+    function create(kind: Kind): View {}
+    export { create as new };
+  `;
+
+  assert.match(describeForLua("a.ts", source), /---@param kind Kind\n---@return View\nfunction M\.new\(kind\) end\n/);
+});
+
+test("describes a module with the functions of an object as a class, also when another module contains it", () => {
+  const clear = "const clear: (this: void, player_index: uint32) => boolean = view.clear;";
+
+  assert.match(
+    describeForLua("scripts/a/b.ts", `export ${clear}`),
+    /\n---@class \(exact\) scripts\.a\.b\nlocal M = \{\}\n\n---@type fun\(player_index: uint32\): boolean\nM\.clear = nil\n/,
+  );
+  assert.doesNotMatch(describeForLua("scripts/a/b.ts", `${clear} export const a: boolean = true;`), /---@class/);
+});
+
+test("describes any object as a table", () => {
+  assert.match(describeForLua("a.ts", "export interface Content { state: object }"), /---@field state table\n/);
+});
+
 test("describes each overload, but not the signature of the implementation", () => {
   const source = `
     export function clone(value: string): string;
@@ -155,6 +178,11 @@ test("describes a module without exports, so that Lua code can load it", () => {
 // Lua code could use each of these wrongly, and the type check would not see it.
 for (const [what, code] of Object.entries({
   "a missing return type": "export function f() {}",
+  "a function with another name that it could have itself": "export { f as g }; function f(): void {}",
+  "a function with another name that is a word only in some places": "export { f as type }; function f(): void {}",
+  "a function under its own name": "export { f }; function f(): void {}",
+  "a constant with another name": "export { a as new }; const a = 1;",
+  "a function of another module": 'export { f as new } from "./b"; function f(): void {}',
   "a missing parameter type": "export function f(a): void {}",
   "a parameter that is taken apart": "export function f({ a }: B): void {}",
   "a rest parameter": "export function f(...a: number[]): void {}",

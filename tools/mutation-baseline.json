@@ -282,35 +282,6 @@
       {"line":340,"column":27,"code":"elseif event.input_name == constants.names.relocation_input then","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
-  "squirrel_madness/scripts/selection/feeder.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 90,
-    "mutants": 10,
-    "noticed": 9,
-    "timedOut": 0,
-    "survivors": [
-      {"line":21,"column":7,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
-    ]
-  },
-  "squirrel_madness/scripts/selection/lifecycle.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 88.7,
-    "mutants": 89,
-    "noticed": 79,
-    "timedOut": 0,
-    "survivors": [
-      {"line":69,"column":24,"code":"if render_object and render_object.valid then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":155,"column":30,"code":"and record.unit_number == entity.unit_number","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":155,"column":30,"code":"and record.unit_number == entity.unit_number","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":156,"column":32,"code":"and record.surface_index == entity.surface.index","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":156,"column":32,"code":"and record.surface_index == entity.surface.index","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":207,"column":29,"code":"if record.unit_number == entity.unit_number and record.surface_index == entity.surface.index then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":207,"column":29,"code":"if record.unit_number == entity.unit_number and record.surface_index == entity.surface.index then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":207,"column":51,"code":"if record.unit_number == entity.unit_number and record.surface_index == entity.surface.index then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":207,"column":76,"code":"if record.unit_number == entity.unit_number and record.surface_index == entity.surface.index then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":207,"column":76,"code":"if record.unit_number == entity.unit_number and record.surface_index == entity.surface.index then","operator":"relational_operator","original":"==","replacement":">="}
-    ]
-  },
   "squirrel_madness/scripts/selection/module.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 94.1,
@@ -341,20 +312,6 @@
       {"line":318,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
       {"line":382,"column":36,"code":"and selected.surface.index == lock.surface_index","operator":"relational_operator","original":"==","replacement":">="},
       {"line":382,"column":36,"code":"and selected.surface.index == lock.surface_index","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
-  },
-  "squirrel_madness/scripts/selection/survey.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.2,
-    "mutants": 133,
-    "noticed": 128,
-    "timedOut": 0,
-    "survivors": [
-      {"line":33,"column":14,"code":"if #labels == 0 then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":127,"column":23,"code":"and entity.energy > 0","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":246,"column":34,"code":"if not nearest or distance < nearest_distance then","operator":"relational_operator","original":"<","replacement":"<="},
-      {"line":297,"column":18,"code":"if result.mode == \"research-required\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":310,"column":18,"code":"if result.mode == \"power-required\" then","operator":"relational_operator","original":"==","replacement":">="}
     ]
   },
   "squirrel_madness/scripts/squirrels/belt.lua": {

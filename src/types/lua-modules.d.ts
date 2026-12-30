@@ -3,6 +3,11 @@
 declare module "scripts.feeders.module" {
   import type { BoundingBox, LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 
+  export function is_feeder_entity(entity: LuaEntity | undefined): boolean | undefined;
+  export function debug_state(
+    surface_index: uint32,
+    position: MapPosition,
+  ): { name: string; nut_count: uint32; stocked: boolean; inventory_size: uint32 } | undefined;
   export function protection_radius(feeder_name: string): number;
   export function region_credit(
     surface: LuaSurface,

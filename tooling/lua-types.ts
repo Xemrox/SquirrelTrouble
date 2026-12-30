@@ -21,6 +21,7 @@ const KEYWORDS = new Map([
   [ts.SyntaxKind.StringKeyword, "string"],
   [ts.SyntaxKind.NumberKeyword, "number"],
   [ts.SyntaxKind.BooleanKeyword, "boolean"],
+  [ts.SyntaxKind.ObjectKeyword, "table"],
   [ts.SyntaxKind.UndefinedKeyword, "nil"],
 ]);
 
@@ -232,6 +233,28 @@ function describeConstant(module: string, declaration: ts.VariableDeclaration, c
   return `---@class (exact) ${module}.${name.text}\nM.${name.text} = ${writeFields(value, constants)}`;
 }
 
+/**
+ * The functions in `export { create as new }`, by the name that Lua code uses. This form is only for a name that a function
+ * in TypeScript cannot have.
+ */
+function listRenamedFunctions(
+  node: ts.ExportDeclaration,
+  statements: readonly ts.Statement[],
+): [string, ts.FunctionDeclaration][] {
+  const advice = "export each function and type where it is declared";
+  const { exportClause, moduleSpecifier } = node;
+  if (moduleSpecifier || !exportClause || !ts.isNamedExports(exportClause)) return refuse(node, advice);
+  return exportClause.elements.map(({ name, propertyName }) => {
+    const keyword = ts.identifierToKeywordKind(ts.factory.createIdentifier(name.text));
+    const isReserved = keyword !== undefined && keyword <= ts.SyntaxKind.LastReservedWord;
+    const declaration = statements.find(
+      (other) => ts.isFunctionDeclaration(other) && other.name?.text === propertyName?.text,
+    );
+    if (!isReserved || !declaration || !ts.isFunctionDeclaration(declaration)) return refuse(node, advice);
+    return [name.text, declaration];
+  });
+}
+
 const isConstant = (node: ts.Node): node is ts.VariableStatement =>
   ts.isVariableStatement(node) && Boolean(node.declarationList.flags & ts.NodeFlags.Const);
 
@@ -273,8 +296,11 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
   const constants = listConstants(statements);
   const module = file.replace(/\.ts$/, "").replaceAll("/", ".");
   for (const node of statements) {
-    if (ts.isExportAssignment(node) || ts.isExportDeclaration(node))
-      refuse(node, "export each function and type where it is declared");
+    if (ts.isExportAssignment(node)) refuse(node, "export each function and type where it is declared");
+    if (ts.isExportDeclaration(node)) {
+      for (const [name, declaration] of listRenamedFunctions(node, statements)) functions.set(name, [declaration]);
+      continue;
+    }
     if (!has(node, ts.SyntaxKind.ExportKeyword)) continue;
     if (has(node, ts.SyntaxKind.DefaultKeyword)) refuse(node, "export it with its name, without default");
     if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && factorioNames.has(node.name.text))
@@ -302,7 +328,13 @@ export function describeForLua(file: string, code: string, factorioNames: Readon
     const overloads = declarations.filter((declaration) => !declaration.body);
     parts.push(describeFunction(name, overloads.length > 0 ? overloads : declarations));
   }
-  const head = `-- Generated from src/${file}. Do not edit.\n---@diagnostic disable: unused, missing-return\nlocal M = {}`;
+  // A module with functions of an object, such as a view, is a field of another module. There, EmmyLua finds a misspelled
+  // name only when the module is a class. The others are none, because it reports a field of a class that a test replaces.
+  const isNested = [...constants.values()].some(
+    (constant) =>
+      constant.type && ts.isFunctionTypeNode(constant.type) && has(constant.parent.parent, ts.SyntaxKind.ExportKeyword),
+  );
+  const head = `-- Generated from src/${file}. Do not edit.\n---@diagnostic disable: unused, missing-return\n${isNested ? `---@class (exact) ${module}\n` : ""}local M = {}`;
   return `${[head, ...parts, "return M"].join("\n\n")}\n`;
 }
 
