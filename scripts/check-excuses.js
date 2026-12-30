@@ -5,7 +5,7 @@
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
-const { BASELINE, findHarmless } = require("./mutation-baseline.js");
+const { BASELINE, findHarmless } = require("../tooling/mutation-baseline.ts");
 
 const LABEL = "harmless-approved";
 const MARKER = "<!-- mutation-excuses";

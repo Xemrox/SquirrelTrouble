@@ -200,7 +200,6 @@ describe("squirrels.feeder_visit", () => {
   });
 });
 
-tags("slow_other");
 describe("squirrels.feeder_visit in the game loop", () => {
   before_each(theft_scene.set_up);
   after_each(theft_scene.tear_down);

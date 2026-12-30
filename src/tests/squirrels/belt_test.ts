@@ -614,7 +614,6 @@ describe("squirrels.belt submodule", () => {
 });
 
 // The squirrel rides in the real game loop, and the tests look at it in every tick.
-tags("slow_belts");
 describe("squirrels.belt ride in the game loop", () => {
   let player_position: MapPosition;
 

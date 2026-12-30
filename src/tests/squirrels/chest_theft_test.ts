@@ -165,7 +165,6 @@ function start_container_scenario(
   );
 }
 
-tags("slow_other");
 describe("squirrels.chest_theft in the game loop", () => {
   before_each(theft_scene.set_up);
   after_each(theft_scene.tear_down);

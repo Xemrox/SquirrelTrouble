@@ -728,7 +728,6 @@ function squirrels_would_steal(): boolean {
   return state === "mischievous" || state === "agitated";
 }
 
-tags("slow_belts");
 describe("squirrels.belt_theft in the game loop", () => {
   before_each(theft_scene.set_up);
   after_each(theft_scene.tear_down);

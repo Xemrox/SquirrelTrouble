@@ -1,7 +1,7 @@
 // Prints the results of the mutation tests of all Lua scripts as one line of JSON, for the dashboard:
 // `collect-mutation-metrics.js <folder with the results>`. It leaves out the results of the TypeScript modules: their changes are of
 // other kinds, so a total of both languages would say nothing.
-const { listLuaScripts, listModScripts, readResults } = require("./mutation-baseline.js");
+const { listModScripts, readResults } = require("../tooling/mutation-baseline.ts");
 const { readCommit } = require("./read-commit.js");
 
 function summarize(results, scripts) {
@@ -26,7 +26,7 @@ function summarize(results, scripts) {
   };
 }
 
-function collect(folder, luaScripts = listLuaScripts(), modScripts = listModScripts()) {
+function collect(folder, luaScripts = [], modScripts = listModScripts()) {
   return summarize(readResults([folder], modScripts), luaScripts);
 }
 

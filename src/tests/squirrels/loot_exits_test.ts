@@ -39,7 +39,6 @@ function carry_loot(squirrel_id: uint32): void {
   storage.squirrels.get(squirrel_id)!.carrying = { name: ITEM, count: 4 };
 }
 
-tags("slow_other");
 describe("stolen loot", () => {
   let player_position: MapPosition;
   let squirrel_id: uint32;

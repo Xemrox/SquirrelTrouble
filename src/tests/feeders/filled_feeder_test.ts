@@ -99,7 +99,6 @@ for (const name of [constants.names.feeder, constants.names.steel_feeder]) {
     assert.equal(0, surface().count_entities_filtered({ position: ORIGIN, radius: 0.5, type: "entity-ghost" }));
   }
 
-  tags("slow_other");
   describe("filled " + name, () => {
     let old_position: MapPosition;
     let old_ghost_setting: boolean;

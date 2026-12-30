@@ -1,55 +1,27 @@
 // The command `pnpm run test:mutation src/scripts/<path>.ts`: measures one or several modules, and writes the results of each in the
-// format of the Lua scripts to mutation-reports/, as data and as a web page. `pnpm run check:mutation` uses it too.
+// same format as those of the tools to mutation-reports/, as data and as a web page. `pnpm run check:mutation` uses it too.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { scoreLine, summarize, type Results as MutationResults } from "../mutation-results.ts";
 import { readEnv } from "../test-factorio.ts";
+import { currentCommit, shorten, toReport } from "../test-mutation.ts";
 import { measureModules, type Measured, type Options } from "./measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 const RESULTS = "mutation-reports";
 
 const require = createRequire(import.meta.url);
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scripts have no types
-const { scoreLine, summarize } = require("../../scripts/mutation-results.js") as {
-  scoreLine: (results: Results) => string;
-  summarize: (report: object, code: string, file: string, commit: string) => Omit<Results, "untranslatable">;
-};
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
-const { currentCommit, shorten, toLuaReport } = require("../../scripts/test-mutation.js") as {
-  currentCommit: () => string;
-  shorten: (code: string) => string;
-  toLuaReport: (measured: Measured) => object;
-};
-
-export interface Results {
-  file: string;
-  commit: string;
-  score: number;
-  mutants: number;
-  noticed: number;
-  timedOut: number;
-  survivors: {
-    line: number;
-    column: number;
-    code: string;
-    operator: string;
-    original: string;
-    replacement: string;
-    lines?: number[];
-  }[];
-  mutantLines: number[];
-  /** The lines in which a changed line makes a change count for the mutation check, for each change. */
-  changeLines: number[][];
+export interface Results extends MutationResults {
   /** Changes that do not count, because TypeScriptToLua cannot translate them. */
   untranslatable: { line: number; column: number; operator: string; replacement: string; reason: string }[];
 }
 
-/** The name of a Lua script contains no dot, so `util-position.ts` never replaces its results. */
+/** The name of the results: `util-position.ts` for src/scripts/util/position.ts. */
 const nameOf = (file: string) => file.replace("src/scripts/", "").replaceAll("/", "-");
 
 export function toResults(measured: Measured, file: string, commit: string): Results {
-  const results = summarize(toLuaReport(measured), measured.source, file, commit);
+  const results = summarize(toReport(measured), measured.source, file, commit);
   const survivors = results.survivors.map((survivor) => ({
     ...survivor,
     original: shorten(survivor.original),

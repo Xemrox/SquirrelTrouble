@@ -1,6 +1,5 @@
 // Builds the mod, and runs FactorioTest with it on every system: `node tooling/test-factorio.ts run [options] [filter...]`.
 // Other tools build through buildMod(), start a run through run(), and find its files in DATA.
-// test-mutation.sh starts FactorioTest itself, and judges the end of the game with checkGameEndedWell().
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -100,7 +99,7 @@ function checkUnusedPrototypeFields(logFile: string): number {
 }
 
 /** When the game stops after the tests, FactorioTest already has the results and calls the run a success. */
-export function checkGameEndedWell(logFile: string): number {
+function checkGameEndedWell(logFile: string): number {
   const log = fs.readFileSync(logFile, "utf8");
   // Only an entry of Factorio itself, not one that a mod wrote with log(). The stack trace shows that the error comes from Lua code.
   const error = log

@@ -24,8 +24,8 @@
     "check:types": "bash scripts/check-lua.sh types",
     "test:coverage": "node tooling/test-coverage.ts",
     "test:branches": "node tooling/test-branches.ts",
-    "test:mutation": "node scripts/test-mutation.js",
-    "check:mutation": "node scripts/check-mutation.js",
+    "test:mutation": "node tooling/test-mutation.ts",
+    "check:mutation": "node tooling/check-mutation.ts",
     "check:crap:node": "node tooling/check-crap-node.ts",
     "check:crap": "pnpm run check:crap:node && pnpm run test:coverage && node tooling/check-crap.ts"
   },

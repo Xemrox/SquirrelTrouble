@@ -46,6 +46,15 @@ test("a folder can also hold results of TypeScript modules, but of no unknown sc
   assert.throws(() => collect(folder, [A], [A]), /c\.ts does not belong/);
 });
 
+test("a night in which every module is TypeScript gives empty numbers, because no Lua script is left", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "metrics-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const [result] = results(["src/scripts/util/position.ts", 1, 2]).values();
+  fs.writeFileSync(path.join(folder, "position.json"), JSON.stringify(result));
+  const { mutants, noticed, details } = collect(folder);
+  assert.deepEqual([mutants, noticed, details], [0, 0, []]);
+});
+
 test("a night without results for every script is refused", () => {
   assert.throws(() => summarize(results([A, 1, 2]), [A, B, "c.lua"]), /No results for squirrel_madness\/scripts\/b\/module\.lua, c\.lua$/);
 });

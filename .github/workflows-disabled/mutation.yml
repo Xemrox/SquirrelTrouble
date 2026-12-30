@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       file:
-        description: Lua file or TypeScript module to change, "node" for the Node scripts, or "all" for every script
+        description: TypeScript module to change, "node" for the Node scripts, or "all" for every script
         required: true
         default: src/scripts/squirrels/module.ts
 
@@ -37,7 +37,7 @@ jobs:
         run: |
           nodeScripts=true
           case "$FILE" in
-            "" | all) files="$(node scripts/mutation-baseline.js --list)" ;;
+            "" | all) files="$(node tooling/mutation-baseline.ts --list)" ;;
             node) files="[]" ;;
             *) files="$(jq -cn '[env.FILE]')"; nodeScripts=false ;;
           esac
@@ -77,7 +77,7 @@ jobs:
         run: |
           pnpm run test:mutation "$FILE" | tee mutation.log
           echo "\`$FILE\`: $(grep '^Mutation score' mutation.log)" >> "$GITHUB_STEP_SUMMARY"
-          echo "REPORT=mutation-$(echo "${FILE#squirrel_madness/scripts/}" | tr / -)" >> "$GITHUB_ENV"
+          echo "REPORT=mutation-$(echo "$FILE" | tr / -)" >> "$GITHUB_ENV"
         shell: bash
         env:
           FILE: ${{ matrix.file }}
@@ -93,7 +93,7 @@ jobs:
     name: Node scripts
     needs: files
     if: ${{ needs.files.outputs.node-scripts == 'true' }}
-    # A failed run does not count as the last successful one, so the next night would repeat all Lua scripts.
+    # A failed run does not count as the last successful one, so the next night would repeat all modules.
     continue-on-error: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

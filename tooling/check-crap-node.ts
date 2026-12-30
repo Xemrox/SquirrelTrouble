@@ -4,26 +4,14 @@
 // There is no baseline, so no function of a script may be above the limit. The same is true for each tool that changed since
 // origin/main, or whose own test changed. Of the other tools, it only lists the functions above the limit.
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { LIMIT, check, parseLcov, scoreFunctions, type Output } from "./check-crap.ts";
+import { findChanges, toolsToTest } from "./check-mutation.ts";
 import { measureFunctions, type MeasuredFunction } from "./functions.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
 import { buildMod } from "./test-factorio.ts";
-
-const require = createRequire(import.meta.url);
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scripts have no types
-const { findChanges, toolsToTest } = require("../scripts/check-mutation.js") as {
-  /** Returns the changed files, each with the numbers of its changed lines. */
-  findChanges: () => Record<string, number[]>;
-  toolsToTest: (changed: string[], tools: string[]) => { selected: string[] };
-};
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scripts have no types
-const { listNodeScripts, listTools } = require("../scripts/test-mutation.js") as {
-  listNodeScripts: () => string[];
-  listTools: () => string[];
-};
+import { listNodeScripts, listTools } from "./test-mutation.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 

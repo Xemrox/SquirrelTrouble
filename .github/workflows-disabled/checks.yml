@@ -44,9 +44,9 @@ jobs:
         name: List the scripts for the mutation check
         run: |
           git update-ref refs/remotes/origin/main "$BASE"
-          files="$(node scripts/check-mutation.js --list)"
+          files="$(node tooling/check-mutation.ts --list)"
           echo "files=$files" | tee -a "$GITHUB_OUTPUT"
-          nodeFiles="$(node scripts/check-mutation.js --list-node)"
+          nodeFiles="$(node tooling/check-mutation.ts --list-node)"
           echo "node-files=$nodeFiles" | tee -a "$GITHUB_OUTPUT"
 
   static:
