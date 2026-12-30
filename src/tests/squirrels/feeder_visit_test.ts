@@ -3,7 +3,7 @@
 import type { LuaEntity, LuaInventory, LuaPlayer, uint32 } from "factorio:runtime";
 import * as excursion from "../../scripts/squirrels/excursion";
 import * as variant_ops from "../../scripts/squirrels/variant";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as feeder_visit from "../../scripts/squirrels/feeder_visit";

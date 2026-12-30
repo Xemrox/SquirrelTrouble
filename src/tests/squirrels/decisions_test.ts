@@ -3,7 +3,7 @@
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as decisions from "../../scripts/squirrels/decisions";

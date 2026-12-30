@@ -4,7 +4,7 @@
 // and feeders on an empty field.
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as theft_scene from "./theft_scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";

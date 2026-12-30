@@ -4,7 +4,7 @@
 
 import type { MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as roam_ops from "../../scripts/squirrels/roam";
 import type { SquirrelRecord, SquirrelState } from "../../scripts/storage";

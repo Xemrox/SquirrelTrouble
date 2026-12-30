@@ -3,7 +3,7 @@
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
 import { fill_region_with_forest, set_up, spawn_forest, surface, tear_down, track_entity } from "../scene";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as intent from "../../scripts/squirrels/intent";

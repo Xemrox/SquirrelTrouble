@@ -2,7 +2,7 @@
 // enters the world, what each way out does with its loot, and that no way out leaves anything of it behind.
 
 import type { LuaEntity, LuaInventory, MapPosition, uint32 } from "factorio:runtime";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as carrying_ops from "../../scripts/squirrels/carrying";

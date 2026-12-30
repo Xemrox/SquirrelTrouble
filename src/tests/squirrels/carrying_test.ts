@@ -2,7 +2,7 @@
 // ground show what happens to the loot.
 
 import type { LuaInventory, TileWrite, uint32 } from "factorio:runtime";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as carrying from "../../scripts/squirrels/carrying";
 import * as stash_ops from "../../scripts/squirrels/stash";

@@ -5,7 +5,7 @@ import type { Command, LuaEntity, MapPosition } from "factorio:runtime";
 import { position as position_math } from "math2d";
 import * as excursion from "../../scripts/squirrels/excursion";
 import * as variant_ops from "../../scripts/squirrels/variant";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import type { RegionReport } from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";

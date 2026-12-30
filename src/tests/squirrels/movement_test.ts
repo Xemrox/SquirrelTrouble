@@ -2,7 +2,7 @@
 // somewhere or stops it, and reads the command back from the game.
 
 import type { Command, LuaEntity, MapPosition } from "factorio:runtime";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as movement from "../../scripts/squirrels/movement";
 

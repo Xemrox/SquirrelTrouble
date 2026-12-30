@@ -2,8 +2,8 @@
 // chests, and feeders on a roam: what it commits to, and when it gives up.
 
 import type { LuaEntity, LuaInventory, uint32 } from "factorio:runtime";
-import { at, CENTER, place, place_filled, set_habitat_pressure, tear_down, TICK } from "tests.squirrels.field";
-import * as field from "tests.squirrels.field";
+import { at, CENTER, place, place_filled, set_habitat_pressure, tear_down, TICK } from "./field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";

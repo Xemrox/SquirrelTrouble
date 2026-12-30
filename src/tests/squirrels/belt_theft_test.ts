@@ -6,7 +6,7 @@ import { position as position_math } from "math2d";
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as excursion from "../../scripts/squirrels/excursion";
 import * as targeting from "../../scripts/squirrels/targeting";
-import * as field from "tests.squirrels.field";
+import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
