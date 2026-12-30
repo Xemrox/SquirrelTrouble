@@ -66,48 +66,6 @@ function lint(t: TestContext, files: Record<string, string>): string[] {
     .toSorted();
 }
 
-for (const name of ["Map", "Set", "WeakMap", "WeakSet"]) {
-  test(`the mod does not use ${name}, but the tools can`, (t) => {
-    const code = `export const a = new ${name}();\n`;
-
-    assert.deepEqual(lint(t, { "src/a.ts": code, "tooling/a.ts": code }), ["eslint(no-restricted-globals)"]);
-  });
-}
-
-test("a module does not export a variable that changes", (t) => {
-  const code = "export let a = 1;\nexport function next(): void {\n  a += 1;\n}\n";
-
-  assert.deepEqual(lint(t, { "src/a.ts": code }), ["import(no-mutable-exports)"]);
-});
-
-test("modules do not import each other in a circle", (t) => {
-  const files = {
-    "src/a.ts": 'import { b } from "./b";\nexport const a = (): number => b();\n',
-    "src/b.ts": 'import { a } from "./a";\nexport const b = (): number => a();\n',
-  };
-
-  assert.deepEqual(lint(t, files), ["import(no-cycle)", "import(no-cycle)"]);
-});
-
-test("modules can use the types of each other in a circle, because only types disappear from the Lua code", (t) => {
-  const files = {
-    "src/a.ts": 'import type { B } from "./b";\nexport type A = { b?: B };\n',
-    "src/b.ts": 'import type { A } from "./a";\nexport type B = { a?: A };\n',
-  };
-
-  assert.deepEqual(lint(t, files), []);
-});
-
-test("an event that another file registers is found in each folder, also without the runtime module", (t) => {
-  const code = "script.on_event(defines.events.on_tick, () => {});\n";
-  const files = ["src/control.ts", "src/scripts/a/b.ts", "src/migrations/a.ts", "src/tests/a_test.ts"];
-
-  assert.deepEqual(
-    lint(t, Object.fromEntries(files.map((file) => [file, code]))),
-    files.map(() => "eslint(no-restricted-properties)"),
-  );
-});
-
 // Each line of `bad` breaks the rule once, and no line of `good` does. The advice is in the message or the help of the rule.
 const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: string[]; good: string[] }[] = [
   {
@@ -182,6 +140,18 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'describe("a", () => { const tick = game.tick; });',
       'describe.skip("a", () => { describe("b", function () { storage.squirrels = {}; }); });',
       'describe.each([1, 2])("a %d", (n) => { f(game.tick + n); });',
+      "const at_once = (function () { return game.tick; } as Read)();",
+      "f([1].every((n) => game.tick > n));",
+      "f([1].filter((n) => game.tick > n));",
+      "f([1].find((n) => game.tick > n));",
+      "f([1].findIndex((n) => game.tick > n));",
+      "f([1].flatMap((n) => [game.tick, n]));",
+      "[1].forEach((n) => { f(game.tick, n); });",
+      "f([1].reduce((sum, n) => sum + n * game.tick, 0));",
+      "f([1].some((n) => game.tick > n));",
+      "([1].map)((n) => game.tick + n);",
+      // The name of a field is needed as soon as the class exists, but not its value.
+      "class C { [game.tick] = 1; }",
     ],
     good: [
       "function now(): number { return game.tick; }",
@@ -196,6 +166,13 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "function g(game: number): number { return game; }",
       'describe("a", () => { before_each(() => { storage.squirrels = {}; }); it("b", () => { f(game.tick); }); });',
       'for (const n of [1, 2]) it("a", () => { f(game.tick + n); });',
+      "handlers.add(() => { f(game.tick); });",
+      "map(() => game.tick);",
+      "f(new Later(() => game.tick));",
+      'helper.describe("a", () => { f(game.tick); });',
+      "f(game_state.tick, end_game.tick, storage_keys, my_storage);",
+      "{ const game = { tick: 1 }; f(game.tick); }",
+      "f([1].map((game) => game + 1));",
     ],
   },
   {
@@ -207,6 +184,10 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'surface["spill_item_stack"]({ position, stack });',
       "surface?.spill_item_stack({ position, stack } as Spill);",
       "const options = { position, stack }; surface.spill_item_stack(options);",
+      "const typed = { position, stack } as Spill; surface.spill_item_stack(typed);",
+      "surface.spill_item_stack({ position, stack } satisfies Spill);",
+      "surface.spill_item_stack(<Spill>{ position, stack });",
+      "surface.spill_item_stack({ position, stack }!);",
     ],
     good: [
       "surface.spill_item_stack({ position, stack, allow_belts: false });",
@@ -215,6 +196,12 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "surface.spill_item_stack({ ...defaults, position, stack });",
       "surface.spill_item_stack(unknown_options);",
       "surface.spill_inventory({ position, inventory });",
+      "surface.spill_item_stack();",
+      // Something else can add the option before the call.
+      "let later = { position, stack }; later = complete(later); surface.spill_item_stack(later);",
+      "const { inner } = { position, stack }; surface.spill_item_stack(inner);",
+      "for (const each of all) surface.spill_item_stack(each);",
+      "function spill(given: Spill): void { surface.spill_item_stack(given); }",
     ],
   },
   {
@@ -233,6 +220,9 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "for (const [key] of pairs(counts)) f(key);",
       "for (const [i, item] of ipairs(inventory.get_contents())) f(i, item);",
       "f(Object.keys(counts), pairs(f()));",
+      "f(Object.values(inventory.get_contents()));",
+      "f(counter.keys(inventory.get_contents()), counter.pairs(inventory.get_contents()));",
+      "f(pairs());",
     ],
   },
   {
@@ -290,6 +280,10 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'import o from "../regions/index";',
       'import p from "..\\\\regions\\\\queue";',
       'import q from "../regions/debug/report";',
+      'import r from "../regions/queue.js";',
+      'import s from "../regions/queue.d.ts";',
+      'import t from "../regions/module_parts";',
+      'import u from "../regions/old_debug";',
     ],
     good: [
       'import * as a from "../regions/module";',
@@ -352,6 +346,8 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       "const { extend: add } = data;",
       "const add_all = data.extend;",
       "f(data.extend<RecipePrototype>);",
+      "f<RecipePrototype>(data.extend);",
+      'const { "extend": quoted } = data;',
     ],
     good: [
       "data.extend<RecipePrototype>([{}]);",
@@ -359,6 +355,10 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'data["extend"]<RecipePrototype>([{}]);',
       "data!.extend<RecipePrototype>([{}]);",
       "const extend = 1; f({ extend });",
+      "data[`extend${suffix}`]([{}]);",
+      "data[extend]([{}]);",
+      "class A { #extend(): void {} f(): void { this.#extend(); } }",
+      "const { raw, ...rest } = data;",
     ],
   },
   {
@@ -442,6 +442,48 @@ for (const { name, rule, advice, file = "src/scripts/bad.ts", bad, good } of RUL
     assert.deepEqual(wrong, []);
   });
 }
+
+for (const name of ["Map", "Set", "WeakMap", "WeakSet"]) {
+  test(`the mod does not use ${name}, but the tools can`, (t) => {
+    const code = `export const a = new ${name}();\n`;
+
+    assert.deepEqual(lint(t, { "src/a.ts": code, "tooling/a.ts": code }), ["eslint(no-restricted-globals)"]);
+  });
+}
+
+test("a module does not export a variable that changes", (t) => {
+  const code = "export let a = 1;\nexport function next(): void {\n  a += 1;\n}\n";
+
+  assert.deepEqual(lint(t, { "src/a.ts": code }), ["import(no-mutable-exports)"]);
+});
+
+test("modules do not import each other in a circle", (t) => {
+  const files = {
+    "src/a.ts": 'import { b } from "./b";\nexport const a = (): number => b();\n',
+    "src/b.ts": 'import { a } from "./a";\nexport const b = (): number => a();\n',
+  };
+
+  assert.deepEqual(lint(t, files), ["import(no-cycle)", "import(no-cycle)"]);
+});
+
+test("modules can use the types of each other in a circle, because only types disappear from the Lua code", (t) => {
+  const files = {
+    "src/a.ts": 'import type { B } from "./b";\nexport type A = { b?: B };\n',
+    "src/b.ts": 'import type { A } from "./a";\nexport type B = { a?: A };\n',
+  };
+
+  assert.deepEqual(lint(t, files), []);
+});
+
+test("an event that another file registers is found in each folder, also without the runtime module", (t) => {
+  const code = "script.on_event(defines.events.on_tick, () => {});\n";
+  const files = ["src/control.ts", "src/scripts/a/b.ts", "src/migrations/a.ts", "src/tests/a_test.ts"];
+
+  assert.deepEqual(
+    lint(t, Object.fromEntries(files.map((file) => [file, code]))),
+    files.map(() => "eslint(no-restricted-properties)"),
+  );
+});
 
 test("the rules check every folder of the mod, and leave the tools alone", (t) => {
   const code = "script.on_nth_tick(60, f);\nvoid import('./a');\nsurface.spill_item_stack({ stack });\n";
@@ -572,6 +614,32 @@ test("a declaration of the storage does not hide its use while the file loads", 
   for (const file of ["src/scripts/storage.ts", "src/types/storage.d.ts"]) {
     assert.deepEqual(lint(t, { [file]: code }), ["mod(no-game-while-loading)"]);
   }
+});
+
+test("a storage module of a package does not declare the storage again", (t) => {
+  const code = "declare const storage: { squirels: number };\n";
+  const files = ["src/scripts/squirrels/storage.ts", "src/scripts/storage_keys.ts", "src/types/old/storage.d.ts"];
+
+  const found = findings(t, Object.fromEntries(files.map((file) => [file, code])));
+
+  const places = found.filter(({ code: rule }) => rule === "mod(one-storage-type)").map(({ filename }) => filename);
+  assert.deepEqual(places.map((file) => file.replaceAll("\\", "/")).toSorted(), files);
+});
+
+test("a permission for one file does not count for a file with a similar name", (t) => {
+  const code = 'import a from "../scripts/regions/store";\nimport b from "../scripts/regions/math";\nf(a, b);\n';
+
+  const found = findings(t, { "src/tests/scene.ts": code, "src/tests/scene_tools.ts": code });
+
+  const places = found.filter(({ code: rule }) => rule === "mod(package-interface)").map(({ filename }) => filename);
+  assert.deepEqual(
+    places.map((file) => file.replaceAll("\\", "/")),
+    ["src/tests/scene_tools.ts", "src/tests/scene_tools.ts"],
+  );
+});
+
+test("each permission names the issue that explains it", () => {
+  for (const { from, to, spec } of INNER_IMPORTS) assert.match(spec, /^#\d+$/, `${from} -> ${to}`);
 });
 
 test("a comment that turns off a rule without a finding is an error", (t) => {

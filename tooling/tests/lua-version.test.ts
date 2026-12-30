@@ -6,7 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { checkCommit, prepareCheckout, readEnv, runIn } from "../lua-version.ts";
+import { type Checkout, checkCommit, prepareCheckout, readEnv, runIn } from "../lua-version.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
@@ -50,6 +50,31 @@ test("checks out the old commit with the FactorioTest mod, each time in a new fo
   assert.equal(second.data, path.join(second.parent, ".factorio-test"));
   assert.deepEqual(fs.readdirSync(second.data), ["mods"]);
   assert.deepEqual(fs.readdirSync(path.join(second.data, "mods")), ["factorio-test_1.0.0.zip"]);
+});
+
+test("gets only the commit itself, and not the history before it", async (t) => {
+  const { options } = createSource(t);
+  const commit = git(options.source, "rev-parse", "HEAD");
+
+  const { repo } = await prepareCheckout("a", { ...options, commit });
+
+  assert.equal(git(repo, "rev-list", "--count", "HEAD"), "1");
+});
+
+// A small program takes the place of pnpm, so that the test needs no network.
+test("installs the packages of the lock file", { skip: process.platform === "win32" }, async (t) => {
+  const { root, options } = createSource(t);
+  const { prepare: _, ...defaults } = options;
+  const programs = path.join(root, "programs");
+  fs.mkdirSync(programs);
+  fs.writeFileSync(path.join(programs, "pnpm"), '#!/bin/sh\necho "$@" > ../arguments\n', { mode: 0o755 });
+  const before = process.env["PATH"];
+  t.after(() => (process.env["PATH"] = before));
+  process.env["PATH"] = `${programs}${path.delimiter}${before}`;
+
+  const { parent } = await prepareCheckout("a", defaults);
+
+  assert.match(fs.readFileSync(path.join(parent, "arguments"), "utf8"), /^install --frozen-lockfile\b/);
 });
 
 test("gets the commit from origin when a shallow clone does not contain it", async (t) => {
@@ -107,6 +132,43 @@ test("runs a command in the checkout, and shows its output when it fails", async
   await assert.rejects(runIn(checkout, "no-such-command"), /ENOENT/);
 });
 
+test("a failure shows the end of a long output, and the file has all of it", async (t) => {
+  const { options } = createSource(t);
+  const checkout = await prepareCheckout("a", options);
+  await runIn(checkout, process.execPath, "-e", "console.log('earlier command')");
+  const code = "for (let i = 1; i <= 40; i += 1) console.log(`line ${i}`); process.exit(3)";
+
+  const error: unknown = await runIn(checkout, process.execPath, "-e", code).catch((reason: unknown) => reason);
+
+  assert.ok(error instanceof Error);
+  assert.ok(error.message.startsWith(`${process.execPath} -e for (let i`), error.message);
+  const shown = error.message.split("\n").slice(1);
+  assert.deepEqual([shown.length, shown[0], shown.at(-1)], [30, "line 11", "line 40"]);
+  const log = path.join(checkout.parent, "output.log");
+  assert.ok(error.message.includes(`All output is in ${log}`), error.message);
+  assert.match(fs.readFileSync(log, "utf8"), /^earlier command\nline 1\n[^]*line 40\n$/);
+});
+
+test("a command that a signal ended is a failure", { skip: process.platform === "win32" }, async (t) => {
+  const { options } = createSource(t);
+  const checkout = await prepareCheckout("a", options);
+
+  await assert.rejects(runIn(checkout, "sh", "-c", "kill -TERM $$"), /failed with SIGTERM/);
+});
+
+const countListeners = () => ["exit", "SIGINT", "SIGTERM", "SIGHUP"].map((name) => process.listenerCount(name));
+
+test("many commands do not add more and more listeners to the program", async (t) => {
+  const { options } = createSource(t);
+  const checkout = await prepareCheckout("a", options);
+  await runIn(checkout, process.execPath, "-e", "");
+  const before = countListeners();
+
+  await runIn(checkout, process.execPath, "-e", "");
+
+  assert.deepEqual(countListeners(), before);
+});
+
 test("reads the path to Factorio from .env.local, which wins over the system", (t) => {
   const { root } = createSource(t);
   const file = path.join(root, ".env.local");
@@ -146,21 +208,43 @@ async function waitFor(condition: () => boolean): Promise<void> {
   }
 }
 
-test("ends the game when someone stops the program", { skip: process.platform === "win32" }, async (t) => {
-  const { root } = createSource(t);
-  const pidFile = path.join(root, "pid");
-  // The shell starts the "game" as a second process, as pnpm does.
-  const script = `
+/** Returns the process id that the shell of a test writes to `pid` for its "game". */
+async function readGame(folder: string): Promise<number> {
+  const file = path.join(folder, "pid");
+  await waitFor(() => fs.existsSync(file) && fs.readFileSync(file, "utf8").endsWith("\n"));
+  return Number(fs.readFileSync(file, "utf8"));
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+  test(
+    `ends the game when someone stops the program with ${signal}`,
+    { skip: process.platform === "win32" },
+    async (t) => {
+      const { root } = createSource(t);
+      // The shell starts the "game" as a second process, as pnpm does.
+      const script = `
     import { runIn } from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "../lua-version.ts")).href)};
     await runIn({ parent: ${JSON.stringify(root)}, repo: ${JSON.stringify(root)}, data: "" }, "sh", "-c", "sleep 60 & echo $! > pid; wait");`;
-  const program = spawn(process.execPath, ["--input-type=module", "-e", script]);
-  t.after(() => program.kill("SIGKILL"));
-  await waitFor(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, "utf8").endsWith("\n"));
-  const game = Number(fs.readFileSync(pidFile, "utf8"));
-  assert.equal(isAlive(game), true);
+      const program = spawn(process.execPath, ["--input-type=module", "-e", script]);
+      t.after(() => program.kill("SIGKILL"));
+      const game = await readGame(root);
+      assert.equal(isAlive(game), true);
 
-  program.kill("SIGTERM");
+      program.kill(signal);
 
+      await waitFor(() => !isAlive(game));
+    },
+  );
+}
+
+test("ends the game when the command takes too long", { skip: process.platform === "win32" }, async (t) => {
+  const { root } = createSource(t);
+  const checkout: Checkout = { parent: root, repo: root, data: "", limit: 500 };
+
+  const command = runIn(checkout, "sh", "-c", "sleep 60 & echo $! > pid; wait");
+  await assert.rejects(command, /^Error: sh did not end within 0\.5 s\. All output is in .*output\.log$/);
+
+  const game = await readGame(root);
   await waitFor(() => !isAlive(game));
 });
 

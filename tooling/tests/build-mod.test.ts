@@ -86,7 +86,7 @@ test("a migration that needs a missing module fails the build", (t) => {
   const messages = t.mock.method(console, "error", () => {});
   const folders = createMod(t, {
     "src/scripts/ported.ts": "",
-    "mod/migrations/first.lua": 'require("scripts.ported")\nrequire("scripts.gone")',
+    "mod/migrations/first.lua": 'require("scripts.ported")\nrequire("scripts.gone")\nrequire("scripts.lost")',
     "mod/data.lua": "new",
     "dist/mod/data.lua": "old",
   });
@@ -94,13 +94,21 @@ test("a migration that needs a missing module fails the build", (t) => {
   assert.equal(build(folders, copyTypeScript), 1);
 
   const message = String(messages.mock.calls[0]?.arguments[0]);
-  assert.match(message, /^Error: .*old saves.*\nmigrations\/first\.lua:2: scripts\/gone\.lua does not exist$/);
+  assert.match(
+    message,
+    /^Error: .*old saves.*\nmigrations\/first\.lua:2: scripts\/gone\.lua does not exist\nmigrations\/first\.lua:3: scripts\/lost\.lua does not exist$/,
+  );
   assert.equal(read(folders, "data.lua"), "old");
 });
 
 test("a compiler that succeeds without writing a file does not change the output", (t) => {
   const messages = t.mock.method(console, "error", () => {});
-  const folders = createMod(t, { "src/a.ts": "", "src/scripts/b.ts": "", "dist/mod/a.lua": "old" });
+  const folders = createMod(t, {
+    "src/a.ts": "",
+    "src/scripts/b.ts": "",
+    "src/scripts/c.ts": "",
+    "dist/mod/a.lua": "old",
+  });
 
   const status = build(folders, ({ output }) => {
     fs.writeFileSync(path.join(output, "a.lua"), "new");
@@ -108,7 +116,7 @@ test("a compiler that succeeds without writing a file does not change the output
   });
 
   assert.equal(status, 1);
-  assert.match(String(messages.mock.calls[0]?.arguments[0]), /^Error: .*warning.*\nscripts\/b\.lua$/);
+  assert.match(String(messages.mock.calls[0]?.arguments[0]), /^Error: .*warning.*\nscripts\/b\.lua\nscripts\/c\.lua$/);
   assert.equal(read(folders, "a.lua"), "old");
   assert.deepEqual(fs.readdirSync(path.join(folders.output, "..")), ["mod"]);
 });
@@ -157,7 +165,9 @@ async function buildInParallel(folders: Folders, names: string[]): Promise<(numb
         fs.writeFileSync(path.join(output, file), name.repeat(5000));
       }
       fs.mkdirSync(path.join(ready, name), { recursive: true });
-      while (fs.readdirSync(ready).length < count);
+      // With an end, because nobody stops this process when the test is killed.
+      const end = Date.now() + 10_000;
+      while (fs.readdirSync(ready).length < count && Date.now() < end);
       return 0;
     });`;
   return Promise.all(
@@ -215,14 +225,19 @@ test("a slow build does not bring back the old code of a file that changed since
 });
 
 test("removes what a killed build left behind, but not the files of a build that runs", (t) => {
-  const folders = createMod(t, { "src/a.ts": "", "dist/mod.new-killed/a.lua": "", "dist/mod.new-running/a.lua": "" });
+  const folders = createMod(t, {
+    "src/a.ts": "",
+    "dist/mod.new-killed/a.lua": "",
+    "dist/mod.new-running/a.lua": "",
+    "dist/other/a.lua": "",
+  });
   const dist = path.dirname(folders.output);
   const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-  fs.utimesSync(path.join(dist, "mod.new-killed"), twoDaysAgo, twoDaysAgo);
+  for (const old of ["mod.new-killed", "other"]) fs.utimesSync(path.join(dist, old), twoDaysAgo, twoDaysAgo);
 
   build(folders, copyTypeScript);
 
-  assert.deepEqual(fs.readdirSync(dist).toSorted(), ["mod", "mod.new-running"]);
+  assert.deepEqual(fs.readdirSync(dist).toSorted(), ["mod", "mod.new-running", "other"]);
 });
 
 test("changes only the files that differ, so that the watch mode of FactorioTest sees each change", (t) => {
@@ -276,7 +291,7 @@ test("only a build for tests translates stack traces to TypeScript", (t) => {
 });
 
 test("watching builds at the start, and after each change to a file in the sources", async (t) => {
-  t.mock.method(console, "log", () => {});
+  const log = t.mock.method(console, "log", () => {});
   const folders = createMod(t, {
     "src/a.ts": "a1",
     "src/gone.ts": "",
@@ -292,6 +307,11 @@ test("watching builds at the start, and after each change to a file in the sourc
   const watcher = watch(folders, copyTypeScript, 5);
   t.after(() => clearInterval(watcher));
   await waitFor(() => has("data.lua", "data1"));
+  await waitFor(() => log.mock.callCount() === 1);
+  assert.deepEqual(log.mock.calls[0]?.arguments, ["The built mod is up to date."]);
+  // It does not build again without a change.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(log.mock.callCount(), 1);
 
   // One after the other, so that each kind of file must start its own build.
   fs.writeFileSync(path.join(folders.source, "a.ts"), "a, changed");
@@ -361,4 +381,23 @@ test("lists the Lua files of the TypeScript code, without declarations", (t) => 
   });
 
   assert.deepEqual(listGenerated(source), ["a.lua", "b/c.lua"]);
+});
+
+// The one test that starts the program itself. It builds our mod, so it is slow and comes last.
+test("the program builds our mod with all its options", { timeout: 120_000 }, async (t) => {
+  const { output } = createMod(t, {});
+  const root = path.join(import.meta.dirname, "../..");
+  const args = ["--watch", "--stop-with-parent", "--tests", "--branches", path.relative(root, output)];
+  const program = spawn(process.execPath, [path.join(root, "tooling/build-mod.ts"), ...args]);
+  t.after(() => program.kill("SIGKILL"));
+  const [text] = await once(program.stdout, "data");
+  assert.match(String(text), /up to date/);
+
+  const lua = fs.readFileSync(path.join(output, "scripts/squirrels/flee.lua"), "utf8");
+  assert.match(lua, /__(condition|present)\(/);
+  assert.match(lua, /SourceMapTraceBack/);
+  assert.equal(fs.existsSync(path.join(output, "info.json")), true);
+
+  program.stdin.end();
+  await waitFor(() => program.exitCode === 0);
 });

@@ -208,7 +208,7 @@ test("replaces an older zip of the same version", (t) => {
 });
 
 test("a build that fails leaves no zip, also not the older one", (t) => {
-  t.mock.method(console, "error", () => {});
+  const errors = t.mock.method(console, "error", () => {});
   const { folders, dist } = createMod(t);
 
   const status = packageMod(folders, () => {
@@ -218,6 +218,7 @@ test("a build that fails leaves no zip, also not the older one", (t) => {
   });
 
   assert.equal(status, 3);
+  assert.match(String(errors.mock.calls[0]?.arguments[0]), /build failed, so there is no zip/);
   assert.deepEqual(fs.readdirSync(dist), []);
 });
 
@@ -244,6 +245,6 @@ test("packing that fails leaves no zip, and shows the output of FMTK", (t) => {
     3,
   );
 
-  assert.match(String(errors.mock.calls[0]?.arguments[0]), /no nuts left/);
+  assert.match(String(errors.mock.calls[0]?.arguments[0]), /no nuts left[^]*\nError: FMTK failed, so there is no zip/);
   assert.deepEqual(fs.readdirSync(dist), []);
 });
