@@ -370,6 +370,18 @@
       {"line":17,"column":18,"code":"return index == surface_index","operator":"relational_operator","original":"==","replacement":"<="}
     ]
   },
+  "src/scripts/debug/module.ts": {
+    "commit": "76c4497e4cfbd9bebc3aeb9d2d831c2dc3516e4e",
+    "score": 98.7,
+    "mutants": 241,
+    "noticed": 238,
+    "timedOut": 0,
+    "survivors": [
+      {"line":177,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":188,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":194,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"}
+    ]
+  },
   "src/scripts/feeders/coverage.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
     "score": 100,
