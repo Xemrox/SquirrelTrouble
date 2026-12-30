@@ -4,6 +4,7 @@
 import type { LuaPlayer, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
 import { set_up, surface, tear_down } from "tests.scene";
+import { squirrel_step_trigger_radius } from "../scripts/constants";
 import * as squirrel_steps from "../scripts/squirrel_steps";
 
 type Position = { x: number; y: number };
@@ -76,6 +77,17 @@ describe("squirrel_steps", () => {
     const squirrel_id = spawn_squirrel(at(10.4375, 0.4375));
 
     step_to(at(10, 0));
+
+    assert.is_true(flees(squirrel_id));
+  });
+
+  it("lets a squirrel flee from a step exactly as far away as the step radius", () => {
+    // Only at x = 0, the distance is exactly the radius.
+    const position = { x: 0, y: 40 };
+    set_up(position);
+    const squirrel_id = spawn_squirrel(position);
+
+    step_to({ x: squirrel_step_trigger_radius, y: position.y });
 
     assert.is_true(flees(squirrel_id));
   });
