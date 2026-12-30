@@ -45,6 +45,12 @@ Lua code that uses a ported module is still checked. `pnpm run check:types` firs
 - Write the types of all parameters and results of an exported function, and export the types that it uses. A type that `lua-types.ts` cannot translate stops the check, because a mistake in the Lua code would stay hidden otherwise. Then use a simpler type, or extend `lua-types.ts` and its test. Never replace the type by `any`.
 - An `interface` becomes a `---@class`: a function that takes it accepts only a value of this class. A `type` with fields becomes an `---@alias`: it accepts every table with the same fields. Choose the one that the Lua module had. For example, Lua code passes an `Area` to functions of Factorio that expect a `BoundingBox`, so `Area` is a `type`.
 
+### Prototypes
+
+The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src/tests/prototypes/recipes_test.ts). The steps are the same, with one difference:
+
+- Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, with `import type { RecipePrototype } from "factorio:prototype"`. Without the type, the compiler accepts a misspelled field. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
+
 ## Traps
 
 `pnpm run check:ts` finds the first four.

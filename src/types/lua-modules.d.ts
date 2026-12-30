@@ -2,6 +2,10 @@
 
 declare module "scripts.constants" {
   export const chunk_size: number;
+  export const names: {
+    feeder: string;
+    steel_feeder: string;
+  };
 }
 
 declare module "scripts.regions.math" {
