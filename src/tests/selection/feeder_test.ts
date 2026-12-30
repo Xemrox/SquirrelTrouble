@@ -53,8 +53,13 @@ describe("selection feeder overlay", () => {
       for (const render_id of render_ids) {
         const circle = rendering.get_object_by_id(render_id)!;
         assert.equal(feeders.protection_radius(feeder.name), circle.radius);
-        assert.equal(is_green, circle.color.g! > circle.color.r!);
+        const { r, g } = circle.color;
+        assert.is_true(is_green ? g! > r! : r! > g!);
       }
+      assert.is_true(rendering.get_object_by_id(render_ids[0]!)!.filled);
+      const outline = rendering.get_object_by_id(render_ids[1]!)!;
+      assert.is_false(outline.filled);
+      assert.equal(2, outline.width);
     }
 
     check_circles(false);

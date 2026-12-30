@@ -82,6 +82,11 @@ function flatten(text: LocalisedString): string {
   return joined;
 }
 
+/** What each report shows for the band of a value, for example "calm". */
+function band(name: string | undefined): Message {
+  return [`message.squirrel-madness-band-${name!}`];
+}
+
 describe("selection survey report", () => {
   before_each(() => {
     set_up(POSITION);
@@ -391,6 +396,53 @@ describe("selection survey mode and station overlay", () => {
 
     assert.is_true(remote.call(constants.mod_name, "debug_clear_survey_overlay", player_index));
     assert.is_nil(remote.call(constants.mod_name, "debug_get_survey_overlay_state", player_index));
+  });
+
+  it("names the band of each value in both reports and on the panel", () => {
+    // After many deaths, the four values are not all in the same band.
+    regions.note_squirrel_death(surface().index, CORNER, 5, game.tick);
+    const print = (mode: "exact" | "broad"): Message => {
+      const messages: Message[] = [];
+      const reader = engineer({ print: (message) => void messages.push(message) });
+      selection.survey.print_result(reader, { mode, anchor_position: CORNER });
+      return messages[0]!;
+    };
+
+    const region = regions.get_region_report_at_position(surface(), CORNER, { fresh: true });
+    const rough = [
+      band(region.forest_health_band),
+      band(region.squirrel_unrest_band),
+      band(region.squirrel_trust_band),
+      band(region.habitat_pressure_band),
+    ];
+    assert.not_equal(rough[0]![0], rough[1]![0]);
+    assert.same(["message.squirrel-madness-region-broad-report", ...rough], print("broad"));
+
+    const cluster = regions.get_forest_cluster_report_at_position(surface(), CORNER, game.tick);
+    const health = band(cluster.forest_health_band);
+    const unrest = band(cluster.squirrel_unrest_band);
+    const trust = band(cluster.squirrel_trust_band);
+    const pressure = band(cluster.habitat_pressure_band);
+    assert.same(
+      [
+        "message.squirrel-madness-cluster-report",
+        cluster.forest_health,
+        health,
+        cluster.squirrel_unrest,
+        unrest,
+        cluster.squirrel_trust,
+        trust,
+        cluster.habitat_pressure,
+        pressure,
+      ],
+      print("exact"),
+    );
+
+    const station = build();
+    assert.same(health, panel_line(station, "health")![2]);
+    assert.same(unrest, panel_line(station, "unrest")![2]);
+    assert.same(trust, panel_line(station, "trust")![2]);
+    assert.same(pressure, panel_line(station, "pressure")![2]);
   });
 
   it("names each driver of the surveyed regions once on the panel, separated by commas", () => {
