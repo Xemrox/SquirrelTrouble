@@ -137,6 +137,10 @@ describe("regions.recompute submodule", () => {
     assert.is_true(recompute.region_needs_recompute(region, 100));
   });
 
+  it("requires recompute for a region of an old save that lacks the update tick", () => {
+    assert.is_true(recompute.region_needs_recompute({ dirty: false }, 100));
+  });
+
   it("skips recompute inside the update interval and forces it once stale", () => {
     const region = store.get_or_create(SURFACE_INDEX, REGION_X, REGION_Y);
     region.dirty = false;

@@ -87,6 +87,12 @@ describe("feeders coverage", () => {
     assert.is_nil(feeders.find_protecting_feeder(surface().index, { x: ORIGIN.x + 2, y: ORIGIN.y }));
   });
 
+  it("does not protect a position near a chest with nuts, because it is no feeder", () => {
+    spawn_feeder("wooden-chest", ORIGIN, constants.stocked_feeder_threshold);
+
+    assert.is_nil(feeders.find_protecting_feeder(surface().index, { x: ORIGIN.x + 2, y: ORIGIN.y }));
+  });
+
   it("treats a feeder as stocked when its nuts of all qualities reach the stock threshold together", () => {
     const feeder = spawn_feeder(constants.names.steel_feeder, ORIGIN, 1);
     // The base game has this quality besides "normal", so the test needs no other mod.

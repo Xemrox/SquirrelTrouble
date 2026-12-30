@@ -3,6 +3,7 @@
 import type { LuaEntity } from "factorio:runtime";
 import * as scene from "tests.scene";
 import * as nearest from "../../scripts/util/nearest";
+import { square_around } from "../../scripts/util/position";
 
 const ORIGIN = { x: 2800, y: 2800 };
 
@@ -35,6 +36,19 @@ describe("util.nearest submodule", () => {
 
     assert.equal(near, found);
     assert.equal(3.5 ** 2 + 0.5 ** 2, distance_squared);
+  });
+
+  it("finds the first one in the order of the game when several are equally near", () => {
+    place("wooden-chest", -3.5, 0.5);
+    place("wooden-chest", 3.5, 0.5);
+    place("wooden-chest", 0.5, 3.5);
+    const area = square_around(ORIGIN, 4);
+    const chests = scene.surface().find_entities_filtered({ area, name: "wooden-chest" });
+
+    const [found] = nearest.find(scene.surface(), ORIGIN, 4, { name: "wooden-chest" });
+
+    assert.equal(3, chests.length);
+    assert.equal(chests[0], found);
   });
 
   it("searches a square, so an entity in its corner is further away than the radius", () => {

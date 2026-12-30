@@ -248,6 +248,14 @@ describe("regions refresh queue", () => {
     assert.equal(later, last_updated_tick);
   });
 
+  it("uses the current tick when the caller gives none", () => {
+    assert.is_true(queue.enqueue_if_active(surface().index, POSITION));
+    assert.equal(1, queue.process().processed);
+
+    const { last_updated_tick } = regions.get_region_report_at_position(surface(), POSITION);
+    assert.equal(game.tick, last_updated_tick);
+  });
+
   // The test of a moving map view covers the east.
   const moves = { west: [-1, 0], north: [0, -1], south: [0, 1] } as const;
   for (const [direction, [dx, dy]] of pairs(moves)) {

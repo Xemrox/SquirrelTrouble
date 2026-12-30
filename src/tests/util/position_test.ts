@@ -62,6 +62,19 @@ describe("util.position submodule", () => {
     assert.is_true(found!.y > 4.9 && found!.y <= 5);
   });
 
+  it("goes around a ring from the south-east over the south to the west", () => {
+    const places: { x: number; y: number }[] = [];
+    position_ops.first_in_rings({ x: 3, y: 4 }, 0.5, (position) => {
+      places.push({ x: position.x, y: position.y });
+      return false;
+    });
+
+    // The origin comes first, and then the eight places of the ring. The first one of them is in the south-east.
+    assert.is_true(places[1]!.x > 3.1 && places[1]!.y > 4.1);
+    assert.is_true(math.abs(places[2]!.x - 3) < 0.1 && places[2]!.y > 4.1);
+    assert.is_true(places[3]!.x < 2.9 && places[3]!.y > 4.1);
+  });
+
   it("computes the tile bounding box for a chunk", () => {
     const area = position_ops.chunk_area({ x: 2, y: -1 });
     assert.equal(2 * chunk_size, area.left_top.x);
