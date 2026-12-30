@@ -1,7 +1,7 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
 //   pnpm run test:mutation src/scripts/regions/math.ts...     one or several TypeScript modules of the mod: see tooling/mutation/
-//   pnpm run test:mutation scripts/check-lua-rules.js         a Node script, works on every system without Factorio
+//   pnpm run test:mutation scripts/check-excuses.js         a Node script, works on every system without Factorio
 //   pnpm run test:mutation scripts                            all Node scripts
 //   pnpm run test:mutation tooling/functions.ts               a tool in TypeScript, the same
 //
@@ -224,7 +224,7 @@ export function shorten(code: string): string {
   return `${rows[0]!.trimEnd()} … ${rows.at(-1)!.trim()} #${hash}`;
 }
 
-/** "check-lua-rules" for scripts/check-lua-rules.js, and "tooling-mutation-main" for tooling/mutation/main.ts. */
+/** "check-excuses" for scripts/check-excuses.js, and "tooling-mutation-main" for tooling/mutation/main.ts. */
 const nameOf = (file: string) =>
   file
     .replace(/^scripts\//, "")
@@ -368,7 +368,7 @@ async function runStryker(
   }
 }
 
-/** Measures the given Node scripts together, for example ["scripts/check-lua-rules.js"], and returns the results of each. */
+/** Measures the given Node scripts together, for example ["scripts/check-excuses.js"], and returns the results of each. */
 export async function measureNodeScripts(
   files: string[],
   {

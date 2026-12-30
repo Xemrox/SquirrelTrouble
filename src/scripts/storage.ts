@@ -1,10 +1,9 @@
-// Everything that the mod stores. A new table or number needs its type, and one line in TABLES or NUMBERS. The Lua
-// check of the stored keys reads TABLES, NUMBERS and REMOVED too: scripts/check-lua-rules.js.
+// Everything that the mod stores. A new table or number needs its type, and one line in TABLES or NUMBERS.
+// Otherwise it is a type error.
 //
 // The types describe the tables as they are in saves, so a change here needs a migration. Each table is plain data:
-// a LuaMap or a LuaSet is only a table in Lua, without a metatable. The types of the data stay here, also when the module
-// that owns the data is ported. Then they get `export`, and the module imports them. The Lua code of the other modules
-// still has these types itself.
+// a LuaMap or a LuaSet is only a table in Lua, without a metatable. The types of the data stay here, and the module
+// that owns the data imports them.
 
 import type {
   int32,

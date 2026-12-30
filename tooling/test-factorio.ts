@@ -2,22 +2,11 @@
 // Other tools build through buildMod(), start a run through run(), and find its files in DATA.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { findData } from "./check-test-names.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
-
-type Sources = Record<string, string>;
-
-const require = createRequire(import.meta.url);
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scripts have no types
-const { findLateRequires, printFindings, readMod } = require("../scripts/check-lua-rules.js") as {
-  findLateRequires: (sources: Sources) => object[];
-  printFindings: (findings: object[]) => void;
-  readMod: () => Sources;
-};
 
 const ROOT = path.join(import.meta.dirname, "..");
 export const DATA = findData(ROOT);
@@ -33,7 +22,6 @@ interface System {
 
 /** The tests replace them. They stand for the system and for everything outside of this file. */
 export interface Options {
-  sources?: Sources;
   env?: NodeJS.ProcessEnv;
   system?: System;
   data?: string;
@@ -152,15 +140,7 @@ function prepareRun([subcommand = "", ...args]: readonly string[], options: Opti
 
 /** Returns the exit code. */
 export async function run(givenArgs: readonly string[], options: Options = {}): Promise<number> {
-  const { sources = readMod(), data = DATA, spawn = runChild, signal } = options;
-  // Temporary code often starts without a lint run, so the check for this crash runs here too.
-  const lateRequires = findLateRequires(sources);
-  if (lateRequires.length > 0) {
-    printFindings(lateRequires);
-    console.error("Error: Factorio was not started, because the require above would crash it");
-    return 1;
-  }
-
+  const { data = DATA, spawn = runChild, signal } = options;
   const { node, env, args } = prepareRun(givenArgs, options);
   const results = path.join(data, "test-results.json");
   const modifiedBefore = modifiedAt(results);

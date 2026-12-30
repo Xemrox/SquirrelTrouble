@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type SpawnOptions } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
@@ -32,9 +31,6 @@ const ALL_FIELDS_USED = "Checking unused prototype data\nFinished checking unuse
 const WINDOWS = { platform: "win32", release: "10.0.26100" };
 const WSL = { platform: "linux", release: "6.6.87.2-microsoft-standard-WSL2" };
 const LINUX = { platform: "linux", release: "6.8.0-60-generic" };
-
-// The rules for Lua code need this file.
-const SOURCES = { "src/scripts/storage.ts": "const TABLES = {}, NUMBERS = {}, REMOVED = [];" };
 
 const captured = (t: TestContext, method: "log" | "error") => {
   const { mock } = t.mock.method(console, method, () => {});
@@ -86,7 +82,6 @@ function setUp(t: TestContext, standIn: StandIn = {}) {
   const output = captured(t, "log");
   const errors = captured(t, "error");
   const everything: Options = {
-    sources: SOURCES,
     env: { FACTORIO_PATH: FACTORIO },
     system: LINUX,
     data,
@@ -228,16 +223,6 @@ test("a run that a signal stopped is a failure", async (t) => {
 test("a program that cannot start is an error", async (t) => {
   const { start } = setUp(t, { status: null, error: new Error("spawn node.exe ENOENT") });
   await assert.rejects(start(), /ENOENT/);
-});
-
-test("a require that would crash Factorio stops the run before the start", async (t) => {
-  const { start, started, output, errors } = setUp(t, {
-    sources: { ...SOURCES, "control.lua": 'function on_tick()\n  require("scripts.a")\nend\n' },
-  });
-  assert.equal(await start(), 1);
-  assert.deepEqual(started, []);
-  assert.match(output(), /control\.lua.*2/);
-  assert.equal(errors(), "Error: Factorio was not started, because the require above would crash it");
 });
 
 const BUILT = ["--mod-path", "./dist/squirrel_madness"];
@@ -509,21 +494,18 @@ async function stopCommand(
 ) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "stop-factorio-"));
   const tools = ["test-factorio.ts", "stoppable.ts", "check-test-names.ts", "package.json"];
-  const files = [...tools.map((name) => `tooling/${name}`), "scripts/check-lua-rules.js", "factorio-test.json"];
+  const files = [...tools.map((name) => `tooling/${name}`), "factorio-test.json"];
   for (const file of files) fs.cpSync(path.join(ROOT, file), path.join(repo, file));
   const written = {
     "tooling/build-mod.ts": SLOW_BUILD,
     [CLI]: FACTORIO_TEST,
     "game.js": GAME,
     "squirrel_madness/control.lua": "",
-    ...SOURCES,
   };
   for (const [file, text] of Object.entries(written)) {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     fs.writeFileSync(path.join(repo, file), text);
   }
-  const luaparse = path.dirname(createRequire(import.meta.url).resolve("luaparse/package.json"));
-  fs.symlinkSync(luaparse, path.join(repo, "node_modules/luaparse"), "junction");
 
   const list = path.join(repo, "started");
   // Only whole lines, because a program can still be writing its own. Half a line has no pid, and `kill 0` would end this test too.

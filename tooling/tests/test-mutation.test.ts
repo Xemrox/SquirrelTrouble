@@ -612,7 +612,7 @@ test("a new file marks the commit, also when the settings of the user hide new f
 
 test("all Node scripts are found", async () => {
   const scripts = listNodeScripts();
-  assert.ok(scripts.includes("scripts/check-lua-rules.js"));
+  assert.ok(scripts.includes("scripts/check-excuses.js"));
   assert.deepEqual(
     scripts.filter((file) => !/^scripts\/[\w-]+\.js$/.test(file)),
     [],
