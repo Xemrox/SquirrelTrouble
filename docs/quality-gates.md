@@ -142,6 +142,14 @@ The results go to `mutation-reports-node/`, with one `.json` file for each scrip
 
 Run `pnpm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each script that changed since your branch left `main`, also when only its test file changed. This also counts when you deleted the test file, or renamed the script or its test file. Uncommitted changes count too. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
 
+**Work with several pushes:** when a package or a spec takes more than one push, run the check once, on the last commit and before its push. It then has to cover all commits of the work, but it compares with `origin/main`, which already contains the earlier ones. So set `origin/main` to the commit before the work for this one run. `git fetch` sets it back:
+
+```bash
+git update-ref refs/remotes/origin/main <commit before the work>
+pnpm run check:mutation
+git fetch origin
+```
+
 The check measures all Node scripts when a `.js` file in `scripts/` or any file in `tools/tests/` changed. This also counts when you deleted or renamed the file. The check does not select single scripts, because the name of a Node test does not always say which scripts it tests. All of them together need a few minutes. A change to `package.json` or `pnpm-lock.yaml` alone does not start them: when a new version of a package lowers a score, the [nightly run](#mutation-tests-of-the-node-scripts) shows it.
 
 The check fails in two cases:
