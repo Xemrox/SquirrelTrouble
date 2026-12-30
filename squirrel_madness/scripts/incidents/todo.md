@@ -6,7 +6,7 @@
 
 ### 4. Move `force_has_technology` gate out of `module.relocate_selected_squirrel`
 - **Where:** `src/scripts/incidents/module.ts`, `module.relocate_selected_squirrel`
-- **Action:** Move the technology check into the runtime `on_custom_input` dispatcher in `scripts/runtime.lua` so `module.relocate_selected_squirrel` is a pure mechanic that callers can invoke without repeating the guard. Low priority.
+- **Action:** Move the technology check into the runtime `on_custom_input` dispatcher in `src/scripts/runtime.ts` so `module.relocate_selected_squirrel` is a pure mechanic that callers can invoke without repeating the guard. Low priority.
 - **Why:** The procedural gate mixed into a mechanic function makes the function harder to test in isolation and harder to call from future input paths.
 
 ### 5. No internal split needed

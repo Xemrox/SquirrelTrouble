@@ -7,7 +7,8 @@ const luaparse = require("luaparse");
 const MOD = "squirrel_madness";
 // The only file that this check reads as TypeScript. Its path starts at the root of the repository.
 const STORAGE_FILE = "src/scripts/storage.ts";
-const EVENTS_FILE = "scripts/runtime.lua";
+// The only file that registers events. This check does not read it: the linter checks the TypeScript files.
+const EVENTS_FILE = "src/scripts/runtime.ts";
 
 // The stages that have a global, for the globals that some stage of Factorio lacks.
 const STAGE_GLOBALS = {
@@ -157,7 +158,7 @@ function checkFile(file, ast, storageKeys) {
     if (stage !== "runtime") return;
     const name = dottedName(node.base);
     if (name === "require" && inFunction) report(node, MESSAGES.require);
-    if (/^script\.on_(event|nth_tick)$/.test(name) && file !== EVENTS_FILE) report(node, MESSAGES.event);
+    if (/^script\.on_(event|nth_tick)$/.test(name)) report(node, MESSAGES.event);
     if (name === "game.get_entity_by_unit_number") report(node, MESSAGES.lookup);
   }
 

@@ -165,7 +165,6 @@ test("every script of the mod is measured, except the list of the test files", (
 
   assert.ok(scripts.every((file) => file.endsWith(".lua")));
   assert.deepEqual(scripts, [...scripts].sort());
-  assert.ok(scripts.includes("squirrel_madness/scripts/runtime.lua"));
   assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/module.lua"));
   assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
 });

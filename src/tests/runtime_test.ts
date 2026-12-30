@@ -1,10 +1,9 @@
-// Behavioral tests for scripts/runtime.lua: each event reaches the subsystems
+// Behavioral tests for scripts/runtime.ts: each event reaches the subsystems
 // that react to it. The game raises the events where a script can cause them.
 // Tests call a handler directly only for the events that it cannot cause, such
 // as a key press or on_init, and where a test must choose the tick.
 
-import type { ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
-import * as runtime from "scripts.runtime";
+import type { EventId, ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
 import * as variant from "scripts.squirrels.variant";
 import * as util from "util";
@@ -12,6 +11,7 @@ import * as constants from "../scripts/constants";
 import * as feeders from "../scripts/feeders/module";
 import * as habitat from "../scripts/habitat/module";
 import * as regions from "../scripts/regions/module";
+import * as runtime from "../scripts/runtime";
 import * as selection from "../scripts/selection/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as squirrel_storage from "../scripts/squirrels/storage";
@@ -94,6 +94,9 @@ function activity_at(position: MapPosition): { grief_until_tick: uint32 } {
   const coord = regions.position_to_region_coord(position);
   return storage.squirrel_region_activity.get(surface().index)!.get(`${coord.x},${coord.y}`)!;
 }
+
+/** A player whom the game does not know any more. */
+const GONE_PLAYER = 9999;
 
 /** Runs the action, and returns true when it left the region of ORIGIN dirty. */
 function dirties_region(action: Action): boolean | undefined {
@@ -361,6 +364,20 @@ describe("runtime entity creation", () => {
     handler_of(defines.events.script_raised_built)({ entity: feeder });
 
     assert.equal(0, table_size(storage.feeders));
+  });
+
+  it("tracks what a player built who is gone, and tells nobody", () => {
+    const feeder = spawn(constants.names.feeder, at(3, 0));
+    const station = spawn(constants.names.survey_station, at(-4, 0));
+    const handler = handler_of(defines.events.on_built_entity);
+
+    const messages = player_messages.during(() => {
+      handler({ entity: feeder, player_index: GONE_PLAYER });
+      handler({ entity: station, player_index: GONE_PLAYER });
+    });
+
+    assert.same({}, messages);
+    assert.equal(1, table_size(storage.feeders));
   });
 });
 
@@ -852,6 +869,15 @@ describe("runtime cloned entities", () => {
 
     assert.same(clone.position, only_entry(storage.saplings).position);
   });
+
+  it("leaves a clone alone that does not belong to the mod", () => {
+    const source = spawn("wooden-chest", at(3, 0));
+    const clone = spawn("wooden-chest", at(6, 0));
+
+    handler_of(defines.events.on_entity_cloned)({ source, destination: clone });
+
+    assert.is_true(clone.valid);
+  });
 });
 
 function move(entity: LuaEntity, position: MapPosition): void {
@@ -965,6 +991,21 @@ describe("runtime teleported entities", () => {
 
     assert.equal(0, table_size(storage.feeders));
   });
+
+  it("does not update the old region of an entity that another mod destroyed during the same event", () => {
+    const feeder = spawn(constants.names.feeder, at(3, 0));
+    feeder.destroy();
+
+    assert.is_false(
+      dirties_region(() => {
+        handler_of(defines.events.script_raised_teleported)({
+          entity: feeder,
+          old_surface_index: surface().index,
+          old_position: ORIGIN,
+        });
+      }),
+    );
+  });
 });
 
 /**
@@ -1016,6 +1057,19 @@ describe("runtime squirrel damage", () => {
     hurt_by(undefined, undefined);
     hurt_by(biter, biter);
     hurt_by(car, car);
+
+    assert.same({}, incidents_by_kind());
+  });
+
+  it("reports nothing when the player of the engineer is gone", () => {
+    const [squirrel] = spawn_squirrel(at(5, 0));
+
+    handler_of(defines.events.on_entity_damaged)({
+      entity: squirrel,
+      cause: { valid: true, type: "character", player: { index: GONE_PLAYER } },
+      final_health: 1,
+      tick: game.tick,
+    });
 
     assert.same({}, incidents_by_kind());
   });
@@ -1080,6 +1134,55 @@ describe("runtime player events", () => {
 
     assert.same(["message.squirrel-madness-relocation-required"], messages);
   });
+
+  it("does nothing for a key of another name", () => {
+    const handler = handler_of(constants.names.relocation_input);
+    const messages = player_messages.during(() => {
+      handler({ player_index: player().index, input_name: "other", tick: game.tick });
+    });
+
+    assert.same({}, messages);
+  });
+
+  it("ignores the steps and keys of a player who is gone", () => {
+    const [, squirrel_id] = spawn_squirrel(at(10, 0));
+
+    const messages = player_messages.during(() => {
+      handler_of(defines.events.on_player_changed_position)({ player_index: GONE_PLAYER, tick: game.tick });
+      for (const input_name of [constants.names.survey_input, constants.names.relocation_input]) {
+        handler_of(input_name)({ player_index: GONE_PLAYER, input_name, tick: game.tick });
+      }
+    });
+
+    assert.same({}, messages);
+    assert.is_nil(squirrels.snapshot(squirrel_id)!.feared_player_index);
+  });
+});
+
+describe("runtime event filters", () => {
+  const { names } = constants;
+  const trees_and_feeders = [names.nut_sapling, names.nut_tree_harvested, names.feeder, names.steel_feeder];
+  const cases: [event: string, id: EventId<object, { filter: string; name?: string }>, names: string[]][] = [
+    ["on_entity_damaged", defines.events.on_entity_damaged, [names.squirrel, names.squirrel_sitting]],
+    [
+      "on_entity_cloned",
+      defines.events.on_entity_cloned,
+      [...trees_and_feeders, names.stash, names.squirrel, names.squirrel_panicked, names.squirrel_sitting],
+    ],
+    ["script_raised_teleported", defines.events.script_raised_teleported, trees_and_feeders],
+  ];
+
+  for (const [event, id, expected] of cases) {
+    it(`lets only entities of the mod raise ${event}`, () => {
+      const filtered: string[] = [];
+      for (const filter of script.get_event_filter(id)!) {
+        assert.equal("name", filter.filter);
+        filtered.push(filter.name!);
+      }
+
+      assert.same(expected, filtered);
+    });
+  }
 });
 
 describe("runtime map and research events", () => {
@@ -1424,6 +1527,30 @@ describe("runtime start of a game or a new mod version", () => {
     assert.equal(constants.names.squirrel, squirrels.entity_for_squirrel_id(squirrel_id)!.name);
     assert.equal(25, storage.region_refresh_queue.length);
   });
+
+  for (const [setup, queued] of [
+    // At the start of a game, three regions are recomputed at once.
+    ["on_init", 22],
+    ["on_configuration_changed", 25],
+  ] as const) {
+    it(`draws the nuts of the feeders again: ${setup}`, () => {
+      prepare_untracked_world();
+
+      recorded_handlers()[setup]!();
+
+      assert.is_true(only_entry(storage.feeders).nuts_drawing!.valid);
+    });
+
+    it(`queues the regions again although the player did not move: ${setup}`, () => {
+      regions.refresh_active_regions(false);
+      storage.region_refresh_queue = [];
+      storage.region_refresh_enqueued = new LuaMap();
+
+      recorded_handlers()[setup]!();
+
+      assert.equal(queued, storage.region_refresh_queue.length);
+    });
+  }
 });
 
 /** The same calls as in migrations/2026-12-26-rebuild-squirrel-indexes.lua, which a test cannot run. */

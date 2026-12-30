@@ -93,6 +93,16 @@ test("modules can use the types of each other in a circle, because only types di
   assert.deepEqual(lint(t, files), []);
 });
 
+test("an event that another file registers is found in each folder, also without the runtime module", (t) => {
+  const code = "script.on_event(defines.events.on_tick, () => {});\n";
+  const files = ["src/control.ts", "src/scripts/a/b.ts", "src/migrations/a.ts", "src/tests/a_test.ts"];
+
+  assert.deepEqual(
+    lint(t, Object.fromEntries(files.map((file) => [file, code]))),
+    files.map(() => "eslint(no-restricted-properties)"),
+  );
+});
+
 // Each line of `bad` breaks the rule once, and no line of `good` does. The advice is in the message or the help of the rule.
 const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: string[]; good: string[] }[] = [
   {

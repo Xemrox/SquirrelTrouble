@@ -31,7 +31,7 @@ Before you write code that runs while the game starts or a save loads, or regist
 
 - Before you handle an event that the mod does not use yet, look it up in `events.html`, which also names its filter.
 - Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
-- Register each event, custom input and `on_nth_tick` interval once in `scripts/runtime.lua`. A second registration silently replaces the first one.
+- Register each event, custom input and `on_nth_tick` interval once in `src/scripts/runtime.ts`. A second registration silently replaces the first one.
 - A registered handler is a dispatcher: it validates the event, filters by entity, input or context, and calls the subsystem. Extend the existing dispatcher for a new reaction.
 - Extend the event filter too. `on_entity_damaged` fires only for the squirrel entities, so a reaction to damage on any other entity never runs until that entity is in the filter.
 

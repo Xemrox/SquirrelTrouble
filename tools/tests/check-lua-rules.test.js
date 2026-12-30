@@ -80,8 +80,8 @@ const RULES = [
   ["mods at runtime", "control.lua",
     'if mods["space-age"] then end', /^1 mods is nil here.*script\.active_mods/,
     'if script.active_mods["space-age"] then end'],
-  ["event registered outside runtime.lua", "scripts/a.lua",
-    "script.on_nth_tick(60, f)", /^1 Register the event in scripts\/runtime\.lua/,
+  ["event registered in Lua", "scripts/a.lua",
+    "script.on_nth_tick(60, f)", /^1 Register the event in src\/scripts\/runtime\.ts/,
     "script.on_init(f)"],
   ["storage key without a default", "scripts/a.lua",
     "local function f()\n  return storage.squirels\nend", /^2 Add squirels to TABLES or NUMBERS/,
@@ -157,8 +157,9 @@ test("allows require in a function of a prototype file, because all of its code 
   assert.deepEqual(linesOf("prototypes/a.lua", 'local function f()\n  return require("scripts.b")\nend'), []);
 });
 
-test("allows events in runtime.lua", () => {
-  assert.deepEqual(linesOf("scripts/runtime.lua", "script.on_event(defines.events.on_tick, f)"), []);
+test("allows events in no Lua file, because the runtime module is TypeScript", () => {
+  for (const file of ["scripts/runtime.lua", "scripts/a/b.lua", "tests/a_test.lua", "migrations/a.lua", "control.lua"])
+    assert.match(linesOf(file, "script.on_event(defines.events.on_tick, f)").join(), /^1 Register the event in src\/scripts\/runtime\.ts/, file);
 });
 
 test("allows a local that starts with a module field and changes later", () => {
@@ -227,7 +228,7 @@ test("reads the Lua files of the mod and the storage file, sorted and with forwa
 });
 
 test("reads the mod of this repository without an argument", () => {
-  assert.ok("scripts/runtime.lua" in readMod());
+  assert.ok("control.lua" in readMod());
   assert.ok(checkRules(readMod()).every(({ message }) => !message.startsWith("Add ")));
 });
 

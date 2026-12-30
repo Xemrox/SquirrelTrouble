@@ -1,9 +1,5 @@
 // The modules that are still Lua, as far as TypeScript code uses them. A module leaves this file when it is ported.
 
-declare module "scripts.runtime" {
-  export function register(): void;
-}
-
 declare module "scripts.squirrels.module" {
   import type {
     BoundingBox,
@@ -99,6 +95,12 @@ declare module "scripts.squirrels.module" {
   export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
   export function rebuild_indexes(): void;
   export function on_tick(tick: uint32): void;
+  export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32): void;
+  export function register_cloned_stash(entity: LuaEntity): void;
+  export function forget_expired_targets(tick: uint32): void;
+  export function forget_unused_belt_blocks(): void;
+  /** Gives each squirrel that looks panicked its normal entity again. */
+  export function normalize_entity_variants(): void;
   export function debug_force_belt_sit(
     surface_index: uint32,
     squirrel_id: uint32,
@@ -177,4 +179,10 @@ declare module "scripts.squirrels.variant" {
     desired_name: string,
     direction?: defines.direction,
   ): LuaEntity | undefined;
+}
+
+declare module "scripts.surface_data" {
+  import type { uint32 } from "factorio:runtime";
+
+  export function remove(surface_index: uint32): void;
 }
