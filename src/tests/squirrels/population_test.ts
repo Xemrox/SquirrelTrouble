@@ -18,6 +18,7 @@ import * as regions from "../../scripts/regions/module";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
+import * as modes from "../../scripts/squirrels/modes";
 import * as population from "../../scripts/squirrels/population";
 import * as position_ops from "../../scripts/squirrels/position";
 import * as record_ops from "../../scripts/squirrels/record";
@@ -162,6 +163,38 @@ describe("squirrels.population submodule", () => {
     entry.count = 3;
 
     assert.equal(3, population.count_region_squirrels(surface().index, 9, 9));
+  });
+
+  it("tells apart regions whose numbers look alike in a row", () => {
+    // Without separators, the active regions and the regions of the squirrels would have the same names.
+    const cases = [
+      { active: { surface_index: 1, region_x: 1, region_y: 11 }, own: { surface_index: 1, region_x: 11, region_y: 1 } },
+      { active: { surface_index: 1, region_x: 11, region_y: 1 }, own: { surface_index: 11, region_x: 1, region_y: 1 } },
+    ];
+    for (const { active, own } of cases) {
+      const [record, entity] = create_squirrel_in_region_9();
+      record_ops.unindex_record(record);
+      record.surface_index = own.surface_index;
+      record.region_x = own.region_x;
+      record.region_y = own.region_y;
+      record_ops.index_record(record);
+
+      population.remove_distant_squirrels([active]);
+
+      assert.is_nil(storage.squirrels.get(record.squirrel_id));
+      assert.is_false(entity.valid);
+    }
+  });
+
+  it("ignores a region index entry with a broken key", () => {
+    const [record] = create_squirrel_in_region_9();
+    const ids = new LuaMap<uint32, true>();
+    ids.set(record.squirrel_id, true);
+    storage_ops.get_surface_region_index(surface().index).set("broken", { ids, count: 1 });
+
+    population.remove_distant_squirrels([{ surface_index: surface().index, region_x: 9, region_y: 9 }]);
+
+    assert.equal(record, storage.squirrels.get(record.squirrel_id));
   });
 
   it("removes squirrels in regions that are not active", () => {
@@ -566,6 +599,45 @@ describe("squirrels.population in one region", () => {
     }
   });
 
+  it("lets a new squirrel make its first decision at once", () => {
+    plant(from_center(0, 0));
+    scene.set_region_values(REGION_X, REGION_Y, { tree_count: DENSE_TREES, forest_health: 100 });
+
+    population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick);
+
+    assert.equal("roam", records()[0]!.mode);
+  });
+
+  it("adds no squirrel to a healthy region under water", () => {
+    flood_region();
+    scene.set_region_values(REGION_X, REGION_Y, { tree_count: DENSE_TREES, forest_health: 100 });
+
+    assert.equal(0, population.ensure_population_in_region(surface(), REGION_X, REGION_Y, game.tick));
+    assert.same({}, storage.squirrels);
+  });
+
+  it("uses the first trees that it finds when no player is on the surface", () => {
+    for (const dx of [-25, -15, -5, 5, 15, 25]) plant(from_center(dx, 0));
+    const area = regions.region_area(REGION_X, REGION_Y);
+    const trees = surface().find_entities_filtered({ area, name: TREE_NAME });
+    assert.equal(6, trees.length);
+    assert.is_true(player().teleport({ x: 0, y: 0 }, scene.create_second_surface({ x: 0, y: 0 })));
+
+    for (const existing_count of $range(0, 3)) {
+      assert.is_true(distance(spawn_position(existing_count), trees[existing_count]!.position) < 5);
+    }
+  });
+
+  it("counts a region once when the engineer and the map view are in it", () => {
+    move_player(CENTER);
+    const engineer = player().character!;
+    player().set_controller({ type: defines.controllers.remote, surface: surface(), position: from_center(5, 5) });
+    const coords = population.active_region_coords();
+    player().set_controller({ type: defines.controllers.character, character: engineer });
+
+    assert.equal((2 * constants.squirrel_active_region_radius + 1) ** 2, coords.length);
+  });
+
   it("treats exactly the regions around the player as active", () => {
     move_player(CENTER);
     const radius = constants.squirrel_active_region_radius;
@@ -769,6 +841,33 @@ describe("squirrels.population relocation", () => {
 
     squirrels.debug_advance_runtime(constants.squirrel_update_interval, last_tick_of_rest);
     assert.not_equal("idle", record.mode);
+  });
+
+  it("lets a relocated squirrel stand still and be calm from the given tick on, or from now on", () => {
+    const coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN);
+    for (const tick of [theft_scene.TICK, undefined]) {
+      const expected_tick = tick ?? game.tick;
+      modes.send_home(record, record.entity, 5);
+      record.state = "agitated";
+      assert.equal(defines.command.go_to_location, record.entity.commandable!.command!.type);
+
+      assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, tick));
+
+      assert.equal(defines.command.stop, record.entity.commandable!.command!.type);
+      assert.equal("calm", record.state);
+      assert.equal(expected_tick, record.action_due_tick);
+      assert.equal(expected_tick, record.last_action_tick);
+      assert.equal(expected_tick + constants.squirrel_decision_interval, record.next_decision_tick);
+    }
+  });
+
+  it("relocates no squirrel that is unknown or vanished", () => {
+    const coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN);
+    assert.is_nil(population.relocate(squirrel_id + 1, coord.x + 1, coord.y, game.tick));
+
+    record.entity.destroy();
+    assert.is_nil(population.relocate(squirrel_id, coord.x + 1, coord.y, game.tick));
+    assert.equal(coord.x, record.region_x);
   });
 
   describe("into a region under water", () => {
