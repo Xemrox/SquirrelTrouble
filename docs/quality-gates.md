@@ -2,9 +2,9 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. Both kinds of coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, and it has [mutation tests](#mutation-tests-of-the-typescript-modules) of its own. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
+The CRAP check, both kinds of coverage, and the mutation tests measure the mod in both languages: the Lua code in `squirrel_madness/scripts/` and the [TypeScript code](#typescript-code) in `src/scripts/`. They run the tests with the [built mod](typescript.md), like `pnpm test`, and build it themselves. Results always name the files in these two folders, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
-Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
+Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push, because on GitHub they only report a problem that is already on `main`. Work with several pushes needs the mutation check [only once](#mutation-check).
 
 **All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. Until then, nothing that this page says about GitHub happens: no checks after a push, no nightly run, no new points on the dashboard, and no `gh workflow run`. So checks that run only on GitHub for your system need WSL or Linux for now.
 
@@ -67,14 +67,11 @@ The dashboard shows only the Lua functions. The TypeScript functions are not on 
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `pnpm dlx http-server tools/dashboard`. Do not commit these files.
 - The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows-disabled/checks.yml) and [mutation.yml](../.github/workflows-disabled/mutation.yml) must both publish that page together with the dashboard.
 
-On the dashboard, both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
-
-- **Line coverage** is the share of lines that ran. The CRAP check uses it.
-- **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` builds a mod of its own in which every condition records its outcomes, and runs the tests with it. [branch-coverage.js](../scripts/branch-coverage.js) changes the Lua code, and [branch-recorder.ts](../tooling/branch-recorder.ts) the code that TypeScriptToLua generates. No low coverage fails the command. The [rules for TypeScript](#branches-of-typescript-code) are below.
+On the dashboard, line coverage and [branch coverage](#branch-coverage) count only code inside functions. A function that no test calls counts as not covered.
 
 ## CRAP check
 
-The score of a function rises with its complexity and falls with its line coverage. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
+The score of a function rises with its complexity and falls with its line coverage, the share of its lines that ran. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
 `pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the code of the mod, in Lua and in TypeScript together. On GitHub, two jobs check the two languages, so a run always shows the results of both.
 
@@ -100,9 +97,27 @@ Several functions in the same line of the generated Lua code count as not covere
 
 Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: it stops with an error then, because the coverage does not fit the code. `node scripts/check-crap.js` alone also stops when the code is newer than the last coverage run.
 
+### CRAP check of the Node scripts
+
+`pnpm run check:crap:node` checks only the Node scripts in `scripts/`. It takes a few seconds and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it after every push.
+
+[check-crap-node.js](../scripts/check-crap-node.js) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
+
+- There is no baseline: no function may be above the limit.
+- A script that no test loads counts as not covered, and the report names it.
+- A function that no test calls counts as not covered. When several functions start in the same line and Node does not name them clearly, they count as covered only when the tests call all of them.
+- Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that.
+- `if`, `? :`, each loop, `catch`, each `case` with a value, `&&`, `||`, `??`, their assignment forms, and `?.` count as one branch each.
+
+## Branch coverage
+
+`pnpm run test:branches` measures the share of outcomes that happened, for both languages in one run. It builds a mod of its own in which every condition records its outcomes, and runs the tests with it. The results are in `../.factorio-test/script-output/branches.info`. No low coverage fails the command.
+
+In Lua, each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two outcomes: true and false. `for` loops do not count. [branch-coverage.js](../scripts/branch-coverage.js) changes the Lua code.
+
 ### Branches of TypeScript code
 
-`pnpm run test:branches` measures both languages in one run, and writes them to `../.factorio-test/script-output/branches.info`. For TypeScript, it also prints each outcome that never happened, with the line and the code of the condition:
+For TypeScript, the command also prints each outcome that never happened, with the line and the code of the condition:
 
 ```text
 src/scripts/util/example.ts:12: never false: entity.valid
@@ -118,21 +133,11 @@ src/scripts/util/example.ts:12: never false: entity.valid
 
 The command stops with an error when the built mod does not record a condition, when the game recorded nothing for one of the languages, and when `src/scripts/` changed during the run.
 
-### CRAP check of the Node scripts
-
-`pnpm run check:crap:node` checks only the Node scripts in `scripts/`. It takes a few seconds and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it after every push.
-
-[check-crap-node.js](../scripts/check-crap-node.js) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
-
-- There is no baseline: no function may be above the limit.
-- A script that no test loads counts as not covered, and the report names it.
-- A function that no test calls counts as not covered. When several functions start in the same line and Node does not name them clearly, they count as covered only when the tests call all of them.
-- Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran. Only [mutation tests](#mutation-tests-of-the-node-scripts) show that.
-- `if`, `? :`, each loop, `catch`, each `case` with a value, `&&`, `||`, `??`, their assignment forms, and `?.` count as one branch each.
-
 ## Mutation tests
 
-The script changes one Lua file in many small ways. For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
+`pnpm run test:mutation <file>` changes one file in many small ways, and checks whether the tests notice each change. The [Node scripts](#mutation-tests-of-the-node-scripts) and the [TypeScript modules](#mutation-tests-of-the-typescript-modules) use another tool, so their sections say what is different. For a Lua script, it works like this:
+
+For each change it runs the tests of that file, then all fast tests, and then the slow tests in several games at the same time. It stops at the first failure. A change that no test notices is a **survivor**. A file without its own test file takes much longer, because each change needs a run of all fast tests.
 
 The script builds the mod only once, in a temporary folder. The tests of each change run in a copy of this built mod that contains the changed Lua file. When the build fails, the script stops.
 
@@ -190,6 +195,8 @@ It needs Factorio, but no other setup. The code is in [tooling/mutation/](../too
 2. All tests run once on the normal build and once on this build, while no change is on. Both runs must pass the same tests. Otherwise the command stops and says why. This run also shows which tests reach which change.
 3. Each change runs in its own game, 4 at the same time. To use fewer, set the variable `WORKERS`. Only the tests that reach the change run: first those of the module, then the other fast ones, then those that need more than a second. The first failure ends the game.
 
+The first two steps take almost 2 minutes, also for a small module. With 150 changes, the third one takes 1 to 5 minutes more, and longer when a change starts an endless loop.
+
 A change counts as noticed in these cases:
 
 - **A test fails, or the mod stops the game with an error**, also directly after the tests.
@@ -200,15 +207,12 @@ Each of these cases counts only when the same tests pass without the change. The
 
 When something else stops the game three times, for example the system because no memory is free, the command stops with an error that names the change. This proves nothing about the tests. Set `WORKERS` to a lower number, and run it again. A change that itself uses up all memory ends the command each time. Then write this code in another way, so that the change cannot do this.
 
-A run first deletes the old results of the module. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. These differences matter when you read the results:
+A run first deletes the old results of the module. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. As for the [Node scripts](#mutation-tests-of-the-node-scripts), a change that no test reaches is a survivor, the `.json` file shortens a change over several lines, and a comment such as `// Stryker disable` makes the run fail. These differences matter when you read the results:
 
-- A change that no test reaches is a survivor too. The web page shows it as "no coverage".
-- Of a change over several lines, the `.json` file holds only the first and the last line, and a number that changes with the text between them.
 - The `.json` file counts an endless loop in `timedOut`. The second run already checked it with 100 times the work, so a new measurement gives the same.
 - The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
 - Stryker does not change types, imports, single numbers, and the values of an `enum`.
 - When TypeScriptToLua cannot translate a change, the change does not count. The output, `untranslatable` in the `.json` file, and the web page ("compile error") list it with the reason. The mutation check prints how many there are, and their lines.
-- A comment such as `// Stryker disable` in a module makes the run fail, because it would hide a survivor.
 
 The [mutation check](#mutation-check) and the [baseline](#baseline-of-the-mutation-scores) use these results in the same way as those of a Lua script.
 
@@ -248,7 +252,7 @@ A person must approve each new `harmless` text and each new `reason`. We push wi
 
 Every push to `main` runs the same check on GitHub. Each changed Lua script and TypeScript module has its own job. The job `Mutation tests of the Node scripts` measures all Node scripts, without Factorio, and runs only when the change needs them, by the rule above. The job `Mutation check` fails when one of these jobs fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
 
-On Windows without WSL the check cannot measure Lua scripts, because it needs a Linux Factorio. It reports each changed Lua script as `ERROR no result` and fails, but it still judges the Node scripts. For the Lua scripts, use the check on GitHub after the push.
+On Windows without WSL the check cannot measure Lua scripts, because it needs a Linux Factorio. It reports each changed Lua script as `ERROR no result` and fails, but it still judges the TypeScript modules and the Node scripts. For the Lua scripts, use the check on GitHub after the push.
 
 ### Baseline of the mutation scores
 
