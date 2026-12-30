@@ -20,6 +20,7 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm test` | Runs the Node tests, builds the mod, runs all runtime tests with the built mod, and runs `check:test-names` |
 | `pnpm run check:test-names` | Checks that the last run of all tests [lost no test](#compare-the-names-of-the-tests) |
 | `pnpm run record:lua` | Measures the [Lua version](#record-of-the-lua-version) again (about 2 minutes) |
+| `pnpm run create:busy-save` | Creates [a save in which the mod has much to do](#busy-save) (under 1 minute) |
 | `node scripts/test-factorio.js run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
@@ -106,6 +107,16 @@ The check refuses a run of selected tests, a run with a game window, and a run t
 `tools/lua-record.json` describes the commit `c6a10cc` (tag `lua-final`), the last one in which all utility modules were Lua. It holds the result of each runtime test. For each module and package it also holds the numbers of lines, branches and functions, how many of them the tests covered, and the CRAP scores: their sum, the highest one, and how many are above the limit. Only lines inside functions count, as in the [CRAP check](quality-gates.md#crap-check). A file directly in `scripts/` counts as a module without a package. To compare merged modules, add up their numbers. Never average percentages.
 
 `pnpm run record:lua` creates the file again, with the commands of that commit in two new checkouts in `../.lua-version/`. When something fails, it changes nothing and keeps the checkouts, so that you can look at them. Never edit the file by hand.
+
+### Busy save
+
+`pnpm run create:busy-save` writes `dist/busy-save-<version>.zip`, on which the script time of the Lua version and of today's build can be compared. It is not in the repository, because the command creates the same save each time, as long as Factorio, the package `factorio-test-cli` and the script stay the same. The version in the name changes with them.
+
+1. The Lua version of the mod plays the game that becomes the save. [create.lua](../tooling/busy-save/create.lua) builds the world and makes things happen. It runs inside a copy of the mod, so the save needs no other mod.
+2. The Lua version and today's build load the save and play 10,000 ticks. [measure.lua](../tooling/busy-save/measure.lua) counts the contents before and after, and measures the time of all event handlers of the mod.
+3. The command writes the save when nothing is missing in it, the squirrels are still busy at the end, and no game had an error. Otherwise it changes nothing, and keeps the folder in `../.lua-version/`, so that you can look at it.
+
+Do not measure with the option `--benchmark` of Factorio: no player is connected there, so the squirrels sleep. Use `measure()` from [busy-save.ts](../tooling/busy-save.ts).
 
 ### Types for the Lua code
 

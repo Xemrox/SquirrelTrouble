@@ -14,6 +14,7 @@
     "test:tooling": "node --test tooling/tests/*.test.ts",
     "check:test-names": "node tooling/check-test-names.ts",
     "record:lua": "node tooling/lua-record.ts",
+    "create:busy-save": "node tooling/busy-save.ts",
     "test:watch": "node scripts/test-factorio.js run -w",
     "test:gui": "node scripts/test-factorio.js run -g",
     "test:node": "node --test tools/tests/*.test.js",

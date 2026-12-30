@@ -163,3 +163,10 @@ test("ends the game when someone stops the program", { skip: process.platform ==
 
   await waitFor(() => !isAlive(game));
 });
+
+test("stops a command that does not end", async (t) => {
+  const { options } = createSource(t);
+  const checkout = await prepareCheckout("a", options);
+  const endless = runIn({ ...checkout, limit: 200 }, process.execPath, "-e", "setInterval(() => {}, 1000)");
+  await assert.rejects(endless, /did not end within 0\.2 s/);
+});

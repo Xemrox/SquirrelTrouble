@@ -19,6 +19,8 @@ export interface Checkout {
   repo: string;
   /** The folder of FactorioTest, with its mod in `mods/`. */
   data: string;
+  /** How long one command may take, in ms. */
+  limit?: number;
 }
 
 const git = (repo: string, ...args: string[]): string =>
@@ -57,10 +59,15 @@ function stopCommandsAtExit(): void {
 const stopAll = () => running.forEach(stop);
 
 /** Runs a command in the checkout. Its output goes to a file, and a failure throws the end of it. */
-export async function runIn({ parent, repo }: Checkout, command: string, ...args: string[]): Promise<void> {
+export async function runIn(
+  { parent, repo, limit = 15 * 60 * 1000 }: Checkout,
+  command: string,
+  ...args: string[]
+): Promise<void> {
   const log = path.join(parent, "output.log");
   const output = fs.openSync(log, "a");
   stopCommandsAtExit();
+  let timer: NodeJS.Timeout | undefined;
   try {
     const status = await new Promise((resolve, reject) => {
       // On Windows, pnpm is a script, which only a shell can start.
@@ -75,6 +82,10 @@ export async function runIn({ parent, repo }: Checkout, command: string, ...args
         detached,
       });
       running.add(child);
+      timer = setTimeout(() => {
+        reject(new Error(`${command} did not end within ${limit / 1000} s. All output is in ${log}`));
+        stop(child);
+      }, limit);
       child
         .on("error", reject)
         .on("close", (code, signal) => resolve(code ?? signal))
@@ -84,6 +95,7 @@ export async function runIn({ parent, repo }: Checkout, command: string, ...args
     const end = fs.readFileSync(log, "utf8").trimEnd().split("\n").slice(-30).join("\n");
     throw new Error(`${[command, ...args].join(" ")} failed with ${String(status)}. All output is in ${log}\n${end}`);
   } finally {
+    clearTimeout(timer);
     fs.closeSync(output);
   }
 }
