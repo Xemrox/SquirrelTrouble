@@ -125,20 +125,23 @@ test("describes each overload, but not the signature of the implementation", () 
   );
 });
 
-test("describes a function that proves the type of its parameter, so that Lua code can use it after the check", () => {
+test("describes a function that proves that its parameter exists, so that Lua code can use it after the check", () => {
   const source = `
     export function is_usable(tick: uint32, surface: LuaSurface | undefined): surface is LuaSurface {}
-    export function is_place(value?: MapPosition | string): value is MapPosition {}
+    export function is_place(value?: MapPosition): value is MapPosition {}
+    export function is_either(value: LuaEntity | undefined | LuaTile): value is LuaEntity | LuaTile {}
   `;
 
   const code = describeForLua("a.ts", source);
 
+  // Only nil goes away. With the name of the type here, Lua code would lose a more exact type, and mistakes
+  // after a failed check would stay hidden.
   assert.match(
     code,
-    /---@param surface \(LuaSurface\|nil\)\n---@return boolean\n---@return_cast surface LuaSurface\nfunction M\.is_usable\(/,
+    /---@param surface \(LuaSurface\|nil\)\n---@return boolean\n---@return_cast surface -nil\nfunction M\.is_usable\(/,
   );
-  // Lua code can pass a list too, and this check does not turn it into a table with fields.
-  assert.match(code, /---@return boolean\n---@return_cast value MapPosition\nfunction M\.is_place\(/);
+  assert.match(code, /---@return boolean\n---@return_cast value -nil\nfunction M\.is_place\(/);
+  assert.match(code, /---@return boolean\n---@return_cast value -nil\nfunction M\.is_either\(/);
 });
 
 test("writes the values of constants, so that the Lua type check finds their types", () => {
@@ -203,6 +206,11 @@ for (const [what, code] of Object.entries({
   "a function that proves a type by an error": "export function f(a: B | undefined): asserts a is B {}",
   "a function that proves a type, and has overloads":
     "export function f(a: string): boolean;export function f(a: B): a is B;export function f(a: B): a is B {}",
+  "a function that proves one of several types": "export function f(a: string | B | undefined): a is B {}",
+  "a function that proves a more exact type": "export function f(a: A | undefined): a is B {}",
+  "a function that proves the type of a parameter that always exists": "export function f(a: B): a is B {}",
+  "a function that proves a type which includes undefined": "export function f(a?: B): a is B | undefined {}",
+  "a function that proves that nothing is there": "export function f(a: B | undefined): a is undefined {}",
   "a constant that is a function which proves a type": "export const a: (this: void, b?: B) => b is B = c;",
   "a parameter that is taken apart": "export function f({ a }: B): void {}",
   "a rest parameter": "export function f(...a: number[]): void {}",

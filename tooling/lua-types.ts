@@ -136,15 +136,35 @@ function describeSignature(node: ts.SignatureDeclaration, fromLua: boolean): str
   return `fun(${parameters.join(", ")})${results.length > 0 ? `: ${results.join(", ")}` : ""}`;
 }
 
-/** After `a is B`, Lua code can use the value of `a` as a `B` when the result is true. */
+/** The parts of a type, sorted, so that `A | B` equals `B | A`. */
+function partsOf(type: ts.TypeNode): string[] {
+  return (ts.isUnionTypeNode(type) ? [...type.types] : [type]).map((part) => part.getText()).toSorted();
+}
+
+/** After `a is B`, Lua code can use the value of `a` when the result is true. */
 function describeProof(signatures: ts.FunctionDeclaration[]): string[] | undefined {
-  const type = signatures.at(-1)?.type;
-  if (!type || !ts.isTypePredicateNode(type)) return undefined;
-  // `@return_cast` belongs to the whole function, not to one overload.
-  if (signatures.length > 1 || type.assertsModifier || !type.type || !ts.isIdentifier(type.parameterName))
-    return refuse(type, "Lua code can use only `a is B`, in a function without overloads");
-  // The value comes from the Lua code.
-  return ["---@return boolean", `---@return_cast ${type.parameterName.text} ${describeType(type.type, true)}`];
+  const last = signatures.at(-1);
+  const type = last?.type;
+  if (!last || !type || !ts.isTypePredicateNode(type)) return undefined;
+  const name = type.parameterName.getText();
+  const parameter = last.parameters.find((candidate) => candidate.name.getText() === name);
+  const parts = parameter?.type ? partsOf(parameter.type) : [];
+  const canBeMissing = parameter?.questionToken !== undefined || parts.includes("undefined");
+  const existing = parts.filter((part) => part !== "undefined");
+  // `@return_cast` belongs to the whole function, not to one overload. It takes only nil away: with another type, Lua
+  // code would lose a more exact one, and the Lua type check would find no mistake after a failed check.
+  if (
+    signatures.length > 1 ||
+    type.assertsModifier ||
+    !type.type ||
+    !canBeMissing ||
+    existing.join("|") !== partsOf(type.type).join("|")
+  )
+    return refuse(
+      type,
+      "Lua code can use only `a is B` for a parameter `a: B | undefined`, in a function without overloads",
+    );
+  return ["---@return boolean", `---@return_cast ${name} -nil`];
 }
 
 /** `signatures` are the overloads of the function, or only the function itself. */
