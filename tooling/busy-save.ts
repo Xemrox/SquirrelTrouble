@@ -21,6 +21,8 @@ const UNUSED_MODS = ["elevated-rails", "quality", "recycler", "space-age"];
 const LIMIT = 5 * 60 * 1000;
 
 export const TICKS = 10_000;
+/** How often a game calls the periodic refresh for its own time. */
+const REFRESHES = 300;
 
 /** What tooling/busy-save/count.lua counts. */
 export interface Contents {
@@ -54,6 +56,10 @@ export interface Measurement {
   after: Contents;
   /** The script time of the mod in ms per tick, one number for each 1000 ticks. */
   times: number[];
+  /** The time of the periodic refresh, the handlers of on_nth_tick, in ms per call. It is also a small part of `times`. */
+  refresh: number;
+  /** How many regions one refresh put into the queue. */
+  queued: number;
 }
 
 type Run = typeof runIn;
@@ -88,12 +94,15 @@ export function findMissing(contents: Contents, modes: string[]): string[] {
   return wanted.filter(([, count]) => !(count !== undefined && count > 0)).map(([name]) => name);
 }
 
-/** A text that is different for every other content of the folder. */
+/**
+ * A text that is different for every other content of the folder. Source maps do not count, because they contain the path from
+ * the output to the source, and the game does not read them.
+ */
 export function fingerprint(folder: string): string {
   const hash = createHash("sha256");
   const files = fs
     .readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && !entry.name.endsWith(".map"))
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
   for (const file of files.toSorted()) {
     const content = fs.readFileSync(path.join(folder, file));
@@ -206,9 +215,9 @@ export async function playSave(folder: string, mod: string, run: Run = runIn): P
   return save;
 }
 
-/** The script time in ms per tick, from the lines that the game wrote for each 1000 ticks. */
+/** The times in ms that the game wrote. */
 function readTimes(text: string): number[] {
-  return [...text.matchAll(/^Duration: ([\d.]+)ms$/gm)].map((match) => Number(match[1]) / 1000);
+  return [...text.matchAll(/^Duration: ([\d.]+)ms$/gm)].map((match) => Number(match[1]));
 }
 
 /**
@@ -222,7 +231,7 @@ export async function measure(
   { ticks = TICKS, run = runIn }: { ticks?: number; run?: Run } = {},
 ): Promise<Measurement> {
   if (ticks < 1000 || ticks % 1000 !== 0) throw new Error(`the number of ticks must be a multiple of 1000: ${ticks}`);
-  const game = createGame(folder, mod, "measure", { ticks }, run);
+  const game = createGame(folder, mod, "measure", { ticks, refreshes: REFRESHES }, run);
   // The game treats a save differently when a mod changed since. This makes every version a changed one, so that all have the
   // same start. A comment in a file for the data stage is enough.
   fs.appendFileSync(path.join(folder, "mods", MOD, "data.lua"), "\n-- measured\n");
@@ -233,14 +242,17 @@ export async function measure(
   if (errors.length > 0) throw new Error(`the game had errors:\n${errors.join("\n")}`);
   const file = path.join(game.output, "result.json");
   if (!fs.existsSync(file)) throw new Error(`the game ended without a result. Its log is in ${folder}`);
-  const result: Omit<Measurement, "times"> = JSON.parse(fs.readFileSync(file, "utf8"));
+  const result: Omit<Measurement, "times" | "refresh"> = JSON.parse(fs.readFileSync(file, "utf8"));
   if (result.code !== game.code || result.ticks !== ticks)
     throw new Error(`the result does not belong to this run: ${file}`);
   const mods = Object.keys(result.mods).toSorted();
   if (!isDeepStrictEqual(mods, ["base", MOD])) throw new Error(`the game loaded other mods: ${mods.join(", ")}`);
-  const times = readTimes(fs.readFileSync(path.join(game.output, "times.txt"), "utf8"));
+  const times = readTimes(fs.readFileSync(path.join(game.output, "times.txt"), "utf8")).map((time) => time / 1000);
   if (times.length !== ticks / 1000) throw new Error(`the game measured ${times.length} times, not ${ticks / 1000}`);
-  return { ...result, times };
+  const [refresh] = readTimes(fs.readFileSync(path.join(game.output, "refresh.txt"), "utf8"));
+  // Without work, the time would say nothing.
+  if (refresh === undefined || !(result.queued > 0)) throw new Error("the periodic refresh of the mod did nothing");
+  return { ...result, times, refresh: refresh / REFRESHES };
 }
 
 /** Throws when the save lacks something, or when the squirrels stop during the measurement. */

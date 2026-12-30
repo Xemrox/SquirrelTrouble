@@ -22,6 +22,7 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run check:test-names` | Checks that the last run of all tests [lost no test](#compare-the-names-of-the-tests) |
 | `pnpm run record:lua` | Measures the [Lua version](#record-of-the-lua-version) again (about 2 minutes) |
 | `pnpm run create:busy-save` | Creates [a save in which the mod has much to do](#busy-save) (under 1 minute) |
+| `pnpm run benchmark` | [Compares the speed](#benchmark) of today's code with the Lua version (about 80 seconds, and half a minute more when it must create the save first) |
 | `node scripts/test-factorio.js run "TypeScript.in"` | Builds the mod and runs one group of tests. The text is a Lua pattern, so write `.` for a space |
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
@@ -128,7 +129,32 @@ The check refuses a run of selected tests, a run with a game window, and a run t
 2. The Lua version and today's build load the save and play 10,000 ticks. [measure.lua](../tooling/busy-save/measure.lua) counts the contents before and after, and measures the time of all event handlers of the mod.
 3. The command writes the save when nothing is missing in it, the squirrels are still busy at the end, and no game had an error. Otherwise it changes nothing, and keeps the folder in `../.lua-version/`, so that you can look at it.
 
-Do not measure with the option `--benchmark` of Factorio: no player is connected there, so the squirrels sleep. Use `measure()` from [busy-save.ts](../tooling/busy-save.ts).
+The times that the command prints are not a comparison, because both games run at the same time. Use the [benchmark](#benchmark). Do not measure with the option `--benchmark` of Factorio: no player is connected there, so the squirrels sleep.
+
+### Benchmark
+
+`pnpm run benchmark` measures the script time per tick on the [busy save](#busy-save), with the Lua version and with a new build of today's code. Today's code may be at most 10 % slower. It also measures the periodic refresh of the regions on its own, the handler of `on_nth_tick(600)`. Run it after you port the regions or a later package, and before the [switch](https://github.com/Xemrox/SquirrelTrouble/issues/2).
+
+**Nothing else may run on the machine at the same time**, no tests, no build and no other game. The command stops when it finds another Factorio, and no result is a pass when other programs use the processors between its games. It cannot see everything, so close them yourself.
+
+It plays 12 rounds. Each one is a game of 1,000 ticks with each version, one after the other, and the first version changes each round. The command compares the two games of a round, because the speed of a machine can change by 20 % within minutes. Many short games give a more exact result than a few long ones in the same time.
+
+- **Difference:** the median of the 12 differences, so single disturbed games do not count.
+- **Range:** the true difference is in it with the certainty that the output names. The more the times vary, the wider it is. On our cloud machine, it reached up to 6 % from zero, and two equal versions differed by up to 2.5 %. So do not read more into a smaller difference.
+- **Periodic refresh:** its time in ms per call. In 1,000 ticks it runs only twice, about 0.1 % of the script time, so a much slower one would not show there. So each game calls it 300 times more after the ticks, each time with all regions waiting for an update. It is too slow when its whole range is above 10 %. When 10 % is inside its range, a warning says so, and only the time per tick decides. The regions themselves are computed in `on_tick`.
+- **Names:** the commit and the fingerprint of each mod that the game loaded, and whether today's code has changes that are not committed. Files that Git ignores count too, because the build copies them.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The whole range of the time per tick is at most 10 %, and the refresh is not too slow |
+| 1 | One of the two whole ranges is above 10 % |
+| 2 | Undecided, because 10 % is inside the range or other programs were busy, or an error, or someone stopped the command. This is no pass. When it is undecided, end all other programs and measure longer, for example with `--rounds 30`. Do not repeat the short run until it passes |
+
+A pass needs exit code 0 **and** the line `Result: at most 10 % slower than Lua.` When someone stops the whole group of programs, pnpm can end with 0 although nothing was compared.
+
+To check the benchmark itself, `pnpm run benchmark --same` compares the Lua version with itself, and `--delay 30000` adds an empty loop with 30,000 steps to each tick of a copy of the second mod. That was about 13 to 17 % on our machine, and must be too slow.
+
+It does not measure everything. In the first 10,000 ticks of the save, of which it plays 1,000, the game calls only the handlers of `on_tick`, `on_nth_tick(600)`, `on_chunk_generated` and `on_player_changed_position`. So the handlers for building, mining, damage, death and hotkeys can become slower without a finding.
 
 ### Types for the Lua code
 

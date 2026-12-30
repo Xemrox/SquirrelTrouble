@@ -12,6 +12,7 @@ local profiler ---@type LuaProfiler
 local depth = 0
 local ticks = 0
 local before ---@type table
+local periodic = {} ---@type table<integer, function>
 
 -- A handler can raise an event, which starts another handler. Only the outer one counts.
 ---@param handler function
@@ -31,6 +32,31 @@ local function measured(handler)
   end
 end
 
+-- The handlers of on_nth_tick run too rarely to see their time in the whole script time. So this calls them again and again, after
+-- everything else is counted and measured. Each time, all regions wait for an update and none is in the queue, so that each call
+-- has the same work. The game ends afterwards, so the changes do no harm.
+---@param tick integer
+---@return integer queued how many regions the last call put into the queue
+local function measure_refresh(tick)
+  local only = helpers.create_profiler(true)
+  for _ = 1, options.refreshes do
+    storage.region_refresh_queue = {}
+    storage.region_refresh_enqueued = {}
+    for _, of_surface in pairs(storage.regions) do
+      for _, region in pairs(of_surface) do
+        region.dirty = true
+      end
+    end
+    only.restart()
+    for interval, handler in pairs(periodic) do
+      handler({name = defines.events.on_tick, tick = tick, nth_tick = interval})
+    end
+    only.stop()
+  end
+  helpers.write_file("refresh.txt", {"", only, "\n"})
+  return #storage.region_refresh_queue
+end
+
 ---@param tick integer
 local function after_tick(tick)
   ticks = ticks + 1
@@ -40,12 +66,14 @@ local function after_tick(tick)
     profiler.stop()
   end
   if ticks == options.ticks then
+    local after = count.run(tick)
     helpers.write_file("result.json", helpers.table_to_json({
       code = options.code,
       mods = script.active_mods,
       ticks = ticks,
       before = before,
-      after = count.run(tick)
+      after = after,
+      queued = measure_refresh(tick)
     }))
     real_script.finish_test(true)
   end
@@ -86,6 +114,7 @@ local stand_in = {
     end
   end,
   on_nth_tick = function(tick, handler)
+    periodic[tick] = handler
     real_script.on_nth_tick(tick, handler and measured(handler))
   end
 }

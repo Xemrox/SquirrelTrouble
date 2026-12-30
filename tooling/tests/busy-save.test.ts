@@ -62,13 +62,14 @@ interface Fake {
   after?: Partial<Contents>;
   log?: string;
   times?: string;
+  refresh?: string;
   result?: Record<string, unknown>;
   /** Without this, the game ends before it wrote the save. */
   saves?: boolean;
 }
 
 /** Stands in for the game: it writes what the game would write, and notes the folder and the arguments of each start. */
-function fakeGame({ before = {}, after = {}, log = "", times, result = {}, saves = true }: Fake = {}) {
+function fakeGame({ before = {}, after = {}, log = "", times, refresh, result = {}, saves = true }: Fake = {}) {
   const starts: { folder: string; args: string[] }[] = [];
   const run: typeof runIn = async ({ parent }, _command, ...args) => {
     starts.push({ folder: parent, args });
@@ -88,11 +89,13 @@ function fakeGame({ before = {}, after = {}, log = "", times, result = {}, saves
       path.join(parent, "script-output/times.txt"),
       times ?? "Duration: 1500.000000ms\n".repeat(ticks / 1000),
     );
+    const calls = Number(/refreshes = (\d+)/.exec(options)?.[1]);
+    fs.writeFileSync(path.join(parent, "script-output/refresh.txt"), refresh ?? `Duration: ${calls * 1.25}ms\n`);
     const counted = { before: { ...CONTENTS, ...before }, after: { ...CONTENTS, ...after } };
     const mods = { base: "2.1.28", squirrel_madness: "0.1.0" };
     fs.writeFileSync(
       path.join(parent, "script-output/result.json"),
-      JSON.stringify({ code, mods, ticks, ...counted, ...result }),
+      JSON.stringify({ code, mods, ticks, queued: 25, ...counted, ...result }),
     );
   };
   return { run, starts };
@@ -154,6 +157,13 @@ test("the fingerprint changes with the content and the name of a file", (t) => {
   assert.notEqual(fingerprint(mod), first);
 });
 
+test("the fingerprint does not change with a source map", (t) => {
+  const mod = writeMod(createFolder(t), "a");
+  const first = fingerprint(mod);
+  fs.writeFileSync(path.join(mod, "control.lua.map"), "../src/control.ts");
+  assert.equal(fingerprint(mod), first);
+});
+
 test("plays the save as a server with a copy of the mod", async (t) => {
   const root = createFolder(t);
   const mod = writeMod(path.join(root, "mod"), "-- lua\n");
@@ -203,7 +213,8 @@ function createMeasurement(t: TestContext, fake: Fake = {}) {
 
 test("measures the script time per tick, and says which code the game loaded", async (t) => {
   const { root, mod, start } = createMeasurement(t, { times: "Duration: 1500.5ms\nDuration: 2000ms\n" });
-  const { times, code, before } = await start();
+  const { times, code, before, refresh } = await start();
+  assert.equal(refresh, 1.25);
   assert.deepEqual(times, [1.5005, 2]);
   assert.equal(code, fingerprint(mod));
   assert.equal(before.squirrels, 100);
@@ -217,6 +228,8 @@ const BAD_RUNS: [string, Fake, RegExp][] = [
   ["the result of other code", { result: { code: "other" } }, /does not belong to this run/],
   ["fewer ticks", { result: { ticks: 1000 } }, /does not belong to this run/],
   ["another mod", { result: { mods: { base: "", squirrel_madness: "", quality: "" } } }, /other mods: base, quality/],
+  ["no time of the refresh", { refresh: "" }, /refresh of the mod did nothing/],
+  ["a refresh without work", { result: { queued: 0 } }, /refresh of the mod did nothing/],
   ["too few times", { times: "Duration: 1500ms\n" }, /measured 1 times, not 2/],
 ];
 for (const [name, fake, message] of BAD_RUNS) {
@@ -264,7 +277,7 @@ test("never uses the folder of another run", async (t) => {
 });
 
 test("fails when the squirrels do not stay busy", () => {
-  const base = { code: "", mods: {}, ticks: 1000, times: [1] };
+  const base = { code: "", mods: {}, ticks: 1000, times: [1], refresh: 1, queued: 25 };
   const check = (before: Partial<Contents>, after: Partial<Contents>) => () =>
     checkMeasurement({ ...base, before: { ...CONTENTS, ...before }, after: { ...CONTENTS, ...after } }, MODES);
   assert.doesNotThrow(check({}, { carrying: 0 }));
