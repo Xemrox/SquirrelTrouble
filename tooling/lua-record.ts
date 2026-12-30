@@ -138,7 +138,7 @@ export async function main({
     const checkout = await prepare(name);
     for (const [command = "", ...args] of COMMANDS[name]) {
       console.log(`${name}: ${[command, ...args].join(" ")}`);
-      // oxlint-disable-next-line no-await-in-loop -- the second command reads the results of the first
+      // The second command reads the results of the first.
       await run(checkout, command, ...args);
     }
     checkCommit(checkout, commit);

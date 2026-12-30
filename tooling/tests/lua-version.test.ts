@@ -141,7 +141,7 @@ async function waitFor(condition: () => boolean): Promise<void> {
   const end = Date.now() + 10_000;
   while (!condition()) {
     if (Date.now() > end) throw new Error("this took too long");
-    // oxlint-disable-next-line no-await-in-loop -- it waits until something changes
+    // It waits until something changes.
     await setTimeout(20);
   }
 }

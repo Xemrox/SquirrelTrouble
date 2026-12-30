@@ -185,7 +185,6 @@ test("keeps the old record when something is wrong", async (t) => {
   ];
   for (const [message, spoil] of mistakes) {
     const { options } = createLuaVersion(t);
-    // oxlint-disable-next-line no-await-in-loop
     await assert.rejects(main({ ...options, ...spoil(options) }), message);
     assert.equal(fs.readFileSync(options.output, "utf8"), "old record");
   }
