@@ -72,7 +72,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Download the headless Factorio server
-        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
+        run: node tooling/install-factorio.ts "$RUNNER_TEMP"
       - name: Run the mutation tests
         run: |
           pnpm run test:mutation "$FILE" | tee mutation.log

@@ -106,7 +106,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Download the headless Factorio server
-        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
+        run: node tooling/install-factorio.ts "$RUNNER_TEMP"
       - name: Install the FactorioTest mod
         run: |
           mkdir -p ../.factorio-test/mods
@@ -199,7 +199,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Download the headless Factorio server
-        run: bash scripts/install-factorio.sh "$RUNNER_TEMP"
+        run: node tooling/install-factorio.ts "$RUNNER_TEMP"
       # The check compares with origin/main. Here, this is the state before the change.
       - run: git update-ref refs/remotes/origin/main "$BASE"
       - run: pnpm run check:mutation "$FILE"

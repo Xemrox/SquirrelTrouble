@@ -18,7 +18,7 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 | `pnpm run test:mutation` and `pnpm run check:mutation` for Lua scripts | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for [TypeScript modules](#mutation-tests-of-the-typescript-modules) | yes, but nobody tried it yet | needs a Linux Factorio, see below | yes |
 
-1. Install Node.js 22 and run `pnpm install` in the root of the repository. In WSL, `pnpm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
+1. Install Node.js 22.18 or newer and run `pnpm install` in the root of the repository. In WSL, `pnpm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
 
    ```bash
@@ -30,6 +30,14 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
    FACTORIO_PATH="/home/me/factorio/bin/x64/factorio"
    ```
 
+   On Linux, [install-factorio.ts](../tooling/install-factorio.ts) installs the headless server in the version that [factorio-version.sh](../tools/factorio-version.sh) names, here to `/home/me/factorio/`. It needs `curl`, `tar`, `xz` and Node.js 22.18 or newer, but no `pnpm install`:
+
+   ```bash
+   node tooling/install-factorio.ts /home/me
+   ```
+
+   A second run downloads nothing, until the version changes. Then it moves the old installation to a folder `factorio-old-*` beside the new one, because it can hold saves. It never replaces a folder `factorio` that it did not install itself.
+
    If you use one checkout on Windows and in WSL, leave `FACTORIO_PATH` out of this file, because both systems read it but write paths differently. Set it as an environment variable in each system instead. Do not run the tests on both systems at the same time: they share `../.factorio-test/`.
 
 3. If `../.factorio-test/mods/` contains no `factorio-test_*.zip`, create the folder and copy the zip from `tools/factorio-test/` into it. The automatic download needs a Factorio login.
@@ -37,21 +45,19 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 
 ### Linux Factorio for mutation tests in WSL
 
-1. Download the headless Linux server from <https://factorio.com/download>, in the version that [factorio-version.sh](../tools/factorio-version.sh) names.
-2. Unpack it in the Linux file system, because `/mnt/c` is slow:
+1. Install the headless Linux server with the script from the [setup](#setup). Choose a folder in the Linux file system, because `/mnt/c` is slow:
 
    ```bash
-   mkdir ~/factorio-headless
-   tar -xJf factorio-headless_linux_<version>.tar.xz -C ~/factorio-headless
+   node tooling/install-factorio.ts ~/factorio-headless
    ```
 
-3. Add a second path to `.env.local`, and leave `FACTORIO_PATH` on the Windows game:
+2. Add a second path to `.env.local`, and leave `FACTORIO_PATH` on the Windows game:
 
    ```bash
    FACTORIO_LINUX_PATH="/home/me/factorio-headless/factorio/bin/x64/factorio"
    ```
 
-4. Run `pnpm run test:mutation src/scripts/squirrels/cooldowns.ts`. The setup is done when the output contains `Mutation score:`.
+3. Run `pnpm run test:mutation src/scripts/squirrels/cooldowns.ts`. The setup is done when the output contains `Mutation score:`.
 
 ## Dashboard
 
