@@ -280,6 +280,21 @@ const packageInterface: Rule = {
   },
 };
 
+const noLogicalAssignmentValue: Rule = {
+  create: (context) => ({
+    AssignmentExpression(node) {
+      if (!/^(\?\?|\|\||&&)=$/.test(node.operator)) return;
+      // The compiler also reads the value of `(a ??= b);`. The brackets are no node, so only the start shows them.
+      if (node.parent.type === "ExpressionStatement" && node.parent.range[0] === node.range[0]) return;
+      context.report({
+        node,
+        message:
+          "The compiler runs the left side twice here. Write the assignment as a statement of its own, and read the value after it.",
+      });
+    },
+  }),
+};
+
 const EXTEND_ADVICE =
   "Write data.extend<RecipePrototype>([…]) with the type of your prototypes. Without the type, the compiler accepts a misspelled field.";
 
@@ -310,6 +325,7 @@ export default {
     "extend-names-type": extendNamesType,
     "no-game-while-loading": noGameWhileLoading,
     "no-late-import": noLateImport,
+    "no-logical-assignment-value": noLogicalAssignmentValue,
     "no-ts-nocheck": noTsNocheck,
     "one-storage-type": oneStorageType,
     "package-interface": packageInterface,

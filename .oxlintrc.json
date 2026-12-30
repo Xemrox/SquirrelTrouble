@@ -57,6 +57,7 @@
         "mod/contents-are-a-list": "error",
         "mod/no-game-while-loading": "error",
         "mod/no-late-import": "error",
+        "mod/no-logical-assignment-value": "error",
         "mod/one-storage-type": "error",
         "mod/package-interface": "error",
         "mod/spill-names-belts": "error",

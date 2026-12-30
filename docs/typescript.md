@@ -216,11 +216,12 @@ A package is a folder in `scripts/`, except `util/`, which holds single modules.
 
 ## Traps
 
-`pnpm run check:ts` finds the first three, and circular imports.
+`pnpm run check:ts` finds the first four, and circular imports.
 
 - **Conditions:** in Lua, `0` and `""` count as true. So compare numbers and strings: `count > 0`, not `count`.
 - **`Map` and `Set`:** they are slow in Lua, and have a metatable, which a save does not keep. Use `LuaTable`, `LuaMap`, or `LuaSet`, which become plain tables.
 - **Exported variables that change:** a module that imports the variable can keep the old value. Export a function that returns it.
+- **The value of `??=`, `||=`, and `&&=`:** when code uses it, as in `const list = (find(id).list ??= [])`, the compiler runs the left side twice, so `find` runs twice. Write the assignment as a statement of its own, without brackets around it, and read the value after it.
 - **Imported fields that change:** `import { a } from "scripts.b"` or `from "./b"` copies `a` once. When Lua code or a test sets the field later, for example `constants.debug_squirrel_selection_overlay` or `relocation.find_destination`, the copy keeps the old value, and no check finds it. For such a module, write `import * as b` and use `b.a` at each place. A test that sets such a constant first assigns the module to a variable with a type: `const changeable: { a: boolean } = b`. A function needs `this: void` in this type, for example `{ f: (this: void, name: string) => number }`. Otherwise the replacement gets its arguments shifted by one, and no check finds it. [coverage_test.ts](../src/tests/feeders/coverage_test.ts) is the example.
 - **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
 - **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
