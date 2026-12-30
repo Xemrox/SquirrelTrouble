@@ -833,5 +833,210 @@
     "survivors": [
       {"line":17,"column":18,"code":"return index == surface_index","operator":"relational_operator","original":"==","replacement":"<="}
     ]
+  },
+  "src/scripts/feeders/coverage.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 43,
+    "noticed": 43,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/feeders/inventory.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 35,
+    "noticed": 35,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/living_trees.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 28,
+    "noticed": 28,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/regions/cluster.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 90.4,
+    "mutants": 115,
+    "noticed": 104,
+    "timedOut": 3,
+    "survivors": [
+      {"line":13,"column":49,"code":"if (left.region_x !== right.region_x) return left.region_x < right.region_x;","operator":"EqualityOperator","original":"left.region_x < right.region_x","replacement":"left.region_x <= right.region_x"},
+      {"line":23,"column":18,"code":"let best_mass = -1;","operator":"UnaryOperator","original":"-1","replacement":"+1"},
+      {"line":27,"column":21,"code":"const region_y = anchor.y + offset.dy;","operator":"ArithmeticOperator","original":"anchor.y + offset.dy","replacement":"anchor.y - offset.dy"},
+      {"line":37,"column":10,"code":"offset.distance_squared < best_distance ||","operator":"ConditionalExpression","original":"offset.distance_squared < best_distance","replacement":"false"},
+      {"line":80,"column":43,"code":"for (const driver of region.drivers ?? []) unique_drivers.add(driver);","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":119,"column":8,"code":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius &&","operator":"ConditionalExpression","original":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius && … math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius #583f0644","replacement":"true"},
+      {"line":119,"column":8,"code":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius &&","operator":"LogicalOperator","original":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius && … math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius #583f0644","replacement":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius || math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius"},
+      {"line":119,"column":8,"code":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius &&","operator":"ConditionalExpression","original":"math.abs(entry.region_x - anchor.x) <= constants.survey_cluster_search_radius","replacement":"true"},
+      {"line":120,"column":8,"code":"math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius;","operator":"ConditionalExpression","original":"math.abs(entry.region_y - anchor.y) <= constants.survey_cluster_search_radius","replacement":"true"},
+      {"line":135,"column":35,"code":"queue.push({ region_x: entry.region_x + neighbor[0], region_y: entry.region_y + neighbor[1] });","operator":"ArithmeticOperator","original":"entry.region_x + neighbor[0]","replacement":"entry.region_x - neighbor[0]"},
+      {"line":135,"column":75,"code":"queue.push({ region_x: entry.region_x + neighbor[0], region_y: entry.region_y + neighbor[1] });","operator":"ArithmeticOperator","original":"entry.region_y + neighbor[1]","replacement":"entry.region_y - neighbor[1]"}
+    ]
+  },
+  "src/scripts/regions/debug.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 2,
+    "noticed": 2,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/regions/events.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 92.1,
+    "mutants": 38,
+    "noticed": 35,
+    "timedOut": 0,
+    "survivors": [
+      {"line":40,"column":42,"code":"for (const index of $range(write_index, events.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"events.length - 1","replacement":"events.length + 1"},
+      {"line":73,"column":22,"code":"if (oldest && oldest.tick < cutoff_ticks.get(index)) prune(events, cutoff_ticks.get(index));","operator":"ConditionalExpression","original":"oldest.tick < cutoff_ticks.get(index)","replacement":"true"},
+      {"line":73,"column":22,"code":"if (oldest && oldest.tick < cutoff_ticks.get(index)) prune(events, cutoff_ticks.get(index));","operator":"EqualityOperator","original":"oldest.tick < cutoff_ticks.get(index)","replacement":"oldest.tick <= cutoff_ticks.get(index)"}
+    ]
+  },
+  "src/scripts/regions/factors.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 90.7,
+    "mutants": 130,
+    "noticed": 118,
+    "timedOut": 0,
+    "survivors": [
+      {"line":107,"column":66,"code":"{ name: \"pollution\", report_name: \"rolling_pollution\", cluster: \"average\", tenths: true },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":108,"column":40,"code":"{ name: \"instant_pollution\", cluster: \"average\", tenths: true },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":109,"column":35,"code":"{ name: \"canopy_score\", cluster: \"average\", driver: \"dense-canopy\", driver_at: 60 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":110,"column":37,"code":"{ name: \"nut_tree_bonus\", cluster: \"average\" },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":111,"column":43,"code":"{ name: \"stocked_feeder_bonus\", cluster: \"average\", driver: \"stocked-feeders\", driver_at: 10 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":112,"column":42,"code":"{ name: \"reforestation_bonus\", cluster: \"average\", driver: \"recovering-grove\", driver_at: 4 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":113,"column":39,"code":"{ name: \"relocation_bonus\", cluster: \"average\", driver: \"relocations\", driver_at: 10 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":114,"column":43,"code":"{ name: \"empty_feeder_penalty\", cluster: \"average\", driver: \"empty-feeders\", driver_at: 6 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":115,"column":47,"code":"{ name: \"recent_tree_loss_penalty\", cluster: \"average\", driver: \"recent-tree-loss\", driver_at: 10 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":116,"column":45,"code":"{ name: \"squirrel_death_penalty\", cluster: \"average\", driver: \"squirrel-deaths\", driver_at: 10 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":117,"column":45,"code":"{ name: \"rough_handling_penalty\", cluster: \"average\", driver: \"rough-handling\", driver_at: 6 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""},
+      {"line":118,"column":48,"code":"{ name: \"rolling_pollution_penalty\", cluster: \"average\", driver: \"rolling-pollution\", driver_at: 10 },","operator":"StringLiteral","original":"\"average\"","replacement":"\"\""}
+    ]
+  },
+  "src/scripts/regions/math.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 95.4,
+    "mutants": 133,
+    "noticed": 127,
+    "timedOut": 0,
+    "survivors": [
+      {"line":8,"column":6,"code":"if (value < minimum) return minimum;","operator":"EqualityOperator","original":"value < minimum","replacement":"value <= minimum"},
+      {"line":9,"column":6,"code":"if (value > maximum) return maximum;","operator":"EqualityOperator","original":"value > maximum","replacement":"value >= maximum"},
+      {"line":77,"column":65,"code":"if (left.distance_squared !== right.distance_squared) return left.distance_squared < right.distance_squared;","operator":"EqualityOperator","original":"left.distance_squared < right.distance_squared","replacement":"left.distance_squared <= right.distance_squared"},
+      {"line":78,"column":8,"code":"if (left.dx !== right.dx) return left.dx < right.dx;","operator":"ConditionalExpression","original":"left.dx !== right.dx","replacement":"true"},
+      {"line":78,"column":37,"code":"if (left.dx !== right.dx) return left.dx < right.dx;","operator":"EqualityOperator","original":"left.dx < right.dx","replacement":"left.dx <= right.dx"},
+      {"line":79,"column":11,"code":"return left.dy < right.dy;","operator":"ConditionalExpression","original":"left.dy < right.dy","replacement":"false"}
+    ]
+  },
+  "src/scripts/regions/module.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 35,
+    "noticed": 35,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/regions/queue.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 91.4,
+    "mutants": 164,
+    "noticed": 150,
+    "timedOut": 1,
+    "survivors": [
+      {"line":41,"column":6,"code":"if (ACTIVE_REGION_OFFSETS) return ACTIVE_REGION_OFFSETS;","operator":"ConditionalExpression","original":"ACTIVE_REGION_OFFSETS","replacement":"false"},
+      {"line":57,"column":65,"code":"if (left.distance_squared !== right.distance_squared) return left.distance_squared < right.distance_squared;","operator":"EqualityOperator","original":"left.distance_squared < right.distance_squared","replacement":"left.distance_squared <= right.distance_squared"},
+      {"line":59,"column":8,"code":"if (left.manhattan !== right.manhattan) return left.manhattan < right.manhattan;","operator":"ConditionalExpression","original":"left.manhattan !== right.manhattan","replacement":"false"},
+      {"line":59,"column":51,"code":"if (left.manhattan !== right.manhattan) return left.manhattan < right.manhattan;","operator":"ConditionalExpression","original":"left.manhattan < right.manhattan","replacement":"true"},
+      {"line":59,"column":51,"code":"if (left.manhattan !== right.manhattan) return left.manhattan < right.manhattan;","operator":"ConditionalExpression","original":"left.manhattan < right.manhattan","replacement":"false"},
+      {"line":59,"column":51,"code":"if (left.manhattan !== right.manhattan) return left.manhattan < right.manhattan;","operator":"EqualityOperator","original":"left.manhattan < right.manhattan","replacement":"left.manhattan <= right.manhattan"},
+      {"line":59,"column":51,"code":"if (left.manhattan !== right.manhattan) return left.manhattan < right.manhattan;","operator":"EqualityOperator","original":"left.manhattan < right.manhattan","replacement":"left.manhattan >= right.manhattan"},
+      {"line":61,"column":37,"code":"if (left.dx !== right.dx) return left.dx < right.dx;","operator":"EqualityOperator","original":"left.dx < right.dx","replacement":"left.dx <= right.dx"},
+      {"line":75,"column":6,"code":"if (!(surface && surface.valid)) return false;","operator":"ConditionalExpression","original":"!(surface && surface.valid)","replacement":"false"},
+      {"line":75,"column":8,"code":"if (!(surface && surface.valid)) return false;","operator":"ConditionalExpression","original":"surface && surface.valid","replacement":"true"},
+      {"line":75,"column":8,"code":"if (!(surface && surface.valid)) return false;","operator":"LogicalOperator","original":"surface && surface.valid","replacement":"surface || surface.valid"},
+      {"line":75,"column":42,"code":"if (!(surface && surface.valid)) return false;","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":182,"column":12,"code":"if (!seen.has(key)) {","operator":"ConditionalExpression","original":"!seen.has(key)","replacement":"true"},
+      {"line":184,"column":10,"code":"seen.add(key);","operator":"CallExpression","original":"seen.add(key);","replacement":";"}
+    ]
+  },
+  "src/scripts/regions/recompute.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 97.8,
+    "mutants": 138,
+    "noticed": 135,
+    "timedOut": 2,
+    "survivors": [
+      {"line":59,"column":6,"code":"if (prototypes.entity[constants.names.nut_sapling]) {","operator":"ConditionalExpression","original":"prototypes.entity[constants.names.nut_sapling]","replacement":"true"},
+      {"line":64,"column":6,"code":"if (prototypes.entity[constants.names.nut_tree]) {","operator":"ConditionalExpression","original":"prototypes.entity[constants.names.nut_tree]","replacement":"true"},
+      {"line":72,"column":6,"code":"if (prototypes.entity[constants.names.nut_tree_harvested]) {","operator":"ConditionalExpression","original":"prototypes.entity[constants.names.nut_tree_harvested]","replacement":"true"}
+    ]
+  },
+  "src/scripts/regions/store.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 54,
+    "noticed": 54,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/relocation.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 93.6,
+    "mutants": 79,
+    "noticed": 74,
+    "timedOut": 0,
+    "survivors": [
+      {"line":34,"column":25,"code":"const region_x = origin_coord.x + dx;","operator":"ArithmeticOperator","original":"origin_coord.x + dx","replacement":"origin_coord.x - dx"},
+      {"line":35,"column":25,"code":"const region_y = origin_coord.y + dy;","operator":"ArithmeticOperator","original":"origin_coord.y + dy","replacement":"origin_coord.y - dy"},
+      {"line":60,"column":43,"code":"if (left.score !== right.score) return left.score > right.score;","operator":"EqualityOperator","original":"left.score > right.score","replacement":"left.score >= right.score"},
+      {"line":61,"column":59,"code":"if (left.forest_health !== right.forest_health) return left.forest_health > right.forest_health;","operator":"EqualityOperator","original":"left.forest_health > right.forest_health","replacement":"left.forest_health >= right.forest_health"},
+      {"line":62,"column":49,"code":"if (left.region_x !== right.region_x) return left.region_x < right.region_x;","operator":"EqualityOperator","original":"left.region_x < right.region_x","replacement":"left.region_x <= right.region_x"}
+    ]
+  },
+  "src/scripts/storage.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 36,
+    "noticed": 36,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/util/nearest.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 11,
+    "noticed": 11,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/util/player_places.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 10,
+    "noticed": 10,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/util/position.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 48,
+    "noticed": 48,
+    "timedOut": 2,
+    "survivors": []
+  },
+  "src/scripts/util/technologies.ts": {
+    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "score": 100,
+    "mutants": 17,
+    "noticed": 17,
+    "timedOut": 0,
+    "survivors": []
   }
 }
