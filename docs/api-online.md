@@ -2,7 +2,7 @@
 
 ## Instead of a local Factorio
 
-These replace the local sources of [Looking up the API](lua-guidelines.md#looking-up-the-api). Put the Factorio version you need in place of `<version>`, for example `2.1.28`.
+These replace the local sources of [Looking up the API](factorio-guidelines.md#looking-up-the-api). Put the Factorio version you need in place of `<version>`, for example `2.1.28`.
 
 - API docs: `https://lua-api.factorio.com/<version>/`. The address with `latest` moves on with each release.
 - Changelog: `https://raw.githubusercontent.com/wube/factorio-data/<version>/changelog.txt`

@@ -22,7 +22,7 @@ What the names do not tell:
 - `debug_kill_squirrel` kills without a player as the cause. The region notes one death and grief starts, but no incident is recorded.
 - `debug_relocate_squirrel` reports a relocation like the real shortcut does, so it is recorded as an incident.
 - `get_region_at_position` and `get_region_by_coord` recompute a region that needs it before they return it. `force_recompute_at_position` recomputes even a clean region.
-- `debug_show_squirrel_overlay` returns `nil` unless the squirrel overlay is on, see below.
+- `debug_show_squirrel_overlay` returns nothing unless the squirrel overlay is on, see below.
 
 Gameplay code calls the modules directly, for example `squirrels.snapshot`. The remote interface is only for debugging and tests.
 

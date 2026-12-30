@@ -1,8 +1,8 @@
 # Changing Old Saves — squirrel_madness
 
-How new or repaired data reaches a save that already exists. First read `auxiliary/data-lifecycle.html` in the [local docs](lua-guidelines.md#looking-up-the-api): it says when each handler and migration runs. To rename a prototype, read `auxiliary/migrations.html`.
+How new or repaired data reaches a save that already exists. First read `auxiliary/data-lifecycle.html` in the [local docs](factorio-guidelines.md#looking-up-the-api): it says when each handler and migration runs. To rename a prototype, read `auxiliary/migrations.html`.
 
-- `on_configuration_changed` does not run when only Lua code changed. To test changed code in that handler with an existing save, raise the version in `info.json`.
+- `on_configuration_changed` does not run when only code changed. To test changed code in that handler with an existing save, raise the version in `info.json`.
 - When a repair must reach every existing save, add a migration:
   1. Write `src/migrations/<date>-<what it does>.ts`, as the files there do. The build makes a Lua file with the same name from it. A JSON migration has no code, so it goes to `squirrel_madness/migrations/`. Import only the `module` file of a package: the older files that import other files are exceptions in [lint-rules.ts](../tooling/lint-rules.ts).
   2. Add the name of the built file, with the ending `.lua` or `.json`, to the list in [migrations.test.js](../tools/tests/migrations.test.js).

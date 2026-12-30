@@ -6,18 +6,18 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 
 - Factorio ignores unknown prototype fields, so a misspelled field does nothing. Every run of `tooling/test-factorio.ts` lists such fields at the end, for example `Value ROOT.recipe.nut-feeder.enabeld was not used.`, and fails.
 - `data.raw` contains only what is loaded so far. In `data.ts`, a check for another mod's prototype misses everything that mod adds in `data-updates.lua` or `data-final-fixes.lua`. Run the check in a later stage, and list the mod as an optional dependency (`? mod-name`) so that it loads first.
-- `data.raw["some-type"]` can be `nil` if no prototype of that type has been registered yet. The types do not say so. Always write `data.raw["some-type"]?.["name"]`, and check the result before you use it.
+- `data.raw["some-type"]` can be `undefined` if no prototype of that type has been registered yet. The types do not say so. Always write `data.raw["some-type"]?.["name"]`, and check the result before you use it.
 - `data.raw.item` does not contain all items. Tools, ammo, capsules, modules, armor, and guns have their own types.
 - A renamed prototype needs a JSON file in `squirrel_madness/migrations/`. Without it, placed entities and stored references are lost. After a rename, an entity keeps its unit number and stored references stay valid. After a change of its `type`, they do not.
 
 ## Entities
 
-- `hidden` is a standalone boolean field on a prototype table, **not** an entity flag string. Set it as `hidden = true` at the top level of the prototype.
-- `collision_mask = {layers = {}}` — an empty `layers` table makes an entity non-collidable with everything.
-- `energy_source = {type = "void"}` — entity consumes no power and needs no electric network.
+- `hidden` is a standalone boolean field on a prototype table, **not** an entity flag string. Set it as `hidden: true` at the top level of the prototype.
+- `collision_mask: { layers: {} }` — an empty `layers` table makes an entity non-collidable with everything.
+- `energy_source: { type: "void" }` — entity consumes no power and needs no electric network.
 - `entity.destructible = false` prevents the entity from taking damage, but `entity.destroy()` in script still works.
 - `circuit_wire_max_distance` is 0 by default, so nobody can connect a circuit wire to the entity.
-- An inserter needs `allow_custom_vectors = true` before a script can move its pickup or drop position. Without it, writing the position does nothing.
+- An inserter needs `allow_custom_vectors: true` before a script can move its pickup or drop position. Without it, writing the position does nothing.
 - A copy made with `table.deepcopy` keeps `next_upgrade` and `fast_replaceable_group`. The upgrade planner then turns your machine into the vanilla one. Set or clear both.
 
 ## Recipes
@@ -25,7 +25,7 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 - Set the recipe category with `categories`, a list. Factorio 2.1 replaced the old field `category`.
 - A category of its own already keeps a recipe out of hand crafting, because the character crafts only `crafting` and `hand-crafting`. `hide_from_player_crafting` matters only for those two.
 - Results with a chance use `independent_probability` or `shared_probability`. With `independent_probability`, each result has its own roll, so a craft can give all of them or none. For "either A or B", give the results `shared_probability` ranges that do not overlap.
-- Productivity modules work only if the recipe sets `allow_productivity = true` (the default is `false`) and the machine allows the effect.
+- Productivity modules work only if the recipe sets `allow_productivity: true` (the default is `false`) and the machine allows the effect.
 - An ingredient that the recipe gives back needs `ignored_by_productivity`, or productivity multiplies it.
 - A recipe with one product takes the name of that product. Give a second recipe for the same product its own `localised_name`.
 
