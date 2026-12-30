@@ -401,6 +401,16 @@ describe("habitat.lifecycle submodule", () => {
     assert.is_true(marks_region(() => lifecycle.force_recover_all_harvested_nut_trees(100)));
   });
 
+  it("tells the region that a nut tree was harvested", () => {
+    const region = regions.mark_dirty(surface().index, ORIGIN);
+    const nut_tree = new_entity(constants.names.nut_tree);
+    region.dirty = false;
+
+    lifecycle.harvest_nut_tree(nut_tree, 100);
+
+    assert.is_true(region.dirty);
+  });
+
   it("drops the trees and the replacements of a surface that is gone", () => {
     const missing_index = surface().index + 1000;
     storage.saplings.set(1, { surface_index: missing_index, position: ORIGIN, mature_tick: 100 });
