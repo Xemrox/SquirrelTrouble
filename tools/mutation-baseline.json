@@ -613,6 +613,16 @@
     "timedOut": 0,
     "survivors": []
   },
+  "src/scripts/squirrels/decisions.ts": {
+    "commit": "4869f74fbc2875579e8557b4f9a2e3d1f4fe01f9",
+    "score": 99.3,
+    "mutants": 154,
+    "noticed": 153,
+    "timedOut": 0,
+    "survivors": [
+      {"line":172,"column":6,"code":"if (record.mode === \"roam\" && approach_excursion_target(record, entity, tick)) return;","operator":"ConditionalExpression","original":"record.mode === \"roam\"","replacement":"true"}
+    ]
+  },
   "src/scripts/squirrels/excursion.ts": {
     "commit": "619fab8d549d896b428c2024dc2651550e7d2fea",
     "score": 100,
@@ -703,6 +713,18 @@
       {"line":107,"column":2,"code":"render_ops.sync_render(record, entity);","operator":"CallExpression","original":"render_ops.sync_render(record, entity);","replacement":";"},
       {"line":130,"column":6,"code":"if (surface) {","operator":"ConditionalExpression","original":"surface","replacement":"true"},
       {"line":132,"column":89,"code":"surface.find_non_colliding_position(constants.names.squirrel, destination, 4, 0.5, true) ?? destination;","operator":"BooleanLiteral","original":"true","replacement":"false"}
+    ]
+  },
+  "src/scripts/squirrels/module.ts": {
+    "commit": "4869f74fbc2875579e8557b4f9a2e3d1f4fe01f9",
+    "score": 95.9,
+    "mutants": 74,
+    "noticed": 71,
+    "timedOut": 0,
+    "survivors": [
+      {"line":131,"column":6,"code":"if (!record_ops.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!record_ops.is_squirrel_entity(entity)","replacement":"false"},
+      {"line":138,"column":5,"code":"(tick ?? game.tick) + constants.squirrel_grief_duration;","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
+      {"line":147,"column":6,"code":"if (record) flee.scare(record, entity, player, tick ?? game.tick);","operator":"ConditionalExpression","original":"record","replacement":"true"}
     ]
   },
   "src/scripts/squirrels/movement.ts": {
@@ -874,6 +896,14 @@
     "score": 100,
     "mutants": 36,
     "noticed": 36,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/surface_data.ts": {
+    "commit": "4869f74fbc2875579e8557b4f9a2e3d1f4fe01f9",
+    "score": 100,
+    "mutants": 13,
+    "noticed": 13,
     "timedOut": 0,
     "survivors": []
   },
