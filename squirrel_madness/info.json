@@ -11,6 +11,16 @@
   ],
   "description": "Scenario-first scaffold for squirrel-driven industrial ecology on Nauvis. Includes the forest survey station sprite by Hurricane046 under CC BY.",
   "package": {
-    "ignore": ["tests/**", "scripts/tests.lua", "**/*.map"]
+    "ignore": [
+      "tests/**",
+      "scripts/tests.lua",
+      "**/*.map",
+      "*/**/*.md",
+      "**/*.pdn",
+      "graphics/reference/**",
+      "graphics/**/*-preview-static.png",
+      "graphics/entities/squirrel/*/**",
+      "graphics/entities/squirrel/squirrel.png"
+    ]
   }
 }

@@ -434,11 +434,11 @@ steel_feeder.picture = feeder_picture(
 
 // The nuts that scripts/feeders/nut_overlay.lua draws on a feeder. They have the canvas of the feeder, so shift
 // and scale are those of feeder_picture.
-function feeder_nuts(tier: string, width: number, height: number): SpritePrototype {
+function feeder_nuts(name: string, filename: string, width: number, height: number): SpritePrototype {
   return {
     type: "sprite",
-    name: tier + "-feeder-nuts",
-    filename: "__squirrel_madness__/graphics/entities/structures/" + tier + "-feeder-nuts.png",
+    name: name,
+    filename: filename,
     priority: "extra-high",
     width: width,
     height: height,
@@ -500,7 +500,6 @@ sitting_squirrel.localised_name = ["entity-name.squirrel"];
 sitting_squirrel.localised_description = ["entity-description.squirrel"];
 sitting_squirrel.hidden = true;
 
-const nut_tree_asset_path = "__squirrel_madness__/graphics/entities/tree/nut-tree/";
 const nut_tree_visual_scale = 1.5;
 
 function scale_sprite(sprite: Animation | undefined, multiplier: number): void {
@@ -535,15 +534,15 @@ function nut_tree_variation(): TreeVariation {
   }
 
   const variation = table.deepcopy(source_tree.variations[9]);
-  variation.trunk.filename = nut_tree_asset_path + "nut-tree-trunk.png";
-  variation.leaves.filename = nut_tree_asset_path + "nut-tree-leaves_2.png";
+  variation.trunk.filename = "__squirrel_madness__/graphics/entities/tree/nut-tree/nut-tree-trunk.png";
+  variation.leaves.filename = "__squirrel_madness__/graphics/entities/tree/nut-tree/nut-tree-leaves_2.png";
 
   if (variation.normal) {
-    variation.normal.filename = nut_tree_asset_path + "nut-tree-normal.png";
+    variation.normal.filename = "__squirrel_madness__/graphics/entities/tree/nut-tree/nut-tree-normal.png";
   }
 
   if (variation.shadow) {
-    variation.shadow.filename = nut_tree_asset_path + "nut-tree-shadow.png";
+    variation.shadow.filename = "__squirrel_madness__/graphics/entities/tree/nut-tree/nut-tree-shadow.png";
   }
 
   scale_sprite(variation.trunk, nut_tree_visual_scale);
@@ -558,7 +557,7 @@ const nut_tree_stump = clone_corpse("tree-01-stump", "nut-tree-stump");
 nut_tree_stump.order = "d[remnants]-a[tree]-z[nut-tree-stump]";
 nut_tree_stump.animation = [
   {
-    filename: nut_tree_asset_path + "nut-tree-stump.png",
+    filename: "__squirrel_madness__/graphics/entities/tree/nut-tree/nut-tree-stump.png",
     width: 56,
     height: 62,
     direction_count: 1,
@@ -631,8 +630,8 @@ data.extend<CorpsePrototype | UnitPrototype | TreePrototype | ContainerPrototype
   nut_sapling,
   feeder,
   steel_feeder,
-  feeder_nuts("wooden", 62, 72),
-  feeder_nuts("steel", 64, 80),
+  feeder_nuts("wooden-feeder-nuts", "__squirrel_madness__/graphics/entities/structures/wooden-feeder-nuts.png", 62, 72),
+  feeder_nuts("steel-feeder-nuts", "__squirrel_madness__/graphics/entities/structures/steel-feeder-nuts.png", 64, 80),
   survey,
   stash,
 ]);

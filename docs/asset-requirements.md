@@ -10,6 +10,8 @@ What new graphics must look like technically, which ones are missing, and what w
 - Feeders and the forest stash cover 1x1 tile. The forest survey station covers 3x3 tiles, because it is a copy of the radar.
 - When a sprite has other dimensions than the one it replaces, change the size, shift, and frame fields in the prototype too.
 - A radar shows its pictures by rotation. To animate one, use each frame as one direction, as `create_survey_station` in [entities.ts](../src/prototypes/entities.ts) does.
+- Write the path of a file in one piece in the code, such as `"__squirrel_madness__/graphics/icons/nut.png"`. Never join it from parts, because then the tests and a search cannot find it.
+- The release zip has only files that the mod uses. Name working files, such as sources, references, and notes, under `package.ignore` in [info.json](../squirrel_madness/info.json), best with a pattern for the folder or the file type. Use `/` also on Windows. `pnpm run test:tooling` finds an unused file in the zip, and a used file that is missing.
 - The squirrel sheets and their sources are described in [the squirrel graphics README](../squirrel_madness/graphics/entities/squirrel/README.md).
 
 ## Missing graphics

@@ -35,7 +35,7 @@
 - Verify the behavior of the mod through runtime tests. Static tests are only for external artifacts, such as asset/file existence or similar non-behavioral build outputs.
 - Run the smallest command that covers the change:
   - mod change, in Lua or TypeScript: `pnpm test` (builds the mod and runs the Node static tests, then [scripts/test-factorio.js](scripts/test-factorio.js) builds the mod and runs the Factorio integration tests with the built mod, then a check that [no test of the Lua version is lost](docs/typescript.md#compare-the-names-of-the-tests))
-  - change to only sprite files, locale files, Node scripts in the root folder `scripts/`, or `tools/tests/`: `pnpm run test:node`, which builds the mod first
+  - change to only sprite files, locale files, Node scripts in the root folder `scripts/`, or `tools/tests/`: `pnpm run test:node`, which builds the mod first. After adding, renaming, or removing a sprite or sound, also `pnpm run test:tooling`, which checks the files in the release zip
   - one group of tests while you work: `node scripts/test-factorio.js run "incidents"`, where the text matches the test names (a Lua pattern; write `.` for a space). It builds the mod first too
   - watch mode: `pnpm run test:watch`, which builds the mod and runs the tests again after each saved change
   - with a game window: `pnpm run test:gui`
