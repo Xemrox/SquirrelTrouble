@@ -195,6 +195,9 @@ importers:
       '@stryker-mutator/tap-runner':
         specifier: ^10.3.0
         version: 10.3.0(@stryker-mutator/core@10.3.0(@types/node@22.20.8))
+      '@types/luaparse':
+        specifier: 0.2.13
+        version: 0.2.13
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
@@ -912,6 +915,9 @@ packages:
 
   '@types/jsesc@3.0.3':
     resolution: {integrity: sha512-YZZ9ZOAiiSVC6KApWd/fTCDTdTOOMiRU4Lq3/VSmXNPse8IvCVOn5kYRRLu900Ub1lTPurVZFI5unEqLDJR7wg==}
+
+  '@types/luaparse@0.2.13':
+    resolution: {integrity: sha512-nWs2m9b/zrMcAA2Rs+wTxdIsBkSYMo0+6ko8mpeqS5dhchU3hQN9kZGcSw96n497Vc7kGpDLtSicjdpaUrRAkw==}
 
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
@@ -2132,6 +2138,8 @@ snapshots:
   '@types/jsesc@2.5.1': {}
 
   '@types/jsesc@3.0.3': {}
+
+  '@types/luaparse@0.2.13': {}
 
   '@types/node@22.20.8':
     dependencies:

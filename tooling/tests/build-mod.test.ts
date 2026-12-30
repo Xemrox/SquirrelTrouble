@@ -11,7 +11,8 @@ import { build, compile, listGenerated, watch, type Folders } from "../build-mod
 function createMod(t: TestContext, files: Record<string, string>): Folders {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "build-mod-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  for (const [file, content] of Object.entries({ "mod/scripts/tests.lua": 'require("tests.old_test")\n', ...files })) {
+  const needed = { "mod/scripts/tests.lua": 'require("tests.old_test")\n', "mod/migrations/first.lua": "" };
+  for (const [file, content] of Object.entries({ ...needed, ...files })) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), content);
   }
@@ -81,6 +82,22 @@ test("a build that fails keeps the mod of the last build", (t) => {
 
   assert.equal(read(folders, "data.lua"), "old");
   assert.deepEqual(fs.readdirSync(path.join(folders.output, "..")), ["mod"]);
+});
+
+test("a migration that needs a missing module fails the build", (t) => {
+  const messages = t.mock.method(console, "error", () => {});
+  const folders = createMod(t, {
+    "src/scripts/ported.ts": "",
+    "mod/migrations/first.lua": 'require("scripts.ported")\nrequire("scripts.gone")',
+    "mod/data.lua": "new",
+    "dist/mod/data.lua": "old",
+  });
+
+  assert.equal(build(folders, copyTypeScript), 1);
+
+  const message = String(messages.mock.calls[0]?.arguments[0]);
+  assert.match(message, /^Error: .*old saves.*\nmigrations\/first\.lua:2: scripts\/gone\.lua does not exist$/);
+  assert.equal(read(folders, "data.lua"), "old");
 });
 
 /**

@@ -5,6 +5,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { findMigrationProblems } from "./check-migrations.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const TESTS = "scripts/tests.lua";
@@ -141,6 +142,14 @@ export function build(folders: Folders = FOLDERS, start: Compile = compile): num
     fs.cpSync(mod, draft, { recursive: true });
     const status = start({ ...folders, output: draft });
     if (status !== 0) return status;
+    // Here and not before the tests, because no other build changes the draft, and watching goes on after a build that failed.
+    const problems = findMigrationProblems(draft);
+    if (problems.length > 0) {
+      console.error(
+        `Error: these migrations would fail in old saves, or the check cannot follow them:\n${problems.join("\n")}`,
+      );
+      return 1;
+    }
 
     // FactorioTest runs only the files that scripts/tests.lua requires.
     const tests = generated.filter((file) => file.endsWith("_test.lua"));

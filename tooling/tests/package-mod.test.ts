@@ -17,8 +17,11 @@ function createFolder(t: TestContext): string {
 function createMod(t: TestContext, scripts: Record<string, string> = {}): { folders: Folders; dist: string } {
   const root = createFolder(t);
   const dist = path.join(root, "dist");
-  for (const folder of ["src", "mod/scripts", "dist"]) fs.mkdirSync(path.join(root, folder), { recursive: true });
+  for (const folder of ["src", "mod/scripts", "mod/migrations", "dist"]) {
+    fs.mkdirSync(path.join(root, folder), { recursive: true });
+  }
   fs.writeFileSync(path.join(root, "mod/scripts/tests.lua"), "");
+  fs.writeFileSync(path.join(root, "mod/migrations/first.lua"), "");
   fs.writeFileSync(path.join(root, "mod/data.lua"), "new");
   const info = { name: "nuts", version: "1.2.3", package: { scripts } };
   fs.writeFileSync(path.join(root, "mod/info.json"), JSON.stringify(info));
