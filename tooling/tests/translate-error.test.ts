@@ -323,8 +323,8 @@ function compareWithTable({ code, lines, find }: ReturnType<typeof readGenerated
     const message = `${file}:${lua}: ${found} instead of ${first}`;
     // The option names the start of a table or a call, and this names the line in it.
     assert.ok(found !== undefined && found >= first, message);
-    // For `super`, the option names the class.
-    if (/^(?!\s*function\b).*\.prototype\./.test(text)) {
+    // For `super`, the option names the class. A field without a call can be the prototype of an entity.
+    if (/^(?!\s*function\b).*\.prototype\.\w+\(/.test(text)) {
       assert.match(typeScript.split("\n")[found - 1]!, /\bsuper\b/, message);
       continue;
     }
