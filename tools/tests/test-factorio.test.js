@@ -156,7 +156,7 @@ for (const [name, args] of [
     assert.equal(buildAndStart(["run", ...args]), 0);
     const options = { cwd: path.join(__dirname, "../.."), env: { FACTORIO_PATH: FACTORIO }, stdio: "inherit" };
     assert.deepEqual(started, [
-      { command: process.execPath, args: [BUILD], options },
+      { command: process.execPath, args: [BUILD, "--tests"], options },
       { command: process.execPath, args: [CLI, "run", "--factorio-path", FACTORIO, ...BUILT, ...args], options },
     ]);
     assert.equal(errors(), "");
@@ -172,7 +172,7 @@ for (const [status, code] of [[2, 2], [null, 1]]) {
   test(`when the build ends with ${status}, no test starts, and the message says why`, (t) => {
     const { buildAndStart, started, errors } = setUp(t, { build: { status } });
     assert.equal(buildAndStart(["run", "-w"]), code);
-    assert.deepEqual(started.map(({ args }) => args), [[BUILD]]);
+    assert.deepEqual(started.map(({ args }) => args), [[BUILD, "--tests"]]);
     assert.equal(errors(), "Error: no test started, because the build of the mod failed");
   });
 }
@@ -188,8 +188,8 @@ for (const option of ["-w", "--watch", "-gw", "-wg"]) {
     assert.equal(buildAndStart(["run", option]), 0);
     const options = { cwd: path.join(__dirname, "../.."), env: { FACTORIO_PATH: FACTORIO }, stdio: "inherit" };
     assert.deepEqual(started, [
-      { command: process.execPath, args: [BUILD], options },
-      { command: process.execPath, args: [BUILD, "--watch"], options },
+      { command: process.execPath, args: [BUILD, "--tests"], options },
+      { command: process.execPath, args: [BUILD, "--tests", "--watch"], options },
       { command: process.execPath, args: [CLI, "run", "--factorio-path", FACTORIO, ...BUILT, option], options },
       "the build stopped",
     ]);

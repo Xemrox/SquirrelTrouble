@@ -1,4 +1,5 @@
 // Builds the mod that Factorio loads: `node tooling/build-mod.ts`. With `--watch`, it builds again after each change.
+// With `--tests`, stack traces in the game name the lines of the TypeScript code. A release does not need this.
 // It copies squirrel_madness/ to dist/, and TypeScriptToLua adds the Lua files that it generates from src/.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -36,9 +37,10 @@ export function listGenerated(source: string): string[] {
 }
 
 /** Starts TypeScriptToLua, and returns its exit code. */
-function compile({ source, output }: Folders): number {
+export function compile({ source, output }: Folders, forTests = false): number {
   const tstl = path.join(ROOT, "node_modules/typescript-to-lua/dist/tstl.js");
   const args = [tstl, "-p", path.join(source, "tsconfig.json"), "--outDir", output];
+  if (forTests) args.push("--sourceMapTraceback");
   const { status, error } = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (error) throw error;
   return status ?? 1;
@@ -121,6 +123,7 @@ export function watch(folders: Folders = FOLDERS, start: Compile = compile, inte
 }
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-  if (process.argv.includes("--watch")) watch();
-  else process.exitCode = build();
+  const start: Compile = (folders) => compile(folders, process.argv.includes("--tests"));
+  if (process.argv.includes("--watch")) watch(FOLDERS, start);
+  else process.exitCode = build(FOLDERS, start);
 }

@@ -10,7 +10,7 @@ const { findLateRequires, printFindings, readMod } = require("./check-lua-rules.
 const ROOT = path.join(__dirname, "..");
 const DATA = path.join(ROOT, require("../factorio-test.json").dataDirectory);
 const CLI = "node_modules/factorio-test-cli/cli.js";
-const BUILD = "tooling/build-mod.ts";
+const BUILD = ["tooling/build-mod.ts", "--tests"];
 const BUILT_MOD = "./dist/squirrel_madness";
 const WINDOWS_NODE = "/mnt/c/Program Files/nodejs";
 
@@ -112,7 +112,7 @@ function findBuildNode(env, system, convertPath) {
 
 // Builds the mod in BUILT_MOD. Returns the exit code.
 function buildMod({ env = readEnv(), system = currentSystem(), spawn = spawnSync, convertPath = toWindowsPath } = {}) {
-  const { status, error } = spawn(findBuildNode(env, system, convertPath), [BUILD], { cwd: ROOT, env, stdio: "inherit" });
+  const { status, error } = spawn(findBuildNode(env, system, convertPath), BUILD, { cwd: ROOT, env, stdio: "inherit" });
   if (error) throw error;
   if (status === 0) return 0;
   console.error("Error: no test started, because the build of the mod failed");
@@ -126,7 +126,7 @@ function main([subcommand, ...options], { start = spawnBeside, ...others } = {})
   if (status !== 0) return status;
 
   const builder = options.some(isWatch)
-    ? start(findBuildNode(env, system, convertPath), [BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" })
+    ? start(findBuildNode(env, system, convertPath), [...BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" })
     : undefined;
   try {
     // The path comes first, so that another --mod-path wins.

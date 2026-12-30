@@ -20,6 +20,13 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run test:watch` | Builds the mod and runs the runtime tests, again after each saved change. A build that fails prints its errors, and the built mod keeps the old code |
 | `pnpm run test:gui` | Builds the mod and runs the runtime tests with a game window |
 
+### Lines in error messages
+
+The commands that run tests build with `--tests`, the option `sourceMapTraceback` of TypeScriptToLua. `pnpm run build` does not, because a release does not need it.
+
+- **An error in a test**, also while a test file loads or in a handler of an event that the test raises, names the TypeScript file and line.
+- **An error that stops the game** names the generated Lua file and line, for example while the mod loads or in an event during a tick. Factorio writes this message itself, and the option cannot change it. Open the line in `dist/squirrel_madness/`, and search for the same function in `src/`.
+
 When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too, but [measure only the Lua code](quality-gates.md).
 
 ## Rules

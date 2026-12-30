@@ -27,6 +27,10 @@ describe("TypeScript in the mod", () => {
     assert.is_nil(getmetatable({ ...base, y: 2 }));
   });
 
+  it("names the TypeScript file in a stack trace", () => {
+    assert.is_not_nil(string.find(debug.traceback(), "/tests/typescript_test%.ts:%d+: "));
+  });
+
   it("reads the game", () => {
     assert.is_not_nil(game.surfaces["nauvis"]);
   });

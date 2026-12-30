@@ -177,7 +177,7 @@ cd "$TMPDIR/repo"
 # Builds in the copy, so that a build at the same time in the repository does not disturb it.
 # Then the built mod leaves the copy, because lua-mutation-test copies all of it again for each change.
 ln -s "$REPO/node_modules" node_modules
-node tooling/build-mod.ts
+node tooling/build-mod.ts --tests
 rm node_modules
 export BUILT_MOD="$TMPDIR/squirrel_madness"
 mv dist/squirrel_madness "$BUILT_MOD"

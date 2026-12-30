@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { build, listGenerated, watch, type Folders } from "../build-mod.ts";
+import { build, compile, listGenerated, watch, type Folders } from "../build-mod.ts";
 
 /** Creates the folders of a small mod. The keys are paths such as `mod/data.lua`. */
 function createMod(t: TestContext, files: Record<string, string>): Folders {
@@ -122,6 +122,18 @@ async function waitFor(condition: () => boolean): Promise<void> {
   }
 }
 
+test("only a build for tests translates stack traces to TypeScript", (t) => {
+  const folders = createMod(t, {
+    "src/tsconfig.json": '{ "compilerOptions": { "target": "esnext", "types": [] }, "tstl": { "luaTarget": "5.2" } }',
+    "src/a.ts": "export const a = 1;",
+  });
+
+  assert.equal(compile(folders), 0);
+  assert.doesNotMatch(read(folders, "a.lua"), /SourceMapTraceBack/);
+  assert.equal(compile(folders, true), 0);
+  assert.match(read(folders, "a.lua"), /SourceMapTraceBack/);
+});
+
 test("watching builds at the start, and after each change to a file in the sources", async (t) => {
   t.mock.method(console, "log", () => {});
   const folders = createMod(t, {
@@ -162,13 +174,13 @@ test("watching goes on after a build that failed", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   const folders = createMod(t, { "src/a.ts": "", "mod/data.lua": "one" });
   let failures = 0;
-  const compile = (): number => {
+  const failTwice = (): number => {
     failures += 1;
     if (failures === 1) return 1;
     if (failures === 2) throw new Error("no compiler");
     return 0;
   };
-  const watcher = watch(folders, compile, 5);
+  const watcher = watch(folders, failTwice, 5);
   t.after(() => clearInterval(watcher));
 
   await waitFor(() => failures === 1);
