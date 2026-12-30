@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import luaparse from "luaparse";
+import { findUnrecorded, readModules } from "../branches.ts";
+import { compile } from "../build-mod.ts";
+
+const FILE = "src/scripts/known.ts";
+// Each form that TypeScriptToLua translates in its own way. Conditions that are constants have no outcome to record.
+const CODE = `declare function run(this: void, value?: unknown): boolean;
+declare function several(this: void): LuaMultiReturn<[number | undefined, number]>;
+interface Item { ok?: boolean; name?: string; next?: Item; call?: (this: void) => Item; list: Item[] }
+export function statements(a: number, item: Item) {
+  if (a > 1) run();
+  else if (a > 2) run();
+  while (a > 3) run();
+  do run(); while (a > 4);
+  for (let i = 0; i < a; i++) {
+    if (i === 5) continue;
+    run();
+  }
+  for (;;) if (run()) break;
+  while (true) if ((run())) break;
+  return a > 6 ? 1 : 2;
+}
+export function types(value: string | number, item: Item) {
+  if (typeof value === "string") return value + value;
+  const text = typeof value === "number" && value + 1;
+  const name = item.name || value + "";
+  return [text, name, item.name && item.name + item.name];
+}
+export function operators(a: boolean, b: boolean | undefined, item: Item) {
+  const value = a && b || run();
+  const flag = b ?? run();
+  const name = item.name ?? "none";
+  const [first] = several();
+  run(several()[0] ?? 7);
+  a && run();
+  return [value, flag, name, first !== undefined && first];
+}
+export function chains(item: Item) {
+  item.next?.list[0]?.next;
+  return [item.next?.ok, item.call?.(), item.next?.name ?? "none"];
+}
+export function assignments(a: boolean | undefined, item: Item, list: Item[]) {
+  a ??= true;
+  a ||= run();
+  a &&= run();
+  item.ok ??= run();
+  item.ok ||= run();
+  item.ok &&= run();
+  list[0].next!.ok ??= run();
+  const used = (a ??= run()), other = (item.ok ||= run()), third = (list[1].next!.ok &&= run());
+  if (a ||= run()) run();
+  for (; run(); a ??= run());
+  a ??= list[0]?.ok;
+  return [used, other, third, a];
+}
+export function chained_names(item: Item | undefined, call?: (this: void) => Item) {
+  call?.();
+  return item?.ok;
+}
+export let changed: boolean | undefined;
+export const loaded = run() ? 1 : 2;
+export function assign_export() {
+  changed ??= run();
+}
+export function uncalled(item: Item) {
+  return !(item.ok && item.next as Item)
+    ? 1
+    : 2;
+}
+`;
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "branch-recorder-"));
+after(() => fs.rmSync(root, { recursive: true }));
+const ROOT = path.join(import.meta.dirname, "../..");
+const FILES = {
+  "src/tsconfig.json": JSON.stringify({
+    compilerOptions: {
+      target: "esnext",
+      strict: true,
+      rootDir: ".",
+      skipLibCheck: true,
+      types: [path.join(ROOT, "node_modules/@typescript-to-lua/language-extensions")],
+    },
+    tstl: { luaTarget: "5.2", luaLibImport: "require-minimal", noImplicitSelf: true, noHeader: true },
+  }),
+  "src/prototypes/data.ts": "export const run = (a: boolean) => (a ? 1 : 2);\n",
+  [FILE]: CODE,
+};
+for (const [file, content] of Object.entries(FILES)) {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), content);
+}
+const RECORDED = path.join(root, "recorded");
+const folders = { source: path.join(root, "src"), mod: "" };
+assert.equal(compile({ ...folders, output: RECORDED }, false, true), 0);
+assert.equal(compile({ ...folders, output: path.join(root, "plain") }), 0);
+const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+const [recorded, plain] = [read("recorded/scripts/known.lua"), read("plain/scripts/known.lua")];
+
+const modules = readModules(root);
+const known = modules.find(({ file }) => file === FILE)!.conditions;
+
+type LuaNode = { [key: string]: unknown };
+const isNode = (value: unknown): value is LuaNode => typeof value === "object" && value !== null;
+
+/** Replaces each call of the recorder by the value that it gets, and counts them. */
+function unwrap(node: unknown, count: { calls: number }): unknown {
+  if (Array.isArray(node)) return node.map((child) => unwrap(child, count));
+  if (!isNode(node)) return node;
+  const { base } = node;
+  if (node["type"] === "CallExpression" && isNode(base) && /^__(condition|present)$/.test(String(base["name"]))) {
+    count.calls += 1;
+    assert.ok(Array.isArray(node["arguments"]) && node["arguments"].length === 3);
+    return unwrap(node["arguments"][2], count);
+  }
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, unwrap(value, count)]));
+}
+
+const parse = (code: string) => luaparse.parse(code, { luaVersion: "5.2", comments: false });
+
+/** TypeScriptToLua names a variable of its own after the code of its value, so remove this name. */
+const parseWithoutNames = (code: string) => parse(code.replaceAll(/____\w+?_(\d+)\b/g, "____$1"));
+
+const bodyOf = (lua: string, name: string) =>
+  new RegExp(`^function ____exports\\.${name}\\(.*?^end\n`, "ms").exec(lua)?.[0] ?? assert.fail(name);
+
+const withoutChainedNames = (lua: string) => lua.replace(bodyOf(lua, "chained_names"), "");
+const byKey = (rows: (string | undefined)[][]) => rows.map((row) => row.join(" ")).toSorted();
+
+test("without the calls of the recorder, the Lua code is the same as that of a normal build", () => {
+  const count = { calls: 0 };
+  const unwrapped = unwrap(parseWithoutNames(withoutChainedNames(recorded)), count);
+  assert.deepEqual(unwrapped, unwrap(parseWithoutNames(withoutChainedNames(plain)), { calls: 0 }));
+  // `chained_names` has the other two.
+  assert.equal(count.calls, known.length - 2);
+});
+
+test("an optional chain on a variable reads the recorded value from a variable of its own", () => {
+  assert.equal(
+    bodyOf(recorded, "chained_names")
+      .replaceAll(/____opt_\d+/g, "opt")
+      .replaceAll(/#\d+/g, ""),
+    `function ____exports.chained_names(item, call)
+    local opt = __present("${FILE}+", "${FILE}-", call)
+    if opt ~= nil then
+        opt()
+    end
+    local opt = __present("${FILE}+", "${FILE}-", item)
+    return (opt and
+        opt.ok
+    )
+end
+`,
+  );
+});
+
+test("a checked type still decides about the Lua code", () => {
+  assert.match(recorded, /return value \.\. value/);
+  assert.match(recorded, /and item\.name \.\. item\.name/);
+});
+
+test("each condition is recorded once, with its own keys", () => {
+  assert.deepEqual(findUnrecorded(modules, RECORDED), []);
+  const calls = [...recorded.matchAll(/__(condition|present)\(\s*"([^"]*)",\s*"([^"]*)"/g)];
+  assert.deepEqual(
+    byKey(calls.map(([, name, yes, no]) => [name, yes, no])),
+    byKey(known.map(({ second, outcomes }) => [second === "nil" ? "present" : "condition", ...outcomes])),
+  );
+});
+
+test("a condition outside of src/scripts/ is not recorded, because the data stage runs before the tests", () => {
+  assert.doesNotMatch(read("recorded/prototypes/data.lua"), /__condition/);
+  assert.deepEqual(
+    modules.map(({ file }) => file),
+    [FILE],
+  );
+});
+
+test("a condition for which the compiler writes no code is found", () => {
+  const code = CODE.replace("if (a > 1) run();", "if (a > 1) run(); else if (a > 9) run();");
+  const file = path.join(root, FILE);
+  fs.writeFileSync(file, code);
+  const changed = readModules(root);
+  fs.writeFileSync(file, CODE);
+  assert.deepEqual(findUnrecorded(changed, RECORDED), [`${FILE}:60: item.ok`]);
+});

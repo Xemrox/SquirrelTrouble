@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { linkPlayerData, main, readEnv, run } = require("../../scripts/test-factorio.js");
+const { buildMod, linkPlayerData, main, readEnv, run } = require("../../scripts/test-factorio.js");
 
 const CLI = "node_modules/factorio-test-cli/cli.js";
 const toWindowsPath = (file) => file.replace("/mnt/c/", "C:\\").replaceAll("/", "\\");
@@ -208,6 +208,16 @@ for (const [status, code] of [[2, 2], [null, 1]]) {
     assert.equal(errors(), "Error: no test started, because the build of the mod failed");
   });
 }
+
+test("a build for another command gets its options, and starts no test", () => {
+  const started = [];
+  const spawn = (command, args) => {
+    started.push(args);
+    return { status: 0 };
+  };
+  assert.equal(buildMod({ args: ["--branches", "folder"], spawn, env: {}, system: { platform: "linux", release: "" } }), 0);
+  assert.deepEqual(started, [[BUILD, "--tests", "--branches", "folder"]]);
+});
 
 test("a build that cannot start is an error", (t) => {
   const { buildAndStart } = setUp(t, { build: { status: null, error: new Error("spawn node.exe ENOENT") } });

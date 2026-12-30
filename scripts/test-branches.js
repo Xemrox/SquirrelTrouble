@@ -1,12 +1,15 @@
-// Builds the mod, runs all runtime tests, and writes the branch coverage to ../.factorio-test/script-output/branches.info.
-// This is a run of its own, because wrapped conditions change which lines count as covered.
+// Builds the mod, runs all runtime tests, and writes the branch coverage of the Lua and TypeScript code to
+// ../.factorio-test/script-output/branches.info. For TypeScript, it also prints the outcomes that never happened.
+// This is a run of its own, because recorded conditions change which lines count as covered.
 const fs = require("node:fs");
 const path = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
+const { addRecorder, findUnrecorded, readModules, report: reportTypeScript } = require("../tooling/branches.ts");
 const { RECORDER, WRITER, instrument, toLcov } = require("./branch-coverage.js");
-const { BUILT_MOD, DATA, buildMod, run } = require("./test-factorio.js");
+const { DATA, buildMod, run } = require("./test-factorio.js");
 
-// Wraps all conditions in the given copy of the built mod. Returns the {file, line} of each one.
-// Only the files in `source` are Lua code of ours. TypeScriptToLua wrote the others.
+// Wraps the conditions of the Lua code in the built mod. Returns the {file, line} of each one.
+// Only the files in `source` are Lua code of ours. TypeScriptToLua wrote the others, and its plugin already records their conditions.
 function instrumentMod(copy, source) {
   const conditions = [];
   for (const name of fs.readdirSync(path.join(source, "scripts"), { recursive: true })) {
@@ -25,25 +28,41 @@ function instrumentMod(copy, source) {
 
 // Returns the exit code.
 function main({ build = buildMod, runTests = run, root = path.join(__dirname, ".."), data = DATA } = {}) {
-  const idsFile = path.join(data, "script-output/branches.txt");
+  const outcomesFile = path.join(data, "script-output/branches.txt");
   const report = path.join(data, "script-output/branches.info");
   const copy = path.join(data, "branches-mod");
+  // A relative path, because WSL starts the Windows version of Node, which reads absolute paths differently.
+  const mod = path.relative(root, copy).replaceAll("\\", "/");
+  const fail = (message) => {
+    console.error(`Error: ${message}`);
+    return 1;
+  };
 
-  for (const old of [idsFile, report, copy]) fs.rmSync(old, { recursive: true, force: true });
-  const buildStatus = build();
+  for (const old of [outcomesFile, report, copy]) fs.rmSync(old, { recursive: true, force: true });
+  const modules = readModules(root);
+  const buildStatus = build({ args: ["--branches", mod] });
   if (buildStatus !== 0) return buildStatus;
-  fs.cpSync(path.join(root, BUILT_MOD), copy, { recursive: true });
+  const unrecorded = findUnrecorded(modules, copy);
+  if (unrecorded.length > 0) {
+    return fail(`the built mod does not record these conditions. Is the code unreachable? Otherwise, extend tooling/branch-recorder.ts:\n${unrecorded.join("\n")}`);
+  }
+  addRecorder(copy);
   const conditions = instrumentMod(copy, path.join(root, "squirrel_madness"));
 
-  // A relative path, because WSL starts the Windows version of Node, which reads absolute paths differently.
-  const status = runTests(["run", `--mod-path=${path.relative(root, copy).replaceAll("\\", "/")}`]);
+  const status = runTests(["run", `--mod-path=${mod}`]);
   if (status !== 0) return status;
-  if (!fs.existsSync(idsFile)) {
-    console.error(`Error: the test run wrote no branches to ${idsFile}`);
-    return 1;
+  if (!fs.existsSync(outcomesFile)) return fail(`the test run wrote no branches to ${outcomesFile}`);
+  if (!isDeepStrictEqual(readModules(root), modules)) {
+    return fail("src/scripts/ changed during the run, so the branches do not fit the code. Run the command again.");
   }
-  const ids = fs.readFileSync(idsFile, "utf8").trim().split("\n").map(Number);
-  fs.writeFileSync(report, toLcov(conditions, ids));
+  // A number stands for an outcome in Lua, and a text for one in TypeScript.
+  const outcomes = fs.readFileSync(outcomesFile, "utf8").trim().split("\n");
+  const ids = outcomes.filter((outcome) => /^-?\d+$/.test(outcome)).map(Number);
+  if (ids.length === 0) return fail("the test run recorded no condition of the Lua code");
+  if (ids.length === outcomes.length) return fail("the test run recorded no condition of the TypeScript code");
+  const { lcov, summary } = reportTypeScript(modules, new Set(outcomes));
+  fs.writeFileSync(report, toLcov(conditions, ids) + lcov);
+  console.log(summary);
   return 0;
 }
 

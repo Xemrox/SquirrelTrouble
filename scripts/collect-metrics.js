@@ -1,5 +1,5 @@
 // Prints the metrics of the last `pnpm run check:crap` and `pnpm run test:branches` as one line of JSON, for the dashboard.
-// It leaves out the TypeScript functions, because the branch coverage does not measure them yet.
+// It leaves out the TypeScript functions, because the dashboard shows only the Lua functions yet.
 const fs = require("node:fs");
 const path = require("node:path");
 const { LIMIT, scoreMod } = require("./check-crap.js");

@@ -119,10 +119,10 @@ function run([subcommand, ...options], {
 
 const isWatch = (arg) => /^(--watch|-\w*w\w*)$/.test(arg);
 
-// Builds the mod in BUILT_MOD. Returns the exit code.
-function buildMod({ spawn = spawnSync, ...others } = {}) {
+// Builds the mod in BUILT_MOD. `args` are more options for the build. Returns the exit code.
+function buildMod({ args = [], spawn = spawnSync, ...others } = {}) {
   const { node, env } = chooseNode(others);
-  const { status, error } = spawn(node, BUILD, { cwd: ROOT, env, stdio: "inherit" });
+  const { status, error } = spawn(node, [...BUILD, ...args], { cwd: ROOT, env, stdio: "inherit" });
   if (error) throw error;
   if (status === 0) return 0;
   console.error("Error: no test started, because the build of the mod failed");

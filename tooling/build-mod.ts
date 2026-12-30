@@ -1,10 +1,12 @@
 // Builds the mod that Factorio loads: `node tooling/build-mod.ts`. With `--watch`, it builds again after each change.
 // With `--stop-with-parent`, watching ends when the program that started it ends.
 // With `--tests`, stack traces in the game name the lines of the TypeScript code. A release does not need this.
+// With `--branches <folder>`, it builds a mod for the branch coverage into this folder, relative to the root of the repository.
 // It copies squirrel_madness/ to dist/, and TypeScriptToLua adds the Lua files that it generates from src/.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { findMigrationProblems } from "./check-migrations.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -41,11 +43,12 @@ export const listGenerated = (source: string): string[] =>
   listCode(source).map((file) => file.replace(/\.ts$/, ".lua"));
 
 /** Starts TypeScriptToLua, and returns its exit code. */
-export function compile({ source, output }: Folders, forTests = false): number {
+export function compile({ source, output }: Folders, forTests = false, recordBranches = false): number {
   const tstl = path.join(ROOT, "node_modules/typescript-to-lua/dist/tstl.js");
   const args = [tstl, "-p", path.join(source, "tsconfig.json"), "--outDir", output];
-  // Also for a release, so that it has the same Lua code as the tests.
-  args.push("--luaPlugins", JSON.stringify([{ name: path.join(ROOT, "tooling/line-printer.cjs") }]));
+  // The line printer also for a release, so that it has the same Lua code as the tests.
+  const plugins = ["line-printer.cjs", ...(recordBranches ? ["branch-recorder.cjs"] : [])];
+  args.push("--luaPlugins", JSON.stringify(plugins.map((name) => ({ name: path.join(ROOT, "tooling", name) }))));
   if (forTests) args.push("--sourceMapTraceback");
   const { status, error } = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (error) throw error;
@@ -204,8 +207,18 @@ export function stopWithParent(): void {
 }
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-  const start: Compile = (folders) => compile(folders, process.argv.includes("--tests"));
-  if (process.argv.includes("--stop-with-parent")) stopWithParent();
-  if (process.argv.includes("--watch")) watch(FOLDERS, start);
-  else process.exitCode = build(FOLDERS, start);
+  const { values } = parseArgs({
+    options: {
+      branches: { type: "string" },
+      "stop-with-parent": { type: "boolean" },
+      tests: { type: "boolean" },
+      watch: { type: "boolean" },
+    },
+  });
+  const { branches, tests } = values;
+  const folders = branches === undefined ? FOLDERS : { ...FOLDERS, output: path.join(ROOT, branches) };
+  const start: Compile = (draft) => compile(draft, tests, branches !== undefined);
+  if (values["stop-with-parent"]) stopWithParent();
+  if (values.watch) watch(folders, start);
+  else process.exitCode = build(folders, start);
 }

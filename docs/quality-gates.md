@@ -2,7 +2,7 @@
 
 `pnpm run lint:lua` runs luacheck and `pnpm run lint:rules`, our own [rules for Lua code](../scripts/check-lua-rules.js) that no other tool knows. Each finding says what to do instead. To add a rule, give it a message there, and a bad and a good example in [its test](../tools/tests/check-lua-rules.test.js).
 
-The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. The line coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, the others not yet. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
+The CRAP check, both kinds of coverage, and the mutation tests of the Lua scripts run the tests with the [built mod](typescript.md), like `pnpm test`. They build it themselves. They measure the Lua code in `squirrel_madness/scripts/`. Both kinds of coverage and the CRAP check also measure the [TypeScript code](#typescript-code) in `src/scripts/`, the mutation tests not yet. Results always name these files, not those in `dist/`. The numbers of the last Lua version are in a [record](typescript.md#record-of-the-lua-version).
 
 Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. The [mutation check](#mutation-check) runs them for the scripts that you changed, on your computer and after every push to `main`. We push without pull requests, so run both before you push: on GitHub, they only report a problem that is already on `main`.
 
@@ -69,7 +69,7 @@ The dashboard shows only the Lua functions. The TypeScript functions are not on 
 Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 
 - **Line coverage** is the share of lines that ran. The CRAP check uses it.
-- **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` runs the tests on a copy of the built mod in which [branch-coverage.js](../scripts/branch-coverage.js) wrapped every condition of the Lua code. No check fails because of it.
+- **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` builds a mod of its own in which every condition records its outcomes, and runs the tests with it. [branch-coverage.js](../scripts/branch-coverage.js) changes the Lua code, and [branch-recorder.ts](../tooling/branch-recorder.ts) the code that TypeScriptToLua generates. No low coverage fails the command. The [rules for TypeScript](#branches-of-typescript-code) are below.
 
 ## CRAP check
 
@@ -98,6 +98,23 @@ One TypeScript line often becomes several Lua lines, and can hold code of severa
 Several functions in the same line of the generated Lua code count as not covered, also when tests call them, because the game cannot tell them apart. An example is `(a) => (b) => a + b`. When this lifts a score above the limit, the check says so. Then give the inner function a name in a statement of its own.
 
 Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: it stops with an error then, because the coverage does not fit the code. `node scripts/check-crap.js` alone also stops when the code is newer than the last coverage run.
+
+### Branches of TypeScript code
+
+`pnpm run test:branches` measures both languages in one run, and writes them to `../.factorio-test/script-output/branches.info`. For TypeScript, it also prints each outcome that never happened, with the line and the code of the condition:
+
+```text
+src/scripts/util/example.ts:12: never false: entity.valid
+```
+
+- **What counts:** the conditions of `if`, `while`, `do`, `for` and `? :`, and the left side of `&&`, `||`, `??`, and of their assignment forms such as `??=`. What stands before `?.` counts too, because it replaces the `entity and entity.valid` of Lua. For `??`, `??=` and `?.`, the outcomes are nil and not nil (`never nil`, `always nil`), for all others true and false.
+- **What does not count:** a constant such as in `while (true)`, `for … of`, `case`, default values, and a method that is called with `?.()`, for example `a.b?.()`.
+- **`never reached`** means that no test evaluated the condition. The list of conditions comes from the TypeScript code, so a function that no test calls is in the report too.
+- **Conditions outside of functions** are in the report. They often have only one outcome, because they run once.
+
+[branch-recorder.ts](../tooling/branch-recorder.ts) is a plugin of TypeScriptToLua. It changes the generated Lua code and not the TypeScript code, because a changed condition would hide from the compiler that a type was checked, and it would then write other Lua code.
+
+The command stops with an error when the built mod does not record a condition, when the game recorded nothing for one of the languages, and when `src/scripts/` changed during the run.
 
 ### CRAP check of the Node scripts
 
