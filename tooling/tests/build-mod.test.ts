@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { build, compile, listGenerated, watch, type Folders } from "../build-mod.ts";
+import { FOLDERS, build, compile, listGenerated, watch, type Folders } from "../build-mod.ts";
 
 /** Creates the folders of a small mod. The keys are paths such as `mod/data.lua`. */
 function createMod(t: TestContext, files: Record<string, string>): Folders {
@@ -50,6 +50,16 @@ test("registers the tests, and records lines only in a build for the coverage", 
   assert.equal(build(folders, copyTypeScript), 0);
   assert.equal(read(folders, "scripts/tests.lua"), 'require("tests.util.new_test")\n');
   assert.equal(fs.existsSync(recorder), false);
+});
+
+// The build would copy the file, also into a release, or ignore it as a test without a word.
+test("no file of our mod is Lua, because all code is TypeScript", () => {
+  const files = fs.readdirSync(FOLDERS.mod, { recursive: true, encoding: "utf8" });
+  assert.ok(files.includes("info.json"));
+  assert.deepEqual(
+    files.filter((file) => file.endsWith(".lua")),
+    [],
+  );
 });
 
 test("returns the exit code of the compiler", (t) => {

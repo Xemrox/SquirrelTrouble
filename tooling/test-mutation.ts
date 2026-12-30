@@ -1,7 +1,7 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
 //   pnpm run test:mutation src/scripts/regions/math.ts...     one or several TypeScript modules of the mod: see tooling/mutation/
-//   pnpm run test:mutation scripts/check-excuses.js         a Node script, works on every system without Factorio
+//   pnpm run test:mutation scripts/check-excuses.js           a Node script, works on every system without Factorio
 //   pnpm run test:mutation scripts                            all Node scripts
 //   pnpm run test:mutation tooling/functions.ts               a tool in TypeScript, the same
 //
