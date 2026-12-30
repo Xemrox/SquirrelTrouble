@@ -99,6 +99,8 @@ The [dashboard](https://yulivee.github.io/SquirrelTrouble/metrics/) shows their 
 
 ### Get The Factorio Debugger Running
 
+**The debugger does not work at the moment:** it loads `squirrel_madness/`, which does not load without the modules that are [TypeScript](docs/typescript.md). [Issue 5](https://github.com/Xemrox/SquirrelTrouble/issues/5) changes this.
+
 The debugger needs the full game, because the headless server refuses to start with it. Which VS Code to use depends on where the game runs:
 
 | You work on | VS Code | Game |

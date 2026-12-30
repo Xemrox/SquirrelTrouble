@@ -1114,14 +1114,6 @@
       {"line":26,"column":31,"code":"if player.controller_type == defines.controllers.remote then","operator":"relational_operator","original":"==","replacement":">="}
     ]
   },
-  "squirrel_madness/scripts/util/position.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 100,
-    "mutants": 20,
-    "noticed": 20,
-    "timedOut": 0,
-    "survivors": []
-  },
   "squirrel_madness/scripts/util/technologies.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 100,

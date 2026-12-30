@@ -19,7 +19,19 @@
         "typescript/strict-boolean-expressions": [
           "error",
           { "allowNumber": false, "allowString": false, "allowNullableObject": true, "allowNullableBoolean": true }
-        ]
+        ],
+        // In Lua they are slow, and objects with a metatable, which a save does not keep.
+        "no-restricted-globals": [
+          "error",
+          { "name": "Map", "message": "Use LuaTable or LuaMap." },
+          { "name": "Set", "message": "Use LuaSet." },
+          { "name": "WeakMap", "message": "Use LuaTable or LuaMap." },
+          { "name": "WeakSet", "message": "Use LuaSet." }
+        ],
+        // The other module can keep the old value, because the Lua code copies it during the import.
+        "import/no-mutable-exports": "error",
+        // Lua stops with an error while the mod loads.
+        "import/no-cycle": "error"
       }
     }
   ]

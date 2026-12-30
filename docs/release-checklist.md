@@ -1,5 +1,7 @@
 # Release Checklist — squirrel_madness
 
+**No release is possible at the moment:** step 6 packs `squirrel_madness/`, which does not load without the modules that are [TypeScript](typescript.md). [Issue 5](https://github.com/Xemrox/SquirrelTrouble/issues/5) changes this.
+
 Follow these steps in order. `<version>` is the new version, and `<last>` is the tag of the previous release. For the first release, skip everything that needs a previous one.
 
 1. Raise `version` in `squirrel_madness/info.json`.

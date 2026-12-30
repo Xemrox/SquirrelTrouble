@@ -25,9 +25,34 @@ When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:bran
 ## Rules
 
 - A file exists in Lua or in TypeScript, never in both. The build stops otherwise.
-- Import a module that is still Lua by its Lua name, for example `scripts.util.position`, and declare the functions that you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). The compiler cannot compare this file with the Lua code, so read the Lua code first.
-- In Lua, `0` and `""` count as true. So compare numbers and strings in a condition: `count > 0`, not `count`.
+- Import a module that is still Lua by its Lua name, for example `scripts.constants`, and declare what you use in [lua-modules.d.ts](../src/types/lua-modules.d.ts). The compiler cannot compare this file with the Lua code, so read the Lua code first.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
+
+## Port a module
+
+The example is [position.ts](../src/scripts/util/position.ts) with [its test](../src/tests/util/position_test.ts).
+
+1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
+2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
+3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries.
+4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. Compare the names of the passed tests before and after: none may be missing.
+
+### Types for the Lua code
+
+Lua code that uses a ported module is still checked. `pnpm run check:types` first runs [lua-types.ts](../tooling/lua-types.ts), which writes the types of all exports to `dist/lua-types/`, where EmmyLua reads them. When the editor shows old types, run `node tooling/lua-types.ts`.
+
+- Write the types of all parameters and results of an exported function, and export the types that it uses. A type that `lua-types.ts` cannot translate stops the check, because a mistake in the Lua code would stay hidden otherwise. Then use a simpler type, or extend `lua-types.ts` and its test. Never replace the type by `any`.
+- An `interface` becomes a `---@class`: a function that takes it accepts only a value of this class. A `type` with fields becomes an `---@alias`: it accepts every table with the same fields. Choose the one that the Lua module had. For example, Lua code passes an `Area` to functions of Factorio that expect a `BoundingBox`, so `Area` is a `type`.
+
+## Traps
+
+`pnpm run check:ts` finds the first four.
+
+- **Conditions:** in Lua, `0` and `""` count as true. So compare numbers and strings: `count > 0`, not `count`.
+- **`Map` and `Set`:** they are slow in Lua, and have a metatable, which a save does not keep. Use `LuaTable`, `LuaMap`, or `LuaSet`, which become plain tables.
+- **Exported variables that change:** a module that imports the variable can keep the old value. Export a function that returns it.
+- **Circular imports:** they crash while the mod loads. Only `import type` may form a circle, because it does not reach the Lua code.
+- **Lists:** they start at 0 in TypeScript and at 1 in Lua. The compiler changes the index of an array, but not a number that you store or pass to Lua code. A list with gaps needs `LuaTable`.
 
 The CRAP check, the coverage, and the mutation tests do not measure TypeScript yet.

@@ -82,7 +82,7 @@ If none of them exists, ask for the folder. If it has no `doc-html/`, like the h
 - In `scripts/` and `prototypes/`, annotate every function with `---@param` and `---@return`. The type check does not see a missing annotation of a function that is a table field or has no parameters. A callback inside a call, such as the comparator of `table.sort`, gets its types from the call.
 - Describe a table that is stored or passed between functions as a `---@class`, next to the code that creates it, and use it for every parameter that takes the table, for example `RegionReport`. An untyped value is `any`, and no check sees a misspelled field of it. Do not write `any` to get around a finding.
 - EmmyLua does not find a misspelled field behind an optional field without a check for `nil` first: `record.target.item_namee` passes, but after `if record.target then` it is a finding.
-- Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns: only this one promises `x` and `y`. For an area with such corners, return `Area` from `scripts/util/position.lua`.
+- Use `MapPosition` for a position that a function takes, and `MapPosition.struct` for one that it stores or returns: only this one promises `x` and `y`. For an area with such corners, return `Area` from [position.ts](../src/scripts/util/position.ts).
 
 ## FactorioTest
 

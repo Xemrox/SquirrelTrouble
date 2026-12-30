@@ -1,17 +1,17 @@
 // The generated Lua works in the game, and next to the modules that are still Lua.
 
-import * as position from "scripts.util.position";
+import { clamp } from "scripts.regions.math";
 
-function corners(area: ReturnType<typeof position.chunk_area>): LuaMultiReturn<[number, number]> {
-  return $multi(area.left_top.x, area.right_bottom.y);
+function limits(value: number): LuaMultiReturn<[number, number]> {
+  return $multi(clamp(value, 0, 64), clamp(value, -32, 0));
 }
 
 describe("TypeScript in the mod", () => {
   it("calls a Lua module, and gets several results from a function", () => {
-    const [left, bottom] = corners(position.chunk_area({ x: 2, y: -1 }));
+    const [positive, negative] = limits(100);
 
-    assert.equal(64, left);
-    assert.equal(0, bottom);
+    assert.equal(64, positive);
+    assert.equal(0, negative);
   });
 
   it("uses the helper library of TypeScriptToLua", () => {
