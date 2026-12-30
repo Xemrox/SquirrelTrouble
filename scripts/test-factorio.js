@@ -112,10 +112,10 @@ function buildMod({ spawn = spawnSync, ...others } = {}) {
   return status ?? 1;
 }
 
-// Builds after each change.
+// Builds after each change, until this script ends. When something kills this script, the pipe closes, and that stops the builder.
 function startBuilder(start, others) {
   const { node, env } = chooseNode(others);
-  return start(node, [...BUILD, "--watch"], { cwd: ROOT, env, stdio: "inherit" });
+  return start(node, [...BUILD, "--watch", "--stop-with-parent"], { cwd: ROOT, env, stdio: ["pipe", "inherit", "inherit"] });
 }
 
 // Builds the mod before the run, and in watch mode also after each change. Returns the exit code.

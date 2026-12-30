@@ -1,4 +1,5 @@
 // Builds the mod that Factorio loads: `node tooling/build-mod.ts`. With `--watch`, it builds again after each change.
+// With `--stop-with-parent`, watching ends when the program that started it ends.
 // With `--tests`, stack traces in the game name the lines of the TypeScript code. A release does not need this.
 // It copies squirrel_madness/ to dist/, and TypeScriptToLua adds the Lua files that it generates from src/.
 import { spawnSync } from "node:child_process";
@@ -172,8 +173,17 @@ export function watch(folders: Folders = FOLDERS, start: Compile = compile, inte
   }, interval);
 }
 
+/**
+ * Ends this program together with the one that started it, also when that one is killed. It must start this one with a pipe as input,
+ * because every system closes the pipe then. No signal does this: Windows has none, and a killed program cannot send one.
+ */
+export function stopWithParent(): void {
+  process.stdin.on("close", () => process.exit()).resume();
+}
+
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const start: Compile = (folders) => compile(folders, process.argv.includes("--tests"));
+  if (process.argv.includes("--stop-with-parent")) stopWithParent();
   if (process.argv.includes("--watch")) watch(FOLDERS, start);
   else process.exitCode = build(FOLDERS, start);
 }

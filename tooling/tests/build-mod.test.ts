@@ -280,6 +280,24 @@ test("watching goes on after a build that failed", async (t) => {
   assert.equal(errors.mock.callCount(), 2);
 });
 
+test("watching ends together with the program that started it", async (t) => {
+  const folders = createMod(t, { "src/a.ts": "" });
+  const code = `
+    import { stopWithParent, watch } from ${JSON.stringify(new URL("../build-mod.ts", import.meta.url).href)};
+    watch(JSON.parse(process.argv[1]), () => 0, 5);
+    stopWithParent();`;
+  // It gets the input of the watcher, as the program that started it has. A killed program closes it.
+  const watcher = spawn(process.execPath, ["--input-type=module", "-e", code, JSON.stringify(folders)]);
+  t.after(() => watcher.kill("SIGKILL"));
+  await once(watcher.stdout, "data");
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(watcher.exitCode, null);
+
+  watcher.stdin.end();
+
+  await waitFor(() => watcher.exitCode === 0);
+});
+
 test("lists the Lua files of the TypeScript code, without declarations", (t) => {
   const { source } = createMod(t, {
     "src/b/c.ts": "",

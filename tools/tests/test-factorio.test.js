@@ -172,7 +172,7 @@ for (const option of ["-w", "--watch", "-gw", "-wg"]) {
     const options = { cwd: path.join(__dirname, "../.."), env: { FACTORIO_PATH: FACTORIO }, stdio: "inherit" };
     assert.deepEqual(started, [
       { command: process.execPath, args: [BUILD, "--tests"], options },
-      { command: process.execPath, args: [BUILD, "--tests", "--watch"], options },
+      { command: process.execPath, args: [BUILD, "--tests", "--watch", "--stop-with-parent"], options: { ...options, stdio: ["pipe", "inherit", "inherit"] } },
       { command: process.execPath, args: [CLI, "run", "--factorio-path", FACTORIO, ...BUILT, option], options },
       "the build stopped",
     ]);
