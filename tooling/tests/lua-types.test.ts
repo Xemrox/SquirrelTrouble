@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
-import { describeForLua, writeLuaTypes } from "../lua-types.ts";
+import { test, type TestContext } from "node:test";
+import { describeForLua, readFactorioNames, writeLuaTypes } from "../lua-types.ts";
 
 test("describes functions, and the types that they use, for the Lua type check", () => {
   const source = `
@@ -157,11 +157,69 @@ for (const [what, code] of Object.entries({
   "a default export": "export default function f(): void {}",
   "an exported expression": "export default 1;",
   "a list of exports": "const a = 1; export { a };",
+  "a type with a second name": "interface A { a: number } export type { A as LuaEntity };",
+  "a type of another module": 'export type { LuaEntity } from "./b";',
+  "all exports of another module": 'export * from "./b";',
+  "an enum": "export enum LuaEntity { a }",
 })) {
   test(`refuses ${what} in an export, and names the line`, () => {
     assert.throws(() => describeForLua("scripts/a.ts", `\n${code}`), /^Error: src\/scripts\/a\.ts:2: /);
   });
 }
+
+/** Writes a library with the types of Factorio, as the generator formats them. */
+function writeLibrary(t: TestContext, runtime: string): string {
+  const library = fs.mkdtempSync(path.join(os.tmpdir(), "library-"));
+  t.after(() => fs.rmSync(library, { recursive: true }));
+  fs.mkdirSync(path.join(library, "runtime-api"));
+  fs.writeFileSync(path.join(library, "runtime-api/a.lua"), runtime);
+  fs.writeFileSync(path.join(library, "data.lua"), "---@class (exact) RecipePrototype:Prototype\n");
+  return library;
+}
+
+test("refuses a type with the name of a type of Factorio, and says what to do", (t) => {
+  const library = writeLibrary(
+    t,
+    "---@class LuaEntity:LuaControl\n---@class (partial) LuaForce\n---@alias ForceID (string)|(LuaForce)\n  ---@enum Side\n---The class Area.\n",
+  );
+  const names = readFactorioNames(library);
+
+  assert.deepEqual([...names].toSorted(), ["ForceID", "LuaEntity", "LuaForce", "RecipePrototype", "Side"]);
+  for (const [name, code] of Object.entries({
+    LuaEntity: "export interface LuaEntity { a: number }",
+    LuaForce: "export type LuaForce = { a: number };",
+    ForceID: "export interface ForceID { a: number }",
+    RecipePrototype: "export type RecipePrototype = { a: number };",
+    Side: "export interface Side { a: number }",
+  })) {
+    assert.throws(
+      () => describeForLua("scripts/a.ts", `\n${code}`, names),
+      new RegExp(`^Error: src/scripts/a\\.ts:2: Factorio has a type ${name} too, so give this one another name: `),
+    );
+  }
+  const good =
+    'import type { LuaEntity } from "factorio:runtime";\ntype Side = string;\nexport type Area = { entity: LuaEntity };';
+  assert.match(describeForLua("scripts/a.ts", good, names), /---@alias Area \{entity: LuaEntity\}/);
+});
+
+test("stops when the types of Factorio are missing", (t) => {
+  const library = writeLibrary(t, "");
+
+  assert.throws(() => readFactorioNames(path.join(library, "nothing")), /ENOENT/);
+  assert.throws(() => readFactorioNames(library), /do not contain LuaEntity/);
+  fs.writeFileSync(path.join(library, "runtime-api/a.lua"), "---@class LuaEntity\n");
+  fs.rmSync(path.join(library, "data.lua"));
+  assert.throws(() => readFactorioNames(library), /do not contain RecipePrototype/);
+});
+
+test("the Lua type check compares the names with the types that it gives to EmmyLua", () => {
+  const script = fs.readFileSync(path.join(import.meta.dirname, "../../scripts/check-lua.sh"), "utf8");
+
+  const [, compared] = /^ *node tooling\/lua-types\.ts "(.+)"$/m.exec(script) ?? [];
+
+  assert.ok(compared);
+  assert.ok(script.includes(`"library": ["${compared}"]`));
+});
 
 test("writes one file for each module, and removes those of deleted modules", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lua-types-"));
@@ -175,7 +233,9 @@ test("writes one file for each module, and removes those of deleted modules", (t
   write("src/types/b.d.ts", "");
   write("types/scripts/old.lua", "");
 
-  writeLuaTypes(path.join(root, "src"), path.join(root, "types"));
+  const library = writeLibrary(t, "---@class LuaEntity\n");
+
+  writeLuaTypes(path.join(root, "src"), path.join(root, "types"), library);
 
   const files = fs.readdirSync(path.join(root, "types"), { recursive: true, withFileTypes: true });
   assert.deepEqual(
@@ -183,4 +243,10 @@ test("writes one file for each module, and removes those of deleted modules", (t
     ["a.lua"],
   );
   assert.match(fs.readFileSync(path.join(root, "types/scripts/util/a.lua"), "utf8"), /function M\.f\(\) end/);
+
+  write("src/scripts/util/b.ts", "export interface LuaEntity { a: number }");
+  assert.throws(
+    () => writeLuaTypes(path.join(root, "src"), path.join(root, "types"), library),
+    /src\/scripts\/util\/b\.ts:1: Factorio has a type LuaEntity too/,
+  );
 });

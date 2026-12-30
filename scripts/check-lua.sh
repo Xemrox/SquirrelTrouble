@@ -78,13 +78,13 @@ types() {
     download "https://lua-api.factorio.com/$FACTORIO_VERSION/$name.json" "$api/$name.json"
   done
 
-  # .emmyrc.json leaves out the built mod, so these files stand for the modules that are TypeScript.
-  node tooling/lua-types.ts
-
   work="$(mktemp -d)"
   trap "rm -rf '$work'" EXIT
   node node_modules/factoriomod-debug/dist/fmtk-cli.js luals-addon -d "$api/runtime-api.json" -p "$api/prototype-api.json" \
     "$work/addon" > "$work/fmtk.log" || { cat "$work/fmtk.log" >&2; exit 1; }
+
+  # .emmyrc.json leaves out the built mod, so these files stand for the modules that are TypeScript.
+  node tooling/lua-types.ts "$work/addon/factorio/library"
 
   # Stands in for the .luarc.json that the Factorio extension generates for the editor.
   cat > "$work/luarc.json" <<JSON

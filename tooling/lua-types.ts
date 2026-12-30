@@ -1,11 +1,12 @@
 // Describes the ported modules for the Lua type check: `node tooling/lua-types.ts`.
+// With the folder of the types of Factorio, it also refuses a type of ours with the name of one of them.
 // For each module it writes a Lua file to dist/lua-types/, with the types of its exports and the values of its
 // constants, but without the code of the functions.
 // It stops at a type that it cannot translate, because Lua code could then use the module wrongly without a finding.
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { listCode } from "./build-mod.ts";
+import { listCode, listFiles } from "./build-mod.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 
@@ -192,11 +193,27 @@ function listConstants(statements: readonly ts.Statement[]): Constants {
 const has = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
 
+/** The names of the types that the Lua type check knows from Factorio. They are generated for the version that we use. */
+export function readFactorioNames(library: string): Set<string> {
+  const names = new Set<string>();
+  for (const file of listFiles(library).filter((name) => name.endsWith(".lua"))) {
+    const code = fs.readFileSync(path.join(library, file), "utf8");
+    for (const [, name = ""] of code.matchAll(/^\s*---@(?:class|alias|enum)\s+(?:\([^)]*\)\s*)?([\w.]+)/gm))
+      names.add(name);
+  }
+  // One of the runtime stage and one of the data stage. Without them, the check would find nothing.
+  for (const name of ["LuaEntity", "RecipePrototype"])
+    if (!names.has(name)) throw new Error(`The types of Factorio in ${library} do not contain ${name}`);
+  return names;
+}
+
 /**
  * Returns the description of a module as Lua code. The file is relative to src/.
+ * It refuses an exported type with one of the names of Factorio, because the Lua type check would silently merge the two types. It
+ * reports two types of our own with the same name itself.
  * An interface becomes a class, which Lua code must name. A type with fields accepts every table with the same fields.
  */
-export function describeForLua(file: string, code: string): string {
+export function describeForLua(file: string, code: string, factorioNames: ReadonlySet<string> = new Set()): string {
   const parts: string[] = [];
   const functions = new Map<string, ts.FunctionDeclaration[]>();
   const { statements } = ts.createSourceFile(file, code, ts.ScriptTarget.ESNext, true);
@@ -207,6 +224,8 @@ export function describeForLua(file: string, code: string): string {
       refuse(node, "export each function and type where it is declared");
     if (!has(node, ts.SyntaxKind.ExportKeyword)) continue;
     if (has(node, ts.SyntaxKind.DefaultKeyword)) refuse(node, "export it with its name, without default");
+    if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && factorioNames.has(node.name.text))
+      refuse(node, `Factorio has a type ${node.name.text} too, so give this one another name`);
 
     if (ts.isFunctionDeclaration(node) && node.name) {
       functions.set(node.name.text, [...(functions.get(node.name.text) ?? []), node]);
@@ -232,14 +251,19 @@ export function describeForLua(file: string, code: string): string {
   return `${[head, ...parts, "return M"].join("\n\n")}\n`;
 }
 
-export function writeLuaTypes(source = path.join(ROOT, "src"), output = path.join(ROOT, "dist/lua-types")): void {
+export function writeLuaTypes(
+  source = path.join(ROOT, "src"),
+  output = path.join(ROOT, "dist/lua-types"),
+  library?: string,
+): void {
+  const factorioNames = library === undefined ? undefined : readFactorioNames(library);
   fs.rmSync(output, { recursive: true, force: true });
   // Nothing loads a file with tests.
   for (const file of listCode(source).filter((name) => !name.endsWith("_test.ts"))) {
     const target = path.join(output, file.replace(/\.ts$/, ".lua"));
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, describeForLua(file, fs.readFileSync(path.join(source, file), "utf8")));
+    fs.writeFileSync(target, describeForLua(file, fs.readFileSync(path.join(source, file), "utf8"), factorioNames));
   }
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) writeLuaTypes();
+if (import.meta.main ?? process.argv[1] === import.meta.filename) writeLuaTypes(undefined, undefined, process.argv[2]);
