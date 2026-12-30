@@ -172,13 +172,14 @@ test("describes a function that proves that its parameter exists, so that Lua co
   const code = describeForLua("a.ts", source);
 
   // Only nil goes away. With the name of the type here, Lua code would lose a more exact type, and mistakes
-  // after a failed check would stay hidden.
+  // after a failed check would stay hidden. Without `else`, the value could be nil after a failed check, also when the
+  // code knew before that it exists.
   assert.match(
     code,
-    /---@param surface \(LuaSurface\|nil\)\n---@return boolean\n---@return_cast surface -nil\nfunction M\.is_usable\(/,
+    /---@param surface \(LuaSurface\|nil\)\n---@return boolean\n---@return_cast surface -nil else -never\nfunction M\.is_usable\(/,
   );
-  assert.match(code, /---@return boolean\n---@return_cast value -nil\nfunction M\.is_place\(/);
-  assert.match(code, /---@return boolean\n---@return_cast value -nil\nfunction M\.is_either\(/);
+  assert.match(code, /---@return boolean\n---@return_cast value -nil else -never\nfunction M\.is_place\(/);
+  assert.match(code, /---@return boolean\n---@return_cast value -nil else -never\nfunction M\.is_either\(/);
 });
 
 test("writes the values of constants, so that the Lua type check finds their types", () => {

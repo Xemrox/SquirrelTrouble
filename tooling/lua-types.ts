@@ -187,7 +187,9 @@ function describeProof(signatures: ts.FunctionDeclaration[]): string[] | undefin
       type,
       "Lua code can use only `a is B` for a parameter `a: B | undefined`, in a function without overloads",
     );
-  return ["---@return boolean", `---@return_cast ${name} -nil`];
+  // Without `else`, EmmyLua adds nil after a failed check, also when the code knew before that the value exists. Taking
+  // `never` away changes nothing.
+  return ["---@return boolean", `---@return_cast ${name} -nil else -never`];
 }
 
 /** `signatures` are the overloads of the function, or only the function itself. */
