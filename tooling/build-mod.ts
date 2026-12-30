@@ -24,7 +24,7 @@ export const FOLDERS: Folders = {
   output: path.join(ROOT, "dist/squirrel_madness"),
 };
 
-const listFiles = (folder: string): string[] =>
+export const listFiles = (folder: string): string[] =>
   fs
     .readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

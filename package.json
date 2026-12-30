@@ -5,6 +5,7 @@
     "build": "node tooling/build-mod.ts",
     "build:watch": "node tooling/build-mod.ts --watch",
     "package": "node tooling/package-mod.ts",
+    "translate-error": "node tooling/translate-error.ts",
     "check:ts": "pnpm run check:ts:types && pnpm run lint:ts && pnpm run format:check",
     "check:ts:types": "tsrs -p src/tsconfig.data.json && tsrs -p src/tsconfig.runtime.json && tsrs -p src/tsconfig.tests.json && tsrs -p src --noEmit && tsrs -p tooling",
     "lint:ts": "oxlint --type-aware --deny-warnings src tooling",

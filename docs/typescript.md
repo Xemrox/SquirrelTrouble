@@ -13,6 +13,7 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 | `pnpm run build` | Creates the mod in `dist/squirrel_madness/` from the Lua code and the TypeScript code |
 | `pnpm run build:watch` | Builds, and builds again after each change to a file in `src/` or `squirrel_madness/` |
 | `pnpm run package` | Builds the mod in a folder of its own, and packs it as `dist/squirrel_madness_<version>.zip` for a [release](release-checklist.md) |
+| `pnpm run translate-error` | Shows the [TypeScript lines](#lines-in-error-messages) of the error that stopped the game in the last test run |
 | `pnpm run check:ts` | Checks types, lint rules, and format |
 | `pnpm run format` | Formats the TypeScript code |
 | `pnpm run test:tooling` | Tests the tools in `tooling/` |
@@ -28,7 +29,23 @@ They work on Windows, WSL, and Linux, after `pnpm install` with Node.js 22.18 or
 The commands that run tests build with `--tests`, the option `sourceMapTraceback` of TypeScriptToLua. `pnpm run build` and `pnpm run package` do not, because a release does not need it.
 
 - **An error in a test**, also while a test file loads or in a handler of an event that the test raises, names the TypeScript file and line.
-- **An error that stops the game** names the generated Lua file and line, for example while the mod loads or in an event during a tick. Factorio writes this message itself, and the option cannot change it. Open the line in `dist/squirrel_madness/`, and search for the same function in `src/`.
+- **An error that stops the game** names the generated Lua file and line, for example while the mod loads or in an event during a tick. Factorio writes this message itself, and the option cannot change it. Use `pnpm run translate-error`.
+
+When several TypeScript lines became one Lua line, both name the first of them. So when the line looks right, read the whole statement.
+
+`pnpm run translate-error` prints the errors of a log with the TypeScript lines, for example `src/scripts/util/nearest.ts:21`. Lines of Lua files that are not ported, and of other mods, stay as they are.
+
+| Command | What it reads |
+|---|---|
+| `pnpm run translate-error` | The log of the last test run, `../.factorio-test/factorio-current.log` |
+| `pnpm run translate-error <file>` | Another log, or a file with a message. Without the test tools, the game writes `factorio-current.log` to `%APPDATA%\Factorio` on Windows and to `~/.factorio` on Linux. In WSL, the folder of the Windows game is `/mnt/c/Users/<name>/AppData/Roaming/Factorio` |
+| `pnpm run translate-error -` | A message that you paste. Then press Enter, and Ctrl+D on Linux and WSL, or Ctrl+Z and Enter on Windows |
+
+The command uses the build that is in `dist/squirrel_madness/` now, so translate an error before you build again:
+
+- With a log, it warns when a file changed after the game started. When it cannot translate a line, or when the error comes from another version of the mod, it says why and ends with exit code 1.
+- A pasted message has no time, so make sure yourself that the game ran this build. Builds for tests have other Lua lines than `pnpm run build`.
+- For an error of a release, check out its tag and run `pnpm run build` first. The zip has the same Lua lines. With a log, the command then warns that the files changed. Ignore that.
 
 When the build fails, no test starts. `pnpm run check:crap`, `pnpm run test:branches`, and the mutation tests build the mod too, but [measure only the Lua code](quality-gates.md).
 
