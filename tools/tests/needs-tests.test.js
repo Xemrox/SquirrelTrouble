@@ -7,7 +7,7 @@ test("only documentation needs no runtime tests", () => {
 });
 
 test("every other file needs runtime tests, also next to documentation", () => {
-  for (const file of ["squirrel_madness/control.lua", "package.json", ".github/workflows/checks.yml", "squirrel_madness/docs/a.lua", "docs.lua", "a.md.lua"]) {
+  for (const file of ["src/control.ts", "package.json", ".github/workflows/checks.yml", "src/docs/a.ts", "docs.ts", "a.md.ts"]) {
     assert.equal(needsTests(["README.md", file]), true, file);
   }
 });

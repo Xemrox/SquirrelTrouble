@@ -50,7 +50,7 @@ jobs:
           echo "node-files=$nodeFiles" | tee -a "$GITHUB_OUTPUT"
 
   static:
-    name: Node tests and luacheck
+    name: Node tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,26 +69,6 @@ jobs:
       - run: git update-ref refs/remotes/origin/main "$BASE"
       - name: Check complexity and coverage of the Node scripts (CRAP)
         run: pnpm run check:crap:node
-      - run: pnpm run lint:lua
-        if: ${{ !cancelled() }}
-
-  types:
-    name: Type check
-    needs: changes
-    # GitHub counts a skipped job as passed. When `changes` fails, its output is empty, and this job must run.
-    if: ${{ !cancelled() && needs.changes.outputs.needs-tests != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      # Installs the version that package.json names.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run check:types
 
   runtime:
     name: Runtime tests
@@ -116,7 +96,7 @@ jobs:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - run: pnpm run check:test-names
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
-      # The job `static` checks the Node scripts, so that a finding there does not hide the results for Lua.
+      # The job `static` checks the Node scripts, so that a finding there does not hide the results for the mod.
       - name: Check complexity and coverage of the mod (CRAP)
         run: pnpm run test:coverage && node tooling/check-crap.ts
         env:
@@ -239,17 +219,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: '[[ "$CHANGES" == success && "$LUA" =~ ^(success|skipped)$ && "$NODE" =~ ^(success|skipped)$ ]]'
+      - run: '[[ "$CHANGES" == success && "$MOD" =~ ^(success|skipped)$ && "$NODE" =~ ^(success|skipped)$ ]]'
         shell: bash
         env:
           CHANGES: ${{ needs.changes.result }}
-          LUA: ${{ needs.mutation-script.result }}
+          MOD: ${{ needs.mutation-script.result }}
           NODE: ${{ needs.mutation-node.result }}
 
   dashboard:
     name: Publish the dashboard
     if: ${{ github.event_name == 'push' }}
-    needs: [static, types, runtime]
+    needs: [static, runtime]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -9,7 +9,7 @@ This repo uses a split workflow:
 - do coding, scripting, and test runs from **WSL**, from **Windows** without WSL, or from **Linux**
 - do in-game debugging from **VS Code on the system where the game runs**: Windows for Windows and WSL, Linux for Linux
 
-The tests run on all three systems, while the `factoriomod-debug` VS Code extension needs to launch the full game. On Windows without WSL, the Lua checks run only on GitHub: see [docs/quality-gates.md](docs/quality-gates.md#setup).
+The tests run on all three systems, while the `factoriomod-debug` VS Code extension needs to launch the full game.
 
 ### Prerequisites
 
@@ -19,14 +19,13 @@ Install these first:
 - **Node.js 22.18 or newer, and pnpm** (see [below](#install-dependencies)), in WSL, on Windows, or on Linux, where you run the tests
 - **Factorio 2.1** installed on Windows, or on Linux if you work there
 - **VS Code** on the same system as the game
-- the VS Code extensions `justarandomgeek.factoriomod-debug` and `tangzx.emmylua`
+- the VS Code extension `justarandomgeek.factoriomod-debug`
 
 The repo already includes:
 
 - `.vscode/launch.json` with Factorio debug launch entries, and `.vscode/tasks.json` with the build that they start
 - `.vscode/settings.json.example` with Factorio version entries, to copy to your personal `.vscode/settings.json`
 - `tooling/test-factorio.ts` to build the mod and run its Factorio tests on Windows, WSL, and Linux
-- `scripts/factorio-debug-wrapper.sh` for Windows `factorio.exe` launch compatibility
 
 ### Contributor Workflow
 
@@ -120,8 +119,8 @@ The game always starts with its default profile, which holds the config, mods, s
 
 Prefer a standalone game: it keeps debug sessions away from your own saves and mods.
 
-1. Open the repo in the VS Code from the first table, and install the recommended extensions. Disable `sumneko.lua` for this repo: EmmyLua replaces it.
-2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game, and the Factorio extension has created `.luarc.json` in the repo root. That file gives EmmyLua the types of the Factorio API. If it is missing, select your game again in the status bar. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
+1. Open the repo in the VS Code from the first table, and install the recommended extension.
+2. Copy `.vscode/settings.json.example` to `.vscode/settings.json`, and follow the comments in it. Git ignores the copy. Done when `factorioPath` points to your game, and the Factorio extension has created `.luarc.json` in the repo root. If it is missing, select your game again in the status bar. The API docs are found next to the game, so `docsPath` and `protosPath` are only needed if yours are elsewhere.
 3. Start that game once without the debugger. Done when the profile contains `config/config.ini`, which the extension needs.
 4. Build the mod once with `pnpm run build`, in the repo root on any of the systems. Done when `dist/squirrel_madness/info.json` exists.
 5. Link the built mod into the `mods` folder of the profile. Replace `<profile>`, and the repo path if yours is different. When `<profile>/mods/squirrel_madness` is a real folder and not a link, move it away first. A build changes the files in the folder and keeps the folder itself, so you create the link only once.
@@ -154,8 +153,6 @@ If something else happens:
 - **The game reports that a module of the mod is not found:** the link still leads to the Lua folder. Repeat step 5.
 
 After a build while the game runs, start the debugger again. The open map keeps the old code, but a new game or a loaded save uses the new code with the old prototypes, and VS Code shows the new file. The commands that run tests also replace the build, with other Lua lines, so do not run them while you debug.
-
-The entry `Factorio (WSL wrapper)` in the example starts `factorio.exe` from a VS Code that runs in WSL, through `scripts/factorio-debug-wrapper.sh`. It is not confirmed to work with the current extension, so use VS Code on Windows.
 
 ### Repository Paths
 

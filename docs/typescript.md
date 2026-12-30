@@ -95,6 +95,7 @@ When the line is hard to find, or moves with each change, write a temporary `deb
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`.
 - The build registers each file `src/tests/**/*_test.ts`. Do not add it to `scripts/tests.lua`.
 - Prepare the places of a test with [scene.ts](../src/tests/scene.ts), and read the messages to players with [player_messages.ts](../src/tests/player_messages.ts).
+- To pass on the functions of an object, as [feeder.ts](../src/scripts/selection/feeder.ts) does with its view, export each one as a constant with its type: `export const clear: (this: void, player_index: uint32) => boolean = view.clear;`. Without `this: void`, the build stops.
 - Import another package only through `scripts/<name>/module`, or `scripts/<name>/debug` for its debug functions. [Imports of packages](#imports-of-packages) has the exceptions.
 - In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
 
@@ -104,7 +105,7 @@ The example is [position.ts](../src/scripts/util/position.ts) with [its test](..
 
 1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
 2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
-3. Delete the Lua module, its Lua test, and the line of the test in `squirrel_madness/scripts/tests.lua`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries. The new module needs a [new mutation score](quality-gates.md#baseline-of-the-mutation-scores), because the tools for the two languages make different changes.
+3. Delete the Lua module, its Lua test, and the line of the test in `squirrel_madness/scripts/tests.lua`. In `tools/mutation-baseline.json`, delete its entry. The new module needs a [new mutation score](quality-gates.md#baseline-of-the-mutation-scores), because the tools for the two languages make different changes.
 4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. `pnpm test` [compares the names of the tests](#compare-the-names-of-the-tests): none may be missing.
 
 Where the types do not fit the Lua code:
@@ -167,22 +168,6 @@ A pass needs exit code 0 **and** the line `Result: at most 10 % slower than Lua.
 To check the benchmark itself, `pnpm run benchmark --same` compares the Lua version with itself, and `--delay 30000` adds an empty loop with 30,000 steps to each tick of a copy of the second mod. That was about 13 to 19 % on our machine, and must be too slow.
 
 It does not measure everything. In the first 10,000 ticks of the save, of which it plays 1,000, the game calls only the handlers of `on_tick`, `on_nth_tick(600)`, `on_chunk_generated` and `on_player_changed_position`. So the handlers for building, mining, damage, death and hotkeys can become slower without a finding.
-
-### Types for the Lua code
-
-Lua code that uses a ported module is still checked. `pnpm run check:types` runs [lua-types.ts](../tooling/lua-types.ts), which writes the types of all exports to `dist/lua-types/`, where EmmyLua reads them. When the editor shows old types, run `node tooling/lua-types.ts`.
-
-- Do not give a type the name of a type of Factorio, such as `LuaEntity`. The Lua type check would merge both without a finding, so `pnpm run check:types` stops at the name. It reads the names from the types that it generates for our version of Factorio. EmmyLua itself reports two types of our own with the same name, as `duplicate-type`.
-- Write the types of all parameters and results of an exported function, and export the types that it uses. A type that `lua-types.ts` cannot translate stops the check, because a mistake in the Lua code would stay hidden otherwise. Then use a simpler type, or extend `lua-types.ts` and its test. Never replace the type by `any`.
-- After `if not f(a) then return end`, Lua code can use `a` without a finding when the parameter is `a: B | undefined` and the result type of `f` is `a is B`, with the same `B`. `lua-types.ts` refuses every other `is`. Such a function returns `true` or `false`, never `undefined`. It is only for a check that `a` exists. When the result is false, TypeScript assumes that `a` is no `B` at all, so in a chain of `else if` with the same value, use `boolean`. The example is `is_supported_surface()` in [world.ts](../src/scripts/habitat/world.ts).
-- An exported constant is copied with its value, for example `M.region_tile_span = 64`. So the Lua type check finds a misspelled name in `constants.names`, too. `lua-types.ts` knows numbers, texts, `true` and `false`, lists, objects, calculations with `+`, `-`, `*` and `/`, and other constants of the same file. It stops at an object inside another object or list, because the Lua type check would not find a misspelled field there. The example is [constants.ts](../src/scripts/constants.ts).
-- Write the type of a constant when `lua-types.ts` cannot copy the value, when code looks up any text in it (`Record<string, true>`), or when a test changes it (`boolean`). Then the Lua type check uses only this type, and does not find a misspelled key in a `Record`. The same holds for a field of an element that Lua code reads by its index from a list of objects, for example `t.list[1].nope`, but not in a loop with `ipairs` or `pairs`. Write `as const` after each other object or list, so that TypeScript knows the exact names.
-- Lua code can call a function by a word that TypeScript reserves, such as `lifecycle.new(…)`. Then write `function create(…)` and `export { create as new };`, as [lifecycle.ts](../src/scripts/selection/lifecycle.ts) does. `lua-types.ts` accepts this form only for such a word.
-- To pass on the functions of an object, as [feeder.ts](../src/scripts/selection/feeder.ts) does with its view, export each one as a constant with its type: `export const clear: (this: void, player_index: uint32) => boolean = view.clear;`. Without `this: void`, the build stops.
-- To pass on a whole module, as [module.ts](../src/scripts/selection/module.ts) does with the views of the selection, import it with `import * as feeder from "./feeder"` and write `export { feeder };`. Lua code then calls `selection.feeder.clear(…)`. `lua-types.ts` does not accept another name for it.
-- A function that takes any number of values, such as `set_up(...new_places: MapPosition[])` in [scene.ts](../src/tests/scene.ts), needs a list as the type of the last parameter.
-- An exported interface can extend others by their plain names. `Partial<Region>` works for a type with a name, and a `LuaMap` becomes a `table`. So does `object`, for a table whose fields differ. The Lua type check does not know its fields. A type directly in `defines`, such as `defines.direction`, keeps its name.
-- An `interface` becomes a `---@class`: a function that takes it accepts only a value of this class. A `type` with fields becomes an `---@alias`: it accepts every table with the same fields. Choose the one that the Lua module had. For example, Lua code passes an `Area` to functions of Factorio that expect a `BoundingBox`, so `Area` is a `type`.
 
 ### Prototypes
 

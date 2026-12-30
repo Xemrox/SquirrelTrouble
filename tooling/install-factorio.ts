@@ -29,7 +29,7 @@ export interface Options {
   out?: Pick<Console, "log" | "error">;
 }
 
-/** Bash reads the same file, so it stays the only place with the version. */
+/** The file is the only place with the version. */
 function readRelease(file: string): Release {
   const text = fs.readFileSync(file, "utf8");
   const version = /^FACTORIO_VERSION=(\d+\.\d+\.\d+)$/m.exec(text)?.[1];
