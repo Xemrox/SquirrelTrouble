@@ -1,6 +1,6 @@
 // Shows the TypeScript lines of an error that stopped the game: `node tooling/translate-error.ts [file]`.
 // Without a file it reads the log of the last test run, and with `-` a message that someone pastes.
-// Factorio writes such an error itself, so it names the generated Lua lines. The source maps in dist/ lead back.
+// Factorio writes such an error itself, so it names the generated Lua lines. The source maps of the build lead back.
 import fs from "node:fs";
 import { SourceMap } from "node:module";
 import path from "node:path";
@@ -208,8 +208,12 @@ export async function main(
     );
   }
 
-  const { text, problems, notes } = translate(message, folders, started);
-  const otherVersion = compareVersions(input, folders);
+  // The last run can have tested another build than the one in dist/, for example that of the branch coverage.
+  // FactorioTest links the mod that it tests into this folder. When that build is gone, translate() says so.
+  const ran =
+    file === lastLog ? { ...folders, output: path.join(path.dirname(lastLog), "mods/squirrel_madness") } : folders;
+  const { text, problems, notes } = translate(message, ran, started);
+  const otherVersion = compareVersions(input, ran);
   if (otherVersion && text !== message) problems.add(otherVersion);
   console.log(text);
   for (const problem of problems) console.error(`Error: ${problem}`);

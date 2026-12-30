@@ -114,6 +114,13 @@ ${entries}   0.690 Goodbye
   return file;
 }
 
+/** Links the build beside the log, as FactorioTest does with the mod that it tests. */
+function linkMod(output: string, log: string): void {
+  const link = path.join(path.dirname(log), "mods/squirrel_madness");
+  fs.mkdirSync(path.dirname(link));
+  fs.symlinkSync(output, link, "junction");
+}
+
 const describeError = (place: string) => `   0.643 Error RunTest.cpp:101: Error at tick 7592: a mod caused an error.
 Please report this error to the mod author.
 
@@ -313,6 +320,7 @@ for (const [name, newline] of [
     const folders = createBuild(t);
     const { lua, typeScript } = findPlaces(folders);
     const log = writeLog(folders, describeError(lua), newline);
+    linkMod(folders.output, log);
 
     const { status, output, errors } = await run(t, [], folders, log);
 
@@ -322,6 +330,31 @@ for (const [name, newline] of [
     assert.equal(errors, "");
   });
 }
+
+test("reads the build that the last run tested, and not the one in dist/", async (t) => {
+  const folders = createBuild(t);
+  const tested = path.join(folders.output, "../tested");
+  fs.cpSync(folders.output, tested, { recursive: true });
+  const { lua, typeScript } = findPlaces(folders);
+  // In dist/, the same Lua line belongs to other code.
+  const nut = path.join(folders.output, "scripts/nut.lua");
+  fs.writeFileSync(nut, `\n\n${fs.readFileSync(nut, "utf8")}`);
+  const map = JSON.parse(fs.readFileSync(`${nut}.map`, "utf8"));
+  fs.writeFileSync(`${nut}.map`, JSON.stringify({ ...map, mappings: `;;${map.mappings}` }));
+  const log = writeLog({ ...folders, output: tested }, describeError(lua));
+  linkMod(tested, log);
+
+  const translated = await run(t, [], folders, log);
+  assert.equal(translated.status, 0);
+  assert.ok(translated.output.endsWith(describeError(typeScript)), translated.output);
+  assert.equal(translated.errors, "");
+
+  fs.rmSync(tested, { recursive: true });
+  const gone = await run(t, [], folders, log);
+  assert.equal(gone.status, 1);
+  assert.ok(gone.output.endsWith(describeError(lua)), gone.output);
+  assert.match(gone.errors, /^Error: There is no built mod in .*mods\/squirrel_madness\. Repeat the error/);
+});
 
 test("shows the last errors of a log with very many", async (t) => {
   const folders = createBuild(t);

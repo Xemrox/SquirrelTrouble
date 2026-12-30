@@ -66,7 +66,7 @@ The dashboard shows only the Lua functions. The TypeScript functions are not on 
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `pnpm dlx http-server tools/dashboard`. Do not commit these files.
 - The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows-disabled/checks.yml) and [mutation.yml](../.github/workflows-disabled/mutation.yml) must both publish that page together with the dashboard.
 
-Both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
+On the dashboard, both kinds of coverage count only code inside functions. A function that no test calls counts as not covered.
 
 - **Line coverage** is the share of lines that ran. The CRAP check uses it.
 - **Branch coverage** is the share of outcomes that happened. Each condition of `if`, `elseif`, `while`, and `repeat`, and each left side of `and` and `or`, has two: true and false. `for` loops do not count. To measure this, `pnpm run test:branches` builds a mod of its own in which every condition records its outcomes, and runs the tests with it. [branch-coverage.js](../scripts/branch-coverage.js) changes the Lua code, and [branch-recorder.ts](../tooling/branch-recorder.ts) the code that TypeScriptToLua generates. No low coverage fails the command. The [rules for TypeScript](#branches-of-typescript-code) are below.
@@ -109,6 +109,7 @@ src/scripts/util/example.ts:12: never false: entity.valid
 
 - **What counts:** the conditions of `if`, `while`, `do`, `for` and `? :`, and the left side of `&&`, `||`, `??`, and of their assignment forms such as `??=`. What stands before `?.` counts too, because it replaces the `entity and entity.valid` of Lua. For `??`, `??=` and `?.`, the outcomes are nil and not nil (`never nil`, `always nil`), for all others true and false.
 - **What does not count:** a constant such as in `while (true)`, `for … of`, `case`, default values, and a method that is called with `?.()`, for example `a.b?.()`.
+- **What the command cannot record:** an assignment to the length of a list, such as `list.length ||= 3`, stops the build, and a condition that is directly a `yield` or `await` stops the command before the tests. Use a variable there.
 - **`never reached`** means that no test evaluated the condition. The list of conditions comes from the TypeScript code, so a function that no test calls is in the report too.
 - **Conditions outside of functions** are in the report. They often have only one outcome, because they run once.
 

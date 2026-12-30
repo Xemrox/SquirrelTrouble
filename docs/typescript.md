@@ -43,7 +43,7 @@ When several TypeScript lines became one Lua line, both name the first of them. 
 | `pnpm run translate-error <file>` | Another log, or a file with a message. Without the test tools, the game writes `factorio-current.log` to `%APPDATA%\Factorio` on Windows and to `~/.factorio` on Linux. In WSL, the folder of the Windows game is `/mnt/c/Users/<name>/AppData/Roaming/Factorio` |
 | `pnpm run translate-error -` | A message that you paste. Then press Enter, and Ctrl+D on Linux and WSL, or Ctrl+Z and Enter on Windows |
 
-The command uses the build that is in `dist/squirrel_madness/` now, so translate an error before you build again:
+For the last test run, the command uses the build that the game ran, also after `pnpm run test:branches`. For another log or a pasted message, it uses the build that is in `dist/squirrel_madness/` now. So translate an error before you build again:
 
 - With a log, it warns when a file changed after the game started. When it cannot translate a line, or when the error comes from another version of the mod, it says why and ends with exit code 1.
 - A pasted message has no time, so make sure yourself that the game ran this build. Builds for tests have other Lua lines than `pnpm run build`.
