@@ -6,7 +6,7 @@
 // their exact boundaries are pinned here.
 
 import type { LuaEntity, LuaInventory, MapPosition } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as inventory_ops from "../../scripts/feeders/inventory";
 

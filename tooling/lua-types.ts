@@ -128,8 +128,12 @@ function describeParameters(node: ts.SignatureDeclaration, fromLua: boolean): Pa
     .filter(({ name, type }) => name.getText() !== "this" || type?.kind !== ts.SyntaxKind.VoidKeyword)
     .map((parameter) => {
       const { name, type, dotDotDotToken, questionToken, initializer } = parameter;
-      if (!ts.isIdentifier(name) || !type || dotDotDotToken)
-        return refuse(parameter, "give the parameter a name and a type");
+      if (!ts.isIdentifier(name) || !type) return refuse(parameter, "give the parameter a name and a type");
+      if (dotDotDotToken) {
+        // Lua knows the type of each value, and no name for all of them.
+        if (!ts.isArrayTypeNode(type)) return refuse(parameter, "write the type of the values as a list, such as A[]");
+        return { name: "...", optional: false, type: describeType(type.elementType, fromLua) };
+      }
       return { name: name.text, optional: Boolean(questionToken ?? initializer), type: describeType(type, fromLua) };
     });
 }

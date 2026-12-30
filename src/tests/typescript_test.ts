@@ -1,6 +1,6 @@
 // The generated Lua works in the game, and next to the modules that are still Lua.
 
-import { noting } from "tests.player_messages";
+import { noting } from "./player_messages";
 
 /** Returns the message that the stand-in of the Lua module noted, and how many it noted. */
 function note(message: string): LuaMultiReturn<[string | undefined, number]> {

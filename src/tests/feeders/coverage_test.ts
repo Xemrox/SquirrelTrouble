@@ -2,7 +2,7 @@
 // interface: region credit for an area and the protection check for a position.
 
 import type { BoundingBox, LuaEntity, MapPosition, uint32 } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as coverage from "../../scripts/feeders/coverage";
 import * as feeders from "../../scripts/feeders/module";

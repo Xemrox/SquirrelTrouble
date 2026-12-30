@@ -6,7 +6,7 @@
 // starts, which regions belong to it, and how the report describes them.
 
 import type { int32, MapPosition, uint32 } from "factorio:runtime";
-import { set_region_values, set_up, spawn_forest, surface, tear_down } from "tests.scene";
+import { set_region_values, set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as cluster from "../../scripts/regions/cluster";
 import * as factors from "../../scripts/regions/factors";

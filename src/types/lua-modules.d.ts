@@ -1,5 +1,9 @@
 // The modules that are still Lua, as far as TypeScript code uses them. A module leaves this file when it is ported.
 
+declare module "scripts.runtime" {
+  export function register(): void;
+}
+
 declare module "scripts.squirrels.belt_theft" {
   import type { LuaEntity, uint32 } from "factorio:runtime";
 
@@ -56,10 +60,24 @@ declare module "scripts.squirrels.module" {
   /** The position is only a wish: the squirrel appears at a free place near it. */
   export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined;
   export function debug_clear_surface(surface_index?: uint32): uint32;
+  export function rebuild_indexes(): void;
   export function debug_force_belt_sit(
     surface_index: uint32,
     squirrel_id: uint32,
     position: MapPosition,
     tick?: uint32,
   ): { entity_name: string } | undefined;
+}
+
+// The inner modules of the squirrels. Only the tests in INNER_IMPORTS of tooling/lint-rules.ts can use them.
+
+declare module "scripts.squirrels.variant" {
+  import type { defines, LuaEntity } from "factorio:runtime";
+
+  /** Replaces the entity of the squirrel when it has another name, and returns the entity. */
+  export function ensure_entity_variant(
+    record: ReturnType<typeof storage.squirrels.get>,
+    desired_name: string,
+    direction?: defines.direction,
+  ): LuaEntity | undefined;
 }

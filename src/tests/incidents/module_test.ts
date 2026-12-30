@@ -4,7 +4,7 @@
 
 import type { LocalisedString, LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
-import { fill_region_with_forest, set_up, spawn_forest, surface, tear_down, track_entity } from "tests.scene";
+import { fill_region_with_forest, set_up, spawn_forest, surface, tear_down, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";

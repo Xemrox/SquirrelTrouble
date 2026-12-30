@@ -2,7 +2,7 @@
 // and robots. A copy of a filled feeder is empty.
 
 import type { LuaEntity, LuaInventory, LuaPlayer, MapPosition } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as feeders from "../../scripts/feeders/module";
 

@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/feeders/nut_overlay.ts: filling and emptying keeps the entity and toggles a drawing.
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as feeders from "../../scripts/feeders/module";
 

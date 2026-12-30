@@ -3,7 +3,7 @@
 // entries into storage, so that they are saved with the game.
 
 import type { uint32 } from "factorio:runtime";
-import { set_up, surface, tear_down, track_entity } from "tests.scene";
+import { set_up, surface, tear_down, track_entity } from "../scene";
 import * as storage_ops from "../../scripts/squirrels/storage";
 import { record_with } from "./records";
 

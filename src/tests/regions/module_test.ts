@@ -6,7 +6,7 @@
 // their direct contract is pinned here.
 
 import type { uint32 } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions_debug from "../../scripts/regions/debug";
 import type { RegionEventField } from "../../scripts/regions/events";

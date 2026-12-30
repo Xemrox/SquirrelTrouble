@@ -4,7 +4,7 @@
 // the region-shape defaults and the get_or_create caching that the recompute and
 // module layers depend on.
 
-import { set_up, tear_down } from "tests.scene";
+import { set_up, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as store from "../../scripts/regions/store";
 

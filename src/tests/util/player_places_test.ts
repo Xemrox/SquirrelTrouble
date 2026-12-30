@@ -2,7 +2,7 @@
 // and switched to remote view on a second surface.
 
 import type { LuaPlayer, LuaSurface, MapPosition } from "factorio:runtime";
-import { surface } from "tests.scene";
+import { surface } from "../scene";
 import * as player_places from "../../scripts/util/player_places";
 
 const ENGINEER = { x: -5200, y: -5200 };

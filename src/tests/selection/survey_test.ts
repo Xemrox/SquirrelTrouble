@@ -11,7 +11,7 @@ import type {
   ScriptRenderTarget,
   ScriptRenderTargetTable,
 } from "factorio:runtime";
-import { set_region_values, set_up, spawn_forest, surface, tear_down } from "tests.scene";
+import { set_region_values, set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as selection from "../../scripts/selection/module";

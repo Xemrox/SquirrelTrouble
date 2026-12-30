@@ -4,8 +4,8 @@
 // player_index is a safe no-op that never sets a flag.
 
 import type { LuaPlayer, LuaTechnology, uint32 } from "factorio:runtime";
-import * as player_messages from "tests.player_messages";
-import * as scene from "tests.scene";
+import * as player_messages from "../player_messages";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as habitat from "../../scripts/habitat/module";
 import * as tutorials from "../../scripts/habitat/tutorials";

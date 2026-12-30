@@ -2,7 +2,7 @@
 // first entry with each step. The test uses only the interface of the package, and reads the storage as data.
 
 import type { MapPosition } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 

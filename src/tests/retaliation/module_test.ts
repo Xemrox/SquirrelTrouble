@@ -3,7 +3,7 @@
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
-import { fill_region_with_forest, spawn_forest, surface, track_entity } from "tests.scene";
+import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as retaliation from "../../scripts/retaliation/module";

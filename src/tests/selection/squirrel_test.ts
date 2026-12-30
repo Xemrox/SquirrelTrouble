@@ -20,7 +20,7 @@ import {
   spawn_forest,
   surface,
   tear_down,
-} from "tests.scene";
+} from "../scene";
 import * as theft_scene from "tests.squirrels.theft_scene";
 import * as constants from "../../scripts/constants";
 import * as incidents from "../../scripts/incidents/module";

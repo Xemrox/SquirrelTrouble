@@ -3,7 +3,7 @@
 // of the squirrel runtime cannot silently change target handling.
 
 import type { LuaEntity } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelTarget } from "../../scripts/storage";

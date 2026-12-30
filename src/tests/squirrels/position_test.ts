@@ -2,7 +2,7 @@
 // the real player, who is moved and switched to remote view.
 
 import type { LuaEntity, LuaPlayer, LuaSurface, MapPosition } from "factorio:runtime";
-import { surface } from "tests.scene";
+import { surface } from "../scene";
 import * as position_ops from "../../scripts/squirrels/position";
 
 const ENGINEER = { x: -5200, y: -5200 };

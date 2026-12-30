@@ -4,7 +4,7 @@
 // is_supported_surface gates every habitat mutation to the primary surface.
 
 import type { LuaSurface } from "factorio:runtime";
-import { surface } from "tests.scene";
+import { surface } from "../scene";
 import * as world from "../../scripts/habitat/world";
 
 /** A stand-in for a surface with only the fields that the check reads. */

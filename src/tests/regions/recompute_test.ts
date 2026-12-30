@@ -4,7 +4,7 @@
 // real surface, and how saplings and feeders change the scores of a region.
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
-import { set_up, spawn_forest, surface, tear_down } from "tests.scene";
+import { set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import type { RegionEventField } from "../../scripts/regions/events";
 import type { RegionResultName } from "../../scripts/regions/factors";

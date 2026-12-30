@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/living_trees.ts against real tree entities.
 
 import type { LuaEntity, LuaPlayer, MapPosition } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "./scene";
 import { dead_tree_entity_names, mod_name, names } from "../scripts/constants";
 import * as living_trees from "../scripts/living_trees";
 

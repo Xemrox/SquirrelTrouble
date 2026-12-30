@@ -151,6 +151,17 @@ test("describes each overload, but not the signature of the implementation", () 
   );
 });
 
+test("describes any number of values as the last parameter", () => {
+  const source = `
+export function f(a: string, ...places: MapPosition[]): void {}
+export const g: (this: void, ...a: (number | undefined)[]) => void = f;
+`;
+  const code = describeForLua("a.ts", source);
+
+  assert.match(code, /---@param a string\n---@param \.\.\. MapPosition\nfunction M\.f\(a, \.\.\.\) end\n/);
+  assert.match(code, /---@type fun\(\.\.\.: \(number\|nil\)\)\nM\.g = nil\n/);
+});
+
 test("describes a function that proves that its parameter exists, so that Lua code can use it after the check", () => {
   const source = `
     export function is_usable(tick: uint32, surface: LuaSurface | undefined): surface is LuaSurface {}
@@ -245,7 +256,7 @@ for (const [what, code] of Object.entries({
   "a function that proves that nothing is there": "export function f(a: B | undefined): a is undefined {}",
   "a constant that is a function which proves a type": "export const a: (this: void, b?: B) => b is B = c;",
   "a parameter that is taken apart": "export function f({ a }: B): void {}",
-  "a rest parameter": "export function f(...a: number[]): void {}",
+  "a rest parameter whose type is no list": "export function f(...a: B): void {}",
   "a type parameter": "export function f<T>(a: T): void {}",
   "the type any": "export function f(a: any): void {}",
   "a type with arguments": "export function f(a: LuaTable<string, number>): void {}",

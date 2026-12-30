@@ -1,9 +1,9 @@
 // Behavioral tests for scripts/squirrel_steps.ts: which squirrel flees when the engineer steps near it.
-// runtime_test.lua checks that a step of the engineer gets here.
+// runtime_test.ts checks that a step of the engineer gets here.
 
 import type { LuaPlayer, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "./scene";
 import { squirrel_step_trigger_radius } from "../scripts/constants";
 import * as squirrel_steps from "../scripts/squirrel_steps";
 

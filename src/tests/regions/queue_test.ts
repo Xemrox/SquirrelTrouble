@@ -5,7 +5,7 @@
 // active area are queued; far regions wait for the active-region refresh.
 
 import type { int32, LuaPlayer, LuaSurface } from "factorio:runtime";
-import { create_second_surface, set_up, surface, tear_down } from "tests.scene";
+import { create_second_surface, set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as queue from "../../scripts/regions/queue";

@@ -2,7 +2,7 @@
 // which biters it sends.
 
 import type { int32, TileWrite, uint32 } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as waves from "../../scripts/retaliation/waves";
 import type { LaunchedWave, RetaliationState } from "../../scripts/storage";

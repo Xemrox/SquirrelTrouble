@@ -1,7 +1,7 @@
 // The scene of the retaliation tests: a place where a squirrel died, and nests around it.
 
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";
 import type { Incident, RetaliationState } from "../../scripts/storage";

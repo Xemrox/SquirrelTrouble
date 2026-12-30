@@ -3,11 +3,7 @@
 -- First, so that it sees all tests.
 require("tests.coverage")
 
-require("tests.smoke_test")
-require("tests.scene_test")
-require("tests.runtime_test")
 require("tests.surface_data_test")
-require("tests.research_progression_test")
 require("tests.squirrels.record_test")
 require("tests.squirrels.lifecycle_test")
 require("tests.squirrels.variant_test")

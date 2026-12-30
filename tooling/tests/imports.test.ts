@@ -19,6 +19,9 @@ function compile(t: TestContext, code: string): { messages: string; lua: string 
   fs.mkdirSync(path.join(root, "src"));
   fs.copyFileSync(path.join(ROOT, "src/tsconfig.json"), path.join(root, "src/tsconfig.json"));
   fs.cpSync(path.join(ROOT, "src/types"), path.join(root, "src/types"), { recursive: true });
+  // A module that is still Lua. Each real one gets ported at some time.
+  const helper = 'declare module "tests.old.helper" { export function answer(): number; }';
+  fs.writeFileSync(path.join(root, "src/types/old-helper.d.ts"), helper);
   fs.writeFileSync(path.join(root, "src/a.ts"), code);
 
   const args = [TSTL, "-p", path.join(root, "src/tsconfig.json"), "--outDir", path.join(root, "out")];
@@ -27,21 +30,21 @@ function compile(t: TestContext, code: string): { messages: string; lua: string 
   return { messages: stdout, lua: fs.existsSync(output) ? fs.readFileSync(output, "utf8") : "" };
 }
 
-test("loads the math library of Factorio and the Lua test helpers by their Lua names", (t) => {
+test("loads the math library of Factorio and a module that is still Lua by its Lua name", (t) => {
   const { messages, lua } = compile(
     t,
     `import { position } from "math2d";
-     import * as scene from "tests.scene";
-     print(position.distance_squared({ x: 0, y: 0 }, { x: 3, y: 4 }), scene.surface());`,
+     import { answer } from "tests.old.helper";
+     print(position.distance_squared({ x: 0, y: 0 }, { x: 3, y: 4 }), answer());`,
   );
 
   assert.equal(messages, "");
   assert.match(lua, /require\("math2d"\)/);
-  assert.match(lua, /require\("tests\.scene"\)/);
+  assert.match(lua, /require\("tests\.old\.helper"\)/);
 });
 
 test("refuses a misspelled name of a module", (t) => {
-  const names = ["math2", "tests.scne", "scripts.constnts"];
+  const names = ["math2", "tests.old.helpr", "scripts.constnts"];
 
   const { messages, lua } = compile(t, names.map((name) => `import "${name}";\n`).join(""));
 

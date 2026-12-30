@@ -3,7 +3,7 @@
 // (called directly). Gameplay code reads regions only through the two report
 // functions.
 
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions_debug from "../../scripts/regions/debug";
 import type { RegionReport } from "../../scripts/regions/module";

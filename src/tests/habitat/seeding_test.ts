@@ -3,7 +3,7 @@
 // unsupported-surface guard, and the seeded-chunk dedupe key bookkeeping.
 
 import type { LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as habitat from "../../scripts/habitat/module";
 import * as seeding from "../../scripts/habitat/seeding";

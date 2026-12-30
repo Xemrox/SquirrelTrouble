@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/util/nearest.ts.
 
 import type { LuaEntity } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import * as nearest from "../../scripts/util/nearest";
 import { square_around } from "../../scripts/util/position";
 

@@ -3,7 +3,7 @@
 // region reports so decomposition cannot silently change squirrel mood logic.
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
-import { set_region_values, set_up, spawn_forest, surface, tear_down } from "tests.scene";
+import { set_region_values, set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as state_ops from "../../scripts/squirrels/state";

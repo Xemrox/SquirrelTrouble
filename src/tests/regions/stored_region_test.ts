@@ -1,7 +1,7 @@
 // The regions as they are in a save: every key, the form of each value, and lists that start at 1 in Lua. A change that
 // turns this test red needs a migration. The test uses only the interface of the package, and reads the storage as data.
 
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 

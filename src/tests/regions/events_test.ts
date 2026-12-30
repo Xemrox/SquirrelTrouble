@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/regions/events.ts: which events a region remembers, and for how long they count.
 
 import type { uint32 } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as events from "../../scripts/regions/events";
 import * as store from "../../scripts/regions/store";

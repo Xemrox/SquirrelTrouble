@@ -1,7 +1,7 @@
 // Tests of the entity definitions.
 
 import type { BoundingBox } from "factorio:runtime";
-import * as scene from "tests.scene";
+import * as scene from "../scene";
 import { feeder_entity_names, names } from "../../scripts/constants";
 import * as feeders from "../../scripts/feeders/module";
 

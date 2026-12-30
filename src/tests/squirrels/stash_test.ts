@@ -4,7 +4,7 @@
 // decomposition of the squirrel runtime cannot silently change stash behavior.
 
 import type { LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import { create_second_surface, set_up, surface, tear_down } from "tests.scene";
+import { create_second_surface, set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as stash from "../../scripts/squirrels/stash";
 import type { SquirrelRecord } from "../../scripts/storage";

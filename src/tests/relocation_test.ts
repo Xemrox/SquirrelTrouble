@@ -11,7 +11,7 @@ import {
   surface,
   tear_down,
   track_entity,
-} from "tests.scene";
+} from "./scene";
 import * as constants from "../scripts/constants";
 import * as regions from "../scripts/regions/module";
 import * as relocation from "../scripts/relocation";

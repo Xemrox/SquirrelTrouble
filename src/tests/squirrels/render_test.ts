@@ -3,7 +3,7 @@
 // decomposition of the squirrel runtime cannot silently change rendering.
 
 import type { LuaEntity } from "factorio:runtime";
-import { set_up, surface, tear_down } from "tests.scene";
+import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as render_ops from "../../scripts/squirrels/render";
 import { record_with } from "./records";
