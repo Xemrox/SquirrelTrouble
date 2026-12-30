@@ -32,6 +32,10 @@ jobs:
         with:
           # A push can have many commits, and the checks compare with the commit before the first one.
           fetch-depth: 0
+      # The scripts load TypeScript, so an older Node cannot run them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - id: find
         run: |
           result="$(node scripts/needs-tests.js "$BASE")"

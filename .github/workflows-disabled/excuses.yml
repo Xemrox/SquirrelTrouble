@@ -26,6 +26,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      # The scripts load TypeScript, so an older Node cannot run them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - run: node scripts/check-excuses.js HEAD^1 "$NUMBER"
         env:
           GH_TOKEN: ${{ github.token }}

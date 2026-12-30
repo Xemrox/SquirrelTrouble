@@ -92,32 +92,80 @@ function setUp(t, mutants, status = 0, buildStatus = 0) {
   return { root, runs, runsBeforeBuild, read, measure: (files) => measureNodeScripts(files, { root, build, spawn, commit: "abc", workers: 2 }) };
 }
 
-test("each measured script gets its own results, stored and returned", (t) => {
+test("each measured script gets its own results, stored and returned", async (t) => {
   const { measure, read } = setUp(t, [plus("Killed"), plus("NoCoverage")]);
-  const results = measure(["scripts/a.js", "scripts/b.js"]);
+  const results = await measure(["scripts/a.js", "scripts/b.js"]);
 
   assert.deepEqual(results.map(({ file, commit, score }) => [file, commit, score]), [["scripts/a.js", "abc", 50], ["scripts/b.js", "abc", 50]]);
   assert.deepEqual([read("a.json"), read("b.json")], results);
 });
 
-test("a survivor over several lines is stored with its first and last line only", (t) => {
+test("a survivor over several lines is stored with its first and last line only", async (t) => {
   const { measure } = setUp(t, [mutant("Survived", [1, 23], [3, 2], "{ \n  a;\n  b;\n  }"), plus("Survived")]);
-  const [{ survivors: [long, short] }] = measure(["scripts/a.js"]);
+  const [{ survivors: [long, short] }] = await measure(["scripts/a.js"]);
   assert.match(long.original, /^\{ … \} #[0-9a-f]{8}$/);
   assert.match(long.replacement, /^\{ … \} #[0-9a-f]{8}$/);
   assert.deepEqual([short.original, short.replacement], ["a + b", "a - b"]);
 });
 
-test("the mod is built once before Stryker starts, because some tests read the built mod", (t) => {
+test("the mod is built once before Stryker starts, because some tests read the built mod", async (t) => {
   const { measure, runs, runsBeforeBuild } = setUp(t, [plus("Killed")]);
-  measure(["scripts/a.js", "scripts/b.js"]);
+  await measure(["scripts/a.js", "scripts/b.js"]);
   assert.deepEqual([runsBeforeBuild, runs.length], [[0], 1]);
 });
 
-test("Stryker does not start after a build that failed", (t) => {
+test("Stryker does not start after a build that failed", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")], 0, 2);
-  assert.throws(() => measure(["scripts/a.js"]), /The build of the mod failed/);
+  await assert.rejects(measure(["scripts/a.js"]), /The build of the mod failed/);
   assert.deepEqual(runs, []);
+});
+
+test("a change around several lines counts for its own lines, but not for those inside of a block, object, or list", () => {
+  const code = "f(() => {\n  a();\n  b();\n}) &&\n  c() &&\n  g({\n    d,\n  });\n";
+  const at = (mutatorName, start, end) => ({ ...mutant("Survived", start, end, "x"), mutatorName });
+  const mutants = [
+    at("LogicalOperator", [1, 1], [8, 5]), at("BlockStatement", [1, 9], [4, 2]), at("ObjectLiteral", [6, 5], [8, 4]), at("ArithmeticOperator", [5, 3], [5, 6]),
+  ];
+  const { changeLines, survivors } = summarize(toLuaReport({ source: code, mutants }), code, FILE, "abc");
+  assert.deepEqual(changeLines, [[1, 4, 5, 6, 8], [1], [6], [5]]);
+  assert.deepEqual(survivors.map(({ line, lines }) => [line, lines]), [[1, [1, 4, 5, 6, 8]], [1, undefined], [5, undefined], [6, undefined]]);
+});
+
+test("a change inside of a block that starts and ends in the same lines counts for all its lines", () => {
+  const code = "const f = () => { return a &&\n  b &&\n  c; };\n";
+  const at = (mutatorName, start, end) => ({ ...mutant("Survived", start, end, "x"), mutatorName });
+  const mutants = [at("BlockStatement", [1, 17], [3, 7]), at("LogicalOperator", [1, 26], [3, 4])];
+  assert.deepEqual(summarize(toLuaReport({ source: code, mutants }), code, FILE, "abc").changeLines, [[1], [1, 2, 3]]);
+});
+
+// Returns the lines of each change in the code. Each change is a kind and its text, which must be in the code once.
+function linesOf(code, ...changes) {
+  const positionOf = (index) => {
+    const rows = code.slice(0, index).split("\n");
+    return [rows.length, rows.at(-1).length + 1];
+  };
+  const mutants = changes.map(([mutatorName, text]) => {
+    const start = code.indexOf(text);
+    return { ...mutant("Survived", positionOf(start), positionOf(start + text.length), "x"), mutatorName };
+  });
+  return summarize(toLuaReport({ source: code, mutants }), code, FILE, "abc").changeLines;
+}
+
+test("a container at the start or at the end of a change is inside of it, and one that ends with the change can be around it", () => {
+  const list = "[\n  a,\n  b,\n]", object = "{\n  d,\n  e,\n}";
+  const code = `${list}.length > 1 &&\n${object}`;
+  assert.deepEqual(linesOf(code, ["LogicalOperator", code], ["ArrayDeclaration", list], ["ObjectLiteral", object]), [[1, 4, 5, 8], [1], [5]]);
+
+  const condition = "a &&\n  b &&\n  c";
+  assert.deepEqual(linesOf(`case 1:\n  ${condition}`, ["ConditionalExpression", `case 1:\n  ${condition}`], ["LogicalOperator", condition]), [[1], [2, 3, 4]]);
+  assert.deepEqual(linesOf("x.default &&\n  b &&\n  c", ["LogicalOperator", "x.default &&\n  b &&\n  c"]), [[1, 2, 3]]);
+});
+
+test("a whole case or for statement counts only for its first line", () => {
+  for (const code of ["case 1:\n  a();\n  b();", "for (;;) {\n  a();\n  b();"]) {
+    const report = toLuaReport({ source: code, mutants: [mutant("Survived", [1, 1], [3, 7], "x")] });
+    assert.deepEqual(summarize(report, code, FILE, "abc").changeLines, [[1]]);
+  }
 });
 
 test("two different blocks with the same first and last line stay different when they are shortened", () => {
@@ -125,9 +173,9 @@ test("two different blocks with the same first and last line stay different when
   assert.notEqual(shorten("{\n  a();\n}"), shorten("{\n  b();\n}"));
 });
 
-test("Stryker changes only the given scripts, and runs the tests that need no Factorio", (t) => {
+test("Stryker changes only the given scripts, and runs the tests that need no Factorio", async (t) => {
   const { root, measure, runs } = setUp(t, [plus("Killed")]);
-  measure(["scripts/a.js"]);
+  await measure(["scripts/a.js"]);
   const [{ command, args, options, config }] = runs;
 
   assert.equal(command, process.execPath);
@@ -137,12 +185,13 @@ test("Stryker changes only the given scripts, and runs the tests that need no Fa
   assert.deepEqual([config.mutate, config.concurrency, config.testRunner], [["scripts/a.js"], 2, "tap"]);
   assert.deepEqual(config.tap, { testFiles: ["tools/tests/!(asset-paths).test.js"], nodeArgs: ["--test-reporter=tap"] });
   assert.equal(path.basename(config.htmlReporter.fileName), "a.html");
-  assert.equal(fs.existsSync(args[2]), false, "the settings and the report of Stryker are deleted");
+  assert.equal(path.dirname(config.tempDirName), path.dirname(args[2]), "a stopped run leaves nothing in the repository");
+  assert.equal(fs.existsSync(path.dirname(args[2])), false, "the settings and the report of Stryker are deleted");
 });
 
-test("Stryker copies only the files that the tests read", (t) => {
+test("Stryker copies only the files that the tests read", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")]);
-  measure(["scripts/a.js"]);
+  await measure(["scripts/a.js"]);
   assert.deepEqual(runs[0].config.ignorePatterns, [
     "**", "!factorio-test.json", "!factorio-test.json/**", "!scripts", "!scripts/**",
     "!squirrel_madness", "!squirrel_madness/**", "!src", "!src/**", "!tooling", "!tooling/**", "!tools", "!tools/**",
@@ -150,9 +199,9 @@ test("Stryker copies only the files that the tests read", (t) => {
   ]);
 });
 
-test("Stryker loads the plugin that protects the start block, and writes both reports", (t) => {
+test("Stryker loads the plugin that protects the start block, and writes both reports", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")]);
-  measure(["scripts/a.js"]);
+  await measure(["scripts/a.js"]);
   const [{ config }] = runs;
   assert.deepEqual(config.plugins, ["@stryker-mutator/tap-runner", require.resolve("../../scripts/test-mutation.js")]);
   assert.equal(strykerPlugins[0].kind, "Ignore");
@@ -161,15 +210,15 @@ test("Stryker loads the plugin that protects the start block, and writes both re
   assert.deepEqual(config.reporters, ["json", "html"]);
 });
 
-test("several scripts share one web page", (t) => {
+test("several scripts share one web page", async (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")]);
-  measure(["scripts/a.js", "scripts/b.js"]);
+  await measure(["scripts/a.js", "scripts/b.js"]);
   assert.equal(path.basename(runs[0].config.htmlReporter.fileName), "index.html");
 });
 
-test("a run of Stryker that fails is an error and stores no results", (t) => {
+test("a run of Stryker that fails is an error and stores no results", async (t) => {
   const { root, measure } = setUp(t, [], 1);
-  assert.throws(() => measure(["scripts/a.js"]), /Stryker failed/);
+  await assert.rejects(measure(["scripts/a.js"]), /Stryker failed/);
   assert.deepEqual(fs.readdirSync(root), []);
 });
 
@@ -200,16 +249,16 @@ test("a new file marks the commit, also when the settings of the user hide new f
   assert.equal(currentCommit(git), `${commit}-dirty`);
 });
 
-test("all Node scripts are found", () => {
+test("all Node scripts are found", async () => {
   const scripts = listNodeScripts();
   assert.ok(scripts.includes("scripts/test-mutation.js"));
   assert.deepEqual(scripts.filter((file) => !/^scripts\/[\w-]+\.js$/.test(file)), []);
 });
 
 // Returns the exit code, the output, and what the command started.
-function command(...args) {
+async function command(...args) {
   const started = [], output = [];
-  const status = main(args, {
+  const status = await main(args, {
     scripts: ["scripts/a.js", "scripts/b.js"],
     measure: (files) => {
       started.push(files);
@@ -228,44 +277,63 @@ function command(...args) {
   return { status, started, output: output.join("\n") };
 }
 
-test("one Node script can be measured, also with a path as Windows completes it", () => {
+test("one Node script can be measured, also with a path as Windows completes it", async () => {
   for (const name of ["scripts/a.js", "./scripts/a.js", ".\\scripts\\a.js"]) {
-    const { status, started, output } = command(name);
+    const { status, started, output } = await command(name);
     assert.deepEqual([status, started], [0, [["scripts/a.js"]]]);
     assert.equal(output, "Mutation score: 50 % (1 of 2 changes noticed, 0 by a timeout)\nResults: mutation-reports-node/a.json, mutation-reports-node/a.html");
   }
 });
 
-test("the folder stands for all Node scripts, and the output names each of them", () => {
+test("the folder stands for all Node scripts, and the output names each of them", async () => {
   for (const name of ["scripts", "scripts/"]) {
-    const { status, started, output } = command(name);
+    const { status, started, output } = await command(name);
     assert.deepEqual([status, started], [0, [["scripts/a.js", "scripts/b.js"]]]);
     assert.match(output, /^Mutation score: 50 % .*\nResults: mutation-reports-node\/a\.json, mutation-reports-node\/index\.html\nMutation score: .*\nResults: .*b\.json/);
   }
 });
 
-test("a Lua script goes to the script for Linux, which decides the exit code", () => {
+test("a Lua script goes to the script for Linux, which decides the exit code", async () => {
   const file = "squirrel_madness/scripts/a.lua";
-  assert.deepEqual(command(file), { status: 3, started: [["bash", "scripts/test-mutation.sh", file]], output: "" });
+  assert.deepEqual(await command(file), { status: 3, started: [["bash", "scripts/test-mutation.sh", file]], output: "" });
 });
 
-test("a TypeScript module goes to its own tool, which decides the exit code, also with a path as Windows completes it", () => {
+test("a TypeScript module goes to its own tool, which decides the exit code, also with a path as Windows completes it", async () => {
   for (const file of ["src/scripts/util/a.ts", ".\\src\\scripts\\util\\a.ts"]) {
-    assert.deepEqual(command(file), { status: 4, started: ["src/scripts/util/a.ts"], output: "" });
+    assert.deepEqual(await command(file), { status: 4, started: ["src/scripts/util/a.ts"], output: "" });
   }
 });
 
-test("a system without bash gets an error for a Lua script", () => {
+test("a signal reaches each run", async () => {
+  const { signal } = new AbortController();
+  const signals = [];
+  const out = { log() {}, error() {} };
+  const measure = (files, options) => {
+    signals.push(options.signal);
+    return [];
+  };
+  const spawn = (command, args, options, given) => {
+    signals.push(given);
+    return { status: 1 };
+  };
+  await main(["scripts/a.js"], { scripts: ["scripts/a.js"], measure, signal, out });
+  await main(["a.lua"], { spawn, signal, out });
+  await main(["src/scripts/a.ts"], { measureTs: (file, given) => signals.push(given), signal, out });
+  await assert.rejects(measureNodeScripts(["scripts/a.js"], { build: () => 0, spawn, signal, commit: "abc", root: os.tmpdir() }), /Stryker failed/);
+  assert.deepEqual(signals, [signal, signal, signal, signal]);
+});
+
+test("a system without bash gets an error for a Lua script", async () => {
   const output = [];
   const spawn = () => ({ status: null, error: new Error("spawn bash ENOENT") });
-  assert.equal(main(["a.lua"], { spawn, out: { log: (line) => output.push(line), error: (line) => output.push(line) } }), 1);
+  assert.equal(await main(["a.lua"], { spawn, out: { log: (line) => output.push(line), error: (line) => output.push(line) } }), 1);
   assert.match(output.join(), /cannot run bash: spawn bash ENOENT/);
 });
 
-test("other arguments print the usage and start nothing", () => {
+test("other arguments print the usage and start nothing", async () => {
   for (const args of [[], ["scripts/missing.js"], ["scripts/a.js", "scripts/b.js"], ["a.lua", "b.lua"],
     ["src/scripts/a.ts", "src/scripts/b.ts"], ["src/tests/a_test.ts"], ["other/src/scripts/a.ts"], ["src/scripts/a.tsx"]]) {
-    const { status, started, output } = command(...args);
+    const { status, started, output } = await command(...args);
     assert.deepEqual([status, started], [1, []]);
     assert.match(output, /^Usage: /);
   }

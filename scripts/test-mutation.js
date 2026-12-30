@@ -7,13 +7,14 @@
 //
 // For Node scripts, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for Lua.
 // The folder is not the one for Lua, because the dashboard shows only Lua scripts.
-const { execFileSync, spawnSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { scoreLine, summarize } = require("./mutation-results.js");
 const { buildMod } = require("./test-factorio.js");
+const { runChild, runStoppable } = require("../tooling/stoppable.ts");
 
 const ROOT = path.join(__dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
@@ -42,7 +43,7 @@ const strykerPlugins = [{
   },
 }];
 
-function strykerConfig(files, report, webPage, workers) {
+function strykerConfig(files, folder, webPage, workers) {
   return {
     mutate: files,
     concurrency: workers,
@@ -56,9 +57,10 @@ function strykerConfig(files, report, webPage, workers) {
       nodeArgs: ["--test-reporter=tap"],
     },
     ignorePatterns: ["**", ...INPUTS.flatMap((input) => [`!${input}`, `!${input}/**`])],
-    cleanTempDir: "always",
+    // Not in the repository, because a stopped run leaves its copies, and other checks would read them there.
+    tempDirName: path.join(folder, "copies"),
     reporters: ["json", "html"],
-    jsonReporter: { fileName: report },
+    jsonReporter: { fileName: path.join(folder, "report.json") },
     htmlReporter: { fileName: webPage },
   };
 }
@@ -73,18 +75,34 @@ function cut(code, { start, end }) {
   return rows.join("\n");
 }
 
+const CONTAINERS = ["BlockStatement", "ObjectLiteral", "ArrayDeclaration"];
+const toNumber = ({ line, column }) => line * 1e6 + column;
+
+// Returns the lines in which a changed line makes this change count for the mutation check. A container, such as the block of a
+// whole function, counts only for its first line, and a change around containers not for the lines inside of them.
+function findOwnLines(change, containers) {
+  const { start, end } = change.location;
+  if (containers.includes(change)) return [start.line];
+  const inside = containers.filter(({ location }) => toNumber(location.start) >= toNumber(start) && toNumber(location.end) <= toNumber(end));
+  return Array.from({ length: end.line - start.line + 1 }, (_, i) => start.line + i)
+    .filter((line) => !inside.some(({ location }) => location.start.line < line && line < location.end.line));
+}
+
 // Turns the part of a Stryker report about one script into the report format of lua-mutation-test.
 function toLuaReport({ source, mutants }) {
   const code = unixLines(source);
+  // Stryker also changes a whole `for` without a condition, and a whole `case`.
+  const containers = mutants.filter(({ mutatorName, location }) => CONTAINERS.includes(mutatorName) || /^(for|case|default)\b/.test(cut(code, location)));
   return {
-    results: mutants.filter(({ statusReason }) => statusReason !== START_CONDITION).map(({ id, mutatorName, replacement, status, location }) => ({
-      id,
-      line: location.start.line,
-      column: location.start.column - 1,
-      operator: mutatorName,
-      original: cut(code, location),
-      replacement: unixLines(replacement),
-      category: CATEGORIES[status] ?? status,
+    results: mutants.filter(({ statusReason }) => statusReason !== START_CONDITION).map((mutant) => ({
+      id: mutant.id,
+      line: mutant.location.start.line,
+      column: mutant.location.start.column - 1,
+      operator: mutant.mutatorName,
+      original: cut(code, mutant.location),
+      replacement: unixLines(mutant.replacement),
+      category: CATEGORIES[mutant.status] ?? mutant.status,
+      lines: findOwnLines(mutant, containers),
     })),
   };
 }
@@ -110,15 +128,15 @@ function currentCommit(git = runGit) {
 }
 
 // Measures the given Node scripts together, for example ["scripts/check-crap.js"], and returns the results of each.
-// It also stores them in mutation-reports-node/<name>.json.
-function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = spawnSync, commit = currentCommit(), workers = Number(process.env.WORKERS ?? 4) } = {}) {
+// It also stores them in mutation-reports-node/<name>.json. The signal stops the run.
+async function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = runChild, signal, commit = currentCommit(), workers = Number(process.env.WORKERS ?? 4) } = {}) {
   if (build() !== 0) throw new Error("The build of the mod failed, see the output above");
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "stryker-"));
   try {
     const report = path.join(folder, "report.json");
     const config = path.join(folder, "config.json");
-    fs.writeFileSync(config, JSON.stringify(strykerConfig(files, report, path.join(root, webPageOf(files)), workers)));
-    const { status, error } = spawn(process.execPath, [STRYKER, "run", config], { cwd: root, stdio: "inherit" });
+    fs.writeFileSync(config, JSON.stringify(strykerConfig(files, folder, path.join(root, webPageOf(files)), workers)));
+    const { status, error } = await spawn(process.execPath, [STRYKER, "run", config], { cwd: root, stdio: "inherit" }, signal);
     if (status !== 0) throw new Error("Stryker failed, see the output above", { cause: error });
 
     const measured = JSON.parse(fs.readFileSync(report, "utf8")).files;
@@ -132,7 +150,7 @@ function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = spaw
       return results;
     });
   } finally {
-    fs.rmSync(folder, { recursive: true });
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 
@@ -140,26 +158,26 @@ function measureNodeScripts(files, { root = ROOT, build = buildMod, spawn = spaw
 const normalize = (file) => path.posix.join(file.replaceAll("\\", "/"), ".");
 
 // Loaded only for a TypeScript module, because it needs the packages of the build.
-const measureModule = (file) => require("../tooling/mutation/main.ts").main(file);
+const measureModule = (file, signal) => require("../tooling/mutation/main.ts").main(file, signal);
 
-// Returns the exit code, for a TypeScript module as a promise.
-function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, measureTs = measureModule, spawn = spawnSync, out = console } = {}) {
+// Returns the exit code. The signal stops the run.
+async function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts, measureTs = measureModule, spawn = runChild, signal, out = console } = {}) {
   const [target = ""] = args;
   if (args.length === 1 && target.endsWith(".lua")) {
-    const { status, error } = spawn("bash", ["scripts/test-mutation.sh", target], { cwd: ROOT, stdio: "inherit" });
+    const { status, error } = await spawn("bash", ["scripts/test-mutation.sh", target], { cwd: ROOT, stdio: "inherit" }, signal);
     if (error) out.error(`Error: cannot run bash: ${error.message}`);
     return status ?? 1;
   }
 
   const name = normalize(target);
-  if (args.length === 1 && /^src\/scripts\/.+\.ts$/.test(name)) return measureTs(name);
+  if (args.length === 1 && /^src\/scripts\/.+\.ts$/.test(name)) return measureTs(name, signal);
 
   const files = scripts.filter((file) => name === "scripts" || file === name);
   if (args.length !== 1 || files.length === 0) {
     out.error(USAGE);
     return 1;
   }
-  for (const results of measure(files)) {
+  for (const results of await measure(files, { signal })) {
     out.log(`${scoreLine(results)}\nResults: ${RESULTS}/${nameOf(results.file)}.json, ${webPageOf(files)}`);
   }
   return 0;
@@ -167,4 +185,4 @@ function main(args, { scripts = listNodeScripts(), measure = measureNodeScripts,
 
 module.exports = { currentCommit, listNodeScripts, main, measureNodeScripts, normalize, runGit, shorten, strykerPlugins, toLuaReport };
 
-if (require.main === module) Promise.resolve(main(process.argv.slice(2))).then((status) => { process.exitCode = status; });
+if (require.main === module) runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation tests: stopped, no result");

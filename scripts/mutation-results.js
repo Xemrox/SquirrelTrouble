@@ -12,8 +12,8 @@ function summarize(report, code, file, commit) {
   const survivors = mutants
     .filter((mutant) => mutant.category === "survived")
     .sort((a, b) => a.line - b.line || a.column - b.column || (a.id < b.id ? -1 : 1))
-    .map(({ line, column, operator, original, replacement }) => ({
-      line, column, code: lines[line - 1].trim(), operator, original, replacement,
+    .map(({ line, column, operator, original, replacement, lines: own = [] }) => ({
+      line, column, code: lines[line - 1].trim(), operator, original, replacement, ...(own.length > 1 && { lines: own }),
     }));
   // They count as noticed, but many of them mean that the run itself got stuck.
   const timedOut = mutants.filter((mutant) => mutant.category === "timed_out").length;
@@ -22,7 +22,10 @@ function summarize(report, code, file, commit) {
   const score = mutants.length === 0 ? 100 : Math.floor((noticed * 1000) / mutants.length) / 10;
   // One line number for each change, so that the mutation check can score a part of the script.
   const mutantLines = mutants.map(({ line }) => line).sort((a, b) => a - b);
-  return { file, commit, score, mutants: mutants.length, noticed, timedOut, survivors, mutantLines };
+  const results = { file, commit, score, mutants: mutants.length, noticed, timedOut, survivors, mutantLines };
+  // Only the reports of Stryker say on which lines a change is.
+  if (mutants.some((mutant) => mutant.lines)) results.changeLines = mutants.map((mutant) => mutant.lines);
+  return results;
 }
 
 const scoreLine = (results) =>

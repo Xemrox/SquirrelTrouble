@@ -4,7 +4,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { findChanges, judge, main, measureModScript, parseChangedLines, scriptsToTest } = require("../../scripts/check-mutation.js");
+const { findChanges, hashSources, judge, main, measureModScript, parseChangedLines, scriptsToTest } = require("../../scripts/check-mutation.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -90,6 +90,34 @@ test("a harmless survivor excuses no other change in the same line, and not the 
   assert.equal(judge({ ...result(70), survivors: [harmless] }, { score: 70, survivors: [harmless] }, [7]).passed, false);
 });
 
+test("a change over several lines counts for each of its own lines, and an old result for the first line", () => {
+  const long = { ...survivor, lines: [7, 8, 12] };
+  const measured = { ...result(95), survivors: [long], mutantLines: [7, 9], changeLines: [[7, 8, 12], [9]] };
+  for (const line of [7, 8, 12]) assert.equal(judge(measured, undefined, [line]).passed, false, line);
+  assert.equal(judge(measured, undefined, [10]).passed, true);
+  assert.deepEqual(judge(measured, undefined, [8, 9]).lines.slice(1, 3), ["  Your changed lines: 50 % (1 of 2)", "  Only changes that start in them: 100 % (1 of 1)"]);
+
+  const { changeLines, ...old } = { ...measured, survivors: [survivor] };
+  assert.equal(judge(old, undefined, [7]).passed, false);
+  assert.equal(judge(old, undefined, [8]).passed, true);
+});
+
+test("a new line without tests fails also inside of a long expression with many noticed changes", () => {
+  const lines = [6, 7, 8, 9];
+  const around = Array.from({ length: 15 }, () => lines);
+  const measured = { ...result(95), survivors: [survivor, survivor, survivor], mutantLines: [...around.map(() => 6), 7, 7, 7], changeLines: [...around, [7], [7], [7]] };
+  const { passed, lines: output } = judge(measured, undefined, [7]);
+  assert.equal(passed, false);
+  assert.deepEqual(output.slice(1, 3), ["  Your changed lines: 83.3 % (15 of 18)", "  Only changes that start in them: 0 % (0 of 3)"]);
+  assert.equal(output.length, 7);
+
+  const known = { score: 95, survivors: [{ ...survivor, harmless: "It is never nil." }] };
+  const excused = judge(measured, known, [7]);
+  assert.equal(excused.passed, true);
+  assert.equal(excused.lines[1], "  Your changed lines: 100 % (15 of 15)");
+  assert.doesNotMatch(excused.lines.join("\n"), /Only changes/);
+});
+
 test("the changed lines come from the new side of the diff, and removed lines count for nothing", () => {
   const diff = [
     `diff --git a/${A} b/${A}`, `--- a/${A}`, `+++ b/${A}`, "@@ -5 +5,2 @@ local x", "-old", "+new", "+new", "@@ -9,2 +10,0 @@", "-gone", "-gone",
@@ -106,13 +134,13 @@ test("the changed lines are found in long files, and in files with a space in th
 
 test("changes count since the branch left main, also in files that are not committed yet", () => {
   // Answers like Git, and any other call is an error.
-  const diff = "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc --";
+  const diff = "-c core.quotePath=false diff --unified=0 --inter-hunk-context=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc --";
   const answers = {
     "merge-base HEAD origin/main": "abc\n",
     [`${diff} *.ts`]: `+++ b/${T}\n@@ -3 +3 @@\n-old\n+new\n`,
     [`${diff} :(exclude)*.ts`]: `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
-    "diff --name-only --no-renames abc": `${NODE_A}\n${A_TEST}\ntools/tests/deleted.test.js\n`,
-    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nsrc/scripts/new.ts\nnotes.json\n`,
+    "diff --name-only --no-renames -z abc": `${NODE_A}\0${A_TEST}\0tools/tests/deleted.test.js\0`,
+    "ls-files --others --exclude-standard -z": `${B}\0${NODE_B}\0src/scripts/new.ts\0notes.json\0`,
   };
   const git = (...args) => answers[args.join(" ")] ?? assert.fail(`Unknown call: git ${args.join(" ")}`);
   const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();", "src/scripts/new.ts": "a();" })[file] ?? assert.fail(`Must not read ${file}`);
@@ -172,6 +200,17 @@ test("a commit that does not exist, or that is not part of the work, is an error
   assert.throws(() => find(later), /^Error: --since \w+: HEAD does not contain this commit\. After a rebase, look up its new hash with git log$/);
 });
 
+test("the settings of the user change no line numbers, and a name with special letters is found", (t) => {
+  const file = "src/scripts/größe.ts";
+  const { git, write, commit, find } = createRepository(t, { [file]: LINES });
+  git("config", "diff.interHunkContext", "10");
+  git("config", "diff.noprefix", "true");
+  const before = commit({});
+  commit({ [file]: LINES.replace("one", "1").replace("five", "5") });
+  write({ "src/tests/größe_test.ts": "a();\n" });
+  assert.deepEqual(find(before), { [file]: [1, 5], "src/tests/größe_test.ts": [1, 2] });
+});
+
 test("a deleted module selects nothing, a renamed one is selected with its changed lines, and so is a module with a deleted or renamed test", (t) => {
   const { commit, first, find } = createRepository(t, {
     "src/scripts/gone.ts": "gone();\n", "src/scripts/old.ts": LINES, [T]: "c();\n", "src/tests/util/c_test.ts": "test_c();\n",
@@ -201,15 +240,19 @@ test("a passed script gets one line, and more only when there is something to kn
   const passed = `PASS 95 % (95 of 100 changes noticed) ${A}`;
   assert.deepEqual(judge(result(95)).lines, [passed]);
   assert.deepEqual(judge({ ...result(95), timedOut: 3 }).lines, [passed, "  3 changes only ran into the time limit, so the real score can be lower"]);
-  // Here, each of them is a proven endless loop.
+  // Here, a second run has already checked them.
   assert.deepEqual(judge({ ...result(95), file: T, timedOut: 3 }).lines, [`PASS 95 % (95 of 100 changes noticed) ${T}`]);
+  assert.deepEqual(judge({ ...result(95), file: T, untranslatable: [{ line: 3 }, { line: 12 }] }).lines, [
+    `PASS 95 % (95 of 100 changes noticed) ${T}`, "  2 changes do not count, because TypeScriptToLua cannot translate them. They are in line 3, 12",
+  ]);
+  assert.equal(judge({ ...result(95), file: T, untranslatable: [] }).lines.length, 1);
   assert.deepEqual(judge(result(80), { score: 70, reason: "Harmless." }).lines, [`PASS 80 % (80 of 100 changes noticed) ${A}`]);
   assert.deepEqual(judge(result(70), { score: 70, reason: "Harmless." }).lines, [
     `PASS 70 % (70 of 100 changes noticed) ${A}`, "  Below 80 %, but the baseline has a reason: Harmless.",
   ]);
 });
 
-test("a failed script names removed code as removed", () => {
+test("a failed script names removed code as removed", async () => {
   assert.deepEqual(judge({ ...result(50), survivors: [{ ...survivor, replacement: "" }] }).lines, [
     `FAIL 50 % (50 of 100 changes noticed) ${A}`, "  No test notices these changes:", `  ${A}:7  if a == nil then  "==" -> removed`,
   ]);
@@ -217,14 +260,14 @@ test("a failed script names removed code as removed", () => {
 
 // Runs the check without a real measurement. `results` holds the results of each script.
 // Like the real ones, the run of a Lua script has no result when it fails, and the run of the Node scripts throws an error.
-function runCheck(args, changes, results = {}, baseline = {}) {
+async function runCheck(args, changes, results = {}, baseline = {}, options = {}) {
   const log = [];
   const measured = [];
   const measure = (file) => {
     measured.push(file);
     return results[file];
   };
-  const measureNode = (files) => {
+  const measureNode = async (files) => {
     measured.push(files);
     if (!files.every((file) => results[file])) throw new Error("Stryker failed");
     return files.map((file) => results[file]);
@@ -234,14 +277,14 @@ function runCheck(args, changes, results = {}, baseline = {}) {
     return since === undefined ? changes : { ...changes, [T]: [7] };
   };
   const write = (text) => log.push(text);
-  const exitCode = main(args, {
-    find, modScripts: [A, B, T], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: write, error: write },
+  const exitCode = await main(args, {
+    find, modScripts: [A, B, T], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, hash: () => "same", out: { log: write, error: write }, ...options,
   });
   return { exitCode, measured, output: log.join("\n") };
 }
 
-test("the check measures the changed scripts and passes when all of them pass", () => {
-  const { exitCode, measured, output } = runCheck([], { [A]: [8], [B]: [] }, { [A]: result(95), [B]: { ...result(80), file: B } });
+test("the check measures the changed scripts and passes when all of them pass", async () => {
+  const { exitCode, measured, output } = await runCheck([], { [A]: [8], [B]: [] }, { [A]: result(95), [B]: { ...result(80), file: B } });
   assert.equal(exitCode, 0);
   assert.deepEqual(measured, [A, B]);
   assert.equal(output, [
@@ -252,153 +295,223 @@ test("the check measures the changed scripts and passes when all of them pass", 
   ].join("\n"));
 });
 
-test("a run without a result fails the check, and the other scripts are still measured", () => {
-  const { exitCode, measured, output } = runCheck([], { [A]: [], [B]: [] }, { [B]: { ...result(95), file: B } });
+test("a run without a result fails the check, and the other scripts are still measured", async () => {
+  const { exitCode, measured, output } = await runCheck([], { [A]: [], [B]: [] }, { [B]: { ...result(95), file: B } });
   assert.equal(exitCode, 1);
   assert.deepEqual(measured, [A, B]);
   assert.match(output, new RegExp(`\nERROR no result, see the output above: ${A}\nPASS .*\nMutation check: 2 scripts, 1 failed`));
 });
 
-test("one weak script or one weak change fails the check", () => {
-  assert.equal(runCheck([], { [A]: [] }, { [A]: result(79.9) }).exitCode, 1);
-  assert.equal(runCheck([], { [A]: [7] }, { [A]: { ...result(95), mutantLines: [7] } }).exitCode, 1);
+test("one weak script or one weak change fails the check", async () => {
+  assert.equal((await runCheck([], { [A]: [] }, { [A]: result(79.9) })).exitCode, 1);
+  assert.equal((await runCheck([], { [A]: [7] }, { [A]: { ...result(95), mutantLines: [7] } })).exitCode, 1);
 });
 
-test("the check uses the reason in the baseline", () => {
-  assert.equal(runCheck([], { [A]: [] }, { [A]: result(70) }, { [A]: { score: 70, reason: "Harmless." } }).exitCode, 0);
+test("the check uses the reason in the baseline", async () => {
+  assert.equal((await runCheck([], { [A]: [] }, { [A]: result(70) }, { [A]: { score: 70, reason: "Harmless." } })).exitCode, 0);
 });
 
-test("without a changed script the check passes and measures nothing", () => {
-  assert.deepEqual(runCheck([], { "README.md": [1] }), { exitCode: 0, measured: [], output: "Mutation check: no script changed" });
+test("without a changed script the check passes and measures nothing", async () => {
+  assert.deepEqual(await runCheck([], { "README.md": [1] }), { exitCode: 0, measured: [], output: "Mutation check: no script changed" });
 });
 
-test("with files as arguments the check measures only those", () => {
-  assert.deepEqual(runCheck([B], { [A]: [8] }, { [B]: { ...result(95), file: B } }).measured, [B]);
+test("with files as arguments the check measures only those", async () => {
+  assert.deepEqual((await runCheck([B], { [A]: [8] }, { [B]: { ...result(95), file: B } })).measured, [B]);
 });
 
-test("--list prints the changed scripts as JSON and measures nothing", () => {
-  assert.deepEqual(runCheck(["--list"], { [B]: [1], "README.md": [1] }), { exitCode: 0, measured: [], output: JSON.stringify([B]) });
+test("--list prints the changed scripts as JSON and measures nothing", async () => {
+  assert.deepEqual(await runCheck(["--list"], { [B]: [1], "README.md": [1] }), { exitCode: 0, measured: [], output: JSON.stringify([B]) });
 });
 
 const moduleResult = { ...result(95), file: T, mutantLines: [7, 8] };
 
-test("a TypeScript module fails with the survivors in its changed lines, and passes with an excuse for them", () => {
-  const weak = runCheck([], { [T]: [7], [A]: [8] }, { [T]: moduleResult, [A]: result(95) });
+test("a TypeScript module fails with the survivors in its changed lines, and passes with an excuse for them", async () => {
+  const weak = await runCheck([], { [T]: [7], [A]: [8] }, { [T]: moduleResult, [A]: result(95) });
   assert.equal(weak.exitCode, 1);
   assert.deepEqual(weak.measured, [A, T]);
   assert.match(weak.output, /FAIL 95 % .* src\/scripts\/util\/c\.ts\n  Your changed lines: 0 % \(0 of 1\)\n.*\n  src\/scripts\/util\/c\.ts:7 /);
 
   const baseline = { [T]: { score: 95, survivors: [{ ...survivor, harmless: "It is never nil." }] } };
-  assert.equal(runCheck([], { [T]: [7] }, { [T]: moduleResult }, baseline).exitCode, 0);
-  assert.equal(runCheck([], { [T]: [] }, { [T]: { ...moduleResult, score: 79.9 } }).exitCode, 1);
+  assert.equal((await runCheck([], { [T]: [7] }, { [T]: moduleResult }, baseline)).exitCode, 0);
+  assert.equal((await runCheck([], { [T]: [] }, { [T]: { ...moduleResult, score: 79.9 } })).exitCode, 1);
 });
 
-test("--since selects the changes after the commit, also for --list and for named scripts, whose changed lines are judged", () => {
-  const { exitCode, measured, output } = runCheck(["--since", "abc"], {}, { [T]: moduleResult });
+test("--since selects the changes after the commit, also for --list and for named scripts, whose changed lines are judged", async () => {
+  const { exitCode, measured, output } = await runCheck(["--since", "abc"], {}, { [T]: moduleResult });
   assert.deepEqual([exitCode, measured], [1, [T]]);
   assert.match(output, /^Changes after the commit abc count\nMutation check of 1 scripts:/);
 
-  assert.deepEqual(runCheck(["--since", "abc", "--list"], {}), { exitCode: 0, measured: [], output: JSON.stringify([T]) });
-  assert.deepEqual(runCheck(["--list-node", "--since", "abc"], {}), { exitCode: 0, measured: [], output: "[]" });
+  assert.deepEqual(await runCheck(["--since", "abc", "--list"], {}), { exitCode: 0, measured: [], output: JSON.stringify([T]) });
+  assert.deepEqual(await runCheck(["--list-node", "--since", "abc"], {}), { exitCode: 0, measured: [], output: "[]" });
 
-  const named = runCheck([T, "--since", "abc"], { [A]: [8] }, { [T]: moduleResult });
+  const named = await runCheck([T, "--since", "abc"], { [A]: [8] }, { [T]: moduleResult });
   assert.deepEqual([named.exitCode, named.measured], [1, [T]]);
   assert.match(named.output, /Your changed lines: 0 % \(0 of 1\)/);
 });
 
-test("a wrong or missing commit and an unknown option are errors, and nothing is measured", () => {
+test("a wrong or missing commit and an unknown option are errors, and nothing is measured", async () => {
   const cases = [[["--since", "wrong"], /^Error: no such commit$/], [["--since", "wrong", "--list"], /^Error: no such commit$/],
-    [["--since"], /^Error: .*--since.* missing/], [["--sinse", "abc"], /^Error: Unknown option '--sinse'/]];
+    [["--since"], /^Error: .*--since.* missing/], [["--sinse", "abc"], /^Error: Unknown option '--sinse'/],
+    [["--since", "abc", "--since", "abc"], /^Error: Give --since only once$/], [["--list", "--list-node"], /^Error: Give only one of --list and --list-node$/],
+    [["--list", A], /^Error: --list and --list-node take no script$/], [["--list-node", A], /take no script$/],
+    [["--", "--since", "abc"], /^Error: --since is not the path of a script\./]];
   for (const [args, message] of cases) {
-    const { exitCode, measured, output } = runCheck(args, { [A]: [8] }, { [A]: result(95) });
+    const { exitCode, measured, output } = await runCheck(args, { [A]: [8] }, { [A]: result(95) });
     assert.deepEqual([exitCode, measured], [1, []], args.join(" "));
     assert.match(output, message);
   }
 });
 
-test("an error in the run of one script does not hide the results of the others", () => {
-  const { exitCode, output } = runCheck([], { [A]: [], [T]: [] }, {
+test("an error in the run of one script does not hide the results of the others", async () => {
+  const { exitCode, output } = await runCheck([], { [A]: [], [T]: [] }, {
     get [A]() { throw new Error("The report is broken"); }, [T]: moduleResult,
   });
   assert.equal(exitCode, 1);
   assert.match(output, new RegExp(`The report is broken\nERROR no result, .*: ${A}\nPASS .* ${T}\nMutation check: 2 scripts, 1 failed`));
 });
 
+test("a script that changes while the check runs fails, because its changed lines are no longer known", async () => {
+  for (const [file, name] of [[T, T], [NODE_A, NODE_A]]) {
+    const contents = { [A]: "old", [file]: "old" };
+    const results = { [A]: result(95), get [file]() { contents[file] = "new"; return { ...result(95), file }; } };
+    const { exitCode, output } = await runCheck([A, file], {}, results, {}, { hash: (source) => contents[source] });
+    assert.equal(exitCode, 1);
+    assert.match(output, new RegExp(`\nPASS .* ${A}\nERROR the script or a test changed during the check, so run it again: ${name}\n`));
+  }
+});
+
+test("a script that changes after its own run fails too", async () => {
+  const contents = { [A]: "old", [B]: "old", [T]: "old" };
+  const results = { [A]: result(95), get [B]() { contents[A] = "new"; contents[T] = "new"; return { ...result(95), file: B }; }, get [T]() { contents[T] = "old"; return { ...result(95), file: T }; } };
+  const { exitCode, output } = await runCheck([A, B, T], {}, results, {}, { hash: (source) => contents[source] });
+  assert.equal(exitCode, 1);
+  assert.match(output, new RegExp(`\nERROR .* run it again: ${A}\nPASS .* ${B}\nERROR .* run it again: ${T}\nMutation check: 3 scripts, 2 failed`));
+});
+
+test("the hash of a script changes with the script and its tests, and for a Node script with each Node test", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "hash-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  write("tools/tests/data/a.json", "1");
+  for (const [script, others] of [
+    [T, ["src/tests/util/c_test.ts", "squirrel_madness/tests/util/c_test.lua"]], [A, [A_TEST, "src/tests/a_test.ts"]],
+    [NODE_A, ["tools/tests/a.test.js", "tools/tests/data/a.json"]],
+  ]) {
+    write(script, "1");
+    const seen = new Set([hashSources(script, root)]);
+    assert.ok(seen.has(hashSources(script, root)));
+    for (const file of [script, ...others]) {
+      write(file, "2");
+      seen.add(hashSources(script, root));
+    }
+    assert.equal(seen.size, 2 + others.length);
+    write("README.md", script);
+    assert.ok(seen.has(hashSources(script, root)));
+  }
+});
+
+test("after a signal the check starts no other run, and judges nothing", async () => {
+  const stop = new AbortController();
+  const results = { get [A]() { stop.abort(); return result(95); }, [B]: { ...result(95), file: B }, ...nodeResults };
+  const { exitCode, measured, output } = await runCheck([A, B, NODE_A], {}, results, {}, { signal: stop.signal });
+  assert.deepEqual([exitCode, measured], [1, [A]]);
+  assert.doesNotMatch(output, /PASS|failed/);
+});
+
+test("the runs get the signal, so that it can stop them", async () => {
+  const { signal } = new AbortController();
+  const signals = [];
+  const spawn = (command, args, options, given) => {
+    signals.push(given);
+    return { status: 1 };
+  };
+  await measureModScript(T, { spawn, signal, root: os.tmpdir() });
+  const run = (file, options) => {
+    signals.push(options.signal);
+    return [];
+  };
+  await runCheck([A, NODE_A], {}, {}, {}, { measure: run, measureNode: run, signal });
+  assert.deepEqual(signals, [signal, signal, signal]);
+});
+
 const nodeResults = { [NODE_A]: { ...result(95), file: NODE_A }, [NODE_B]: { ...result(85), file: NODE_B } };
 
-test("a changed Node script or Node test selects all Node scripts, and one run measures them", () => {
+test("a changed Node script or Node test selects all Node scripts, and one run measures them", async () => {
   for (const file of [NODE_A, "scripts/deleted.js", "tools/tests/any.test.js", "tools/tests/data/example.json"]) {
-    const { exitCode, measured } = runCheck([], { [file]: [] }, nodeResults);
+    const { exitCode, measured } = await runCheck([], { [file]: [] }, nodeResults);
     assert.deepEqual([exitCode, measured], [0, [[NODE_A, NODE_B]]], file);
   }
 });
 
-test("other changed files select no Node script", () => {
+test("other changed files select no Node script", async () => {
   const changes = { "scripts/test-mutation.sh": [1], "tools/dashboard/a.js": [1], "docs/scripts/a.js": [1], "docs/tools/tests/a.js": [1], "scripts/a.json": [1], "package.json": [1] };
-  assert.deepEqual(runCheck([], changes).measured, []);
+  assert.deepEqual((await runCheck([], changes)).measured, []);
 });
 
-test("a changed Lua script measures no Node script", () => {
-  assert.deepEqual(runCheck([], { [A]: [8] }, { [A]: result(95) }).measured, [A]);
+test("a changed Lua script measures no Node script", async () => {
+  assert.deepEqual((await runCheck([], { [A]: [8] }, { [A]: result(95) })).measured, [A]);
 });
 
-test("a weak Node script or a weak change in it fails the check and names the survivors", () => {
-  const weakScript = runCheck([], { [NODE_A]: [] }, { ...nodeResults, [NODE_A]: { ...result(79.9), file: NODE_A } });
+test("a weak Node script or a weak change in it fails the check and names the survivors", async () => {
+  const weakScript = await runCheck([], { [NODE_A]: [] }, { ...nodeResults, [NODE_A]: { ...result(79.9), file: NODE_A } });
   assert.equal(weakScript.exitCode, 1);
   assert.match(weakScript.output, /FAIL 79\.9 % .* scripts\/a\.js\n.*\n  scripts\/a\.js:7 .*"==" -> "<="\nPASS .* scripts\/b\.js/);
 
-  const weakChange = runCheck([], { [NODE_A]: [7] }, { ...nodeResults, [NODE_A]: { ...result(95), file: NODE_A, mutantLines: [7] } });
+  const weakChange = await runCheck([], { [NODE_A]: [7] }, { ...nodeResults, [NODE_A]: { ...result(95), file: NODE_A, mutantLines: [7] } });
   assert.equal(weakChange.exitCode, 1);
   assert.match(weakChange.output, /changed lines: 0 % \(0 of 1\)\n.*\n  scripts\/a\.js:7 /);
 });
 
-test("the baseline can excuse a Node script too", () => {
+test("the baseline can excuse a Node script too", async () => {
   const results = { [NODE_A]: { ...result(70), file: NODE_A } };
-  assert.equal(runCheck([NODE_A], {}, results).exitCode, 1);
-  assert.equal(runCheck([NODE_A], {}, results, { [NODE_A]: { score: 70, reason: "Harmless." } }).exitCode, 0);
+  assert.equal((await runCheck([NODE_A], {}, results)).exitCode, 1);
+  assert.equal((await runCheck([NODE_A], {}, results, { [NODE_A]: { score: 70, reason: "Harmless." } })).exitCode, 0);
 });
 
-test("a single Node script can be checked by name, also with a path as Windows completes it", () => {
+test("a single Node script can be checked by name, also with a path as Windows completes it", async () => {
   for (const name of [NODE_A, "./scripts/a.js", ".\\scripts\\a.js"]) {
-    const { exitCode, measured } = runCheck([name], { [NODE_B]: [1] }, nodeResults);
+    const { exitCode, measured } = await runCheck([name], { [NODE_B]: [1] }, nodeResults);
     assert.deepEqual([exitCode, measured], [0, [[NODE_A]]], name);
   }
 });
 
-test("where no Lua script can be measured, the check still judges the Node scripts, but fails", () => {
-  const { exitCode, output } = runCheck([], { [A]: [], [NODE_A]: [] }, nodeResults);
+test("where no Lua script can be measured, the check still judges the Node scripts, but fails", async () => {
+  const { exitCode, output } = await runCheck([], { [A]: [], [NODE_A]: [] }, nodeResults);
   assert.equal(exitCode, 1);
   assert.match(output, /\nERROR no result, see the output above: .*a\.lua\nPASS .* scripts\/a\.js\nPASS .* scripts\/b\.js\nMutation check: 3 scripts, 1 failed/);
 });
 
-test("when the run of the Node scripts fails, each of them has no result, and the Lua scripts are still judged", () => {
-  const { exitCode, output } = runCheck([], { [A]: [], [NODE_A]: [] }, { [A]: result(95) });
+test("when the run of the Node scripts fails, each of them has no result, and the Lua scripts are still judged", async () => {
+  const { exitCode, output } = await runCheck([], { [A]: [], [NODE_A]: [] }, { [A]: result(95) });
   assert.equal(exitCode, 1);
   assert.match(output, /Stryker failed\nPASS .*a\.lua\nERROR no result, .*: scripts\/a\.js\nERROR no result, .*: scripts\/b\.js\nMutation check: 3 scripts, 2 failed/);
 });
 
-test("--list leaves out the Node scripts, because CI starts a job with Factorio for each script in the list", () => {
-  assert.equal(runCheck(["--list"], { [A]: [1], [NODE_A]: [1] }).output, JSON.stringify([A]));
+test("--list leaves out the Node scripts, because CI starts a job with Factorio for each script in the list", async () => {
+  assert.equal((await runCheck(["--list"], { [A]: [1], [NODE_A]: [1] })).output, JSON.stringify([A]));
 });
 
-test("--list-node prints all Node scripts as JSON when one of them or a Node test changed, and measures nothing", () => {
+test("--list-node prints all Node scripts as JSON when one of them or a Node test changed, and measures nothing", async () => {
   for (const file of [NODE_A, "scripts/deleted.js", "tools/tests/any.test.js"]) {
-    assert.deepEqual(runCheck(["--list-node"], { [A]: [1], [file]: [] }), { exitCode: 0, measured: [], output: JSON.stringify([NODE_A, NODE_B]) }, file);
+    assert.deepEqual(await runCheck(["--list-node"], { [A]: [1], [file]: [] }), { exitCode: 0, measured: [], output: JSON.stringify([NODE_A, NODE_B]) }, file);
   }
 });
 
-test("--list-node prints an empty list when only other files changed, so that CI starts no job", () => {
-  assert.deepEqual(runCheck(["--list-node"], { [A]: [1], "package.json": [1] }), { exitCode: 0, measured: [], output: "[]" });
+test("--list-node prints an empty list when only other files changed, so that CI starts no job", async () => {
+  assert.deepEqual(await runCheck(["--list-node"], { [A]: [1], "package.json": [1] }), { exitCode: 0, measured: [], output: "[]" });
 });
 
-test("the Node scripts from the list are measured in one run, and their changed lines are judged", () => {
-  const { exitCode, measured, output } = runCheck([NODE_A, NODE_B], { [A]: [8], [NODE_A]: [7] }, nodeResults);
+test("the Node scripts from the list are measured in one run, and their changed lines are judged", async () => {
+  const { exitCode, measured, output } = await runCheck([NODE_A, NODE_B], { [A]: [8], [NODE_A]: [7] }, nodeResults);
   assert.equal(exitCode, 1);
   assert.deepEqual(measured, [[NODE_A, NODE_B]]);
   assert.match(output, /FAIL 95 % .*\n  Your changed lines: 75 % \(3 of 4\)/);
 });
 
-test("a Lua script is measured in bash, and an old result does not count when the run fails", (t) => {
+test("a Lua script is measured in bash, and an old result does not count when the run fails", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-mutation-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
   const calls = [];
@@ -409,14 +522,14 @@ test("a Lua script is measured in bash, and an old result does not count when th
     return { status };
   };
   const file = "squirrel_madness/scripts/b/c/module.lua";
-  assert.deepEqual(measureModScript(file, { root, spawn: spawnWith(0) }), result(95));
-  assert.deepEqual(calls, [["bash", ["scripts/test-mutation.sh", file], { cwd: root, stdio: "inherit" }]]);
-  assert.equal(measureModScript(file, { root, spawn: spawnWith(1) }), undefined);
+  assert.deepEqual(await measureModScript(file, { root, spawn: spawnWith(0) }), result(95));
+  assert.deepEqual(calls, [["bash", ["scripts/test-mutation.sh", file], { cwd: root, stdio: "inherit" }, undefined]]);
+  assert.equal(await measureModScript(file, { root, spawn: spawnWith(1) }), undefined);
   // Without bash, there is no exit code.
-  assert.equal(measureModScript(file, { root, spawn: spawnWith(null) }), undefined);
+  assert.equal(await measureModScript(file, { root, spawn: spawnWith(null) }), undefined);
 });
 
-test("a TypeScript module is measured in a Node process, and the results of an older run never count", (t) => {
+test("a TypeScript module is measured in a Node process, and the results of an older run do not count after a failed one", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-mutation-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
   const report = path.join(root, "mutation-reports", "util-c.ts.json");
@@ -430,12 +543,9 @@ test("a TypeScript module is measured in a Node process, and the results of an o
       return { status };
     },
   });
-  assert.deepEqual(measureWith(0, JSON.stringify(moduleResult)), moduleResult);
-  assert.deepEqual(calls, [[process.execPath, ["scripts/test-mutation.js", T], { cwd: root, stdio: "inherit" }]]);
-  assert.throws(() => measureWith(0), /ENOENT/, "the report of the run before is gone");
-
-  measureWith(0, JSON.stringify(moduleResult));
-  assert.equal(measureWith(1), undefined);
+  assert.deepEqual(await measureWith(0, JSON.stringify(moduleResult)), moduleResult);
+  assert.deepEqual(calls, [[process.execPath, ["scripts/test-mutation.js", T], { cwd: root, stdio: "inherit" }, undefined]]);
+  assert.equal(await measureWith(1), undefined);
   // After a signal, there is no exit code.
-  assert.equal(measureWith(null), undefined);
+  assert.equal(await measureWith(null), undefined);
 });

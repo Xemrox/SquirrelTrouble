@@ -61,6 +61,12 @@ test("a new run keeps why a survivor is harmless, also when its line moved, but 
   assert.deepEqual(read()[A].survivors, [{ ...moved, harmless: "It is never nil." }, ...others]);
 });
 
+test("the baseline does not hold the lines of a change over several lines", (t) => {
+  const { update, read } = inFolder(t);
+  update([results(A, 90, { survivors: [{ ...SURVIVOR, lines: [2, 3] }], changeLines: [[2, 3]] })]);
+  assert.deepEqual(read()[A], { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, timedOut: 0, survivors: [SURVIVOR] });
+});
+
 test("the results of a single script change only the entry of that script", (t) => {
   const { baselineFile, update, read } = inFolder(t);
   update([results(A, 85), results(B, 90)]);

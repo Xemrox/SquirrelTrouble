@@ -57,6 +57,10 @@ test("the results hold the line of each change that counts", () => {
   assert.deepEqual(mutantLines, [2, 3]);
 });
 
+test("the results of a Lua script have no list of the lines of each change, because its report has none", () => {
+  assert.ok(!("changeLines" in run(mutant("killed", 3, 12, "+", "-"))));
+});
+
 test("the command writes the results to a file and prints the score", (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-results-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));

@@ -207,7 +207,7 @@ A run first deletes the old results of the module. The new ones go to `mutation-
 - The `.json` file counts an endless loop in `timedOut`. The second run already checked it with 100 times the work, so a new measurement gives the same.
 - The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
 - Stryker does not change types, imports, single numbers, and the values of an `enum`.
-- When TypeScriptToLua cannot translate a change, the change does not count. The output, `untranslatable` in the `.json` file, and the web page ("compile error") list it with the reason.
+- When TypeScriptToLua cannot translate a change, the change does not count. The output, `untranslatable` in the `.json` file, and the web page ("compile error") list it with the reason. The mutation check prints how many there are, and their lines.
 - A comment such as `// Stryker disable` in a module makes the run fail, because it would hide a survivor.
 
 The [mutation check](#mutation-check) and the [baseline](#baseline-of-the-mutation-scores) use these results in the same way as those of a Lua script.
@@ -228,10 +228,12 @@ The check measures all Node scripts when a `.js` file in `scripts/` or any file 
 
 The check fails in two cases:
 
-- The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
+- The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. In a TypeScript module or a Node script, a change over several lines counts when you changed any of them, for example one line of a long condition. The changes that start in your lines must also reach 80 % on their own, so that the rest of a long expression cannot hide a new line without tests. A change of a whole block, object, or list counts only when you changed its first line, because it would otherwise count for every line of a function. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
 - The whole script scores below 80 %. Then it prints all survivors of the script.
 
-It also fails when a script has no result. The results of the other scripts still appear.
+It also fails when a script has no result, or when the script or one of its tests changed while the check ran. The results of the other scripts still appear.
+
+When something stops the check, for example Ctrl+C, it also ends its games, and its last line is `Mutation check: stopped, no result`. pnpm can report this as a success, so only a last line with `0 failed` counts as passed.
 
 Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/check-crap.js`.
 

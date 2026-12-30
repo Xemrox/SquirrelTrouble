@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       file:
-        description: Lua file to change, "node" for the Node scripts, or "all" for every script
+        description: Lua file or TypeScript module to change, "node" for the Node scripts, or "all" for every script
         required: true
         default: squirrel_madness/scripts/squirrels/variant.lua
 
@@ -26,6 +26,10 @@ jobs:
       node-scripts: ${{ steps.find.outputs.node-scripts }}
     steps:
       - uses: actions/checkout@v7
+      # The scripts load TypeScript, so an older Node cannot run them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,6 +137,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}metrics/
     steps:
       - uses: actions/checkout@v7
+      # The scripts load TypeScript, so an older Node cannot run them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v8
         with:
           pattern: mutation-*

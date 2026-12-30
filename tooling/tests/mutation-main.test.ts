@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { instrument } from "../mutation/instrument.ts";
 import { findFactorio, readWorkers, toResults, toWebPage } from "../mutation/main.ts";
 import type { TestedChange } from "../mutation/measure.ts";
 
@@ -40,10 +41,21 @@ test("the results have the format of a Lua script", () => {
       },
     ],
     mutantLines: [2, 2, 2, 2],
+    changeLines: [[2], [2], [2], [2]],
     untranslatable: [
       { line: 2, column: 2, operator: "ArithmeticOperator", replacement: "a / /x/", reason: "Unsupported" },
     ],
   });
+});
+
+test("a change over several lines counts for each of them, with the positions of Stryker", async () => {
+  const source = "export const f = () => {\n  return a() &&\n    b() &&\n    c();\n};\n";
+  const { changes } = await instrument(source);
+  const mutants = changes.map((item) => ({ ...item, status: "Survived" as const, statusReason: "" }));
+  const results = toResults({ source, mutants, leftOut: [] }, FILE, "abc");
+  const lines = results.changeLines.map(String);
+  // The block of the function, and changes of the whole condition and of its first part.
+  assert.deepEqual([...new Set(lines)].toSorted(), ["1", "2,3", "2,3,4"]);
 });
 
 test("the web page holds the code and the changes, also when the code contains HTML", () => {

@@ -30,8 +30,18 @@ export interface Results {
   mutants: number;
   noticed: number;
   timedOut: number;
-  survivors: { line: number; column: number; code: string; operator: string; original: string; replacement: string }[];
+  survivors: {
+    line: number;
+    column: number;
+    code: string;
+    operator: string;
+    original: string;
+    replacement: string;
+    lines?: number[];
+  }[];
   mutantLines: number[];
+  /** The lines in which a changed line makes a change count for the mutation check, for each change. */
+  changeLines: number[][];
   /** Changes that do not count, because TypeScriptToLua cannot translate them. */
   untranslatable: { line: number; column: number; operator: string; replacement: string; reason: string }[];
 }
@@ -99,14 +109,9 @@ export function readWorkers(value = "4"): number {
 
 const log = (message: string) => console.log(message);
 
-const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-
-/** Returns the exit code. */
-export async function main(file: string): Promise<number> {
+/** Returns the exit code. The signal stops the run. */
+export async function main(file: string, signal: AbortSignal): Promise<number> {
   const report = path.join(ROOT, RESULTS, nameOf(file));
-  const stop = new AbortController();
-  const interrupt = (signal: NodeJS.Signals) => stop.abort(new Error(`Stopped by ${signal}`));
-  for (const signal of SIGNALS) process.on(signal, interrupt);
   try {
     // First, so that nobody reads old results after a run that stops.
     for (const type of ["json", "html"]) fs.rmSync(`${report}.${type}`, { force: true });
@@ -115,7 +120,7 @@ export async function main(file: string): Promise<number> {
     const measured = await measureModule(file, {
       factorio: findFactorio(readEnv()),
       workers: readWorkers(process.env["WORKERS"]),
-      signal: stop.signal,
+      signal,
       log,
     });
 
@@ -128,7 +133,5 @@ export async function main(file: string): Promise<number> {
   } catch (error) {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
-  } finally {
-    for (const signal of SIGNALS) process.off(signal, interrupt);
   }
 }

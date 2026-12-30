@@ -81,7 +81,8 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
   }
   for (const [file, { commit, score, mutants, noticed, timedOut, survivors }] of results) {
     const { reason } = baseline[file] ?? {};
-    const explained = survivors.map((survivor) => {
+    // The baseline needs no line numbers for the changed lines.
+    const explained = survivors.map(({ lines, ...survivor }) => {
       const harmless = findHarmless(baseline[file], survivor);
       return harmless ? { ...survivor, harmless } : survivor;
     });
@@ -103,7 +104,7 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
     output.push(`Below ${TARGET} % without a reason:`, ...weak.map((file) => `  ${baseline[file].score.toFixed(1).padStart(4)} %  ${file}`));
   }
   // A change that ran into the time limit counts as noticed, but this does not prove that a test noticed it.
-  // For a TypeScript module, it is a proven endless loop.
+  // For a TypeScript module, a second run with more time has already checked it.
   const uncertain = Object.keys(baseline)
     .filter((file) => baseline[file].timedOut > 0 && !file.endsWith(".ts"))
     .sort((a, b) => baseline[b].timedOut / baseline[b].mutants - baseline[a].timedOut / baseline[a].mutants);
