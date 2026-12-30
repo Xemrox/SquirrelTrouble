@@ -6,7 +6,7 @@ import * as cluster from "./cluster";
 import * as events from "./events";
 import type { RegionEventField } from "./events";
 import * as factors from "./factors";
-import type { ClusterReport, RegionReport } from "./factors";
+import type { ClusterReport, RegionReportBase } from "./factors";
 import * as queue from "./queue";
 import * as recompute from "./recompute";
 import * as store from "./store";
@@ -18,6 +18,16 @@ export function position_to_region_coord(position: MapPosition): RegionCoord {
 
 export function region_area(region_x: int32, region_y: int32): Area {
   return store.region_area(region_x, region_y);
+}
+
+/** It stands here and not in factors.ts, because the squirrels need it too. */
+export interface RegionReport extends RegionReportBase {
+  surface_index: uint32;
+  region_x: int32;
+  region_y: int32;
+  recent_tree_loss_window_ticks: uint32;
+  recent_conflict_window_ticks: uint32;
+  last_updated_tick: uint32;
 }
 
 export interface RegionReportOptions {

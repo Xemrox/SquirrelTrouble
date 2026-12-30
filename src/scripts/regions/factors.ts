@@ -12,15 +12,6 @@ export interface RegionReportBase extends RegionFactors {
   rolling_pollution: number;
 }
 
-export interface RegionReport extends RegionReportBase {
-  surface_index: uint32;
-  region_x: int32;
-  region_y: int32;
-  recent_tree_loss_window_ticks: uint32;
-  recent_conflict_window_ticks: uint32;
-  last_updated_tick: uint32;
-}
-
 /** A region that a cluster report sums up. */
 export interface ClusterMember {
   region_x: int32;

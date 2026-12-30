@@ -5,8 +5,8 @@
 
 import type { LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import type { Region } from "../storage";
-import type { RegionReport } from "./factors";
 import * as regions from "./module";
+import type { RegionReport } from "./module";
 import * as recompute from "./recompute";
 import * as store from "./store";
 

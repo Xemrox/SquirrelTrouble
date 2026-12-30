@@ -1,5 +1,17 @@
 // The modules that are still Lua, as far as TypeScript code uses them. A module leaves this file when it is ported.
 
+declare module "scripts.squirrels.belt_theft" {
+  import type { LuaEntity, uint32 } from "factorio:runtime";
+
+  /** Reads the intent, the item and the line of the target from the record. Returns the entity that now sits there. */
+  export function start_belt_block(
+    record: import("../scripts/storage").SquirrelRecord,
+    entity: LuaEntity,
+    belt_entity: LuaEntity,
+    tick: uint32,
+  ): LuaEntity;
+}
+
 declare module "scripts.squirrels.module" {
   import type { int32, LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 
@@ -33,7 +45,7 @@ declare module "scripts.squirrels.module" {
     tick?: uint32,
   ):
     | {
-        state: "calm" | "curious" | "mischievous" | "agitated" | "grieving";
+        state: import("../scripts/storage").SquirrelState;
         local_radius: number;
         belt_interest_radius: number;
         region_x: int32;

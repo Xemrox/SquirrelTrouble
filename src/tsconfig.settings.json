@@ -5,5 +5,5 @@
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/settings"]
   },
   // The mod has no settings yet. The declarations are here because a project without files is an error.
-  "include": ["settings*.ts", "types/lua-modules.d.ts"]
+  "include": ["settings*.ts", "types/factorio-lualib.d.ts"]
 }

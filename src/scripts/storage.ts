@@ -126,8 +126,10 @@ export interface FeederRecord {
 
 // From scripts/squirrels/: target, carrying, belt, state, intent, record, storage, and stash.
 
-interface SquirrelTarget {
-  target_type: "belt" | "chest" | "feeder" | "stash";
+export type SquirrelTargetType = "belt" | "chest" | "feeder" | "stash";
+
+export interface SquirrelTarget {
+  target_type: SquirrelTargetType;
   /** It can be invalid. */
   entity: LuaEntity;
   unit_number?: uint64;
@@ -142,14 +144,14 @@ interface SquirrelTarget {
 }
 
 /** The stolen items that a squirrel carries. */
-interface SquirrelLoot {
+export interface SquirrelLoot {
   name: string;
   count: uint32;
   /** It is missing in a save of an older version, where the items are normal. */
   quality?: string;
 }
 
-interface BeltRide {
+export interface BeltRide {
   /** The belt under the squirrel. */
   belt: SquirrelTarget;
   /** The transport line of this belt that carries the squirrel. */
@@ -159,48 +161,42 @@ interface BeltRide {
   last_tick: uint32;
 }
 
-interface RegionActivity {
+export interface RegionActivity {
   last_theft_tick: uint32;
   grief_until_tick: uint32;
   last_spawn_tick: uint32;
 }
 
-type SquirrelState = "calm" | "curious" | "mischievous" | "agitated" | "grieving";
-type SquirrelMode = "idle" | "roam" | "approach" | "inspect" | "blocking" | "retreat" | "flee";
-type SquirrelIntent = "feed" | "inspect" | "steal" | "deposit";
+export type SquirrelState = "calm" | "curious" | "mischievous" | "agitated" | "grieving";
+export type SquirrelMode = "idle" | "roam" | "approach" | "inspect" | "blocking" | "retreat" | "flee";
+export type SquirrelIntent = "feed" | "inspect" | "steal" | "deposit";
 
-interface SquirrelRecord {
+/** What each squirrel has, whatever it does. */
+export interface SquirrelBase {
   squirrel_id: uint32;
   /** It can be invalid. */
   entity: LuaEntity;
   entity_unit_number?: uint64;
   surface_index: uint32;
-  region_x: number;
-  region_y: number;
+  region_x: int32;
+  region_y: int32;
   home_position: MapPosition;
   /** A player relocated the squirrel, so it stays when no player is near. */
   relocated?: true;
   state: SquirrelState;
-  mode: SquirrelMode;
-  /** When it is missing in the mode "blocking", it means "steal". */
-  intent?: SquirrelIntent;
-  target?: SquirrelTarget;
   carrying?: SquirrelLoot;
-  destination?: MapPosition;
-  arrival_distance?: number;
-  excursion_target?: SquirrelTarget;
-  excursion_intent?: SquirrelIntent;
   next_decision_tick: uint32;
   action_due_tick: uint32;
   last_action_tick: uint32;
-  blocking_until_tick?: uint32;
   last_loot_name?: string;
   stash_id?: uint32;
   render_id?: LuaRenderObject;
   render_count_id?: LuaRenderObject;
   roam_step?: uint32;
-  feeder_nibbles_remaining?: uint32;
-  belt_ride?: BeltRide;
+}
+
+/** The fear and the flight goal. They belong to no mode: they stay when the mode changes, and end with the fear. */
+export interface SquirrelFear {
   feared_player_index?: uint32;
   fear_until_tick?: uint32;
   fear_position?: MapPosition;
@@ -211,28 +207,118 @@ interface SquirrelRecord {
   flight_nearest_goal_tick?: uint32;
   /** How near the engineer can come to the goal. When it is missing, the default distance counts. */
   flight_goal_min_distance_squared?: number;
+}
+
+/**
+ * The fields of all modes. A change of the mode leaves some of them behind, and older versions left more. So a record
+ * can hold each of them in every mode, and only the type of its mode says which ones mean something.
+ */
+export interface SquirrelModeFields {
+  intent?: SquirrelIntent;
+  target?: SquirrelTarget;
+  destination?: MapPosition;
+  arrival_distance?: number;
+  excursion_target?: SquirrelTarget;
+  excursion_intent?: SquirrelIntent;
+  blocking_until_tick?: uint32;
+  feeder_nibbles_remaining?: uint32;
+  belt_ride?: BeltRide;
   flee_last_progress_tick?: uint32;
   flee_last_progress_position?: MapPosition;
 }
 
-interface RegionSquirrels {
+/** What the types of all modes share. */
+export interface SquirrelInAnyMode extends SquirrelBase, SquirrelFear, SquirrelModeFields {
+  mode: SquirrelMode;
+}
+
+export interface IdleSquirrel extends SquirrelInAnyMode {
+  mode: "idle";
+}
+
+export interface RoamingSquirrel extends SquirrelInAnyMode {
+  mode: "roam";
+  destination: MapPosition;
+  arrival_distance: number;
+  /** A target that the squirrel saw from far away and roams towards. */
+  excursion_target?: SquirrelTarget;
+  excursion_intent?: SquirrelIntent;
+}
+
+export interface ApproachingSquirrel extends SquirrelInAnyMode {
+  mode: "approach";
+  intent?: SquirrelIntent;
+  target: SquirrelTarget;
+  destination: MapPosition;
+  arrival_distance: number;
+}
+
+/** It looks at a chest without a theft. */
+export interface InspectingSquirrel extends SquirrelInAnyMode {
+  mode: "inspect";
+  intent?: SquirrelIntent;
+  target: SquirrelTarget;
+}
+
+/** It sits on a belt or eats at a feeder. */
+export interface BlockingSquirrel extends SquirrelInAnyMode {
+  mode: "blocking";
+  /** When it is missing, it means "steal". */
+  intent?: SquirrelIntent;
+  target: SquirrelTarget;
+  blocking_until_tick: uint32;
+  /** Only on a belt. */
+  belt_ride?: BeltRide;
+  /** Only at a feeder. */
+  feeder_nibbles_remaining?: uint32;
+}
+
+export interface RetreatingSquirrel extends SquirrelInAnyMode {
+  mode: "retreat";
+  intent: "deposit";
+  /** The stash. It is missing when no stash can take the loot. */
+  target?: SquirrelTarget;
+  destination: MapPosition;
+  arrival_distance: number;
+}
+
+export interface FleeingSquirrel extends SquirrelInAnyMode {
+  mode: "flee";
+  /** It is missing while the squirrel rests at its flight goal or finds no way. */
+  destination?: MapPosition;
+  arrival_distance: number;
+  flee_last_progress_tick: uint32;
+  flee_last_progress_position?: MapPosition;
+}
+
+/** Everything that the mod stores about one squirrel. */
+export type SquirrelRecord =
+  | IdleSquirrel
+  | RoamingSquirrel
+  | ApproachingSquirrel
+  | InspectingSquirrel
+  | BlockingSquirrel
+  | RetreatingSquirrel
+  | FleeingSquirrel;
+
+export interface RegionSquirrels {
   /** The squirrel ids. */
-  ids: LuaSet<uint32>;
+  ids: LuaMap<uint32, true>;
   count: uint32;
 }
 
-interface RegionStashes {
+export interface RegionStashes {
   /** The stash ids. */
-  ids: LuaSet<uint32>;
+  ids: LuaMap<uint32, true>;
 }
 
-interface ForestStash {
+export interface ForestStash {
   stash_id: uint32;
   /** It can be invalid. */
   entity: LuaEntity;
   surface_index: uint32;
-  region_x: number;
-  region_y: number;
+  region_x: int32;
+  region_y: int32;
   position: MapPosition;
 }
 
@@ -485,7 +571,7 @@ type StoredTables = {
   squirrel_selection_overlays: LuaMap<uint32, RecordOf<SquirrelSelectionContent>>;
   squirrel_selection_locks: LuaMap<uint32, SquirrelSelectionLock>;
   /** The ids of the squirrels. */
-  squirrel_active_belt_riders: LuaSet<uint32>;
+  squirrel_active_belt_riders: LuaMap<uint32, true>;
   /** How many squirrels block a belt. The key is like the one of squirrel_target_cooldowns. */
   squirrel_belt_block_counts: LuaMap<string, uint32>;
 };

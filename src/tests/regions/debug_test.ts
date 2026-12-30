@@ -6,7 +6,7 @@
 import { set_up, surface, tear_down } from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as regions_debug from "../../scripts/regions/debug";
-import type { RegionReport } from "../../scripts/regions/factors";
+import type { RegionReport } from "../../scripts/regions/module";
 import * as regions from "../../scripts/regions/module";
 import * as store from "../../scripts/regions/store";
 
