@@ -22,12 +22,12 @@
     "lint:lua": "node scripts/lint-lua.js",
     "lint:rules": "node scripts/check-lua-rules.js",
     "check:types": "bash scripts/check-lua.sh types",
-    "test:coverage": "node scripts/test-coverage.js",
-    "test:branches": "node scripts/test-branches.js",
+    "test:coverage": "node tooling/test-coverage.ts",
+    "test:branches": "node tooling/test-branches.ts",
     "test:mutation": "node scripts/test-mutation.js",
     "check:mutation": "node scripts/check-mutation.js",
-    "check:crap:node": "node scripts/check-crap-node.js",
-    "check:crap": "pnpm run check:crap:node && pnpm run test:coverage && node scripts/check-crap.js"
+    "check:crap:node": "node tooling/check-crap-node.ts",
+    "check:crap": "pnpm run check:crap:node && pnpm run test:coverage && node tooling/check-crap.ts"
   },
   "dependencies": {
     "factoriomod-debug": "^2.1.9"

@@ -2,7 +2,7 @@
 //
 //   test-mutation.js squirrel_madness/scripts/<path>.lua             a Lua script, needs Linux: see test-mutation.sh
 //   test-mutation.js src/scripts/regions/math.ts...                  one or several TypeScript modules of the mod: see tooling/mutation/
-//   test-mutation.js scripts/check-crap.js                           a Node script, works on every system without Factorio
+//   test-mutation.js scripts/check-lua-rules.js                      a Node script, works on every system without Factorio
 //   test-mutation.js scripts                                         all Node scripts
 //   test-mutation.js tooling/functions.ts                            a tool in TypeScript, the same
 //
@@ -140,7 +140,7 @@ function shorten(code) {
   return `${rows[0].trimEnd()} … ${rows.at(-1).trim()} #${createHash("sha256").update(code).digest("hex").slice(0, 8)}`;
 }
 
-// "check-crap" for scripts/check-crap.js, and "tooling-mutation-main" for tooling/mutation/main.ts.
+// "check-lua-rules" for scripts/check-lua-rules.js, and "tooling-mutation-main" for tooling/mutation/main.ts.
 const nameOf = (file) => file.replace(/^scripts\//, "").replace(/\.[jt]s$/, "").replaceAll("/", "-");
 const webPageOf = (files) => `${RESULTS}/${files.length === 1 ? nameOf(files[0]) : "index"}.html`;
 
@@ -234,7 +234,7 @@ async function runStryker(files, tests, { root = ROOT, spawn = runChild, signal,
   }
 }
 
-// Measures the given Node scripts together, for example ["scripts/check-crap.js"], and returns the results of each.
+// Measures the given Node scripts together, for example ["scripts/check-lua-rules.js"], and returns the results of each.
 async function measureNodeScripts(files, { build = buildMod, ...options } = {}) {
   if ((await build({ signal: options.signal })) !== 0) throw new Error("The build of the mod failed, see the output above");
   return runStryker(files, NODE_TESTS, options);

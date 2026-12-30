@@ -118,7 +118,7 @@ jobs:
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
       # The job `static` checks the Node scripts, so that a finding there does not hide the results for Lua.
       - name: Check complexity and coverage of the mod (CRAP)
-        run: pnpm run test:coverage && node scripts/check-crap.js
+        run: pnpm run test:coverage && node tooling/check-crap.ts
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Measure the branch coverage for the dashboard

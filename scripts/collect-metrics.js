@@ -2,7 +2,7 @@
 // The dashboard does not show the TypeScript functions yet.
 const fs = require("node:fs");
 const path = require("node:path");
-const { LIMIT, scoreMod } = require("./check-crap.js");
+const { LIMIT, scoreMod } = require("../tooling/check-crap.ts");
 const { readCommit } = require("./read-commit.js");
 const { DATA } = require("../tooling/test-factorio.ts");
 

@@ -71,14 +71,14 @@ On the dashboard, line coverage and [branch coverage](#branch-coverage) count on
 
 ## CRAP check
 
-The score of a function rises with its complexity and falls with its line coverage, the share of its lines that ran. The formula and the limit are at the top of [check-crap.js](../scripts/check-crap.js). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
+The score of a function rises with its complexity and falls with its line coverage, the share of its lines that ran. The formula and the limit are at the top of [check-crap.ts](../tooling/check-crap.ts). Full coverage brings the score down to the complexity, so split a function whose complexity alone is above the limit. For every other function that fails, add tests.
 
 `pnpm run check:crap` checks both languages, with the same formula, limit, and report. First it checks the [Node scripts and the tools](#crap-check-of-the-node-scripts), and it stops there when one of their functions fails. Then it builds the mod, runs the runtime tests, and checks the code of the mod, in Lua and in TypeScript together. On GitHub, two jobs check the two languages, so a run always shows the results of both.
 
 `tools/crap-baseline.json` holds the older Lua functions above the limit, each with the score it may have at most. TypeScript functions have no entries: none of them may be above the limit. Its key is the file path and the function name. Change it in two cases only:
 
 - **You moved or renamed a listed function:** edit its key by hand and keep the score. Otherwise the check treats it as new.
-- **You improved a listed function:** after `pnpm run check:crap`, run `node scripts/check-crap.js --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
+- **You improved a listed function:** after `pnpm run check:crap`, run `node tooling/check-crap.ts --update-baseline`. It only lowers scores and removes entries. When any function is new or worse, it fails and changes nothing, so fix that function first.
 
 ### TypeScript code
 
@@ -95,13 +95,13 @@ One TypeScript line often becomes several Lua lines, and can hold code of severa
 
 Several functions in the same line of the generated Lua code count as not covered, also when tests call them, because the game cannot tell them apart. An example is `(a) => (b) => a + b`. When this lifts a score above the limit, the check says so. Then give the inner function a name in a statement of its own.
 
-Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: it stops with an error then, because the coverage does not fit the code. `node scripts/check-crap.js` alone also stops when the code is newer than the last coverage run.
+Do not change `src/scripts/` or build the mod while `pnpm run check:crap` runs: it stops with an error then, because the coverage does not fit the code. `node tooling/check-crap.ts` alone also stops when the code is newer than the last coverage run.
 
 ### CRAP check of the Node scripts
 
 `pnpm run check:crap:node` checks only our tools: the Node scripts in `scripts/`, and the TypeScript files in `tooling/`. It takes about 1.5 minutes and needs no Factorio. On GitHub, the job `Node tests and luacheck` runs it after every push.
 
-[check-crap-node.js](../scripts/check-crap-node.js) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` and `tooling/tests/` together with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
+[check-crap-node.ts](../tooling/check-crap-node.ts) builds the mod, because [some tests read it](typescript.md#node-tests-of-the-built-mod). Then it runs the tests in `tools/tests/` and `tooling/tests/` together with the coverage of Node, and fails when one of them fails. These differences to the Lua code matter:
 
 - There is no baseline: no function of a script may be above the limit. For a tool in `tooling/`, this counts as soon as the tool or [its own test](#mutation-tests-of-the-tools-in-tooling) changed since `origin/main`, committed or not. The check only lists the functions above the limit in the other tools, because they are older than this check.
 - A script that no test loads counts as not covered, and the report names it.
@@ -164,7 +164,7 @@ The target is a score of at least **80 % for each script**.
 The same command measures the tests of the Node scripts in `scripts/`. It needs no Factorio, and `pnpm install` is the only setup step:
 
 ```bash
-pnpm run test:mutation scripts/check-crap.js
+pnpm run test:mutation scripts/check-lua-rules.js
 pnpm run test:mutation scripts
 ```
 
@@ -262,7 +262,7 @@ It also fails when a script has no result, or when the script or one of its test
 
 When something stops the check, for example Ctrl+C, it also ends its games, and its last line is `Mutation check: stopped, no result`. pnpm can report this as a success, so only a last line with `0 failed` counts as passed.
 
-Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/check-crap.js`.
+Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/check-lua-rules.js`.
 
 When the remaining survivors leave the behavior of the mod, of the Node script or of the tool unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
 

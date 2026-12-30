@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parseLcov, scoreFunctions } = require("../../scripts/check-crap.js");
+const { parseLcov, scoreFunctions } = require("../../tooling/check-crap.ts");
 const { countBranches, summarize } = require("../../scripts/collect-metrics.js");
 const { instrument, toLcov } = require("../../scripts/branch-coverage.js");
 

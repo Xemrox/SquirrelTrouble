@@ -1,25 +1,51 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const { hashCode } = require("../../tooling/typescript-coverage.ts");
-const { parseLcov, measureFunctions, scoreFunctions, compareWithBaseline, scoreMod, scoreTypeScript, check, main } = require("../../scripts/check-crap.js");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import {
+  check,
+  compareWithBaseline,
+  main,
+  measureFunctions,
+  parseLcov,
+  scoreFunctions,
+  scoreMod,
+  scoreTypeScript,
+  type Options,
+  type ScoredFunction,
+} from "../check-crap.ts";
+import type { MeasuredFunction } from "../functions.ts";
+import { hashCode } from "../typescript-coverage.ts";
 
 const FILE = "squirrel_madness/scripts/a.lua";
 
-function fn(name, complexity, start, end) {
+function fn(name: string, complexity: number, start: number, end: number): MeasuredFunction {
   return { file: FILE, name, complexity, start, end };
 }
 
-function score(functions, lines) {
+function score(functions: MeasuredFunction[], lines: [line: number, hits: number][]) {
   const lcov = `SF:${FILE}\n${lines.map(([line, hits]) => `DA:${line},${hits}`).join("\n")}\nend_of_record\n`;
   return scoreFunctions(functions, parseLcov(lcov));
 }
 
+/** Returns the score of the first function. */
+function scoreFirst(...args: Parameters<typeof score>) {
+  const [first] = score(...args);
+  assert.ok(first);
+  return first;
+}
+
 test("the coverage has the hits of each line, and nothing else from the report", () => {
-  const report = "TN:\nSF:a.lua\nDA:2,7\nBRDA:2,1,0,1\nDA:3,0\nLF:2\nLH:1\nend_of_record\nSF:b.lua\nDA:1,1\nend_of_record\n";
-  assert.deepEqual(parseLcov(report), { "a.lua": new Map([[2, 7], [3, 0]]), "b.lua": new Map([[1, 1]]) });
+  const report =
+    "TN:\nSF:a.lua\nDA:2,7\nBRDA:2,1,0,1\nDA:3,0\nLF:2\nLH:1\nend_of_record\nSF:b.lua\nDA:1,1\nend_of_record\n";
+  assert.deepEqual(parseLcov(report), {
+    "a.lua": new Map([
+      [2, 7],
+      [3, 0],
+    ]),
+    "b.lua": new Map([[1, 1]]),
+  });
 });
 
 test("complexity counts branches, loops, and logical operators per function", () => {
@@ -36,36 +62,69 @@ return { show = function(a) table.sort(a, function(l, r) return l and r end) end
 `;
   assert.deepEqual(
     measureFunctions(FILE, code).map((f) => [f.name, f.complexity, f.start, f.end]),
-    [["plain", 1, 2, 2], ["M.run", 5, 3, 5], ["M.loops", 5, 6, 9], ["show", 1, 10, 10], ["(anonymous)", 2, 10, 10]]
+    [
+      ["plain", 1, 2, 2],
+      ["M.run", 5, 3, 5],
+      ["M.loops", 5, 6, 9],
+      ["show", 1, 10, 10],
+      ["(anonymous)", 2, 10, 10],
+    ],
   );
 });
 
 test("a function has the name of the variable that gets it", () => {
-  const code = "local first, second = 1, function() end\nM.third = function() end\nlocal function outer() handlers[a and b] = c end";
-  assert.deepEqual(measureFunctions(FILE, code).map((f) => [f.name, f.complexity]), [["second", 1], ["M.third", 1], ["outer", 2]]);
+  const code =
+    "local first, second = 1, function() end\nM.third = function() end\nlocal function outer() handlers[a and b] = c end";
+  assert.deepEqual(
+    measureFunctions(FILE, code).map((f) => [f.name, f.complexity]),
+    [
+      ["second", 1],
+      ["M.third", 1],
+      ["outer", 2],
+    ],
+  );
 });
 
 test("CRAP equals the complexity when every line is covered", () => {
-  const [result] = score([fn("M.run", 5, 1, 4)], [[2, 1], [3, 7], [4, 1]]);
+  const result = scoreFirst(
+    [fn("M.run", 5, 1, 4)],
+    [
+      [2, 1],
+      [3, 7],
+      [4, 1],
+    ],
+  );
   assert.equal(result.coverage, 1);
   assert.equal(result.crap, 5);
 });
 
 test("CRAP uses the covered share of the lines", () => {
-  const [result] = score([fn("M.run", 4, 1, 4)], [[2, 1], [3, 0]]);
+  const result = scoreFirst(
+    [fn("M.run", 4, 1, 4)],
+    [
+      [2, 1],
+      [3, 0],
+    ],
+  );
   assert.equal(result.coverage, 0.5);
   assert.equal(result.crap, 6);
 });
 
 test("the last line of a function that returns before it does not count", () => {
-  const [result] = score([fn("M.run", 5, 1, 3)], [[2, 1], [3, 0]]);
+  const result = scoreFirst(
+    [fn("M.run", 5, 1, 3)],
+    [
+      [2, 1],
+      [3, 0],
+    ],
+  );
   assert.equal(result.coverage, 1);
   assert.equal(result.crap, 5);
 });
 
 test("a function without coverage data counts as not covered", () => {
   // Line 1 defines the function. It runs when the module loads, not when the function is called.
-  const [result] = score([fn("M.run", 5, 1, 4)], [[1, 1]]);
+  const result = scoreFirst([fn("M.run", 5, 1, 4)], [[1, 1]]);
   assert.equal(result.coverage, 0);
   assert.equal(result.crap, 30);
 });
@@ -73,41 +132,102 @@ test("a function without coverage data counts as not covered", () => {
 test("lines of an inner function do not count for the outer function", () => {
   const results = score(
     [fn("(anonymous)", 2, 3, 5), fn("M.run", 2, 1, 7)],
-    [[2, 1], [4, 0], [5, 0], [7, 1]]
+    [
+      [2, 1],
+      [4, 0],
+      [5, 0],
+      [7, 1],
+    ],
   );
-  assert.deepEqual(results.map((r) => [r.name, r.coverage]), [["(anonymous)", 0], ["M.run", 1]]);
+  assert.deepEqual(
+    results.map((r) => [r.name, r.coverage]),
+    [
+      ["(anonymous)", 0],
+      ["M.run", 1],
+    ],
+  );
 });
 
 test("the line that defines an inner function belongs to the outer function", () => {
-  const [outer] = score([fn("M.run", 2, 1, 7), fn("(anonymous)", 2, 3, 5)], [[2, 1], [3, 1], [4, 0], [5, 0], [6, 0]]);
+  const outer = scoreFirst(
+    [fn("M.run", 2, 1, 7), fn("(anonymous)", 2, 3, 5)],
+    [
+      [2, 1],
+      [3, 1],
+      [4, 0],
+      [5, 0],
+      [6, 0],
+    ],
+  );
   assert.deepEqual([outer.hit, outer.lines], [2, 3]);
 });
 
 test("functions that start or end in the same line keep their own lines", () => {
-  const lines = [[2, 1], [3, 0], [4, 1], [5, 1]];
+  const lines: [number, number][] = [
+    [2, 1],
+    [3, 0],
+    [4, 1],
+    [5, 1],
+  ];
   const sameEnd = score([fn("outer", 1, 1, 5), fn("inner", 1, 3, 5)], lines);
-  assert.deepEqual(sameEnd.map((f) => [f.name, f.hit, f.lines]), [["outer", 1, 2], ["inner", 2, 2]]);
+  assert.deepEqual(
+    sameEnd.map((f) => [f.name, f.hit, f.lines]),
+    [
+      ["outer", 1, 2],
+      ["inner", 2, 2],
+    ],
+  );
   const sameStart = score([fn("outer", 1, 1, 5), fn("inner", 1, 1, 3)], lines);
-  assert.deepEqual(sameStart.map((f) => [f.name, f.hit, f.lines]), [["outer", 2, 2], ["inner", 1, 1]]);
+  assert.deepEqual(
+    sameStart.map((f) => [f.name, f.hit, f.lines]),
+    [
+      ["outer", 2, 2],
+      ["inner", 1, 1],
+    ],
+  );
 });
 
 test("a function in another file does not take lines away", () => {
   const other = { ...fn("other", 1, 2, 4), file: "squirrel_madness/scripts/b.lua" };
-  const [result] = score([fn("M.run", 1, 1, 5), other], [[2, 1], [3, 1], [4, 1]]);
+  const result = scoreFirst(
+    [fn("M.run", 1, 1, 5), other],
+    [
+      [2, 1],
+      [3, 1],
+      [4, 1],
+    ],
+  );
   assert.equal(result.lines, 3);
 });
 
 test("a function in one line counts this line", () => {
-  assert.deepEqual(score([fn("M.run", 1, 1, 1)], [[1, 3]]).map((f) => [f.hit, f.lines]), [[1, 1]]);
-  assert.deepEqual(score([fn("M.run", 1, 1, 1)], []).map((f) => [f.hit, f.lines]), [[0, 1]]);
+  assert.deepEqual(
+    score([fn("M.run", 1, 1, 1)], [[1, 3]]).map((f) => [f.hit, f.lines]),
+    [[1, 1]],
+  );
+  assert.deepEqual(
+    score([fn("M.run", 1, 1, 1)], []).map((f) => [f.hit, f.lines]),
+    [[0, 1]],
+  );
 });
 
 test("a function in one line does not count the lines before it", () => {
-  assert.deepEqual(score([fn("M.run", 1, 3, 3)], [[1, 1], [2, 0], [3, 3], [4, 0]]).map((f) => [f.hit, f.lines]), [[1, 1]]);
+  assert.deepEqual(
+    score(
+      [fn("M.run", 1, 3, 3)],
+      [
+        [1, 1],
+        [2, 0],
+        [3, 3],
+        [4, 0],
+      ],
+    ).map((f) => [f.hit, f.lines]),
+    [[1, 1]],
+  );
 });
 
 test("an empty function that no test calls counts as not covered", () => {
-  const [result] = score([fn("M.run", 1, 1, 2)], []);
+  const result = scoreFirst([fn("M.run", 1, 1, 2)], []);
   assert.deepEqual([result.lines, result.coverage, result.crap], [0, 0, 2]);
 });
 
@@ -120,11 +240,17 @@ test("only new or worse functions above the limit are regressions", () => {
     { key: "at the limit", crap: 15 },
   ];
   const baseline = { same: 43, worse: 43, better: 40 };
-  assert.deepEqual(compareWithBaseline(functions, baseline).regressions.map((f) => f.key), ["worse", "new"]);
+  assert.deepEqual(
+    compareWithBaseline(functions, baseline).regressions.map((f) => f.key),
+    ["worse", "new"],
+  );
 });
 
 test("a regression leaves the baseline as it is", () => {
-  const functions = [{ key: "new", crap: 16 }, { key: "better", crap: 20 }];
+  const functions = [
+    { key: "new", crap: 16 },
+    { key: "better", crap: 20 },
+  ];
   assert.equal(compareWithBaseline(functions, { better: 40 }).lowered, undefined);
 });
 
@@ -136,13 +262,19 @@ test("the lowered baseline has today's scores above the limit, sorted by key", (
     { key: "a", crap: 16 },
     { key: "good now", crap: 12 },
   ];
-  const { regressions, lowered } = compareWithBaseline(functions, { b: 40, shared: 28, a: 16, "good now": 50, removed: 90 });
+  const { regressions, lowered } = compareWithBaseline(functions, {
+    b: 40,
+    shared: 28,
+    a: 16,
+    "good now": 50,
+    removed: 90,
+  });
   assert.deepEqual(regressions, []);
   assert.equal(JSON.stringify(lowered), '{"a":16,"b":30,"shared":28}');
 });
 
 // Creates a mod with the given files, and the coverage of its last test run.
-function modWith(t, files, report) {
+function modWith(t: TestContext, files: Record<string, string>, report: string): [root: string, lcov: string] {
   const root = tempFolder(t);
   for (const [name, code] of Object.entries(files)) {
     const file = path.join(root, "squirrel_madness/scripts", name);
@@ -154,28 +286,38 @@ function modWith(t, files, report) {
   return [root, lcov];
 }
 
-function tempFolder(t) {
+function tempFolder(t: TestContext): string {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "crap-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));
   return folder;
 }
 
 test("the scores of the mod cover the Lua files in all folders, the highest score first", (t) => {
-  const mod = modWith(t, {
-    "a.lua": "function M.good(x)\n  return x and 1\nend\n",
-    "sub/b.lua": "function M.bad(x)\n  return x and 1\nend\nfunction M.best()\n  return 1\nend\n",
-    "tests.lua": "function M.test() end\n",
-    "notes.txt": "no Lua code",
-  }, `SF:${FILE}\nDA:2,1\nend_of_record\nSF:squirrel_madness/scripts/sub/b.lua\nDA:5,1\nend_of_record\n`);
-  assert.deepEqual(scoreMod(...mod).map((f) => [f.key, f.crap]), [
-    ["squirrel_madness/scripts/sub/b.lua:M.bad", 6],
-    [`${FILE}:M.good`, 2],
-    ["squirrel_madness/scripts/sub/b.lua:M.best", 1],
-  ]);
+  const mod = modWith(
+    t,
+    {
+      "a.lua": "function M.good(x)\n  return x and 1\nend\n",
+      "sub/b.lua": "function M.bad(x)\n  return x and 1\nend\nfunction M.best()\n  return 1\nend\n",
+      "tests.lua": "function M.test() end\n",
+      "notes.txt": "no Lua code",
+    },
+    `SF:${FILE}\nDA:2,1\nend_of_record\nSF:squirrel_madness/scripts/sub/b.lua\nDA:5,1\nend_of_record\n`,
+  );
+  assert.deepEqual(
+    scoreMod(...mod).map((f) => [f.key, f.crap]),
+    [
+      ["squirrel_madness/scripts/sub/b.lua:M.bad", 6],
+      [`${FILE}:M.good`, 2],
+      ["squirrel_madness/scripts/sub/b.lua:M.best", 1],
+    ],
+  );
 });
 
 test("a report without coverage is an error, and does not count as a mod without tests", (t) => {
-  assert.throws(() => scoreMod(...modWith(t, { "a.lua": "function M.run() end" }, "")), /No coverage data in .*lcov\.info/);
+  assert.throws(
+    () => scoreMod(...modWith(t, { "a.lua": "function M.run() end" }, "")),
+    /No coverage data in .*lcov\.info/,
+  );
 });
 
 test("Lua files without functions are an error", (t) => {
@@ -190,7 +332,7 @@ const PORTED = "src/scripts/ported.ts";
 const measured = { file: PORTED, name: "find", complexity: 4, start: 1, end: 3, lines: 2, hit: 1, shared: false };
 
 // Adds a TypeScript module to the mod, and the functions that the last coverage run found. Returns the path of these functions.
-function addTypeScript(root, functions = [measured], unused = []) {
+function addTypeScript(root: string, functions = [measured], unused: string[] = []): string {
   fs.mkdirSync(path.join(root, "src/scripts"), { recursive: true });
   fs.writeFileSync(path.join(root, PORTED), "export function find(a) {\n  return a?.b?.c?.d;\n}\n");
   const file = path.join(root, "typescript.json");
@@ -200,9 +342,9 @@ function addTypeScript(root, functions = [measured], unused = []) {
 
 test("a TypeScript function gets its score from the lines that the coverage run found", (t) => {
   const root = tempFolder(t);
-  const { lines, hit, ...code } = measured;
   assert.deepEqual(scoreTypeScript(root, addTypeScript(root, [measured], [PORTED])), {
-    unused: [PORTED], functions: [{ ...code, lines: 2, hit: 1, coverage: 0.5, crap: 6 }],
+    unused: [PORTED],
+    functions: [{ ...measured, coverage: 0.5, crap: 6 }],
   });
 });
 
@@ -212,7 +354,13 @@ test("missing or empty results for TypeScript are an error, and do not count as 
   assert.throws(() => scoreTypeScript(root, path.join(root, "none.json")), incomplete);
   const file = addTypeScript(root);
   const complete = fs.readFileSync(file, "utf8");
-  for (const text of ["", complete.slice(0, 40), "[]", ...["hashes", "unused", "functions"].map((key) => complete.replace(key, "other"))]) {
+  const broken = [
+    "",
+    complete.slice(0, 40),
+    "[]",
+    ...["hashes", "unused", "functions"].map((key) => complete.replace(key, "other")),
+  ];
+  for (const text of broken) {
     fs.writeFileSync(file, text);
     assert.throws(() => scoreTypeScript(root, file), incomplete, text);
   }
@@ -234,31 +382,53 @@ test("TypeScript code that is newer than the coverage is an error, because a new
 
 test("without coverage the command prints what to run", (t) => {
   const [root, lcov] = modWith(t, { "a.lua": "function M.good()\n  return 1\nend\n" }, `SF:${FILE}\nDA:2,1\n`);
-  const run = (options) => {
-    const errors = [];
-    const exitCode = main([], { root, lcov, onGitHub: undefined, out: { log: () => {}, error: (text) => errors.push(text) }, ...options });
+  const run = (options: Options) => {
+    const errors: string[] = [];
+    const exitCode = main([], {
+      root,
+      lcov,
+      onGitHub: undefined,
+      out: { log: () => {}, error: (text) => errors.push(text) },
+      ...options,
+    });
     return [exitCode, ...errors];
   };
   const none = path.join(root, "none");
   assert.deepEqual(run({ typescript: none }), [
-    1, `Error: No complete coverage of the TypeScript code in ${none}. Run \`pnpm run test:coverage\` first.`,
+    1,
+    `Error: No complete coverage of the TypeScript code in ${none}. Run \`pnpm run test:coverage\` first.`,
   ]);
   assert.deepEqual(run({ lcov: none }), [1, `Error: No coverage in ${none}. Run \`pnpm run test:coverage\` first.`]);
 });
 
 test("a function that shares its Lua line gets advice that helps, because tests cannot", (t) => {
   const { lines } = checkWith(t, [{ ...scored("find", 30), shared: true }], {});
-  assert.match(lines[2], /limit 15\. It shares a line of the generated Lua code .* Give the inner function a name in a statement of its own\.$/);
+  assert.match(
+    lines[2]!,
+    /limit 15\. It shares a line of the generated Lua code .* Give the inner function a name in a statement of its own\.$/,
+  );
 });
 
 // Checks the functions against a baseline file. `read` returns the text of this file after the check.
-function checkWith(t, functions, baseline, options) {
+function checkWith(
+  t: TestContext,
+  functions: ScoredFunction[],
+  baseline: Record<string, number>,
+  options: Omit<Parameters<typeof check>[1], "baselineFile"> = {},
+) {
   const baselineFile = path.join(tempFolder(t), "baseline.json");
   fs.writeFileSync(baselineFile, JSON.stringify(baseline));
   return { ...check(functions, { baselineFile, ...options }), read: () => fs.readFileSync(baselineFile, "utf8") };
 }
 
-const scored = (name, crap) => ({ ...fn(name, 5, 12, 20), key: `${FILE}:${name}`, coverage: 0.256, crap });
+const scored = (name: string, crap: number): ScoredFunction & { key: string } => ({
+  ...fn(name, 5, 12, 20),
+  key: `${FILE}:${name}`,
+  lines: 0,
+  hit: 0,
+  coverage: 0.256,
+  crap,
+});
 
 test("the report shows the score, the complexity, the coverage, and the place of a function", (t) => {
   const { passed, lines } = checkWith(t, [scored("M.run", 15)], {});
@@ -271,10 +441,14 @@ test("the report shows the score, the complexity, the coverage, and the place of
 });
 
 test("the report shows only the first 15 functions, and counts all of them", (t) => {
-  const { lines } = checkWith(t, Array.from({ length: 20 }, (_, i) => scored(`f${i}`, 1)), {});
+  const { lines } = checkWith(
+    t,
+    Array.from({ length: 20 }, (_, i) => scored(`f${i}`, 1)),
+    {},
+  );
   assert.equal(lines.length, 17);
-  assert.match(lines[15], /f14 /);
-  assert.match(lines[16], /^CRAP check: 20 functions/);
+  assert.match(lines[15]!, /f14 /);
+  assert.match(lines[16]!, /^CRAP check: 20 functions/);
 });
 
 test("the check fails for each function that is new or worse, and names its place", (t) => {
@@ -288,16 +462,17 @@ test("the check fails for each function that is new or worse, and names its plac
 });
 
 test("the report points to the baseline when only one of the regressions can have an entry there", (t) => {
-  const { key, ...withoutKey } = scored("find", 30);
-  assert.match(checkWith(t, [withoutKey, scored("M.new", 20)], {}).lines.at(-1), /^Moved or renamed/);
-  assert.match(checkWith(t, [withoutKey], {}).lines.at(-1), /^CRAP check: 1 functions, 1 new/);
+  const withoutKey: ScoredFunction = scored("find", 30);
+  delete withoutKey.key;
+  assert.match(checkWith(t, [withoutKey, scored("M.new", 20)], {}).lines.at(-1)!, /^Moved or renamed/);
+  assert.match(checkWith(t, [withoutKey], {}).lines.at(-1)!, /^CRAP check: 1 functions, 1 new/);
 });
 
 test("GitHub Actions gets a message that it shows at the line of the function", (t) => {
-  const { lines } = checkWith(t, [scored("M.new", 30)], {}, { onGitHub: true });
+  const { lines } = checkWith(t, [scored("M.new", 30)], {}, { onGitHub: "true" });
   assert.equal(
     lines[2],
-    "::error file=squirrel_madness/scripts/a.lua,line=12::CRAP score of M.new is 30, limit 15. Add tests or make the function simpler."
+    "::error file=squirrel_madness/scripts/a.lua,line=12::CRAP score of M.new is 30, limit 15. Add tests or make the function simpler.",
   );
 });
 
@@ -305,7 +480,7 @@ test("without a baseline, every function above the limit fails, and nothing poin
   const { passed, lines } = check([scored("run", 15.1), scored("main", 15)], { baselineFile: null });
   assert.equal(passed, false);
   assert.equal(lines.length, 5);
-  assert.match(lines[3], /CRAP score of run is 15\.1/);
+  assert.match(lines[3]!, /CRAP score of run is 15\.1/);
   assert.equal(lines[4], "CRAP check: 2 functions, 1 new or worse above 15");
 });
 
@@ -317,19 +492,33 @@ test("the check alone does not change the baseline", (t) => {
 });
 
 test("the command prints the report, and its exit code says whether the check passed", (t) => {
-  const [root, lcov] = modWith(t, { "a.lua": "function M.bad(x)\n  return x and 1 or 2 or 3 or 4\nend\n" }, `SF:${FILE}\nDA:2,0\n`);
+  const [root, lcov] = modWith(
+    t,
+    { "a.lua": "function M.bad(x)\n  return x and 1 or 2 or 3 or 4\nend\n" },
+    `SF:${FILE}\nDA:2,0\n`,
+  );
   const baselineFile = path.join(root, "baseline.json");
   fs.writeFileSync(baselineFile, JSON.stringify({ [`${FILE}:M.bad`]: 40 }));
   const typescript = addTypeScript(root);
-  const run = (args, onGitHub) => {
-    const output = [];
-    const exitCode = main(args, { root, lcov, typescript, baselineFile, onGitHub, out: { log: (text) => output.push(text) } });
+  const run = (args: string[], onGitHub?: string) => {
+    const output: string[] = [];
+    const exitCode = main(args, {
+      root,
+      lcov,
+      typescript,
+      baselineFile,
+      onGitHub,
+      out: { log: (text) => output.push(text), error: assert.fail },
+    });
     return { exitCode, output: output.join("\n") };
   };
 
   const passed = run([]);
   assert.equal(passed.exitCode, 0);
-  assert.match(passed.output, /^  CRAP .*\n  30\.0 .*M\.bad.*\n   6\.0 .* find \(src\/scripts\/ported\.ts:1\)\nCRAP check: 2 functions, 0 new or worse above 15$/);
+  assert.match(
+    passed.output,
+    /^  CRAP .*\n  30\.0 .*M\.bad.*\n   6\.0 .* find \(src\/scripts\/ported\.ts:1\)\nCRAP check: 2 functions, 0 new or worse above 15$/,
+  );
   assert.equal(JSON.parse(fs.readFileSync(baselineFile, "utf8"))[`${FILE}:M.bad`], 40);
 
   assert.equal(run(["--update-baseline"]).exitCode, 0);
@@ -345,8 +534,18 @@ test("the command fails for a TypeScript function above the limit, and the basel
   const typescript = addTypeScript(root, [{ ...measured, hit: 0 }], [PORTED]);
   const baselineFile = path.join(root, "baseline.json");
   fs.writeFileSync(baselineFile, JSON.stringify({ [`${PORTED}:find`]: 50 }));
-  const output = [];
-  assert.equal(main([], { root, lcov, typescript, baselineFile, onGitHub: undefined, out: { log: (text) => output.push(text) } }), 1);
+  const output: string[] = [];
+  assert.equal(
+    main([], {
+      root,
+      lcov,
+      typescript,
+      baselineFile,
+      onGitHub: undefined,
+      out: { log: (text) => output.push(text), error: assert.fail },
+    }),
+    1,
+  );
   assert.deepEqual(output.join("\n").split("\n"), [
     `No test runs a function of ${PORTED}, so its functions count as not covered.`,
     "  CRAP   CC   Cov  Function",
@@ -358,9 +557,14 @@ test("the command fails for a TypeScript function above the limit, and the basel
 });
 
 test("the update writes the lower scores, one in each line", (t) => {
-  const { passed, lines, read } = checkWith(t, [scored("M.old", 20)], { [`${FILE}:M.old`]: 40, removed: 90 }, { update: true });
+  const { passed, lines, read } = checkWith(
+    t,
+    [scored("M.old", 20)],
+    { [`${FILE}:M.old`]: 40, removed: 90 },
+    { update: true },
+  );
   assert.equal(passed, true);
-  assert.match(lines.at(-1), /^Wrote 1 function\(s\) to .*baseline\.json$/);
+  assert.match(lines.at(-1)!, /^Wrote 1 function\(s\) to .*baseline\.json$/);
   assert.equal(read(), `{\n  "${FILE}:M.old": 20\n}\n`);
 });
 
