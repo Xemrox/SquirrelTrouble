@@ -30,21 +30,23 @@ const shorten = (name: string) => (name.length > 59 ? `...${name.slice(-56)}` : 
 
 /**
  * The TypeScript line of a line of a Lua file, or undefined when TypeScriptToLua wrote the line without one.
- * A line can come from several TypeScript lines. Like `sourceMapTraceback` of TypeScriptToLua, this returns the first of them.
- * But when the fields of a table have their own Lua lines, that option still names the start of the table, and this names the field.
+ * A line can come from several TypeScript lines. This returns the one of the outermost code, which starts the Lua line. It is nearly
+ * always the first of them, which the option `sourceMapTraceback` of TypeScriptToLua returns. But for `super.method()`, that option
+ * returns the line of the class, because TypeScriptToLua maps the name of the parent class to `extends`.
+ * And when the fields of a table have their own Lua lines, the option still names the start of the table, and this names the field.
  */
 export function findLine(map: SourceMap, lua: string[], line: number): number | undefined {
   const text = lua[line - 1]!;
-  let first: number | undefined;
   for (let column = 0; column <= text.length; column += 1) {
     const entry = map.findEntry(line - 1, column);
     // Without a mapping in this line, Node returns the last one before it.
-    if (!("originalLine" in entry) || entry.generatedLine !== line - 1) continue;
-    first = Math.min(first ?? Infinity, entry.originalLine + 1);
+    if ("originalLine" in entry && entry.generatedLine === line - 1) return entry.originalLine + 1;
   }
+  // A line after `(` or a comma can be an argument that TypeScriptToLua adds, such as `self,`.
+  if (/[(,]$/.test(lua[line - 2] ?? "")) return findLine(map, lua, line - 1);
   // A line that starts with a closing bracket goes on with an expression: `)`, `).field`, `) or`. The other lines without a
   // mapping are nearly always code that TypeScriptToLua adds, such as `end` and `do`, and no line is better than a wrong one.
-  if (first !== undefined || !/^\s*[)}\]]/.test(text)) return first;
+  if (!/^\s*[)}\]]/.test(text)) return undefined;
   // Lua reads the last argument of a call only at the closing bracket, and names the line of a field when the call before it
   // returned nil. So this usually returns the end of the last argument, or its start when it is a function. The source map has no place
   // for the bracket or the field, but they are in the same statement.

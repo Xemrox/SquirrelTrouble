@@ -34,7 +34,7 @@ The commands that run tests build with `--tests`, the option `sourceMapTraceback
 - **An error in a test**, also while a test file loads or in a handler of an event that the test raises, names the TypeScript file and line.
 - **An error that stops the game** names the generated Lua file and line, for example while the mod loads or in an event during a tick. Factorio writes this message itself, and the option cannot change it. Use `pnpm run translate-error`.
 
-When several TypeScript lines became one Lua line, both name the first of them. So when the line looks right, read the whole statement.
+When several TypeScript lines became one Lua line, both usually name the first of them. So when the line looks right, read the whole statement. For a call of `super`, an error in a test can name the line of the `class` instead, because TypeScriptToLua writes that line into the build.
 
 For a field after a call over several lines, such as `}).stocked_feeders`, `pnpm run translate-error` usually names the last argument of the call. The error is then often that the call returned nil.
 

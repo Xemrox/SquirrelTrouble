@@ -5,6 +5,7 @@ import { SourceMap } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, test, type TestContext } from "node:test";
+import ts from "typescript";
 import { build, compile, FOLDERS, listGenerated, type Folders } from "../build-mod.ts";
 import { findLine, main, translate } from "../translate-error.ts";
 
@@ -83,6 +84,102 @@ export function open(): Nut | undefined {
 }
 `;
 
+/** Code over several lines for which TypeScriptToLua writes other calls. */
+const CALLS = `interface Tree {
+  /** As a method, so TypeScriptToLua adds the tree as an argument. */
+  grow?(age: number, size: number): number;
+}
+declare const tree: Tree | undefined;
+declare function count(value?: unknown): number;
+declare function list(value?: unknown): number[];
+
+export function mapAll(): number[] {
+  [
+    6,
+    count(),
+  ].map((name) => count(name));
+  for (const age of [
+    2,
+    count(),
+  ].map((name) => count(name))) {
+    count(age);
+  }
+  if ([
+    3,
+    count(),
+  ].some((name) => count(name) > 1)) return [];
+  const found = [
+    4,
+    count(),
+  ].map((name) => {
+    return count(name);
+  });
+  return [
+    5,
+    count(found),
+  ].filter((name) => count(name) > 1);
+}
+
+export function unpack(): () => number {
+  const [a, b] = list();
+  const [
+    c,
+    d,
+  ] = list({
+    size: count(),
+  });
+  return () => {
+    const [e] = list(count());
+    return a! + b! + c! + d! + e!;
+  };
+}
+
+/**
+ * When there is a tree,
+ * it grows.
+ */
+export function grow(): number | undefined {
+  tree?.grow?.(count(), 1);
+  const size = tree?.grow?.(
+    count(),
+    2,
+  );
+  if (tree?.grow?.(count(), 3) === size) return size;
+  return tree?.grow?.(
+    count(),
+    4,
+  );
+}
+
+class Plant {
+  constructor(readonly age: number) {}
+  size(first: number, second: number): number {
+    return first + second;
+  }
+}
+
+export class Oak extends Plant {
+  constructor() {
+    super(
+      count(),
+    );
+  }
+  override size(first: number, second: number): number {
+    super.size(first, count());
+    const size = super.size(
+      first,
+      count(second),
+    );
+    const again = () => super.size(second, count());
+    if (super.size(size, count()) > 1) return again();
+    return super.size(
+      first,
+      count(),
+    );
+  }
+}
+`;
+
 const files = {
   "src/tsconfig.json": JSON.stringify({
     extends: path.join(FOLDERS.source, "tsconfig.json"),
@@ -90,6 +187,7 @@ const files = {
     include: ["."],
   }),
   "src/scripts/nut.ts": NUT,
+  "src/scripts/calls.ts": CALLS,
   [`src/${LONG}.ts`]: NUT,
   "mod/info.json": JSON.stringify({ version: "1.2.3" }),
   "mod/scripts/tests.lua": "",
@@ -175,12 +273,16 @@ async function run(t: TestContext, args: string[], folders: Folders, lastLog?: s
   return result;
 }
 
+/** Reads a generated file, and translates its lines. */
+function readGenerated(output: string, file: string) {
+  const code = fs.readFileSync(path.join(output, file), "utf8");
+  const lines = code.split("\n");
+  const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
+  return { code, lines, find: (line: number) => findLine(map, lines, line) };
+}
+
 /** The line in nut.ts for a line in nut.lua. */
-const translateLine = ({ output }: Folders, line: number) => {
-  const lua = fs.readFileSync(path.join(output, "scripts/nut.lua"), "utf8").split("\n");
-  const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, "scripts/nut.lua.map"), "utf8")));
-  return findLine(map, lua, line);
-};
+const translateLine = ({ output }: Folders, line: number) => readGenerated(output, "scripts/nut.lua").find(line);
 
 /** Builds the mod of this repo in a folder of its own, and returns how to read its files and translate their lines. */
 function buildMod(t: TestContext, forTests: boolean) {
@@ -189,29 +291,112 @@ function buildMod(t: TestContext, forTests: boolean) {
     build({ ...FOLDERS, output }, (draft) => compile(draft, forTests)),
     0,
   );
-  return (file: string) => {
-    const code = fs.readFileSync(path.join(output, file), "utf8");
-    const lines = code.split("\n");
-    const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
-    return { code, lines, find: (line: number) => findLine(map, lines, line) };
+  return (file: string) => readGenerated(output, file);
+}
+
+/** Returns the first line of the statement to which a line belongs: the innermost one that starts a line. */
+function findStatements(code: string): (line: number) => number {
+  const file = ts.createSourceFile("code.ts", code, ts.ScriptTarget.Latest, true);
+  const lineAt = (position: number) => file.getLineAndCharacterOfPosition(position).line + 1;
+  const statements: number[] = [];
+  const visit = (node: ts.Node) => {
+    const start = node.getStart();
+    const startsLine = /^\s*$/.test(code.slice(code.lastIndexOf("\n", start - 1) + 1, start));
+    // A child comes after its parent, and so replaces it.
+    if (ts.isStatement(node) && !ts.isBlock(node) && startsLine)
+      statements.fill(lineAt(start), lineAt(start), lineAt(node.end) + 1);
+    ts.forEachChild(node, visit);
   };
+  statements.length = lineAt(code.length) + 1;
+  visit(file);
+  return (line) => statements[line]!;
+}
+
+/** Compares the lines with the table that the option sourceMapTraceback writes into a build for tests. */
+function compareWithTable({ code, lines, find }: ReturnType<typeof readGenerated>, source: string, file: string): void {
+  const table = /__TS__SourceMapTraceBack\(.*?, \{(.*)\}\);/.exec(code)?.[1];
+  assert.ok(table, file);
+  const typeScript = fs.readFileSync(path.join(source, file.replace(/\.lua$/, ".ts")), "utf8");
+  const statementOf = findStatements(typeScript);
+  for (const [, lua, option] of table.matchAll(/\["(\d+)"\] = (\d+)/g)) {
+    const [text, found, first] = [lines[Number(lua) - 1]!, find(Number(lua)), Number(option)];
+    const message = `${file}:${lua}: ${found} instead of ${first}`;
+    // The option names the start of a table or a call, and this names the line in it.
+    assert.ok(found !== undefined && found >= first, message);
+    // For `super`, the option names the class.
+    if (/^(?!\s*function\b).*\.prototype\./.test(text)) {
+      assert.match(typeScript.split("\n")[found - 1]!, /\bsuper\b/, message);
+      continue;
+    }
+    assert.equal(statementOf(found), statementOf(first), message);
+    // A function without a name is an argument. For several names, the option names the first of them, and this names the value.
+    if (/^\s*(local(?! \w+, )|if|for|return|function \w+)\b/.test(text)) assert.equal(found, first, message);
+  }
 }
 
 test("finds a line in each part of the code for which the option sourceMapTraceback has one", (t) => {
   const read = buildMod(t, true);
 
-  for (const file of listGenerated(FOLDERS.source)) {
-    const { code, lines, find } = read(file);
-    const table = /__TS__SourceMapTraceBack\(.*?, \{(.*)\}\);/.exec(code)?.[1];
-    assert.ok(table, file);
-    for (const [, lua, first] of table.matchAll(/\["(\d+)"\] = (\d+)/g)) {
-      const found = find(Number(lua));
-      // The option names the start of a table or a call, and this names the line in it.
-      assert.ok(found !== undefined && found >= Number(first), `${file}:${lua}: ${found} instead of ${first}`);
-      if (/^\s*(local|if|for|return|function)\b/.test(lines[Number(lua) - 1]!))
-        assert.equal(found, Number(first), file);
-    }
-  }
+  for (const file of listGenerated(FOLDERS.source)) compareWithTable(read(file), FOLDERS.source, file);
+});
+
+test("finds a line in each part of a call that TypeScriptToLua changes", (t) => {
+  const { source, output } = createBuild(t);
+  assert.equal(
+    build({ source, output, mod: path.join(source, "../mod") }, (draft) => compile(draft, true)),
+    0,
+  );
+
+  compareWithTable(readGenerated(output, "scripts/calls.lua"), source, "scripts/calls.lua");
+});
+
+test("names the line of the call when TypeScriptToLua adds arguments or a parent class", (t) => {
+  const { source, output } = createBuild(t);
+  const { lines, find } = readGenerated(output, "scripts/calls.lua");
+  const typeScript = fs.readFileSync(path.join(source, "scripts/calls.ts"), "utf8").split("\n");
+  /** The TypeScript code for each Lua line that matches. */
+  const findAll = (matches: (line: string) => boolean) =>
+    lines.flatMap((text, index) => (matches(text) ? [typeScript[(find(index + 1) ?? 0) - 1]?.trim()] : []));
+
+  assert.deepEqual(
+    findAll((line) => line.includes("table.unpack(")),
+    ["const [a, b] = list();", "] = list({", "const [e] = list(count());"],
+  );
+  // The place from which `table.unpack` reads.
+  assert.deepEqual(
+    findAll((line) => line.trim() === "1,"),
+    ["const [a, b] = list();", "] = list({", "const [e] = list(count());"],
+  );
+  assert.deepEqual(
+    findAll((line) => line.trim() === "tree,"),
+    [
+      "tree?.grow?.(count(), 1);",
+      "const size = tree?.grow?.(",
+      "if (tree?.grow?.(count(), 3) === size) return size;",
+      "return tree?.grow?.(",
+    ],
+  );
+  const parents = [
+    "super(",
+    "super.size(first, count());",
+    "const size = super.size(",
+    "const again = () => super.size(second, count());",
+    "if (super.size(size, count()) > 1) return again();",
+    "return super.size(",
+  ];
+  assert.deepEqual(
+    findAll((line) => /Plant\.prototype\.\w+\($/.test(line)),
+    parents,
+  );
+  assert.deepEqual(
+    findAll((line) => line.trim() === "self,"),
+    parents,
+  );
+  // A comment that ends with a comma is not a list of arguments.
+  assert.deepEqual(
+    findAll((line) => line === "-- it grows."),
+    [undefined],
+  );
 });
 
 // A normal build has no table to compare with. So this compares it with the build for tests, which the test above checks.
