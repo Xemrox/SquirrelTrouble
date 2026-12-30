@@ -2,7 +2,7 @@
 // decisions_test.ts covers what a single squirrel does.
 
 import type { LuaPlayer } from "factorio:runtime";
-import type { SquirrelDebugReport } from "scripts.squirrels.debug";
+import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as squirrels from "../../scripts/squirrels/module";

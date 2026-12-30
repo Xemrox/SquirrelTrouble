@@ -10,17 +10,17 @@ import type {
   MapPosition,
   uint32,
 } from "factorio:runtime";
-import * as debug_ops from "scripts.squirrels.debug";
-import type { SquirrelDebugReport, SquirrelTargetReport } from "scripts.squirrels.debug";
-import * as population_ops from "scripts.squirrels.population";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
 import type { SquirrelRecord, SquirrelState } from "../storage";
 import * as belt_ops from "./belt";
 import * as cooldowns from "./cooldowns";
+import * as debug_ops from "./debug";
+import type { SquirrelDebugReport, SquirrelTargetReport } from "./debug";
 import * as decisions from "./decisions";
 import * as flee from "./flee";
 import * as lifecycle from "./lifecycle";
+import * as population_ops from "./population";
 import * as record_ops from "./record";
 import * as stash_ops from "./stash";
 import * as state_ops from "./state";
