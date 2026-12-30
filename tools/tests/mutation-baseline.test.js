@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { listLuaScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
+const { findHarmless, listLuaScripts, listModScripts, updateBaseline } = require("../../scripts/mutation-baseline.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -162,6 +162,41 @@ test("every script of the mod is measured, except the list of the test files", (
   assert.ok(scripts.includes("squirrel_madness/scripts/runtime.lua"));
   assert.ok(scripts.includes("squirrel_madness/scripts/squirrels/flee.lua"));
   assert.ok(!scripts.includes("squirrel_madness/scripts/tests.lua"));
+});
+
+test("every TypeScript module is measured, except the constants, because the tests calculate with them", () => {
+  const lua = listLuaScripts();
+  const scripts = listModScripts();
+  const modules = scripts.slice(lua.length);
+
+  assert.deepEqual(scripts.slice(0, lua.length), lua);
+  assert.deepEqual(modules.filter((file) => !/^src\/scripts\/.+\.ts$/.test(file) || file.endsWith(".d.ts")), []);
+  assert.ok(modules.includes("src/scripts/storage.ts"));
+  assert.ok(modules.includes("src/scripts/util/nearest.ts"));
+  assert.ok(!modules.includes("src/scripts/constants.ts"));
+});
+
+test("a TypeScript module keeps its excuses like a Lua script, and a ported Lua script leaves the baseline", (t) => {
+  const { baselineFile, update, read } = inFolder(t);
+  const T = "src/scripts/a.ts";
+  const block = { line: 2, column: 8, code: "if (a) {", operator: "BlockStatement", original: "{ … } #1a2b3c4d", replacement: "{}" };
+  update([results(A, 85), results(T, 70, { survivors: [block] })], [A, T]);
+  const baseline = read();
+  baseline[T].survivors[0].harmless = "It only saves time.";
+  baseline[T].reason = "Harmless.";
+  fs.writeFileSync(baselineFile, JSON.stringify(baseline));
+
+  const other = { ...block, original: "{ … } #99999999" };
+  const output = update([results(T, 75, { survivors: [{ ...block, line: 9 }, other] })], [B, T]);
+  assert.match(output, new RegExp(`Removed.*${A}\n(.*\n)*Not in the baseline yet:\n  ${B}$`));
+  assert.equal(read()[T].reason, "Harmless.");
+  assert.deepEqual(read()[T].survivors, [{ ...block, line: 9, harmless: "It only saves time." }, other]);
+  assert.equal(findHarmless(read()[T], other), undefined);
+});
+
+test("an endless loop in a TypeScript module does not make its score uncertain", (t) => {
+  const T = "src/scripts/a.ts";
+  assert.equal(inFolder(t).update([results(T, 85, { timedOut: 60 })], [T]), "Updated 1 of 1 scripts");
 });
 
 test("the output holds only the number of scripts when nothing else is to do", (t) => {

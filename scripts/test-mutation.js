@@ -8,6 +8,7 @@
 // For Node scripts, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for Lua.
 // The folder is not the one for Lua, because the dashboard shows only Lua scripts.
 const { execFileSync, spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -88,10 +89,12 @@ function toLuaReport({ source, mutants }) {
   };
 }
 
-// A removed function body can be long, and its position is enough to find it.
+// A removed function body can be long, and its position is enough to find it. The number changes with the whole text, so that the
+// excuse for one harmless block in the baseline never covers another one with the same first and last line.
 function shorten(code) {
   const rows = code.split("\n");
-  return rows.length === 1 ? code : `${rows[0].trimEnd()} … ${rows.at(-1).trim()}`;
+  if (rows.length === 1) return code;
+  return `${rows[0].trimEnd()} … ${rows.at(-1).trim()} #${createHash("sha256").update(code).digest("hex").slice(0, 8)}`;
 }
 
 const nameOf = (file) => path.basename(file, ".js");

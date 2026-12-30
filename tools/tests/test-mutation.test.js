@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { summarize } = require("../../scripts/mutation-results.js");
-const { currentCommit, listNodeScripts, main, measureNodeScripts, strykerPlugins, toLuaReport } = require("../../scripts/test-mutation.js");
+const { currentCommit, listNodeScripts, main, measureNodeScripts, shorten, strykerPlugins, toLuaReport } = require("../../scripts/test-mutation.js");
 
 const FILE = "scripts/a.js";
 const CODE = "const add = (a, b) => {\r\n  return a + b;\r\n};\r\nif (require.main === module) add(1, 2);\r\n";
@@ -103,7 +103,8 @@ test("each measured script gets its own results, stored and returned", (t) => {
 test("a survivor over several lines is stored with its first and last line only", (t) => {
   const { measure } = setUp(t, [mutant("Survived", [1, 23], [3, 2], "{ \n  a;\n  b;\n  }"), plus("Survived")]);
   const [{ survivors: [long, short] }] = measure(["scripts/a.js"]);
-  assert.deepEqual([long.original, long.replacement], ["{ … }", "{ … }"]);
+  assert.match(long.original, /^\{ … \} #[0-9a-f]{8}$/);
+  assert.match(long.replacement, /^\{ … \} #[0-9a-f]{8}$/);
   assert.deepEqual([short.original, short.replacement], ["a + b", "a - b"]);
 });
 
@@ -117,6 +118,11 @@ test("Stryker does not start after a build that failed", (t) => {
   const { measure, runs } = setUp(t, [plus("Killed")], 0, 2);
   assert.throws(() => measure(["scripts/a.js"]), /The build of the mod failed/);
   assert.deepEqual(runs, []);
+});
+
+test("two different blocks with the same first and last line stay different when they are shortened", () => {
+  assert.equal(shorten("{\n  a();\n}"), shorten("{\n  a();\n}"));
+  assert.notEqual(shorten("{\n  a();\n}"), shorten("{\n  b();\n}"));
 });
 
 test("Stryker changes only the given scripts, and runs the tests that need no Factorio", (t) => {

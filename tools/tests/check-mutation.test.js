@@ -1,13 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { findChanges, judge, main, measureLuaScript, parseChangedLines, scriptsToTest } = require("../../scripts/check-mutation.js");
+const { findChanges, judge, main, measureModScript, parseChangedLines, scriptsToTest } = require("../../scripts/check-mutation.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
 const A_TEST = "squirrel_madness/tests/a_test.lua";
+const T = "src/scripts/util/c.ts";
 const NODE_A = "scripts/a.js";
 const NODE_B = "scripts/b.js";
 const survivor = { line: 7, code: "if a == nil then", original: "==", replacement: "<=" };
@@ -18,9 +20,21 @@ test("a changed script and a changed test file both select the script, but only 
   assert.deepEqual(scriptsToTest(changed, [A, B]), [A, B]);
 });
 
+test("a changed TypeScript module and a changed test of it both select the module, but only once", () => {
+  assert.deepEqual(scriptsToTest([T], [A, T]), [T]);
+  assert.deepEqual(scriptsToTest(["src/tests/util/c_test.ts"], [A, T]), [T]);
+  assert.deepEqual(scriptsToTest(["src/tests/util/c_test.ts", T], [A, T]), [T]);
+});
+
+test("a test selects its script also when only one of the two is ported", () => {
+  assert.deepEqual(scriptsToTest(["squirrel_madness/tests/util/c_test.lua"], [A, T]), [T]);
+  assert.deepEqual(scriptsToTest(["src/tests/a_test.ts"], [A, T]), [A]);
+});
+
 test("files without a mutation score select nothing", () => {
-  const changed = ["src/scripts/constants.ts", "squirrel_madness/tests/scene.lua", "squirrel_madness/tests/other_test.lua", "README.md"];
-  assert.deepEqual(scriptsToTest(changed, [A, B]), []);
+  const changed = ["src/scripts/constants.ts", "squirrel_madness/tests/scene.lua", "squirrel_madness/tests/other_test.lua", "README.md",
+    "src/tests/scene.ts", "src/tests/prototypes/a_test.ts", "src/prototypes/a.ts", "old/src/tests/util/c_test.ts", "src/tests/util/c_test.ts.md"];
+  assert.deepEqual(scriptsToTest(changed, [A, B, T]), []);
 });
 
 test("a script passes from 80 % on", () => {
@@ -92,24 +106,103 @@ test("the changed lines are found in long files, and in files with a space in th
 
 test("changes count since the branch left main, also in files that are not committed yet", () => {
   // Answers like Git, and any other call is an error.
+  const diff = "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc --";
   const answers = {
     "merge-base HEAD origin/main": "abc\n",
-    "diff --unified=0 --find-renames --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ abc":
-      `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
+    [`${diff} *.ts`]: `+++ b/${T}\n@@ -3 +3 @@\n-old\n+new\n`,
+    [`${diff} :(exclude)*.ts`]: `+++ b/${A}\n@@ -5 +5 @@\n-old\n+new\n+++ b/${NODE_A}\n@@ -2 +2 @@\n-old\n+new\n`,
     "diff --name-only --no-renames abc": `${NODE_A}\n${A_TEST}\ntools/tests/deleted.test.js\n`,
-    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nnotes.json\n`,
+    "ls-files --others --exclude-standard": `${B}\n${NODE_B}\nsrc/scripts/new.ts\nnotes.json\n`,
   };
   const git = (...args) => answers[args.join(" ")] ?? assert.fail(`Unknown call: git ${args.join(" ")}`);
-  const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();" })[file] ?? assert.fail(`Must not read ${file}`);
-  assert.deepEqual(findChanges(git, read), {
-    [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], [A_TEST]: [], "tools/tests/deleted.test.js": [], "notes.json": [],
+  const read = (file) => ({ [B]: "local M = {}\nreturn M", [NODE_B]: "a();\nb();\nc();", "src/scripts/new.ts": "a();" })[file] ?? assert.fail(`Must not read ${file}`);
+  assert.deepEqual(findChanges(undefined, git, read), {
+    [T]: [3], [A]: [5], [B]: [1, 2], [NODE_A]: [2], [NODE_B]: [1, 2, 3], "src/scripts/new.ts": [1],
+    [A_TEST]: [], "tools/tests/deleted.test.js": [], "notes.json": [],
   });
+});
+
+// A repository with one commit that holds the given files. `commit` replaces files, or deletes those without a text, and returns the new commit.
+function createRepository(t, files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "changes-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" });
+  const write = (changed) => {
+    for (const [file, text] of Object.entries(changed)) {
+      fs.rmSync(path.join(root, file), { force: true });
+      if (text === undefined) continue;
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    }
+  };
+  const commit = (changed) => {
+    write(changed);
+    git("add", ".");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "--message", "change");
+    return git("rev-parse", "HEAD").trim();
+  };
+  git("init", "--quiet");
+  git("config", "core.autocrlf", "false");
+  const first = commit(files);
+  return { git, write, commit, first, find: (since) => findChanges(since, git, (file) => fs.readFileSync(path.join(root, file), "utf8")) };
+}
+
+const LINES = "one();\ntwo();\nthree();\nfour();\nfive();\n";
+
+test("with a commit, all later changes count, also pushed ones, and none from before it", (t) => {
+  const { git, write, commit, find } = createRepository(t, { [T]: LINES, "src/scripts/old.ts": LINES });
+  const before = commit({ "src/scripts/old.ts": LINES.replace("one", "1") });
+  commit({ [T]: LINES.replace("two", "2") });
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.deepEqual(find(), {});
+
+  write({ [T]: LINES.replace("two", "2").replace("five", "5") });
+  assert.deepEqual(find(before), { [T]: [2, 5] });
+  assert.deepEqual(find(before.slice(0, 10)), { [T]: [2, 5] });
+  assert.deepEqual(find(), { [T]: [5] });
+});
+
+test("a commit that does not exist, or that is not part of the work, is an error", (t) => {
+  const { git, commit, first, find } = createRepository(t, { [T]: LINES });
+  const later = commit({ [T]: LINES.replace("two", "2") });
+  for (const since of ["", "nope", "1".repeat(40), `${first}..HEAD`, "HEAD~9"]) {
+    assert.throws(() => find(since), { message: `--since ${since}: this repository has no such commit` });
+  }
+  git("checkout", "--quiet", first);
+  assert.throws(() => find(later), /^Error: --since \w+: HEAD does not contain this commit\. After a rebase, look up its new hash with git log$/);
+});
+
+test("a deleted module selects nothing, a renamed one is selected with its changed lines, and so is a module with a deleted or renamed test", (t) => {
+  const { commit, first, find } = createRepository(t, {
+    "src/scripts/gone.ts": "gone();\n", "src/scripts/old.ts": LINES, [T]: "c();\n", "src/tests/util/c_test.ts": "test_c();\n",
+    "src/scripts/d.ts": "d();\n", "src/tests/d_test.ts": "test_d1();\ntest_d2();\n",
+  });
+  commit({
+    "src/scripts/gone.ts": undefined, "src/scripts/old.ts": undefined, "src/scripts/new.ts": LINES.replace("two", "2"),
+    "src/tests/util/c_test.ts": undefined, "src/tests/d_test.ts": undefined, "src/tests/e_test.ts": "test_d1();\ntest_d2();\n",
+  });
+  const changes = find(first);
+  assert.deepEqual(changes["src/scripts/new.ts"], [2]);
+  assert.deepEqual(scriptsToTest(Object.keys(changes), ["src/scripts/d.ts", "src/scripts/new.ts", T, "src/scripts/same.ts"]), ["src/scripts/d.ts", "src/scripts/new.ts", T]);
+});
+
+test("all lines of a ported module are new, also when it looks like its Lua script", (t) => {
+  const { commit, first, find } = createRepository(t, { "squirrel_madness/scripts/util/c.lua": LINES, "squirrel_madness/tests/util/c_test.lua": "test();\n" });
+  commit({
+    "squirrel_madness/scripts/util/c.lua": undefined, [T]: LINES,
+    "squirrel_madness/tests/util/c_test.lua": undefined, "src/tests/util/c_test.ts": "test();\n",
+  });
+  const changes = find(first);
+  assert.deepEqual(changes[T], [1, 2, 3, 4, 5]);
+  assert.deepEqual(scriptsToTest(Object.keys(changes), [A, T]), [T]);
 });
 
 test("a passed script gets one line, and more only when there is something to know", () => {
   const passed = `PASS 95 % (95 of 100 changes noticed) ${A}`;
   assert.deepEqual(judge(result(95)).lines, [passed]);
   assert.deepEqual(judge({ ...result(95), timedOut: 3 }).lines, [passed, "  3 changes only ran into the time limit, so the real score can be lower"]);
+  // Here, each of them is a proven endless loop.
+  assert.deepEqual(judge({ ...result(95), file: T, timedOut: 3 }).lines, [`PASS 95 % (95 of 100 changes noticed) ${T}`]);
   assert.deepEqual(judge(result(80), { score: 70, reason: "Harmless." }).lines, [`PASS 80 % (80 of 100 changes noticed) ${A}`]);
   assert.deepEqual(judge(result(70), { score: 70, reason: "Harmless." }).lines, [
     `PASS 70 % (70 of 100 changes noticed) ${A}`, "  Below 80 %, but the baseline has a reason: Harmless.",
@@ -124,7 +217,7 @@ test("a failed script names removed code as removed", () => {
 
 // Runs the check without a real measurement. `results` holds the results of each script.
 // Like the real ones, the run of a Lua script has no result when it fails, and the run of the Node scripts throws an error.
-function runCheck(named, changes, results = {}, baseline = {}) {
+function runCheck(args, changes, results = {}, baseline = {}) {
   const log = [];
   const measured = [];
   const measure = (file) => {
@@ -136,8 +229,13 @@ function runCheck(named, changes, results = {}, baseline = {}) {
     if (!files.every((file) => results[file])) throw new Error("Stryker failed");
     return files.map((file) => results[file]);
   };
-  const exitCode = main(named, {
-    changes, luaScripts: [A, B], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: (text) => log.push(text) },
+  const find = (since) => {
+    if (since === "wrong") throw new Error("no such commit");
+    return since === undefined ? changes : { ...changes, [T]: [7] };
+  };
+  const write = (text) => log.push(text);
+  const exitCode = main(args, {
+    find, modScripts: [A, B, T], nodeScripts: [NODE_A, NODE_B], readBaseline: () => baseline, measure, measureNode, out: { log: write, error: write },
   });
   return { exitCode, measured, output: log.join("\n") };
 }
@@ -180,6 +278,50 @@ test("with files as arguments the check measures only those", () => {
 
 test("--list prints the changed scripts as JSON and measures nothing", () => {
   assert.deepEqual(runCheck(["--list"], { [B]: [1], "README.md": [1] }), { exitCode: 0, measured: [], output: JSON.stringify([B]) });
+});
+
+const moduleResult = { ...result(95), file: T, mutantLines: [7, 8] };
+
+test("a TypeScript module fails with the survivors in its changed lines, and passes with an excuse for them", () => {
+  const weak = runCheck([], { [T]: [7], [A]: [8] }, { [T]: moduleResult, [A]: result(95) });
+  assert.equal(weak.exitCode, 1);
+  assert.deepEqual(weak.measured, [A, T]);
+  assert.match(weak.output, /FAIL 95 % .* src\/scripts\/util\/c\.ts\n  Your changed lines: 0 % \(0 of 1\)\n.*\n  src\/scripts\/util\/c\.ts:7 /);
+
+  const baseline = { [T]: { score: 95, survivors: [{ ...survivor, harmless: "It is never nil." }] } };
+  assert.equal(runCheck([], { [T]: [7] }, { [T]: moduleResult }, baseline).exitCode, 0);
+  assert.equal(runCheck([], { [T]: [] }, { [T]: { ...moduleResult, score: 79.9 } }).exitCode, 1);
+});
+
+test("--since selects the changes after the commit, also for --list and for named scripts, whose changed lines are judged", () => {
+  const { exitCode, measured, output } = runCheck(["--since", "abc"], {}, { [T]: moduleResult });
+  assert.deepEqual([exitCode, measured], [1, [T]]);
+  assert.match(output, /^Changes after the commit abc count\nMutation check of 1 scripts:/);
+
+  assert.deepEqual(runCheck(["--since", "abc", "--list"], {}), { exitCode: 0, measured: [], output: JSON.stringify([T]) });
+  assert.deepEqual(runCheck(["--list-node", "--since", "abc"], {}), { exitCode: 0, measured: [], output: "[]" });
+
+  const named = runCheck([T, "--since", "abc"], { [A]: [8] }, { [T]: moduleResult });
+  assert.deepEqual([named.exitCode, named.measured], [1, [T]]);
+  assert.match(named.output, /Your changed lines: 0 % \(0 of 1\)/);
+});
+
+test("a wrong or missing commit and an unknown option are errors, and nothing is measured", () => {
+  const cases = [[["--since", "wrong"], /^Error: no such commit$/], [["--since", "wrong", "--list"], /^Error: no such commit$/],
+    [["--since"], /^Error: .*--since.* missing/], [["--sinse", "abc"], /^Error: Unknown option '--sinse'/]];
+  for (const [args, message] of cases) {
+    const { exitCode, measured, output } = runCheck(args, { [A]: [8] }, { [A]: result(95) });
+    assert.deepEqual([exitCode, measured], [1, []], args.join(" "));
+    assert.match(output, message);
+  }
+});
+
+test("an error in the run of one script does not hide the results of the others", () => {
+  const { exitCode, output } = runCheck([], { [A]: [], [T]: [] }, {
+    get [A]() { throw new Error("The report is broken"); }, [T]: moduleResult,
+  });
+  assert.equal(exitCode, 1);
+  assert.match(output, new RegExp(`The report is broken\nERROR no result, .*: ${A}\nPASS .* ${T}\nMutation check: 2 scripts, 1 failed`));
 });
 
 const nodeResults = { [NODE_A]: { ...result(95), file: NODE_A }, [NODE_B]: { ...result(85), file: NODE_B } };
@@ -267,9 +409,33 @@ test("a Lua script is measured in bash, and an old result does not count when th
     return { status };
   };
   const file = "squirrel_madness/scripts/b/c/module.lua";
-  assert.deepEqual(measureLuaScript(file, { root, spawn: spawnWith(0) }), result(95));
+  assert.deepEqual(measureModScript(file, { root, spawn: spawnWith(0) }), result(95));
   assert.deepEqual(calls, [["bash", ["scripts/test-mutation.sh", file], { cwd: root, stdio: "inherit" }]]);
-  assert.equal(measureLuaScript(file, { root, spawn: spawnWith(1) }), undefined);
+  assert.equal(measureModScript(file, { root, spawn: spawnWith(1) }), undefined);
   // Without bash, there is no exit code.
-  assert.equal(measureLuaScript(file, { root, spawn: spawnWith(null) }), undefined);
+  assert.equal(measureModScript(file, { root, spawn: spawnWith(null) }), undefined);
+});
+
+test("a TypeScript module is measured in a Node process, and the results of an older run never count", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-mutation-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  const report = path.join(root, "mutation-reports", "util-c.ts.json");
+  const calls = [];
+  const measureWith = (status, text) => measureModScript(T, {
+    root,
+    spawn: (...call) => {
+      calls.push(call);
+      fs.mkdirSync(path.dirname(report), { recursive: true });
+      if (text) fs.writeFileSync(report, text);
+      return { status };
+    },
+  });
+  assert.deepEqual(measureWith(0, JSON.stringify(moduleResult)), moduleResult);
+  assert.deepEqual(calls, [[process.execPath, ["scripts/test-mutation.js", T], { cwd: root, stdio: "inherit" }]]);
+  assert.throws(() => measureWith(0), /ENOENT/, "the report of the run before is gone");
+
+  measureWith(0, JSON.stringify(moduleResult));
+  assert.equal(measureWith(1), undefined);
+  // After a signal, there is no exit code.
+  assert.equal(measureWith(null), undefined);
 });

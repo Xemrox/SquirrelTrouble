@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize } = require("../../scripts/collect-mutation-metrics.js");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { collect, summarize } = require("../../scripts/collect-mutation-metrics.js");
 
 const A = "squirrel_madness/scripts/a.lua";
 const B = "squirrel_madness/scripts/b/module.lua";
@@ -27,6 +30,20 @@ test("the details name the scripts like the details of the functions do", () => 
   const { details } = summarize(results([A, 1, 2], [B, 3, 4]), [A, B]);
   assert.deepEqual(details.map(({ file }) => file), ["a.lua", "b/module.lua"]);
   assert.deepEqual(details[0].survivors, [SURVIVOR]);
+});
+
+test("the results of the TypeScript modules do not change the numbers of the Lua scripts", () => {
+  const lua = summarize(results([A, 1, 2], [B, 3, 4]), [A, B]);
+  assert.deepEqual(summarize(results([A, 1, 2], ["src/scripts/c.ts", 0, 9], [B, 3, 4]), [A, B]), lua);
+});
+
+test("a folder can also hold results of TypeScript modules, but of no unknown script", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "metrics-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const all = results([A, 1, 2], ["src/scripts/c.ts", 0, 9]);
+  for (const [file, result] of all) fs.writeFileSync(path.join(folder, `${path.basename(file)}.json`), JSON.stringify(result));
+  assert.deepEqual(collect(folder, [A], [A, "src/scripts/c.ts"]), summarize(results([A, 1, 2]), [A]));
+  assert.throws(() => collect(folder, [A], [A]), /c\.ts does not belong/);
 });
 
 test("a night without results for every script is refused", () => {

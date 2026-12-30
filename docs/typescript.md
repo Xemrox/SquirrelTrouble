@@ -92,7 +92,7 @@ The example is [position.ts](../src/scripts/util/position.ts) with [its test](..
 
 1. Write the module to the same path in `src/`, for example `src/scripts/util/position.ts`. Keep the names of the functions and fields, so that the Lua code that uses the module does not change. Export each function and type with `export` where it is declared, and import other ported modules by a relative path.
 2. Write the test to the same path in `src/tests/`, with the same names of `describe` and `it`, and the same expected results.
-3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts` or `lua-test-helpers.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries.
+3. Delete the Lua module, its Lua test, the line of the test in `squirrel_madness/scripts/tests.lua`, and the declaration of the module in `lua-modules.d.ts` or `lua-test-helpers.d.ts`. In `tools/crap-baseline.json` and `tools/mutation-baseline.json`, delete its entries. The new module needs a [new mutation score](quality-gates.md#baseline-of-the-mutation-scores), because the tools for the two languages make different changes.
 4. Run the checks that [AGENTS.md](../AGENTS.md#testing) names for a change to Lua code and for a change in `src/`. `pnpm test` [compares the names of the tests](#compare-the-names-of-the-tests): none may be missing.
 
 Where the types do not fit the Lua code:

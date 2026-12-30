@@ -30,7 +30,14 @@ test("the results have the format of a Lua script", () => {
     timedOut: 1,
     survivors: [
       { line: 2, column: 2, code: "a + 1;", operator: "ArithmeticOperator", original: "a + 1", replacement: "a - 1" },
-      { line: 2, column: 2, code: "a + 1;", operator: "ArithmeticOperator", original: "a + 1", replacement: "{ … }" },
+      {
+        line: 2,
+        column: 2,
+        code: "a + 1;",
+        operator: "ArithmeticOperator",
+        original: "a + 1",
+        replacement: "{ … } #a22b1e1f",
+      },
     ],
     mutantLines: [2, 2, 2, 2],
     untranslatable: [

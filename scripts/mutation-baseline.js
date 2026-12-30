@@ -2,26 +2,30 @@
 //
 // It replaces the entry of each script that has new results, and keeps all others. It also keeps the reason that somebody
 // wrote into an entry, until the script reaches the target, and the text in `harmless` of a survivor.
-// Every Lua script belongs into the baseline. A Node script needs an entry only when it holds an excuse for a survivor.
-// `--list` prints every Lua script that belongs into the baseline, as a JSON list.
+// Every Lua script and every TypeScript module belongs into the baseline. A Node script needs an entry only when it holds an excuse
+// for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
 const fs = require("node:fs");
 const path = require("node:path");
 const { listNodeScripts } = require("./test-mutation.js");
 
 const TARGET = 80;
 const ROOT = path.join(__dirname, "..");
-const SCRIPTS = "squirrel_madness/scripts";
 const BASELINE = path.join(ROOT, "tools", "mutation-baseline.json");
-const LEFT_OUT = ["tests.lua"];
+// The tests calculate with the constants, so they pass with other values too.
+const LEFT_OUT = ["squirrel_madness/scripts/tests.lua", "src/scripts/constants.ts"];
 
-function listLuaScripts() {
+function listFiles(folder) {
   return fs
-    .readdirSync(path.join(ROOT, SCRIPTS), { recursive: true })
-    .map((name) => name.replaceAll("\\", "/"))
-    .filter((name) => name.endsWith(".lua") && !LEFT_OUT.includes(name))
-    .map((name) => `${SCRIPTS}/${name}`)
+    .readdirSync(path.join(ROOT, folder), { recursive: true })
+    .map((name) => `${folder}/${name.replaceAll("\\", "/")}`)
+    .filter((file) => !LEFT_OUT.includes(file))
     .sort();
 }
+
+const listLuaScripts = () => listFiles("squirrel_madness/scripts").filter((file) => file.endsWith(".lua"));
+
+// Every script of the mod that has a mutation score, in both languages.
+const listModScripts = () => [...listLuaScripts(), ...listFiles("src/scripts").filter((file) => /(?<!\.d)\.ts$/.test(file))];
 
 function findJsonFiles(input) {
   if (!fs.statSync(input).isDirectory()) return [input];
@@ -99,8 +103,9 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
     output.push(`Below ${TARGET} % without a reason:`, ...weak.map((file) => `  ${baseline[file].score.toFixed(1).padStart(4)} %  ${file}`));
   }
   // A change that ran into the time limit counts as noticed, but this does not prove that a test noticed it.
+  // For a TypeScript module, it is a proven endless loop.
   const uncertain = Object.keys(baseline)
-    .filter((file) => baseline[file].timedOut > 0)
+    .filter((file) => baseline[file].timedOut > 0 && !file.endsWith(".ts"))
     .sort((a, b) => baseline[b].timedOut / baseline[b].mutants - baseline[a].timedOut / baseline[a].mutants);
   if (uncertain.length > 0) output.push("Changes that only ran into the time limit, so the real score can be lower:");
   for (const file of uncertain) {
@@ -111,7 +116,7 @@ function updateBaseline(baselineFile, scripts, inputs, nodeScripts = []) {
   return output;
 }
 
-module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, readResults, updateBaseline };
+module.exports = { BASELINE, TARGET, findHarmless, listLuaScripts, listModScripts, readResults, updateBaseline };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -119,8 +124,8 @@ if (require.main === module) {
     console.error("Usage: mutation-baseline.js <JSON file or folder>... | --list");
     process.exitCode = 1;
   } else if (args[0] === "--list") {
-    console.log(JSON.stringify(listLuaScripts()));
+    console.log(JSON.stringify(listModScripts()));
   } else {
-    console.log(updateBaseline(BASELINE, listLuaScripts(), args, listNodeScripts()).join("\n"));
+    console.log(updateBaseline(BASELINE, listModScripts(), args, listNodeScripts()).join("\n"));
   }
 }

@@ -16,7 +16,7 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 | `pnpm run lint:lua`, `pnpm run check:types` | runs on GitHub after the push | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for [Node scripts](#mutation-tests-of-the-node-scripts) | yes | yes | yes |
 | `pnpm run test:mutation` and `pnpm run check:mutation` for Lua scripts | runs on GitHub, see [Mutation tests](#mutation-tests) | needs a Linux Factorio, see below | yes |
-| `pnpm run test:mutation` for [TypeScript modules](#mutation-tests-of-the-typescript-modules) | yes, but nobody tried it yet | needs a Linux Factorio, see below | yes |
+| `pnpm run test:mutation` and `pnpm run check:mutation` for [TypeScript modules](#mutation-tests-of-the-typescript-modules) | yes, but nobody tried it yet | needs a Linux Factorio, see below | yes |
 
 1. Install Node.js 22 and run `pnpm install` in the root of the repository. In WSL, `pnpm run lint:lua` also needs glibc 2.38 or newer, for example from Ubuntu 24.04. Ubuntu 22.04 is too old.
 2. Create `.env.local` in the root of the repository with the path to Factorio 2.1. Use only the line for your system:
@@ -57,13 +57,13 @@ Two gates go beyond `pnpm test`: the **CRAP check** finds complex functions with
 
 <https://yulivee.github.io/SquirrelTrouble/metrics/> shows how the test count, the line and branch coverage, and the CRAP scores develop. Its heatmap leads from a module to its files and functions. It also shows which functions are both complex and badly tested. Every push to `main` that passes all checks adds one point, so after a failed run the page shows the last good merge. A merge that changes only documentation adds no point, because it is not measured.
 
-The mutation scores are those of the Lua scripts. They come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
+The mutation scores are those of the Lua scripts, because a total of both languages would say nothing: the tools make [different changes](#mutation-tests-of-the-typescript-modules). They come from the [nightly run](#mutation-tests), so they can belong to an older commit than the other numbers. The page names that commit. Click a tile of the heatmap to see which changes no test notices in a file.
 
 The dashboard shows only the Lua functions. The TypeScript functions are not on it yet.
 
 - [collect-metrics.js](../scripts/collect-metrics.js) reads the numbers from the last `pnpm run check:crap` and `pnpm run test:branches`. The `metrics` artifact of the run on GitHub holds the result.
 - [publish-metrics.sh](../scripts/publish-metrics.sh) adds the totals to `history.jsonl` on the `metrics` branch and keeps the functions of the newest merge in `latest.json`. For the mutation scores it does the same with `mutation-history.jsonl` and `mutation-latest.json`. This branch holds the only copy of the history, so do not delete it.
-- [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all scripts. It fails when a script is missing, so the page never shows an incomplete night.
+- [collect-mutation-metrics.js](../scripts/collect-mutation-metrics.js) joins the results of all Lua scripts. It fails when one is missing, so the page never shows an incomplete night.
 - [tools/dashboard/index.html](../tools/dashboard/index.html) is the page. To preview it, put the four files from the `metrics` branch next to it and serve the folder, for example with `pnpm dlx http-server tools/dashboard`. Do not commit these files.
 - The root of the site is free for a page that presents the mod. Each deployment replaces the whole site, so the `dashboard` jobs in [checks.yml](../.github/workflows-disabled/checks.yml) and [mutation.yml](../.github/workflows-disabled/mutation.yml) must both publish that page together with the dashboard.
 
@@ -139,8 +139,8 @@ The script builds the mod only once, in a temporary folder. The tests of each ch
 Slow tests are groups that simulate a long time in the game. They have a tag directly before their `describe`, for example `tags("slow_belts")`. All groups with the same tag run one after the other in one game. Every test without such a tag counts as fast, so give a new group that needs more than a second the tag `slow_other`. Before the first change, the script runs the full suite and all parts once. It stops when they do not contain the same tests.
 
 - **Local:** `pnpm run test:mutation <lua file>` writes the results to `mutation-reports/`. Two runs at the same time do not disturb each other, unless they test the same file: then the last one to finish overwrites the results of the other.
-- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every Lua script, each in its own job, and all [Node scripts](#mutation-tests-of-the-node-scripts) in one job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
-- **Every night:** the same workflow tests every script on `main` and publishes the scores of the Lua scripts on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a Lua script fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`.
+- **GitHub:** push your branch, then run `gh workflow run mutation.yml --ref <branch> -f file=<lua file>`. Without `--ref` it tests `main`. The artifact of the run holds the results. With `file=all` it tests every Lua script and TypeScript module, each in its own job, and all [Node scripts](#mutation-tests-of-the-node-scripts) in one job, see [Baseline of the mutation scores](#baseline-of-the-mutation-scores).
+- **Every night:** the same workflow tests every script on `main` and publishes the scores of the Lua scripts on the [dashboard](#dashboard). It skips the night when `main` has no new commit. When the job of a Lua script or a TypeScript module fails, the dashboard keeps the last complete night: repeat the failed jobs with `gh run rerun <run id> --failed`. To update the dashboard at once, run `gh workflow run mutation.yml -f file=all`.
 
 Each run writes two files with the name of the script, for example `squirrels-flee`:
 
@@ -171,7 +171,7 @@ The [nightly run](#mutation-tests) on GitHub measures all Node scripts in the jo
 The results go to `mutation-reports-node/`, with one `.json` file for each script. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. The web page has the name of the script, or `index.html` after a run with all scripts. These differences matter when you read the results:
 
 - A change that no test reaches is a survivor too. The web page shows it as "no coverage".
-- Of a change over several lines, the `.json` file holds only the first and the last line.
+- Of a change over several lines, the `.json` file holds only the first and the last line, and a number that changes with the text between them.
 - The condition `require.main === module` does not count. With a change there, each test that loads the script would start it, and with it Factorio or Stryker. So start a script only behind this condition, and keep the code there short: no test reaches it.
 - A comment such as `// Stryker disable` in a script makes the run fail, because it would hide a survivor.
 - `asset-paths.test.js` does not run, because it needs an installed Factorio. It tests no script.
@@ -203,52 +203,54 @@ When something else stops the game three times, for example the system because n
 A run first deletes the old results of the module. The new ones go to `mutation-reports/`, for example `util-position.ts.json` and `util-position.ts.html`. They have the same format as [those of a Lua script](#mutation-tests), and the target is the same. These differences matter when you read the results:
 
 - A change that no test reaches is a survivor too. The web page shows it as "no coverage".
-- Of a change over several lines, the `.json` file holds only the first and the last line.
+- Of a change over several lines, the `.json` file holds only the first and the last line, and a number that changes with the text between them.
 - The `.json` file counts an endless loop in `timedOut`. The second run already checked it with 100 times the work, so a new measurement gives the same.
 - The web page shows for each change which test noticed it. An error in the module itself names a line of the build with the changes, not of your file.
 - Stryker does not change types, imports, single numbers, and the values of an `enum`.
 - When TypeScriptToLua cannot translate a change, the change does not count. The output, `untranslatable` in the `.json` file, and the web page ("compile error") list it with the reason.
 - A comment such as `// Stryker disable` in a module makes the run fail, because it would hide a survivor.
 
-The mutation check, the baseline, and the runs on GitHub do not use TypeScript modules yet.
+The [mutation check](#mutation-check) and the [baseline](#baseline-of-the-mutation-scores) use these results in the same way as those of a Lua script.
 
 ### Mutation check
 
-Run `pnpm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each script that changed since your branch left `main`, also when only its test file changed. This also counts when you deleted the test file, or renamed the script or its test file. Uncommitted changes count too. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
+Run `pnpm run check:mutation` when your change is finished and all other checks pass. It runs the mutation tests of each Lua script, TypeScript module, and Node script that changed since your branch left `main`, also when only its test file changed. This also counts when you deleted the test file, or renamed the script or its test file. Uncommitted changes count too. After a [port](typescript.md#port-a-module), all lines of the new module count as changed. Most scripts need a few minutes, the largest about 15. When other mutation tests run on the same computer, they share its CPUs, and the check can take much longer.
 
-**Work with several pushes:** when a package or a spec takes more than one push, run the check once, on the last commit and before its push. It then has to cover all commits of the work, but it compares with `origin/main`, which already contains the earlier ones. So set `origin/main` to the commit before the work for this one run. `git fetch` sets it back:
+**Work with several pushes:** when a package or a spec takes more than one push, run the check once, on the last commit and before its push. It then has to cover all commits of the work, but it compares with `origin/main`, which already contains the earlier ones. So name the last commit before the work. All changes after it count, also the pushed and the uncommitted ones:
 
 ```bash
-git update-ref refs/remotes/origin/main <commit before the work>
-pnpm run check:mutation
-git fetch origin
+pnpm run check:mutation --since <commit before the work>
 ```
 
-The check measures all Node scripts when a `.js` file in `scripts/` or any file in `tools/tests/` changed. This also counts when you deleted or renamed the file. The check does not select single scripts, because the name of a Node test does not always say which scripts it tests. All of them together need a few minutes. A change to `package.json` or `pnpm-lock.yaml` alone does not start them: when a new version of a package lowers a score, the [nightly run](#mutation-tests-of-the-node-scripts) shows it.
+When other work is in the same range, add the scripts of your work to the command. Then it measures only those, and still judges their changed lines. To see which scripts of the mod changed, add `--list` instead. A commit that does not exist, or that is not part of the history of `HEAD`, is an error.
+
+The check measures all Node scripts when a `.js` file in `scripts/` or any file in `tools/tests/` changed. This also counts when you deleted or renamed the file. The check does not select single scripts, because the name of a Node test does not always say which scripts it tests. All of them together need a few minutes. The check does not measure the code in `tooling/`, because no mutation tests exist for it. A change to `package.json` or `pnpm-lock.yaml` alone does not start them: when a new version of a package lowers a score, the [nightly run](#mutation-tests-of-the-node-scripts) shows it.
 
 The check fails in two cases:
 
 - The lines that you added or changed score below 80 %. Then it prints the survivors in these lines. Without this rule, new code without tests could pass in a large script that is otherwise well tested.
 - The whole script scores below 80 %. Then it prints all survivors of the script.
 
+It also fails when a script has no result. The results of the other scripts still appear.
+
 Add tests for the survivors, and run the check again until it passes. To repeat it for one script only, use `pnpm run check:mutation <script>`, for example with `scripts/check-crap.js`.
 
 When the remaining survivors leave the behavior of the mod or of the Node script unchanged, no test can bring the score to 80 %. Then commit your work, [add the results to the baseline](#baseline-of-the-mutation-scores), and explain the survivors there:
 
-- **Your changed lines score below 80 %:** add `"harmless": "<why>"` to the line of each harmless survivor. The check then leaves it out of the score of your changed lines. The text stays when the survivor moves to another line, but not when its code changes.
+- **Your changed lines score below 80 %:** add `"harmless": "<why>"` to the line of each harmless survivor. The check then leaves it out of the score of your changed lines. The text stays when the survivor moves to another line, but not when its code changes, also inside a change over several lines.
 - **The whole script scores below 80 %:** write into the `reason` of the entry why each survivor is harmless. The check then accepts the score in the baseline, but no lower one.
 
 Commit the baseline, and run the check again until it passes.
 
 A person must approve each new `harmless` text and each new `reason`. We push without pull requests, so ask for this approval before you commit the text. Only for a pull request, for example from another contributor, GitHub asks too: the job `Excuses for weak tests` lists them in a comment on the pull request and blocks the merge. After you checked that every reason is true, add the label `harmless-approved`. When the reasons change later, or a `reason` covers a lower score, the job removes the label. Agents never set this label.
 
-Every push to `main` runs the same check on GitHub. Each changed Lua script has its own job. The job `Mutation tests of the Node scripts` measures all Node scripts, without Factorio, and runs only when the change needs them, by the rule above. The job `Mutation check` fails when one of these jobs fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
+Every push to `main` runs the same check on GitHub. Each changed Lua script and TypeScript module has its own job. The job `Mutation tests of the Node scripts` measures all Node scripts, without Factorio, and runs only when the change needs them, by the rule above. The job `Mutation check` fails when one of these jobs fails, and the log of the failed job prints the survivors. Most jobs need a few minutes, the longest about 20.
 
 On Windows without WSL the check cannot measure Lua scripts, because it needs a Linux Factorio. It reports each changed Lua script as `ERROR no result` and fails, but it still judges the Node scripts. For the Lua scripts, use the check on GitHub after the push.
 
 ### Baseline of the mutation scores
 
-`tools/mutation-baseline.json` shows where tests are missing. For each Lua script it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit. The [mutation check](#mutation-check) uses only the entries with a `reason`. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
+`tools/mutation-baseline.json` shows where tests are missing. For each Lua script and each TypeScript module it holds the score, the survivors, the commit that was measured, and in `timedOut` how many changes only ran into the time limit, or for a TypeScript module, started an endless loop. `constants.ts` is not in it: the tests calculate with the constants, so they pass with other values too. The [mutation check](#mutation-check) uses only the entries with a `reason`. [mutation-baseline.js](../scripts/mutation-baseline.js) writes the results of new runs into it. The commands below work on Windows, WSL, and Linux.
 
 **After you changed a script or its tests:** commit your work, run the mutation tests of the script, and add the results:
 
@@ -267,7 +269,7 @@ This changes only the entry of that script. A Node script needs an entry only wh
    ```
 
 2. Find the id of the run with `gh run list --workflow mutation.yml`, and wait until the run ends. If jobs failed, repeat only those with `gh run rerun <run id> --failed`. They use the same commit again. GitHub stops a job after 350 minutes, and then it stores no results. Only as an exception, measure such a script on your own machine, on the same commit. Then write this into the `reason` of its entry by hand, because the entry does not show where the score comes from.
-3. Download the results of the Lua scripts into a new folder, and update the baseline. The pattern leaves out the results of the Node scripts, which need no entry:
+3. Download the results of the Lua scripts and TypeScript modules into a new folder, and update the baseline. The pattern leaves out the results of the Node scripts, which need no entry:
 
    ```bash
    gh run download <run id> -D mutation-reports/all -p "mutation-*"
@@ -276,7 +278,7 @@ This changes only the entry of that script. A Node script needs an entry only wh
 
 The command prints the scripts that are not in the baseline yet, and the scripts below 80 % without a reason. Add tests for those scripts.
 
-It also prints each script with changes that only ran into the time limit, the highest share first. These changes count as noticed, but they do not prove that a test noticed them. So the command shows the range of the score: the lower value counts them as survivors. When the lower value is below 80 % and the changes cannot cause an endless loop, measure the script again before you trust its score.
+It also prints each Lua script with changes that only ran into the time limit, the highest share first. These changes count as noticed, but they do not prove that a test noticed them. So the command shows the range of the score: the lower value counts them as survivors. When the lower value is below 80 % and the changes cannot cause an endless loop, measure the script again before you trust its score.
 
 If useful tests cannot bring a script to 80 %, write the reason into its entry by hand:
 

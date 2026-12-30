@@ -67,6 +67,14 @@ test("a new or changed text of a survivor is an excuse, and so is one in a new s
   assert.equal(findExcuses({}, baseline([harmless])).length, 1);
 });
 
+test("a TypeScript module has excuses too, and another block with the same first and last line needs its own", () => {
+  const block = { line: 2, column: 8, code: "if (a) {", original: "{ … } #1a2b3c4d", replacement: "{}", harmless: "It only saves time." };
+  const module = (...survivors) => ({ "src/scripts/a.ts": { score: 90, survivors } });
+  assert.deepEqual(findExcuses(module(block), module({ ...block, line: 9 })), []);
+  const [{ file, text }, ...others] = findExcuses(module(block), module(block, { ...block, original: "{ … } #99999999" }));
+  assert.deepEqual([file, text, others], ["src/scripts/a.ts", "It only saves time.", []]);
+});
+
 test("a reason for a whole script is an excuse when it is new, and when it now covers a lower score", () => {
   const weak = (score) => baseline([], { score, reason: "Harmless." });
   assert.equal(findExcuses(baseline([], { score: 70 }), weak(70)).length, 1);
