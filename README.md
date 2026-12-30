@@ -18,7 +18,7 @@ You can work on Windows, in WSL, and on Linux. **Tested so far: only Linux.** No
 | Mutation tests of the mod | yes | needs [a second Factorio](#mutation-tests-in-wsl) | yes |
 | [Debugger](#debugger) | yes | with VS Code on Windows | yes |
 
-1. Install **Factorio 2.1**: the game for Windows, also when you work in WSL, or the game for Linux. For tests on Linux, the [headless server](https://factorio.com/download) is enough. `bash scripts/install-factorio.sh <folder>` downloads the right version into a folder that exists.
+1. Install **Factorio 2.1**: the game for Windows, also when you work in WSL, or the game for Linux. For tests on Linux, the [headless server](https://factorio.com/download) is enough. `node tooling/install-factorio.ts <folder>` downloads the right version, and needs `curl`, `tar`, `xz` and Node.js, but no `pnpm install`. When the version changes, it moves the old installation to `factorio-old-*`, because it can hold saves.
 2. Install **Node.js 22.18 or newer** on the system where you run the commands. In WSL, also install it on Windows, because the game for Windows needs it.
 3. In WSL, check out the repository on the Windows file system, for example at `/mnt/c/Code/SquirrelTrouble`, which is `C:\Code\SquirrelTrouble` on Windows.
 4. Install pnpm, and then the packages in the root of the repository:
@@ -54,7 +54,7 @@ They need a Factorio for Linux.
 
    ```bash
    mkdir -p ~/factorio-headless
-   bash scripts/install-factorio.sh ~/factorio-headless
+   node tooling/install-factorio.ts ~/factorio-headless
    ```
 
 2. Add a second path to `.env.local`, and leave `FACTORIO_PATH` on the Windows game:
