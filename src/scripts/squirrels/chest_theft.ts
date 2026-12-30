@@ -1,7 +1,7 @@
 // A squirrel steals from a chest.
 
 import type { LuaEntity, LuaInventory, uint32 } from "factorio:runtime";
-import * as cooldowns from "scripts.squirrels.cooldowns";
+import * as cooldowns from "./cooldowns";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
 import * as carrying_ops from "./carrying";

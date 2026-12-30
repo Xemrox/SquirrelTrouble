@@ -1,9 +1,9 @@
 // Behavioral tests for scripts/squirrels/feeder_visit.ts.
 
 import type { LuaEntity, LuaInventory, LuaPlayer, uint32 } from "factorio:runtime";
-import * as excursion from "scripts.squirrels.excursion";
+import * as excursion from "../../scripts/squirrels/excursion";
 import * as squirrels from "scripts.squirrels.module";
-import * as variant_ops from "scripts.squirrels.variant";
+import * as variant_ops from "../../scripts/squirrels/variant";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";

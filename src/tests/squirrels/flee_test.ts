@@ -2,7 +2,7 @@
 // lasts, where the squirrel runs, and when it makes no progress.
 
 import type { Command, LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import * as excursion from "scripts.squirrels.excursion";
+import * as excursion from "../../scripts/squirrels/excursion";
 import * as squirrels from "scripts.squirrels.module";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";

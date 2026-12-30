@@ -10,7 +10,7 @@ on:
       file:
         description: Lua file or TypeScript module to change, "node" for the Node scripts, or "all" for every script
         required: true
-        default: squirrel_madness/scripts/squirrels/variant.lua
+        default: squirrel_madness/scripts/squirrels/module.lua
 
 permissions:
   contents: read

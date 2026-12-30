@@ -3,10 +3,10 @@
 
 import type { ItemStackDefinition, LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as cooldowns from "scripts.squirrels.cooldowns";
-import * as excursion from "scripts.squirrels.excursion";
+import * as cooldowns from "../../scripts/squirrels/cooldowns";
+import * as excursion from "../../scripts/squirrels/excursion";
 import * as squirrels from "scripts.squirrels.module";
-import * as targeting from "scripts.squirrels.targeting";
+import * as targeting from "../../scripts/squirrels/targeting";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
@@ -134,7 +134,7 @@ function plate_count(belt: LuaEntity, quality = "normal"): uint32 {
 }
 
 function is_on_cooldown(belt: LuaEntity): boolean {
-  return cooldowns.target_is_on_cooldown(belt, FIELD_TICK) === true;
+  return cooldowns.target_is_on_cooldown(belt, FIELD_TICK);
 }
 
 function assert_waits_for_next_grab(record: SquirrelRecord): void {

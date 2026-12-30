@@ -5,7 +5,6 @@
 
 import type { EventId, ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
 import * as squirrels from "scripts.squirrels.module";
-import * as variant from "scripts.squirrels.variant";
 import * as util from "util";
 import * as constants from "../scripts/constants";
 import * as feeders from "../scripts/feeders/module";
@@ -15,6 +14,7 @@ import * as runtime from "../scripts/runtime";
 import * as selection from "../scripts/selection/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as squirrel_storage from "../scripts/squirrels/storage";
+import * as variant from "../scripts/squirrels/variant";
 import { ensure, type Region } from "../scripts/storage";
 import * as player_messages from "./player_messages";
 import * as scene from "./scene";

@@ -1,8 +1,8 @@
 // A squirrel sits on a belt and rides along: it inspects the belt, or it steals from it.
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
-import * as cooldowns from "scripts.squirrels.cooldowns";
-import * as targeting from "scripts.squirrels.targeting";
+import * as cooldowns from "./cooldowns";
+import * as targeting from "./targeting";
 import * as constants from "../constants";
 import * as feeders from "../feeders/module";
 import type { SquirrelRecord } from "../storage";

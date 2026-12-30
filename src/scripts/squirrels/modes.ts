@@ -5,8 +5,8 @@
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as excursion from "scripts.squirrels.excursion";
-import * as variant_ops from "scripts.squirrels.variant";
+import * as excursion from "./excursion";
+import * as variant_ops from "./variant";
 import * as constants from "../constants";
 import type { RegionReport } from "../regions/module";
 import type { SquirrelInAnyMode, SquirrelIntent, SquirrelMode, SquirrelRecord, SquirrelTarget } from "../storage";

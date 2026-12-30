@@ -1,15 +1,4 @@
 {
-  "squirrel_madness/scripts/squirrels/cooldowns.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 95.2,
-    "mutants": 42,
-    "noticed": 40,
-    "timedOut": 0,
-    "survivors": [
-      {"line":13,"column":36,"code":"return until_tick and until_tick > tick","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":26,"column":19,"code":"if until_tick <= tick then","operator":"relational_operator","original":"<=","replacement":"=="}
-    ]
-  },
   "squirrel_madness/scripts/squirrels/debug.lua": {
     "commit": "2662ec17580f4d15b50ceb986fb8b6ed98ea9184",
     "score": 97.1,
@@ -36,56 +25,6 @@
       {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":"<="},
       {"line":186,"column":18,"code":"if record.mode == \"roam\" and approach_excursion_target(record, entity, tick) then","operator":"relational_operator","original":"==","replacement":">="}
     ]
-  },
-  "squirrel_madness/scripts/squirrels/excursion.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 77.4,
-    "mutants": 31,
-    "noticed": 24,
-    "timedOut": 0,
-    "reason": "All 7 survivors leave the behaviour of the game unchanged: 4 only shorten `return nil, nil` to `return nil`, and the other 3 differ only in states that the game never creates or in a value that the caller ignores.",
-    "survivors": [
-      {"line":35,"column":18,"code":"if record.mode ~= \"roam\" or not (focus and record.excursion_intent) then","operator":"relational_operator","original":"~=","replacement":"<"},
-      {"line":35,"column":42,"code":"if record.mode ~= \"roam\" or not (focus and record.excursion_intent) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":36,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":42,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":46,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":56,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
-      {"line":56,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/item_choice.lua": {
-    "commit": "226782d622fb2f12ecc5eabbc1f244426374dd80",
-    "score": 90,
-    "mutants": 160,
-    "noticed": 144,
-    "timedOut": 0,
-    "survivors": [
-      {"line":30,"column":3,"code":"return false","operator":"control_flow","original":"return false","replacement":""},
-      {"line":30,"column":10,"code":"return false","operator":"control_flow","original":"false","replacement":"nil"},
-      {"line":54,"column":52,"code":"if prototype.fuel_value and prototype.fuel_value > 0 then","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":96,"column":13,"code":"if line and line.valid then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":102,"column":32,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":127,"column":21,"code":"and entity.name ~= constants.names.stash","operator":"relational_operator","original":"~=","replacement":">"},
-      {"line":139,"column":21,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":139,"column":41,"code":"if not (inventory and inventory.valid and not inventory.is_empty()) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":140,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":148,"column":26,"code":"if not best or score > best_score then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":166,"column":45,"code":"if feeder_inventory.get_nut_count(entity) <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
-      {"line":181,"column":18,"code":"if target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":183,"column":22,"code":"elseif target_type == \"chest\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":185,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":185,"column":22,"code":"elseif target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":189,"column":3,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/lifecycle.lua": {
-    "commit": "168780c0801357e58074c326263d86cb2f0bbe58",
-    "score": 100,
-    "mutants": 14,
-    "noticed": 14,
-    "timedOut": 0,
-    "survivors": []
   },
   "squirrel_madness/scripts/squirrels/module.lua": {
     "commit": "58b0750379c41aeb256489c6310f6a517b279862",
@@ -155,84 +94,6 @@
       {"line":293,"column":25,"code":"if remaining_capacity <= 0 then","operator":"relational_operator","original":"<=","replacement":"=="},
       {"line":294,"column":5,"code":"return 0","operator":"control_flow","original":"return 0","replacement":""},
       {"line":304,"column":17,"code":"while created < spawn_budget do","operator":"relational_operator","original":"<","replacement":"~="}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/record.lua": {
-    "commit": "9b6fe6549ec078a6882b19bb0e787b564f26a144",
-    "score": 91.7,
-    "mutants": 73,
-    "noticed": 67,
-    "timedOut": 0,
-    "survivors": [
-      {"line":64,"column":38,"code":"if not (is_squirrel_entity(entity) and entity.unit_number) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":65,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":79,"column":26,"code":"if other_force.valid and other_force.name ~= force.name then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":113,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":142,"column":5,"code":"return","operator":"control_flow","original":"return","replacement":""},
-      {"line":155,"column":25,"code":"if region_entry.count == 0 then","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/targeting.lua": {
-    "commit": "6dd57ded0357f1c2bde4e612ac6615a4d6197eec",
-    "score": 86.4,
-    "mutants": 184,
-    "noticed": 159,
-    "timedOut": 0,
-    "survivors": [
-      {"line":28,"column":20,"code":"or target_type == \"belt\" and feeders.find_protecting_feeder(entity.surface.index, entity.position) ~= nil","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":58,"column":60,"code":"if max_distance_from_origin and current_distance_squared > (max_distance_from_origin * max_distance_from_origin) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":63,"column":49,"code":"local target_radius = opportunity.target_type == \"belt\"","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":68,"column":78,"code":"if math2d.position.distance_squared(record.home_position, entity.position) > (target_radius * target_radius) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":80,"column":28,"code":"if candidate.target_type == \"belt\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":82,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":82,"column":32,"code":"elseif candidate.target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":97,"column":5,"code":"return 4","operator":"control_flow","original":"return 4","replacement":""},
-      {"line":101,"column":18,"code":"if target_type == \"feeder\" then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":103,"column":66,"code":"desirability = desirability + 18 + math.min(habitat_pressure / 8, 10)","operator":"arithmetic_operator","original":"/","replacement":"*"},
-      {"line":120,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":123,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":"<="},
-      {"line":123,"column":98,"code":"local opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent == \"inspect\")","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":125,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":130,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":147,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
-      {"line":147,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":159,"column":53,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="},
-      {"line":183,"column":5,"code":"return nil, nil","operator":"control_flow","original":"return nil, nil","replacement":""},
-      {"line":183,"column":12,"code":"return nil, nil","operator":"control_flow","original":"nil, nil","replacement":"nil"},
-      {"line":233,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":243,"column":48,"code":"if opportunity and opportunity.item_name == item_name then","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":245,"column":22,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":245,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":"~="},
-      {"line":245,"column":55,"code":"if candidate and (not best or candidate.score > best.score) then","operator":"relational_operator","original":">","replacement":">="}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/variant.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 86.3,
-    "mutants": 44,
-    "noticed": 38,
-    "timedOut": 0,
-    "survivors": [
-      {"line":19,"column":23,"code":"if not (replacement and replacement.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":20,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":23,"column":110,"code":"replacement.health = math.min(entity.health or replacement.health --[[@as number]], replacement.max_health or replacement.health)","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":51,"column":5,"code":"return entity","operator":"control_flow","original":"return entity","replacement":""},
-      {"line":51,"column":12,"code":"return entity","operator":"control_flow","original":"entity","replacement":"nil"},
-      {"line":63,"column":48,"code":"if entity and entity.valid and entity.name == constants.names.squirrel_panicked then","operator":"relational_operator","original":"==","replacement":"<="}
-    ]
-  },
-  "squirrel_madness/scripts/squirrels/view.lua": {
-    "commit": "fa633e6cd8eaa38243cfaf627190694cdda428f6",
-    "score": 89.1,
-    "mutants": 46,
-    "noticed": 41,
-    "timedOut": 0,
-    "survivors": [
-      {"line":61,"column":18,"code":"if not (record and entity and entity.valid) then","operator":"logical_operator","original":"and","replacement":"or"},
-      {"line":77,"column":36,"code":"belt_pose_render = entity.name == constants.names.squirrel_sitting,","operator":"relational_operator","original":"==","replacement":">="},
-      {"line":97,"column":122,"code":"local state, report = state_ops.squirrel_state_for_region(record.surface_index, record.region_x, record.region_y, tick or game.tick)","operator":"logical_operator","original":"or","replacement":"and"},
-      {"line":100,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""},
-      {"line":103,"column":80,"code":"local belt_interest_radius = intent_ops.state_wander_distance(state, report) + local_radius","operator":"arithmetic_operator","original":"+","replacement":"*"}
     ]
   },
   "squirrel_madness/scripts/surface_data.lua": {

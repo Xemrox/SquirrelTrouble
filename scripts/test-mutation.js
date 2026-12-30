@@ -1,6 +1,6 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
-//   test-mutation.js squirrel_madness/scripts/squirrels/variant.lua  a Lua script, needs Linux: see test-mutation.sh
+//   test-mutation.js squirrel_madness/scripts/squirrels/module.lua  a Lua script, needs Linux: see test-mutation.sh
 //   test-mutation.js src/scripts/regions/math.ts...                  one or several TypeScript modules of the mod: see tooling/mutation/
 //   test-mutation.js scripts/check-crap.js                           a Node script, works on every system without Factorio
 //   test-mutation.js scripts                                         all Node scripts

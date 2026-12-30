@@ -1,7 +1,7 @@
 // Behavioral tests for scripts/squirrels/chest_theft.ts.
 
 import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
-import * as cooldowns from "scripts.squirrels.cooldowns";
+import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as squirrels from "scripts.squirrels.module";
 import * as field from "tests.squirrels.field";
 import * as constants from "../../scripts/constants";

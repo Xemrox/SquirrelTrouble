@@ -19,7 +19,7 @@ import type {
   SquirrelRecord,
   SquirrelTarget,
 } from "../../scripts/storage";
-import { record_with } from "./records";
+import { change_mode, record_with } from "./records";
 
 const BELT_POS = { x: 220, y: 220 };
 
@@ -79,12 +79,6 @@ function total_blocks(): uint32 {
   let total = 0;
   for (const [, count] of storage.squirrel_belt_block_counts) total += count;
   return total;
-}
-
-/** The tests give the record another mode, as `modes.begin` does. The other fields of the old mode stay. */
-function change_mode(record: SquirrelRecord, mode: SquirrelMode): void {
-  const changeable: { mode: SquirrelMode } = record;
-  changeable.mode = mode;
 }
 
 /** Calls check in every tick with the way that the squirrel moved, until it rests on the last belt. */
