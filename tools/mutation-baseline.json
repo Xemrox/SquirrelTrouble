@@ -189,16 +189,6 @@
       {"line":296,"column":5,"code":"return nil","operator":"control_flow","original":"return nil","replacement":""}
     ]
   },
-  "squirrel_madness/scripts/living_trees.lua": {
-    "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
-    "score": 96.7,
-    "mutants": 31,
-    "noticed": 30,
-    "timedOut": 0,
-    "survivors": [
-      {"line":22,"column":22,"code":"return entity.type == \"tree\" and not is_not_living_name[entity.name]","operator":"relational_operator","original":"==","replacement":">="}
-    ]
-  },
   "squirrel_madness/scripts/regions/cluster.lua": {
     "commit": "cb52c3537903bf3f5009f11c61391db162a87d01",
     "score": 93.3,
