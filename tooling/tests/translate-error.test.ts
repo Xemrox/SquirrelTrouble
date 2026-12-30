@@ -47,6 +47,40 @@ export function save(nut?: Nut): void {
     nut!.size,
   );
 }
+
+declare function find(size: number, place: { tree: number }): { shell?: Nut; all: Nut[] };
+
+declare function pick(options: { tree: number; accept: () => boolean }): Nut;
+
+export function pickSize(): number {
+  return pick({
+    tree: 5,
+    accept: () => {
+      return true;
+    },
+  }).size;
+}
+
+export function open(): Nut | undefined {
+  const { shell } = find(measure(), {
+    tree: 1,
+  });
+  for (const nut of find(measure(), {
+    tree: 2,
+  }).all) {
+    if (nut.size > 2) return nut;
+  }
+  try {
+    crack(shell!);
+  } catch {
+    return find(measure(), {
+      tree: 3,
+    }).shell ?? shell;
+  }
+  return find(measure(), {
+    tree: 4,
+  }).shell;
+}
 `;
 
 const files = {
@@ -235,6 +269,38 @@ test("names the last argument for an error at the closing bracket of a call", (t
   assert.equal(lines[bracket - 2]?.trim(), "nut.size");
 
   assert.equal(translateLine(folders, bracket), lineOf(path.join(folders.source, "scripts/nut.ts"), "    nut!.size,"));
+});
+
+// Lua names this line when the call returned nil.
+test("names the last argument for an error after the closing bracket of a call", (t) => {
+  const folders = createBuild(t);
+  const lines = fs.readFileSync(path.join(folders.output, "scripts/nut.lua"), "utf8").split("\n");
+  const typeScript = fs.readFileSync(path.join(folders.source, "scripts/nut.ts"), "utf8").split("\n");
+
+  const found = lines.flatMap((text, index) => {
+    if (!/^\s*}?\)[.\w ]+/.test(text)) return [];
+    const line = translateLine(folders, index + 1);
+    return [[text.trim(), line === undefined ? undefined : typeScript[line - 1]!.trim()]];
+  });
+
+  assert.deepEqual(found, [
+    // The last argument ends with a function, and then this is its start.
+    ["}).size", "accept: () => {"],
+    [").all) do", "tree: 2,"],
+    [").shell or", "tree: 3,"],
+    [").shell", "tree: 4,"],
+  ]);
+});
+
+test("names no line for code that TypeScriptToLua adds", (t) => {
+  const folders = createBuild(t);
+  const lines = fs.readFileSync(path.join(folders.output, "scripts/nut.lua"), "utf8").split("\n");
+
+  for (const added of ["local ____exports = {}", "do", "end)", "if not ____try then", "return ____exports"]) {
+    const line = lines.findIndex((text) => text.trim() === added) + 1;
+    assert.ok(line > 0, added);
+    assert.equal(translateLine(folders, line), undefined, added);
+  }
 });
 
 test("translates each place of a message", (t) => {

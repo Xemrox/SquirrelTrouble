@@ -36,6 +36,8 @@ The commands that run tests build with `--tests`, the option `sourceMapTraceback
 
 When several TypeScript lines became one Lua line, both name the first of them. So when the line looks right, read the whole statement.
 
+For a field after a call over several lines, such as `}).stocked_feeders`, `pnpm run translate-error` usually names the last argument of the call. The error is then often that the call returned nil.
+
 `pnpm run translate-error` prints the errors of a log with the TypeScript lines, for example `src/scripts/util/nearest.ts:21`. Lines of Lua files that are not ported, and of other mods, stay as they are.
 
 | Command | What it reads |
