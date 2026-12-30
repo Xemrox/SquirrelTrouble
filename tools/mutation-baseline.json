@@ -771,6 +771,17 @@
       {"line":286,"column":8,"code":"if (line.valid) {","operator":"ConditionalExpression","original":"line.valid","replacement":"true"}
     ]
   },
+  "src/scripts/squirrels/belt_theft.ts": {
+    "commit": "6e4cba78472adfefa41fbd36359a3f9751ce2ed0",
+    "score": 98.5,
+    "mutants": 141,
+    "noticed": 139,
+    "timedOut": 0,
+    "survivors": [
+      {"line":39,"column":2,"code":"render_ops.sync_render(record, entity);","operator":"CallExpression","original":"render_ops.sync_render(record, entity);","replacement":";"},
+      {"line":137,"column":22,"code":"if (!belt_entity || item_name === undefined) {","operator":"ConditionalExpression","original":"item_name === undefined","replacement":"false"}
+    ]
+  },
   "src/scripts/squirrels/carrying.ts": {
     "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
     "score": 91.3,
@@ -786,6 +797,46 @@
       {"line":70,"column":19,"code":"enable_looted: true,","operator":"BooleanLiteral","original":"true","replacement":"false"}
     ]
   },
+  "src/scripts/squirrels/chest_theft.ts": {
+    "commit": "6e4cba78472adfefa41fbd36359a3f9751ce2ed0",
+    "score": 94.7,
+    "mutants": 38,
+    "noticed": 36,
+    "timedOut": 0,
+    "survivors": [
+      {"line":18,"column":8,"code":"if (item.name === item_name) {","operator":"ConditionalExpression","original":"item.name === item_name","replacement":"true"},
+      {"line":36,"column":20,"code":"if (is_stash || !(chest && inventory && cooldowns.theft_is_available(record, tick))) {","operator":"LogicalOperator","original":"chest && inventory","replacement":"chest || inventory"}
+    ]
+  },
+  "src/scripts/squirrels/feeder_visit.ts": {
+    "commit": "6e4cba78472adfefa41fbd36359a3f9751ce2ed0",
+    "score": 100,
+    "mutants": 44,
+    "noticed": 44,
+    "timedOut": 0,
+    "survivors": []
+  },
+  "src/scripts/squirrels/flee.ts": {
+    "commit": "6e4cba78472adfefa41fbd36359a3f9751ce2ed0",
+    "score": 94.9,
+    "mutants": 238,
+    "noticed": 226,
+    "timedOut": 0,
+    "survivors": [
+      {"line":18,"column":32,"code":"record.flight_goal_position = goal && position_ops.clone(goal);","operator":"LogicalOperator","original":"goal && position_ops.clone(goal)","replacement":"goal || position_ops.clone(goal)"},
+      {"line":42,"column":9,"code":"return record.fear_position && position_ops.clone(record.fear_position);","operator":"LogicalOperator","original":"record.fear_position && position_ops.clone(record.fear_position)","replacement":"record.fear_position || position_ops.clone(record.fear_position)"},
+      {"line":68,"column":6,"code":"if (length < 0.01) return undefined;","operator":"EqualityOperator","original":"length < 0.01","replacement":"length <= 0.01"},
+      {"line":138,"column":6,"code":"if (!goal_direction) return undefined;","operator":"ConditionalExpression","original":"!goal_direction","replacement":"false"},
+      {"line":142,"column":50,"code":"const candidate_offsets = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];","operator":"UnaryOperator","original":"-0.7","replacement":"+0.7"},
+      {"line":142,"column":62,"code":"const candidate_offsets = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];","operator":"UnaryOperator","original":"-1.05","replacement":"+1.05"},
+      {"line":149,"column":8,"code":"if (!surface) return candidate;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":156,"column":6,"code":"position_math.distance_squared(resolved, origin) >= constants.squirrel_flee_min_step_distance ** 2","operator":"EqualityOperator","original":"position_math.distance_squared(resolved, origin) >= constants.squirrel_flee_min_step_distance ** 2","replacement":"position_math.distance_squared(resolved, origin) > constants.squirrel_flee_min_step_distance ** 2"},
+      {"line":173,"column":31,"code":"if (nearest === undefined || distance <= nearest - constants.squirrel_flee_progress_distance) {","operator":"EqualityOperator","original":"distance <= nearest - constants.squirrel_flee_progress_distance","replacement":"distance < nearest - constants.squirrel_flee_progress_distance"},
+      {"line":179,"column":9,"code":"return tick >= record.flight_nearest_goal_tick! + constants.squirrel_flee_detour_ticks;","operator":"EqualityOperator","original":"tick >= record.flight_nearest_goal_tick! + constants.squirrel_flee_detour_ticks","replacement":"tick > record.flight_nearest_goal_tick! + constants.squirrel_flee_detour_ticks"},
+      {"line":190,"column":6,"code":"if (position_math.distance_squared(origin, goal) < constants.squirrel_flee_step_distance ** 2) return undefined;","operator":"EqualityOperator","original":"position_math.distance_squared(origin, goal) < constants.squirrel_flee_step_distance ** 2","replacement":"position_math.distance_squared(origin, goal) <= constants.squirrel_flee_step_distance ** 2"},
+      {"line":224,"column":4,"code":"position_math.distance_squared(entity.position, last_position) >=","operator":"EqualityOperator","original":"position_math.distance_squared(entity.position, last_position) >= … constants.squirrel_flee_progress_distance ** 2 #83c44629","replacement":"position_math.distance_squared(entity.position, last_position) > constants.squirrel_flee_progress_distance ** 2"}
+    ]
+  },
   "src/scripts/squirrels/intent.ts": {
     "commit": "c5260b5f9a923957ca5fa903edf5a09ea92eb1d3",
     "score": 95.6,
@@ -797,6 +848,22 @@
       {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"ConditionalExpression","original":"target_type === \"chest\" && report","replacement":"true"},
       {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"LogicalOperator","original":"target_type === \"chest\" && report","replacement":"target_type === \"chest\" || report"},
       {"line":52,"column":8,"code":"if (target_type === \"chest\" && report && report.habitat_pressure >= constants.squirrel_chest_pressure_threshold) {","operator":"ConditionalExpression","original":"target_type === \"chest\"","replacement":"true"}
+    ]
+  },
+  "src/scripts/squirrels/modes.ts": {
+    "commit": "6e4cba78472adfefa41fbd36359a3f9751ce2ed0",
+    "score": 91.3,
+    "mutants": 81,
+    "noticed": 74,
+    "timedOut": 0,
+    "survivors": [
+      {"line":81,"column":4,"code":"record.mode === \"approach\" ? target_ops.resolve_target_reference(record.surface_index, record.target) : undefined;","operator":"ConditionalExpression","original":"record.mode === \"approach\"","replacement":"true"},
+      {"line":82,"column":21,"code":"if (target) return position_ops.distance_to_edge(entity, target) <= record.arrival_distance!;","operator":"EqualityOperator","original":"position_ops.distance_to_edge(entity, target) <= record.arrival_distance!","replacement":"position_ops.distance_to_edge(entity, target) < record.arrival_distance!"},
+      {"line":92,"column":2,"code":"render_ops.sync_render(record, entity);","operator":"CallExpression","original":"render_ops.sync_render(record, entity);","replacement":";"},
+      {"line":99,"column":2,"code":"render_ops.sync_render(record, entity);","operator":"CallExpression","original":"render_ops.sync_render(record, entity);","replacement":";"},
+      {"line":107,"column":2,"code":"render_ops.sync_render(record, entity);","operator":"CallExpression","original":"render_ops.sync_render(record, entity);","replacement":";"},
+      {"line":130,"column":6,"code":"if (surface) {","operator":"ConditionalExpression","original":"surface","replacement":"true"},
+      {"line":132,"column":89,"code":"surface.find_non_colliding_position(constants.names.squirrel, destination, 4, 0.5, true) ?? destination;","operator":"BooleanLiteral","original":"true","replacement":"false"}
     ]
   },
   "src/scripts/squirrels/movement.ts": {
