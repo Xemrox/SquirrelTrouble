@@ -106,7 +106,7 @@ export interface PendingReplacement {
 }
 
 /** The hints that a force has already seen. */
-interface ForceTutorials {
+export interface ForceTutorials {
   deforestation_hint?: boolean;
   sapling_hint?: boolean;
   harvest_hint?: boolean;

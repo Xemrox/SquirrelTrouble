@@ -6,10 +6,10 @@
 // of the entries, because old saves contain it.
 
 import type { LuaEntity, LuaInventory, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
-import * as habitat from "scripts.habitat.module";
 import * as scene from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as lifecycle from "../../scripts/habitat/lifecycle";
+import * as habitat from "../../scripts/habitat/module";
 import * as world from "../../scripts/habitat/world";
 import * as regions from "../../scripts/regions/module";
 import type { TrackedTree } from "../../scripts/storage";

@@ -1,0 +1,82 @@
+import type {
+  BoundingBox,
+  ChunkPosition,
+  LuaEntity,
+  LuaSurface,
+  LuaTechnology,
+  MapPosition,
+  uint32,
+} from "factorio:runtime";
+import type { TrackedTree } from "../storage";
+import * as lifecycle from "./lifecycle";
+import * as seeding from "./seeding";
+import * as tutorials from "./tutorials";
+
+// The functions themselves, so that a call through this module costs nothing more.
+export const resolve_pending_replacements: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
+  lifecycle.resolve_pending_replacements;
+export const register_sapling: (this: void, entity: LuaEntity | undefined, tick?: uint32) => TrackedTree | undefined =
+  lifecycle.register_sapling;
+export const unregister_sapling: (this: void, surface_index: uint32, position: MapPosition) => void =
+  lifecycle.unregister_sapling;
+export const mature_ready_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
+  lifecycle.mature_ready_saplings;
+export const force_mature_all_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
+  lifecycle.force_mature_all_saplings;
+export const register_harvested_nut_tree: (
+  this: void,
+  entity: LuaEntity | undefined,
+  tick?: uint32,
+) => TrackedTree | undefined = lifecycle.register_harvested_nut_tree;
+export const unregister_harvested_nut_tree: (this: void, surface_index: uint32, position: MapPosition) => void =
+  lifecycle.unregister_harvested_nut_tree;
+export const recover_ready_harvested_nut_trees: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
+  lifecycle.recover_ready_harvested_nut_trees;
+export const force_recover_all_harvested_nut_trees: (
+  this: void,
+  current_tick: uint32,
+  surface_index?: uint32,
+) => uint32 = lifecycle.force_recover_all_harvested_nut_trees;
+export const is_tracked_tree: (this: void, entity: LuaEntity | undefined) => boolean | undefined =
+  lifecycle.is_tracked_tree;
+export const register_cloned_tree: (this: void, source: LuaEntity, clone: LuaEntity, tick: uint32) => void =
+  lifecycle.register_cloned_tree;
+export const move_tracked_tree: (
+  this: void,
+  entity: LuaEntity,
+  old_surface_index: uint32,
+  old_position: MapPosition,
+  tick: uint32,
+) => void = lifecycle.move_tracked_tree;
+export const harvest_nut_tree: (this: void, entity: LuaEntity | undefined, tick?: uint32) => boolean =
+  lifecycle.harvest_nut_tree;
+
+export const seed_nut_trees_in_area: (
+  this: void,
+  surface: LuaSurface | undefined,
+  area: BoundingBox,
+  desired_count?: uint32,
+  allow_sparse_patch?: boolean,
+) => uint32 = seeding.seed_nut_trees_in_area;
+export const seed_chunk: (
+  this: void,
+  surface: LuaSurface | undefined,
+  chunk_position: ChunkPosition,
+  area?: BoundingBox,
+) => uint32 = seeding.seed_chunk;
+export const ensure_starting_grove: (this: void, surface: LuaSurface | undefined) => uint32 =
+  seeding.ensure_starting_grove;
+
+export const maybe_show_deforestation_hint: (
+  this: void,
+  player_index: uint32 | undefined,
+  surface: LuaSurface,
+  position: MapPosition,
+  tick: uint32,
+) => void = tutorials.maybe_show_deforestation_hint;
+export const maybe_show_sapling_hint: (this: void, player_index: uint32 | undefined) => void =
+  tutorials.maybe_show_sapling_hint;
+export const maybe_show_harvest_hint: (this: void, player_index: uint32 | undefined) => void =
+  tutorials.maybe_show_harvest_hint;
+export const on_research_finished: (this: void, research: LuaTechnology | undefined) => void =
+  tutorials.on_research_finished;

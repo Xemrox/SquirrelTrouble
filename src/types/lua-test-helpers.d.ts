@@ -8,6 +8,8 @@ declare module "tests.player_messages" {
     original: LuaPlayer | LuaForce,
     shown: string[],
   ): { print: (this: void, message: LocalisedString) => void };
+  /** Runs the action, and returns the keys of the messages to the first player and to its force. */
+  export function during(action: (this: void) => void): string[];
 }
 
 declare module "tests.scene" {
