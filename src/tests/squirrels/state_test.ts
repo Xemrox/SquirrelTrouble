@@ -3,11 +3,11 @@
 // region reports so decomposition cannot silently change squirrel mood logic.
 
 import type { LuaEntity, uint32 } from "factorio:runtime";
-import { set_up, spawn_forest, surface, tear_down } from "tests.scene";
+import { set_region_values, set_up, spawn_forest, surface, tear_down } from "tests.scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as state_ops from "../../scripts/squirrels/state";
-import type { SquirrelState } from "../../scripts/storage";
+import type { Region, SquirrelState } from "../../scripts/storage";
 
 const SURFACE_INDEX = 1;
 const REGION_X = 41;
@@ -75,6 +75,42 @@ describe("squirrels.state submodule", () => {
 
     const [state] = state_ops.squirrel_state_for_region(SURFACE_INDEX, REGION_X, REGION_Y, 100, true);
     assert.not_equal("grieving", state);
+  });
+});
+
+describe("squirrels.state at its limits", () => {
+  before_each(() => {
+    set_up(ORIGIN);
+  });
+  after_each(tear_down);
+
+  const ROWS: [name: string, values: Partial<Region>, expected: SquirrelState][] = [
+    ["the pressure just below curious", { habitat_pressure: constants.squirrel_curious_pressure - 1 }, "calm"],
+    ["the pressure of curious", { habitat_pressure: constants.squirrel_curious_pressure }, "curious"],
+    ["the pressure of mischief", { habitat_pressure: constants.squirrel_mischief_pressure }, "mischievous"],
+    ["the pressure of agitation", { habitat_pressure: constants.squirrel_agitated_pressure }, "agitated"],
+    ["an unrest of 44", { squirrel_unrest: 44 }, "calm"],
+    ["an unrest of 45", { squirrel_unrest: 45 }, "mischievous"],
+    ["an unrest of 74", { squirrel_unrest: 74 }, "mischievous"],
+    ["an unrest of 75", { squirrel_unrest: 75 }, "agitated"],
+    ["a lost tree", { recent_tree_loss: 1 }, "curious"],
+    ["pollution", { instant_pollution: 0.1 }, "curious"],
+  ];
+  for (const [name, values, expected] of ROWS) {
+    it(`is ${expected} with ${name}`, () => {
+      set_region_values(REGION_X, REGION_Y, { habitat_pressure: 0, squirrel_unrest: 0, ...values });
+
+      const [state] = state_ops.squirrel_state_for_region(surface().index, REGION_X, REGION_Y, game.tick);
+
+      assert.equal(expected, state);
+    });
+  }
+
+  it("is calm, without a report, on a missing surface", () => {
+    const [state, report] = state_ops.squirrel_state_for_region(9999, REGION_X, REGION_Y, game.tick);
+
+    assert.equal("calm", state);
+    assert.is_nil(report);
   });
 });
 

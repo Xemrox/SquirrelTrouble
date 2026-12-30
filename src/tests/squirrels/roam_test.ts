@@ -118,6 +118,10 @@ describe("squirrels.roam submodule", () => {
     assert.is_true(pause("mischievous") > pause("agitated"));
   });
 
+  it("rests like a calm squirrel before its first state is known", () => {
+    assert.equal(roam_ops.idle_pause_duration(squirrel(4, 6, "calm")), roam_ops.idle_pause_duration(squirrel(4, 6)));
+  });
+
   it("mixes short and long roam steps within the limits", () => {
     assert_varied_distances(
       roam_distance,

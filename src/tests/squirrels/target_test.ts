@@ -43,8 +43,7 @@ describe("squirrels.target submodule", () => {
 
     const tree = surface().create_entity({ name: "tree-01", position: { x: 226.5, y: 220.5 } })!;
     assert.is_nil(tree.unit_number);
-    const key = target_ops.target_key(tree);
-    assert.is_not_nil(string.find(key, `${surface().index}:tree-01:`, 1, true));
+    assert.equal(`${surface().index}:tree-01:2265:2205`, target_ops.target_key(tree));
   });
 
   it("serializes a target with a cloned position", () => {
@@ -88,6 +87,13 @@ describe("squirrels.target submodule", () => {
 
     const resolved = target_ops.resolve_target_reference(surface_index, target);
     assert.equal(replacement, resolved);
+  });
+
+  it("resolves nothing when the entity and its surface are gone", () => {
+    const target = target_ops.serialize_target(entity, "belt");
+    entity.destroy();
+
+    assert.is_nil(target_ops.resolve_target_reference(9999, target));
   });
 
   // What migrations/2026-12-27-one-feeder-entity.lua calls, because a test cannot run a migration.

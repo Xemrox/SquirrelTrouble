@@ -212,6 +212,24 @@ describe("squirrels.stash submodule", () => {
     assert.is_nil(stored_stash(gone_id));
   });
 
+  it("keeps no trace of a removed stash in the index and the counts", () => {
+    const [gone, gone_id] = register_stash_at(0);
+    const [, kept_id] = register_stash_at(4);
+    const record = squirrel_of_region();
+    stash.set_record_stash(record, kept_id);
+    const index = storage.squirrel_stashes_by_region.get(surface().index)!;
+    const key = `${REGION_X},${REGION_Y}`;
+    gone.destroy();
+
+    stash.available_region_stashes(surface().index, REGION_X, REGION_Y);
+    assert.is_false(index.get(key)!.ids.has(gone_id));
+    assert.is_true(index.get(key)!.ids.has(kept_id));
+
+    stash.unregister_stash(surface().index, kept_id);
+    assert.is_nil(index.get(key));
+    assert.is_nil(target_count(kept_id));
+  });
+
   it("removes only the given stash from its region", () => {
     const [, removed_id] = register_stash_at(0);
     const [, kept_id] = register_stash_at(4);

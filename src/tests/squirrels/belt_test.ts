@@ -182,6 +182,29 @@ describe("squirrels.belt submodule", () => {
     assert.equal(0, total_blocks());
   });
 
+  it("releases the first belt when the squirrel begins a ride on another one", () => {
+    const other_belt = place_eastward("transport-belt", 0, 3);
+    const record = new_record(1);
+    belt.begin_belt_ride(record, rider, belt_entity, 100);
+
+    belt.begin_belt_ride(record, rider, other_belt, 110);
+
+    assert.same(block_counts(other_belt, 1), storage.squirrel_belt_block_counts);
+  });
+
+  it("starts and continues no ride without a record or without a squirrel", () => {
+    const record = new_record(1);
+    belt.begin_belt_ride(undefined, rider, belt_entity, 100);
+    belt.begin_belt_ride(record, undefined, belt_entity, 100);
+    assert.is_nil(record.belt_ride);
+
+    belt.begin_belt_ride(record, rider, belt_entity, 100);
+    assert.is_false(belt.advance_belt_ride(undefined, rider, 110));
+    assert.is_false(belt.advance_belt_ride(record, undefined, 110));
+    rider.destroy();
+    assert.is_false(belt.advance_belt_ride(record, rider, 110));
+  });
+
   it("removes items from a belt transport line", () => {
     const line = belt_entity.get_transport_line(defines.transport_line.left_line);
     line.insert_at_back({ name: constants.names.nut, count: 1 });

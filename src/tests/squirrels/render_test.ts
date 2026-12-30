@@ -37,6 +37,21 @@ describe("squirrels.render submodule", () => {
     assert.is_not_nil(record.render_count_id);
   });
 
+  it("draws both above the squirrel, and the count as white plain text", () => {
+    const record = record_with({ carrying: { name: constants.names.nut, count: 6 } });
+
+    render_ops.sync_render(record, target);
+
+    const label = record.render_count_id!;
+    assert.same({ r: 1, g: 1, b: 1, a: 1 }, label.color);
+    assert.is_false(label.use_rich_text);
+    for (const drawn of [record.render_id!, label]) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the game returns the offset as a list
+      const offset = (drawn.target as { offset: [x: number, y: number] }).offset;
+      assert.is_true(offset[1] < 0);
+    }
+  });
+
   it("skips rendering when nothing is carried", () => {
     const record = record_with({});
 

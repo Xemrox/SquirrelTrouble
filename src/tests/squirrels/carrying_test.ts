@@ -62,6 +62,14 @@ describe("squirrels.carrying submodule", () => {
     assert.equal(7, record.carrying!.count);
   });
 
+  it("replaces the loot when the squirrel takes another item", () => {
+    const record = record_with({});
+    carrying.set_carrying(record, undefined, constants.names.nut, 3);
+    carrying.set_carrying(record, undefined, "wood", 2);
+
+    assert.same({ name: "wood", count: 2 }, record.carrying);
+  });
+
   it("reports carried count only for the matching item", () => {
     const record = record_with({ carrying: { name: constants.names.nut, count: 5 } });
 
@@ -147,6 +155,20 @@ describe("squirrels.carrying submodule", () => {
 
     assert.is_false(ok);
     assert.equal(4, record.carrying.count);
+  });
+
+  it("spills no loot onto a belt", () => {
+    const belts = [];
+    for (const dx of $range(-1, 1)) {
+      for (const dy of $range(-1, 1)) belts.push(field.place("transport-belt", at(dx, dy)));
+    }
+    const record = spawn_squirrel();
+    carrying.set_carrying(record, record.entity, constants.names.nut, 4);
+
+    carrying.spill(record, surface(), field.CENTER);
+
+    assert.equal(4, nuts_on_ground());
+    for (const belt of belts) assert.equal(0, belt.get_item_count(constants.names.nut));
   });
 
   it("spills carried loot on the ground when no stash is available", () => {
