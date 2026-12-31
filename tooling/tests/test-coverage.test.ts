@@ -144,7 +144,7 @@ test("the coverage run keeps the exit code of failed tests, and leaves no old co
 test("the signal reaches the build and the game", async (t) => {
   const { signal } = new AbortController();
   const signals: unknown[] = [];
-  const pass = async ({ signal: given }: { signal?: AbortSignal }) => {
+  const pass = async ({ signal: given }: { signal?: AbortSignal | undefined }) => {
     signals.push(given);
     return 0;
   };

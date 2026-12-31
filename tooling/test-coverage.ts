@@ -25,8 +25,8 @@ function isUnchanged<T>(before: T, read: () => T): boolean {
 
 /** The tests replace them. */
 export interface Options {
-  build?: (options: { signal?: AbortSignal }) => Promise<number>;
-  runTests?: (args: readonly string[], options: { signal?: AbortSignal }) => Promise<number>;
+  build?: (options: { signal?: AbortSignal | undefined }) => Promise<number>;
+  runTests?: (args: readonly string[], options: { signal?: AbortSignal | undefined }) => Promise<number>;
   readCode?: typeof readModules;
   measure?: typeof measureModules;
   report?: string;

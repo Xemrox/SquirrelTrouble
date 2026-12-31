@@ -18,12 +18,12 @@ function fail(message: string): number {
 
 /** The tests replace them. */
 export interface Options {
-  build?: (options: { args: string[]; signal?: AbortSignal }) => Promise<number>;
-  runTests?: (args: readonly string[], options: { signal?: AbortSignal }) => Promise<number>;
+  build?: (options: { args: string[]; signal?: AbortSignal | undefined }) => Promise<number>;
+  runTests?: (args: readonly string[], options: { signal?: AbortSignal | undefined }) => Promise<number>;
   root?: string;
   data?: string;
   /** Stops the build and the game. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /** Returns the exit code. */

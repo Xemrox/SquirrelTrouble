@@ -29,7 +29,7 @@ export interface Options {
   convertPath?: (file: string) => string;
   linkLogin?: (source: string) => void;
   /** Stops the build and the run, with everything that they started. Then the exit code is 1. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /** The system variables and .env.local. The file wins, so that a checkout can use its own Factorio. */

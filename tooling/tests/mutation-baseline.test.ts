@@ -190,9 +190,10 @@ test("results that do not fit into the baseline are an error and change nothing"
   const { baselineFile, update } = inFolder(t);
   update([results(A, 85)]);
   const before = fs.readFileSync(baselineFile, "utf8");
+  const { timedOut: _, ...oldResults } = results(A, 90);
 
   assert.throws(() => update([results(A, 90, { commit: `${COMMIT}-dirty` })]), /uncommitted changes/);
-  assert.throws(() => update([results(A, 90, { timedOut: undefined })]), /old version/);
+  assert.throws(() => update([oldResults]), /old version/);
   assert.throws(() => update([results(A, 90), results(A, 91)]), /two results/);
   assert.throws(() => update([results("src/scripts/old.ts", 90)]), /old\.ts/);
   assert.throws(() => update([]), /No results/);

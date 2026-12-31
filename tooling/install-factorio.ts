@@ -25,7 +25,7 @@ export interface Options {
   versionFile?: string;
   spawn?: typeof runChild;
   /** Stops the download or the unpacking. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   out?: Pick<Console, "log" | "error">;
 }
 
