@@ -18,7 +18,7 @@
     "benchmark": "node tooling/benchmark.ts",
     "test:watch": "node tooling/test-factorio.ts run -w",
     "test:gui": "node tooling/test-factorio.ts run -g",
-    "test:node": "node tooling/build-mod.ts --tests && node --test \"tools/tests/*.test.{js,ts}\"",
+    "test:node": "node tooling/build-mod.ts --tests && node --test tools/tests/*.test.ts",
     "test:coverage": "node tooling/test-coverage.ts",
     "test:branches": "node tooling/test-branches.ts",
     "test:mutation": "node tooling/test-mutation.ts",
