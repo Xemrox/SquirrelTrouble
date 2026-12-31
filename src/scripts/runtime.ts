@@ -1,6 +1,7 @@
-// The order in which the packages get the events of the game, and what the game loop does.
+// The order in which the packages get the events of the game, and the list of all repeating jobs.
 //
-// A new reaction needs a handler in its package, and the package in the list below. Importing a package registers nothing.
+// A new reaction needs a handler in its package, and the package in the list at the end. Repeated work needs a job in
+// `jobs`. Importing a package registers nothing.
 
 import type { OnTickEvent } from "factorio:runtime";
 import * as constants from "./constants";
@@ -10,6 +11,7 @@ import * as feeders from "./feeders/module";
 import * as habitat from "./habitat/module";
 import * as incidents from "./incidents/module";
 import * as regions from "./regions/module";
+import { every, run_due, type Job } from "./repeating_jobs";
 import * as retaliation from "./retaliation/module";
 import * as selection from "./selection/module";
 import * as squirrel_kind from "./squirrel_kind";
@@ -49,44 +51,82 @@ function on_configuration_changed(): void {
   regions.refresh_active_regions(true);
 }
 
-function on_periodic_refresh(): void {
-  storage_lib.ensure();
-  habitat.resolve_pending_replacements(game.tick);
-  habitat.recover_ready_harvested_nut_trees(game.tick);
-  habitat.mature_ready_saplings(game.tick);
-  squirrels.forget_expired_targets(game.tick);
-  incidents.forget_expired_rough_handling(game.tick);
-  incidents.forget_expired_incidents(game.tick);
-  regions.forget_expired_events(game.tick);
-  regions.refresh_active_regions(true);
-}
+/**
+ * All repeated work of the mod. In a tick, the jobs that are due run in this order. Each job calls its function through the
+ * module, so that a test can replace the function.
+ */
+export const jobs: readonly Job[] = [
+  // Before the regions, because a tree that comes back marks its region.
+  every(1, (tick) => {
+    habitat.resolve_pending_replacements(tick);
+  }),
+  // Before the queue, because it queues the regions around a player who moved.
+  every(1, () => {
+    regions.refresh_active_regions(false);
+  }),
+  every(1, (tick) => {
+    regions.process_queue(constants.region_refresh_batch_size, tick);
+  }),
+  // In every tick, because each player has an own time for the next refresh.
+  every(1, (tick) => {
+    selection.refresh_locked_squirrel_selections(tick);
+  }),
+  // Before the overlays, because a feeder can mark its region as changed.
+  every(constants.feeder_visual_update_interval, () => {
+    feeders.sync_registered();
+  }),
+  every(constants.survey_overlay_refresh_interval, (tick) => {
+    selection.refresh_overlays(tick);
+  }),
+  every(1, (tick) => {
+    retaliation.process_feedback_expiry(tick);
+  }),
+  every(1, (tick) => {
+    retaliation.process_waves(tick);
+  }),
+  // The package has the reasons for their order.
+  ...squirrels.jobs,
+
+  // The cleanup, and the growth of trees. First the missing tables of an old save, which the others need.
+  every(constants.cleanup_interval, () => {
+    storage_lib.ensure();
+  }),
+  // The first job of the list has usually done this already.
+  every(constants.cleanup_interval, (tick) => {
+    habitat.resolve_pending_replacements(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    habitat.recover_ready_harvested_nut_trees(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    habitat.mature_ready_saplings(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    squirrels.forget_expired_targets(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    incidents.forget_expired_rough_handling(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    incidents.forget_expired_incidents(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
+    regions.forget_expired_events(tick);
+  }),
+  // Last, after everything that can mark a region.
+  every(constants.cleanup_interval, () => {
+    regions.refresh_active_regions(true);
+  }),
+];
 
 function on_tick(event: OnTickEvent): void {
-  // A save can lack the list until ensure() runs.
-  const stored = storage as Partial<typeof storage> | undefined;
-  if (stored && stored.pending_entity_replacements && stored.pending_entity_replacements.length > 0) {
-    habitat.resolve_pending_replacements(event.tick);
-  }
-
-  regions.refresh_active_regions(false);
-  regions.process_queue(constants.region_refresh_batch_size, event.tick);
-  selection.refresh_locked_squirrel_selections(event.tick);
-
-  if (event.tick % constants.feeder_visual_update_interval === 0) feeders.sync_registered();
-
-  selection.refresh_overlays(event.tick);
-
-  retaliation.process_feedback_expiry(event.tick);
-  retaliation.process_waves(event.tick);
-
-  squirrels.on_tick(event.tick);
+  run_due(jobs, event.tick);
 }
 
 /** The steps that go through several packages. */
 const game_loop: Handlers = {
   on_init,
   on_configuration_changed,
-  on_nth_tick: { interval: constants.cleanup_interval, run: on_periodic_refresh },
   events: [handle([defines.events.on_tick], on_tick)],
 };
 

@@ -100,7 +100,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, chest.insert({ name: "wood", count: 5 }));
 
     start_theft(record, "approach", target_ops.serialize_target(chest, "chest", "iron-plate", 1));
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
     assert.equal(5, chest.get_item_count("wood"));
@@ -112,7 +112,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, stash.insert({ name: "iron-plate", count: 5 }));
 
     start_theft(record, "approach", target_ops.serialize_target(stash, "chest", "iron-plate", 3));
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
     assert.equal(5, stash.get_item_count("iron-plate"));
@@ -124,7 +124,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, chest.insert({ name: "iron-plate", count: 5 }));
     start_theft(record, "approach", target_ops.serialize_target(chest, "chest", "iron-plate", 3));
 
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert.equal(3, record.carrying!.count);
     assert.equal("retreat", record.mode);

@@ -497,7 +497,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     start_theft(record, "blocking", target_ops.serialize_target(belt, "belt", "iron-plate", 1));
     belt.destroy();
 
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
   });
@@ -508,7 +508,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     carry(1);
     belt.destroy();
 
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert.equal(1, record.carrying!.count);
     assert.equal("retreat", record.mode);
@@ -518,7 +518,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     const belt = place_belt(0);
 
     start_theft(record, "blocking", target_ops.serialize_target(belt, "belt", "iron-plate", 1));
-    squirrels.on_tick(TICK);
+    squirrels.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
   });

@@ -1,6 +1,6 @@
 # 0001: Our own event binding, repeating jobs and delayed tasks
 
-Accepted by the maintainer on 2026-12-31, in [#112](https://github.com/Xemrox/SquirrelTrouble/issues/112). The event binding is built. The repeating jobs ([#114](https://github.com/Xemrox/SquirrelTrouble/issues/114)) and the delayed tasks ([#115](https://github.com/Xemrox/SquirrelTrouble/issues/115)) are not built yet, and wait for a new decision.
+Accepted by the maintainer on 2026-12-31, in [#112](https://github.com/Xemrox/SquirrelTrouble/issues/112). The event binding and the repeating jobs ([#114](https://github.com/Xemrox/SquirrelTrouble/issues/114)) are built. The delayed tasks ([#115](https://github.com/Xemrox/SquirrelTrouble/issues/115)) are not built yet.
 
 ## Problem
 
@@ -11,7 +11,7 @@ A mod has one handler for each event, and a second registration silently replace
 We build three parts in our own code:
 
 1. **Event binding:** each package exports its handlers, and `src/scripts/runtime.ts` lists the packages in a fixed order. Only `src/scripts/event_binding.ts` registers with the game. It registers each event once, runs the handlers in the order of the list, and derives the filter from the handlers.
-2. **Repeating jobs:** one ordered list in the code says which job runs at which interval. It is not saved.
+2. **Repeating jobs:** one ordered list in `src/scripts/runtime.ts` says which job runs at which interval. It is not saved.
 3. **Delayed tasks:** a saved task runs a named handler at a tick.
 
 ## Reasons

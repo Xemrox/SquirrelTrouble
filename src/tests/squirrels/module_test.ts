@@ -1,4 +1,4 @@
-// Behavioral tests for scripts/squirrels/module.ts: the game loop over all squirrels and regions.
+// Behavioral tests for scripts/squirrels/module.ts: the jobs that go through all squirrels.
 // decisions_test.ts covers what a single squirrel does.
 
 import type { LuaEntity, LuaPlayer, MapPosition } from "factorio:runtime";
@@ -6,9 +6,14 @@ import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as squirrels from "../../scripts/squirrels/module";
+import * as belt_ops from "../../scripts/squirrels/belt";
+import * as decisions from "../../scripts/squirrels/decisions";
+import * as lifecycle from "../../scripts/squirrels/lifecycle";
+import * as population_ops from "../../scripts/squirrels/population";
 import * as modes from "../../scripts/squirrels/modes";
 import * as stash from "../../scripts/squirrels/stash";
 import type { SquirrelRecord } from "../../scripts/storage";
+import * as noted_calls from "../noted_calls";
 import * as scene from "../scene";
 import { change_mode } from "./records";
 import * as theft_scene from "./theft_scene";
@@ -45,13 +50,13 @@ describe("squirrels.module game loop", () => {
     fleeing.action_due_tick = tick;
     idle.next_decision_tick = tick;
 
-    squirrels.on_tick(tick);
+    squirrels.run_jobs(tick);
 
     assert.is_not_nil(fleeing.destination);
     assert.is_true(fleeing.action_due_tick > tick);
     assert.equal("idle", idle.mode);
 
-    squirrels.on_tick(tick + 1);
+    squirrels.run_jobs(tick + 1);
 
     assert.not_equal("idle", idle.mode);
   });
@@ -61,10 +66,10 @@ describe("squirrels.module game loop", () => {
     player().teleport(BELT_ORIGIN, surface());
     remote.call(constants.mod_name, "force_recompute_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y);
 
-    squirrels.on_tick(constants.squirrel_update_interval);
+    squirrels.run_jobs(constants.squirrel_update_interval);
     const first = squirrel_report();
 
-    squirrels.on_tick(constants.squirrel_update_interval * 2);
+    squirrels.run_jobs(constants.squirrel_update_interval * 2);
     const second = squirrel_report();
 
     assert.equal(1, first.squirrels.length);
@@ -113,10 +118,10 @@ describe("squirrels.module game loop", () => {
     )!;
     stash.register_stash(empty, coord.x, coord.y);
 
-    squirrels.on_tick(theft_scene.TICK - 1);
+    squirrels.run_jobs(theft_scene.TICK - 1);
     assert.is_true(empty.valid);
 
-    squirrels.on_tick(theft_scene.TICK);
+    squirrels.run_jobs(theft_scene.TICK);
     assert.is_false(empty.valid);
   });
 
@@ -167,10 +172,56 @@ describe("squirrels.module game loop", () => {
       }
     }
 
-    squirrels.on_tick(tick);
+    squirrels.run_jobs(tick);
 
     for (const squirrel_id of vanished) assert.is_nil(storage.squirrels.get(squirrel_id));
     for (const squirrel_id of kept) assert.is_not_nil(squirrels.entity_for_squirrel_id(squirrel_id));
+  });
+});
+
+describe("squirrels.module order of the jobs", () => {
+  let noted: noted_calls.NotedCalls;
+
+  before_each(() => {
+    theft_scene.set_up();
+    // One squirrel for the updates, and a vanished one.
+    theft_scene.spawn_squirrel();
+    const [, vanished] = theft_scene.spawn_squirrel();
+    vanished.entity.destroy();
+
+    noted = noted_calls.create();
+    noted.replace("advance_active_belt_riders", belt_ops, "advance_active_belt_riders");
+    noted.replace("remove_vanished", lifecycle, "remove_vanished");
+    noted.replace("update_fleeing_squirrel", decisions, "update_fleeing_squirrel");
+    noted.replace("population update", population_ops, "update");
+    noted.replace("cleanup_empty_stashes", stash, "cleanup_empty_stashes");
+    noted.replace("update_squirrel", decisions, "update_squirrel");
+  });
+  after_each(() => {
+    noted.restore();
+    theft_scene.tear_down();
+  });
+
+  it("runs all jobs in their order in a tick in which all of them are due", () => {
+    squirrels.run_jobs(600);
+
+    assert.same(
+      [
+        "advance_active_belt_riders 600",
+        "remove_vanished",
+        "update_fleeing_squirrel 600",
+        "population update 600",
+        "cleanup_empty_stashes",
+        "update_squirrel 600",
+      ],
+      noted.calls,
+    );
+  });
+
+  it("runs only the belt riders and the fleeing squirrels in every tick", () => {
+    squirrels.run_jobs(601);
+
+    assert.same(["advance_active_belt_riders 601", "update_fleeing_squirrel 601"], noted.calls);
   });
 });
 

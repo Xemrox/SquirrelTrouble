@@ -143,12 +143,12 @@ describe("squirrels.debug", () => {
 
   function log_ticks(): uint32[] {
     const ticks: uint32[] = [];
-    const changeable: { on_tick: (this: void, tick: uint32) => void } = squirrels;
-    const real_on_tick = changeable.on_tick;
+    const changeable: { run_jobs: (this: void, tick: uint32) => void } = squirrels;
+    const real_run_jobs = changeable.run_jobs;
     restore_functions.push(() => {
-      changeable.on_tick = real_on_tick;
+      changeable.run_jobs = real_run_jobs;
     });
-    changeable.on_tick = (tick) => {
+    changeable.run_jobs = (tick) => {
       ticks.push(tick);
     };
     return ticks;

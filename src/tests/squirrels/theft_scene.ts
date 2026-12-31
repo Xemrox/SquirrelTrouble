@@ -56,7 +56,7 @@ export function place(name: string, position: MapPosition): LuaEntity {
   return entity!;
 }
 
-/** Puts the squirrel at its target. With the next on_tick it does the next step of the theft. */
+/** Puts the squirrel at its target. With the next run_jobs it does the next step of the theft. */
 export function start_theft(record: SquirrelRecord, mode: SquirrelMode, target: SquirrelTarget | undefined): void {
   const changeable: SquirrelInAnyMode = record;
   changeable.mode = mode;

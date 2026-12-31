@@ -34,8 +34,6 @@ export function refresh_locked_squirrel_selections(tick: uint32): void {
 }
 
 export function refresh_overlays(tick: uint32): void {
-  if (tick % constants.survey_overlay_refresh_interval !== 0) return;
-
   for (const view of views) view.refresh_all(tick);
 }
 

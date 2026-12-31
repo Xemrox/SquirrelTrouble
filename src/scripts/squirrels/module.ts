@@ -1,4 +1,4 @@
-// The interface of the package, and the loop over all squirrels.
+// The interface of the package, and the jobs that go through all squirrels.
 
 import type {
   BoundingBox,
@@ -14,6 +14,7 @@ import * as constants from "../constants";
 import { handlers_of, named, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
+import { every, run_due, type Job } from "../repeating_jobs";
 import type { SquirrelRecord, SquirrelState } from "../storage";
 import * as belt_ops from "./belt";
 import * as carrying_ops from "./carrying";
@@ -108,20 +109,35 @@ function update_each_squirrel(
   }
 }
 
-/**
- * A fleeing squirrel moves on in every tick, and before the regions change. The other squirrels wait for the update
- * interval, and a squirrel whose fear has just ended can be updated again in the same tick.
- */
-export function on_tick(tick: uint32): void {
-  belt_ops.advance_active_belt_riders(tick);
-  if (tick % constants.squirrel_cleanup_interval === 0) remove_vanished_squirrels();
-  update_each_squirrel(decisions.update_fleeing_squirrel, tick);
-
-  if (tick % constants.squirrel_update_interval === 0) {
+/** The game loop runs them in this order. */
+export const jobs: readonly Job[] = [
+  // Before the update, because the visit of a rider whose belt ends is due in the same tick.
+  every(1, (tick) => {
+    belt_ops.advance_active_belt_riders(tick);
+  }),
+  // The jobs below skip a squirrel without its entity, so only this one drops its loot and forgets it.
+  every(constants.squirrel_cleanup_interval, () => {
+    remove_vanished_squirrels();
+  }),
+  // A fleeing squirrel moves on in every tick, and before the regions change.
+  every(1, (tick) => {
+    update_each_squirrel(decisions.update_fleeing_squirrel, tick);
+  }),
+  every(constants.squirrel_update_interval, (tick) => {
     population_ops.update(tick);
+  }),
+  every(constants.squirrel_update_interval, () => {
     stash_ops.cleanup_empty_stashes();
+  }),
+  // After the fleeing ones, so a squirrel whose fear has just ended can be updated again in the same tick.
+  every(constants.squirrel_update_interval, (tick) => {
     update_each_squirrel(decisions.update_squirrel, tick);
-  }
+  }),
+];
+
+/** Runs only the jobs of the squirrels, without the game loop. */
+export function run_jobs(tick: uint32): void {
+  run_due(jobs, tick);
 }
 
 export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32): void {
@@ -227,13 +243,13 @@ export const handlers: Handlers = {
   ],
 };
 
-/** Calls `on_tick` for each tick of the time, without the game loop. It begins after the start tick. */
+/** Calls `run_jobs` for each tick of the time, without the game loop. It begins after the start tick. */
 export function debug_advance_runtime(duration: uint32, start_tick?: uint32): SquirrelDebugReport {
   let final_tick = start_tick ?? game.tick;
 
   for (const _ of $range(1, duration)) {
     final_tick += 1;
-    on_tick(final_tick);
+    run_jobs(final_tick);
   }
 
   return debug_ops.debug_report(undefined, final_tick);

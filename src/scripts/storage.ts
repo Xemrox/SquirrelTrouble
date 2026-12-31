@@ -720,7 +720,7 @@ function drop_entries<Name extends keyof StoredTables>(name: Name, is_gone: IsGo
   TABLES[name](name, is_gone);
 }
 
-/** These events can come before the first periodic refresh of an old save, so a key can still be missing. */
+/** These events can come before the first cleanup of an old save, so a key can still be missing. */
 export const handlers: Handlers = {
   events: [
     handle<object>(

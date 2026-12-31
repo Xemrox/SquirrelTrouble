@@ -43,7 +43,7 @@ Each file in `src/` belongs to one [stage](factorio-guidelines.md#stages): `sett
 
 - `src/scripts/<name>/` is a package, and its tests are in `src/tests/<name>/`. Other packages import only its `module.ts`, or `debug.ts` for debug functions. `src/scripts/util/` holds single modules instead. The exceptions are in `INNER_IMPORTS` in [lint-rules.ts](../tooling/lint-rules.ts). Add one only when a spec names it, and remove one that nothing uses any more. `pnpm run test:tooling` finds both.
 - Declare a type that other packages need in `module.ts`, and let the inner modules read it with `import type`.
-- Keep the tick loop of a package in `module.ts`. Split a module by cohesive subsystem: extract the part with the fewest callers first, and let the callers use the new module directly.
+- Repeated work of a package is a function in its `module.ts`, and `jobs` in [runtime.ts](../src/scripts/runtime.ts) says [when it runs](factorio-guidelines.md#events). Only the squirrels have a list of their own in `module.ts`, which is a part of `jobs`, because the debug commands run it alone. Split a module by cohesive subsystem: extract the part with the fewest callers first, and let the callers use the new module directly.
 - When two modules need each other, move the function to its caller or to a third module. Only when neither is possible, let the caller pass the function in.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`. Declare a global that only the data stage has, such as `util`, in [data-globals.d.ts](../src/types/data-globals.d.ts).
 - In `tooling/` and `tools/tests/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
@@ -89,7 +89,7 @@ Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the pr
 
 ## Types of the storage
 
-[storage.ts](../src/scripts/storage.ts) declares `storage`, and names every stored key. `on_init`, `on_configuration_changed`, and the periodic refresh call its `ensure()`, which adds what is missing.
+[storage.ts](../src/scripts/storage.ts) declares `storage`, and names every stored key. `on_init`, `on_configuration_changed`, and the cleanup in the list of the [repeating jobs](factorio-guidelines.md#events) call its `ensure()`, which adds what is missing.
 
 - **A new key** needs its type in `StoredTables` or `StoredNumbers`, and a line in `TABLES` or `NUMBERS`. For a table, this line says how the entries of a deleted surface leave it.
 - **A key that you remove** goes to `REMOVED`, so that old saves drop it. It has no type. A test or a migration that needs one uses `// @ts-expect-error` with the reason, or `const stored: Record<string, unknown> = storage`.

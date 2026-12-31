@@ -1,7 +1,7 @@
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
-import type { PendingReplacement, TrackedTree } from "../storage";
+import type { PendingReplacement, StorageBeforeEnsure, TrackedTree } from "../storage";
 import * as position_util from "../util/position";
 import * as world from "./world";
 
@@ -120,8 +120,10 @@ function schedule_entity_replacement(
 }
 
 export function resolve_pending_replacements(current_tick: uint32, surface_index?: uint32): uint32 {
-  const replacements = storage.pending_entity_replacements;
-  if (replacements.length === 0) return 0;
+  // An old save can lack the list until ensure() runs.
+  const stored: StorageBeforeEnsure = storage;
+  const replacements = stored.pending_entity_replacements;
+  if (!replacements || replacements.length === 0) return 0;
 
   // Without the replacements that are done, the end of the list is empty.
   const kept: (PendingReplacement | undefined)[] = replacements;

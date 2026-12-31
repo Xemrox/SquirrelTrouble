@@ -4,6 +4,8 @@ import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
 import * as squirrels from "../../scripts/squirrels/module";
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
+import { run_due } from "../../scripts/repeating_jobs";
+import * as runtime from "../../scripts/runtime";
 import * as selection from "../../scripts/selection/module";
 
 const ORIGIN = { x: 3400, y: 3000 };
@@ -36,7 +38,7 @@ describe("selection refresh", () => {
     station!.energy = 60000;
 
     function powered_after_refresh(tick: uint32): boolean | undefined {
-      selection.refresh_overlays(tick);
+      run_due(runtime.jobs, tick);
       return selection.survey.state(player.index)!.powered;
     }
 

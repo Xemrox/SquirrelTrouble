@@ -9,7 +9,9 @@ import * as constants from "../scripts/constants";
 import type { EntityKind } from "../scripts/entity_kinds";
 import * as feeders from "../scripts/feeders/module";
 import * as habitat from "../scripts/habitat/module";
+import * as incidents from "../scripts/incidents/module";
 import * as regions from "../scripts/regions/module";
+import * as retaliation from "../scripts/retaliation/module";
 import * as runtime from "../scripts/runtime";
 import * as selection from "../scripts/selection/module";
 import * as squirrel_kind from "../scripts/squirrel_kind";
@@ -17,7 +19,9 @@ import * as squirrels from "../scripts/squirrels/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as squirrel_storage from "../scripts/squirrels/storage";
 import * as variant from "../scripts/squirrels/variant";
-import { ensure, type Region } from "../scripts/storage";
+import * as storage_lib from "../scripts/storage";
+import type { Region } from "../scripts/storage";
+import * as noted_calls from "./noted_calls";
 import * as player_messages from "./player_messages";
 import * as scene from "./scene";
 
@@ -143,7 +147,6 @@ function incidents_by_kind(): Record<string, number> {
 
 interface RecordedHandlers {
   setup: LuaMap<"on_init" | "on_configuration_changed", Action>;
-  nth_tick: LuaMap<uint32, Handler>;
   events: LuaMap<EventName, Handler>;
 }
 
@@ -152,16 +155,13 @@ interface RecordedHandlers {
  * test can reach on_init and on_configuration_changed.
  */
 function recorded_handlers(): RecordedHandlers {
-  const handlers: RecordedHandlers = { setup: new LuaMap(), events: new LuaMap(), nth_tick: new LuaMap() };
+  const handlers: RecordedHandlers = { setup: new LuaMap(), events: new LuaMap() };
   const recorder = {
     on_init: (handler: Action) => {
       handlers.setup.set("on_init", handler);
     },
     on_configuration_changed: (handler: Action) => {
       handlers.setup.set("on_configuration_changed", handler);
-    },
-    on_nth_tick: (interval: uint32, handler: Handler) => {
-      handlers.nth_tick.set(interval, handler);
     },
     on_event: (event: EventName, handler: Handler) => {
       handlers.events.set(event, handler);
@@ -223,7 +223,7 @@ function restore(): void {
   player().get_main_inventory()!.clear();
   player().force.set_spawn_position(saved_spawn_position, surface());
   player().teleport(saved_position, surface());
-  ensure();
+  storage_lib.ensure();
   selection.reset();
   squirrels.debug_clear_surface(surface().index);
   for (const tag of player().force.find_chart_tags(surface())) tag.destroy();
@@ -1663,9 +1663,108 @@ describe("runtime tick", () => {
   });
 });
 
+/** Runs the jobs of the cleanup in the current tick, although it is no multiple of their interval. */
 function run_refresh(): void {
-  recorded_handlers().nth_tick.get(600)!({ tick: game.tick, nth_tick: 600 });
+  for (const { interval, run } of runtime.jobs) {
+    if (interval === constants.cleanup_interval) run(game.tick);
+  }
 }
+
+/** What the jobs call. The squirrels have their own list, and squirrels/module_test.ts checks what its jobs call. */
+const JOB_FUNCTIONS: [module_name: string, module: object, functions: string[]][] = [
+  ["habitat", habitat, ["resolve_pending_replacements", "recover_ready_harvested_nut_trees", "mature_ready_saplings"]],
+  ["regions", regions, ["refresh_active_regions", "process_queue", "forget_expired_events"]],
+  ["selection", selection, ["refresh_locked_squirrel_selections", "refresh_overlays"]],
+  ["feeders", feeders, ["sync_registered"]],
+  ["retaliation", retaliation, ["process_feedback_expiry", "process_waves"]],
+  ["storage", storage_lib, ["ensure"]],
+  ["squirrels", squirrels, ["forget_expired_targets"]],
+  ["incidents", incidents, ["forget_expired_rough_handling", "forget_expired_incidents"]],
+];
+
+describe("runtime order of the repeating jobs", () => {
+  let noted: noted_calls.NotedCalls;
+
+  before_each(() => {
+    prepare();
+    noted = noted_calls.create();
+    for (const [module_name, module, functions] of JOB_FUNCTIONS) {
+      for (const key of functions) noted.replace(`${module_name}.${key}`, module, key);
+    }
+    for (const [index, job] of squirrels.jobs.entries()) noted.replace(`squirrels.jobs[${index}]`, job, "run");
+  });
+  after_each(() => {
+    noted.restore();
+    restore();
+  });
+
+  it("runs all jobs in their order in a tick in which all of them are due", () => {
+    run_tick(1200);
+
+    assert.same(
+      [
+        "habitat.resolve_pending_replacements 1200",
+        "regions.refresh_active_regions false",
+        "regions.process_queue 3 1200",
+        "selection.refresh_locked_squirrel_selections 1200",
+        "feeders.sync_registered",
+        "selection.refresh_overlays 1200",
+        "retaliation.process_feedback_expiry 1200",
+        "retaliation.process_waves 1200",
+        "squirrels.jobs[0] 1200",
+        "squirrels.jobs[1] 1200",
+        "squirrels.jobs[2] 1200",
+        "squirrels.jobs[3] 1200",
+        "squirrels.jobs[4] 1200",
+        "squirrels.jobs[5] 1200",
+        "storage.ensure",
+        "habitat.resolve_pending_replacements 1200",
+        "habitat.recover_ready_harvested_nut_trees 1200",
+        "habitat.mature_ready_saplings 1200",
+        "squirrels.forget_expired_targets 1200",
+        "incidents.forget_expired_rough_handling 1200",
+        "incidents.forget_expired_incidents 1200",
+        "regions.forget_expired_events 1200",
+        "regions.refresh_active_regions true",
+      ],
+      noted.calls,
+    );
+  });
+
+  it("runs each job as often as its interval says", () => {
+    const on_tick_handler = recorded_handlers().events.get(defines.events.on_tick)!;
+
+    for (const tick of $range(1, 600)) on_tick_handler({ tick });
+
+    assert.same(
+      {
+        // In every tick, and in the cleanup.
+        "habitat.resolve_pending_replacements": 601,
+        "regions.refresh_active_regions": 601,
+        "regions.process_queue": 600,
+        "selection.refresh_locked_squirrel_selections": 600,
+        "feeders.sync_registered": 40,
+        "selection.refresh_overlays": 10,
+        "retaliation.process_feedback_expiry": 600,
+        "retaliation.process_waves": 600,
+        "squirrels.jobs[0]": 600,
+        "squirrels.jobs[1]": 2,
+        "squirrels.jobs[2]": 600,
+        "squirrels.jobs[3]": 30,
+        "squirrels.jobs[4]": 30,
+        "squirrels.jobs[5]": 30,
+        "storage.ensure": 1,
+        "habitat.recover_ready_harvested_nut_trees": 1,
+        "habitat.mature_ready_saplings": 1,
+        "squirrels.forget_expired_targets": 1,
+        "incidents.forget_expired_rough_handling": 1,
+        "incidents.forget_expired_incidents": 1,
+        "regions.forget_expired_events": 1,
+      },
+      noted.counts,
+    );
+  });
+});
 
 describe("runtime periodic refresh", () => {
   before_each(prepare);
@@ -1854,7 +1953,7 @@ describe("runtime start of a game or a new mod version", () => {
 
 /** The same calls as in src/migrations/2026-12-26-rebuild-squirrel-indexes.ts, which a test cannot run. */
 function load_save(): void {
-  ensure();
+  storage_lib.ensure();
   squirrels.rebuild_indexes();
 }
 
