@@ -313,20 +313,27 @@ export async function main({
 
 const show = (times: number[]) => times.map((time) => time.toFixed(2)).join(" ");
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+/** Creates the save, and prints what it contains or why there is no new one. Returns the exit code. Tests replace the options. */
+export async function createAndReport(
+  create: typeof main = main,
+  { log, warn, error: fail }: Pick<Console, "log" | "warn" | "error"> = console,
+): Promise<number> {
   try {
-    const { lua, today, output } = await main();
-    console.log(`Contents of the save: ${JSON.stringify(lua.before)}`);
-    console.log(`After ${TICKS} ticks: ${JSON.stringify(lua.after)}`);
-    console.log(`Script time in ms per tick, for each 1000 ticks:`);
-    console.log(`  Lua version   ${show(lua.times)}  (mod ${lua.code})`);
-    console.log(`  today's build ${show(today.times)}  (mod ${today.code})`);
+    const { lua, today, output } = await create();
+    log(`Contents of the save: ${JSON.stringify(lua.before)}`);
+    log(`After ${TICKS} ticks: ${JSON.stringify(lua.after)}`);
+    log(`Script time in ms per tick, for each 1000 ticks:`);
+    log(`  Lua version   ${show(lua.times)}  (mod ${lua.code})`);
+    log(`  today's build ${show(today.times)}  (mod ${today.code})`);
     if (!isDeepStrictEqual(lua.after, today.after)) {
-      console.warn(`Warning: today's build played differently. It ended with: ${JSON.stringify(today.after)}`);
+      warn(`Warning: today's build played differently. It ended with: ${JSON.stringify(today.after)}`);
     }
-    console.log(`Wrote ${path.relative(process.cwd(), output)}, ${Math.round(fs.statSync(output).size / 1000)} KB`);
+    log(`Wrote ${path.relative(process.cwd(), output)}, ${Math.round(fs.statSync(output).size / 1000)} KB`);
+    return 0;
   } catch (error) {
-    console.error(`Error: the save was not changed. ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    fail(`Error: the save was not changed. ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
   }
 }
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = await createAndReport();

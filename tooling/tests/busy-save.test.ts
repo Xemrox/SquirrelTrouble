@@ -5,6 +5,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import {
   checkMeasurement,
+  createAndReport,
   findMissing,
   findSave,
   fingerprint,
@@ -13,6 +14,7 @@ import {
   playSave,
   readModes,
   type Contents,
+  type Measurement,
 } from "../busy-save.ts";
 import type { runIn } from "../lua-version.ts";
 
@@ -48,6 +50,20 @@ function createFolder(t: TestContext): string {
   return folder;
 }
 
+/** Sets the path to Factorio for one test. The file .env.local of this computer does not count. */
+function setFactorio(t: TestContext, factorio: string | undefined): void {
+  const { existsSync } = fs;
+  t.mock.method(fs, "existsSync", (file: string) => path.basename(file) !== ".env.local" && existsSync(file));
+  const old = process.env["FACTORIO_PATH"];
+  t.after(() => void (process.env["FACTORIO_PATH"] = old));
+  if (factorio === undefined) delete process.env["FACTORIO_PATH"];
+  else process.env["FACTORIO_PATH"] = factorio;
+}
+
+function writeProgram(file: string, code: string): void {
+  fs.writeFileSync(file, `#!/bin/sh\n${code}\n`, { mode: 0o755 });
+}
+
 function writeMod(folder: string, code: string): string {
   fs.mkdirSync(path.join(folder, "scripts/squirrels"), { recursive: true });
   fs.writeFileSync(path.join(folder, "control.lua"), code);
@@ -66,13 +82,15 @@ interface Fake {
   result?: Record<string, unknown>;
   /** Without this, the game ends before it wrote the save. */
   saves?: boolean;
+  /** Only the game in this folder counts `before` and `after`. The other one counts what it should. */
+  only?: string;
 }
 
 /** Stands in for the game: it writes what the game would write, and notes the folder and the arguments of each start. */
-function fakeGame({ before = {}, after = {}, log = "", times, refresh, result = {}, saves = true }: Fake = {}) {
-  const starts: { folder: string; args: string[] }[] = [];
-  const run: typeof runIn = async ({ parent }, _command, ...args) => {
-    starts.push({ folder: parent, args });
+function fakeGame({ before, after, log = "", times, refresh, result = {}, saves = true, only }: Fake = {}) {
+  const starts: { folder: string; args: string[]; limit: number | undefined }[] = [];
+  const run: typeof runIn = async ({ parent, limit }, _command, ...args) => {
+    starts.push({ folder: parent, args, limit });
     fs.mkdirSync(path.join(parent, "script-output"));
     if (args[0] === "--start-server") {
       if (!saves) throw new Error("no place for a tree");
@@ -91,7 +109,8 @@ function fakeGame({ before = {}, after = {}, log = "", times, refresh, result = 
     );
     const calls = Number(/refreshes = (\d+)/.exec(options)?.[1]);
     fs.writeFileSync(path.join(parent, "script-output/refresh.txt"), refresh ?? `Duration: ${calls * 1.25}ms\n`);
-    const counted = { before: { ...CONTENTS, ...before }, after: { ...CONTENTS, ...after } };
+    const changed = only === undefined || only === path.basename(parent) ? { before, after } : {};
+    const counted = { before: { ...CONTENTS, ...changed.before }, after: { ...CONTENTS, ...changed.after } };
     const mods = { base: "2.1.28", squirrel_madness: "0.1.0" };
     fs.writeFileSync(
       path.join(parent, "script-output/result.json"),
@@ -128,21 +147,21 @@ test("names everything that is missing in the save", () => {
   assert.deepEqual(findMissing(contents, MODES), ["mode flee", "incident rough-handling", "carried loot"]);
 });
 
-for (const key of [
-  "players",
-  "belt_rides",
-  "carrying",
-  "filled_stashes",
-  "stocked_feeders",
-  "empty_feeders",
-  "saplings",
-  "picked_nut_trees",
-  "pending_waves",
-  "launched_waves",
-  "biters",
+for (const [key, name] of [
+  ["players", "connected player"],
+  ["belt_rides", "belt ride"],
+  ["carrying", "carried loot"],
+  ["filled_stashes", "filled stash"],
+  ["stocked_feeders", "stocked feeder"],
+  ["empty_feeders", "empty feeder"],
+  ["saplings", "sapling"],
+  ["picked_nut_trees", "picked nut tree"],
+  ["pending_waves", "pending wave"],
+  ["launched_waves", "launched wave"],
+  ["biters", "biter"],
 ] as const) {
   test(`notices a save without ${key}`, () => {
-    assert.equal(findMissing({ ...CONTENTS, [key]: 0 }, MODES).length, 1);
+    assert.deepEqual(findMissing({ ...CONTENTS, [key]: 0 }, MODES), [name]);
   });
 }
 
@@ -155,6 +174,9 @@ test("the fingerprint changes with the content and the name of a file", (t) => {
   fs.writeFileSync(path.join(mod, "control.lua"), "a");
   fs.renameSync(path.join(mod, "control.lua"), path.join(mod, "other.lua"));
   assert.notEqual(fingerprint(mod), first);
+  fs.renameSync(path.join(mod, "other.lua"), path.join(mod, "control.lua"));
+  fs.appendFileSync(path.join(mod, "scripts/squirrels/record.lua"), "-- new\n");
+  assert.notEqual(fingerprint(mod), first);
 });
 
 test("the fingerprint does not change with a source map", (t) => {
@@ -165,6 +187,7 @@ test("the fingerprint does not change with a source map", (t) => {
 });
 
 test("plays the save as a server with a copy of the mod", async (t) => {
+  setFactorio(t, "factorio");
   const root = createFolder(t);
   const mod = writeMod(path.join(root, "mod"), "-- lua\n");
   const { run, starts } = fakeGame();
@@ -177,9 +200,67 @@ test("plays the save as a server with a copy of the mod", async (t) => {
   assert.ok(fs.existsSync(path.join(copy, "busy-save/create.lua")));
   assert.equal(fs.readFileSync(path.join(mod, "control.lua"), "utf8"), "-- lua\n");
   assert.ok(!fs.existsSync(path.join(mod, "busy-save")));
-  assert.match(fs.readFileSync(path.join(root, "game/config.ini"), "utf8"), /^write-data=.*game$/m);
-  assert.equal(starts[0]?.args[0], "--start-server");
-  assert.ok(starts[0]?.args.includes("--mod-directory"));
+  const game = path.join(root, "game");
+  assert.match(fs.readFileSync(path.join(game, "config.ini"), "utf8"), /^write-data=.*game$/m);
+  const { mods } = JSON.parse(fs.readFileSync(path.join(game, "mods/mod-list.json"), "utf8"));
+  assert.deepEqual(
+    Object.fromEntries(mods.map((entry: Record<string, unknown>) => [entry["name"], entry["enabled"]])),
+    {
+      base: true,
+      squirrel_madness: true,
+      "elevated-rails": false,
+      quality: false,
+      recycler: false,
+      "space-age": false,
+    },
+  );
+  // Nobody else can find or join the game, and it runs without a player.
+  const settings = JSON.parse(fs.readFileSync(path.join(game, "server.json"), "utf8"));
+  assert.deepEqual([settings.visibility, settings.auto_pause], [{ public: false, lan: false }, false]);
+  assert.deepEqual(starts[0]?.args, serverArguments(game));
+  const minutes = (starts[0]?.limit ?? 0) / 60_000;
+  assert.ok(minutes >= 1 && minutes <= 60, `a game can take ${minutes} minutes`);
+});
+
+const serverArguments = (game: string) => [
+  "--start-server",
+  path.join(game, "base.zip"),
+  "--port",
+  "0",
+  "--bind",
+  "127.0.0.1",
+  "--server-settings",
+  path.join(game, "server.json"),
+  "-c",
+  path.join(game, "config.ini"),
+  "--mod-directory",
+  path.join(game, "mods"),
+];
+
+test("gives the Factorio of Windows only paths of Windows", { skip: process.platform !== "linux" }, async (t) => {
+  const root = createFolder(t);
+  setFactorio(t, "/mnt/c/factorio.exe");
+  writeProgram(path.join(root, "wslpath"), '[ "$1" = -w ] && echo "C:$2"');
+  const old = process.env["PATH"];
+  t.after(() => void (process.env["PATH"] = old));
+  process.env["PATH"] = `${root}:${old}`;
+  const { run, starts } = fakeGame();
+  const game = path.join(root, "game");
+
+  await playSave(game, writeMod(path.join(root, "mod"), ""), run);
+
+  assert.deepEqual(
+    starts[0]?.args,
+    serverArguments(game).map((arg) => (arg.startsWith("/") ? `C:${arg}` : arg)),
+  );
+  assert.ok(fs.readFileSync(path.join(game, "config.ini"), "utf8").includes(`\nwrite-data=C:${game}\n`));
+});
+
+test("asks for the path to Factorio when it is not set", async (t) => {
+  const root = createFolder(t);
+  setFactorio(t, undefined);
+  const mod = writeMod(path.join(root, "mod"), "");
+  await assert.rejects(playSave(path.join(root, "game"), mod, fakeGame().run), /set FACTORIO_PATH in \.env\.local/);
 });
 
 test("reports the error of the game when it did not save", async (t) => {
@@ -194,6 +275,18 @@ test("fails when the server ends without an error and without a save", async (t)
   await assert.rejects(
     playSave(path.join(root, "game"), mod, async () => {}),
     /ended before it saved/,
+  );
+});
+
+test("fails when the game reports a save that does not exist", async (t) => {
+  const root = createFolder(t);
+  const mod = writeMod(path.join(root, "mod"), "");
+  await assert.rejects(
+    playSave(path.join(root, "game"), mod, async ({ parent }) => {
+      fs.mkdirSync(path.join(parent, "script-output"));
+      fs.writeFileSync(path.join(parent, "script-output/saved"), "");
+    }),
+    /did not write .*_autosave-busy\.zip/,
   );
 });
 
@@ -221,16 +314,27 @@ test("measures the script time per tick, and says which code the game loaded", a
   const copy = path.join(root, "game/mods/squirrel_madness");
   // First, so that the driver sees all handlers.
   assert.equal(fs.readFileSync(path.join(copy, "control.lua"), "utf8"), 'require("busy-save.measure")\n-- today\n');
+  const options = fs.readFileSync(path.join(copy, "busy-save/options.lua"), "utf8");
+  assert.match(options, /^return \{ticks = 2000, refreshes = \d+, code = "\w+"\}\n$/);
+  // The game must see a changed mod, also when it is the one that made the save.
+  assert.notEqual(
+    fs.readFileSync(path.join(copy, "data.lua"), "utf8"),
+    fs.readFileSync(path.join(mod, "data.lua"), "utf8"),
+  );
 });
 
 const BAD_RUNS: [string, Fake, RegExp][] = [
-  ["an error in the log", { log: "   1.000 Error Util.cpp:81: broken\n" }, /had errors:\n +1\.000 Error Util/],
+  [
+    "errors in the log",
+    { log: "   1.000 Error Util.cpp:81: broken\n   1.500 Loading\n   2.000 Warning Mod.cpp:9: odd\n" },
+    /had errors:\n +1\.000 Error Util\.cpp:81: broken\n +2\.000 Warning Mod\.cpp:9: odd$/,
+  ],
   ["the result of other code", { result: { code: "other" } }, /does not belong to this run/],
   ["fewer ticks", { result: { ticks: 1000 } }, /does not belong to this run/],
   ["another mod", { result: { mods: { base: "", squirrel_madness: "", quality: "" } } }, /other mods: base, quality/],
   ["no time of the refresh", { refresh: "" }, /refresh of the mod did nothing/],
   ["a refresh without work", { result: { queued: 0 } }, /refresh of the mod did nothing/],
-  ["too few times", { times: "Duration: 1500ms\n" }, /measured 1 times, not 2/],
+  ["too few times", { times: "Duration: 1500ms\n" }, /measured 1 times, not 2$/],
 ];
 for (const [name, fake, message] of BAD_RUNS) {
   test(`a measurement fails for ${name}`, async (t) => {
@@ -241,6 +345,7 @@ for (const [name, fake, message] of BAD_RUNS) {
 test("a measurement fails without a result, without the save, and for a wrong number of ticks", async (t) => {
   const { root, mod, save, start } = createMeasurement(t);
   await assert.rejects(start(1500), /multiple of 1000/);
+  await assert.rejects(start(0), /multiple of 1000/);
   const run = async () => fs.writeFileSync(path.join(root, "silent/factorio-current.log"), "");
   await assert.rejects(measure(path.join(root, "silent"), mod, save, { run }), /ended without a result/);
   await assert.rejects(measure(path.join(root, "no-save"), mod, `${save}.x`, { run }), /does not exist/);
@@ -261,13 +366,26 @@ test("the fingerprint belongs to the copy that the game loads", async (t) => {
 test("the name of the save depends on the version of Factorio", { skip: process.platform === "win32" }, (t) => {
   const file = path.join(createFolder(t), "factorio");
   const find = (version: string) => {
-    fs.writeFileSync(file, `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+    writeProgram(file, `[ "$1" = --version ] && echo ${version}`);
     return findSave(file);
   };
   const first = find("2.1.28");
   assert.match(first, /dist.busy-save-[0-9a-f]{8}\.zip$/);
   assert.equal(find("2.1.28"), first);
   assert.notEqual(find("2.1.29"), first);
+});
+
+test("the name of the save depends on the files that make it", { skip: process.platform === "win32" }, (t) => {
+  const factorio = path.join(createFolder(t), "factorio");
+  writeProgram(factorio, "echo 2.1.28");
+  const first = findSave(factorio);
+  const { readFileSync } = fs;
+  for (const changed of ["headless-save.zip", "busy-save.ts", "create.lua"]) {
+    const read = (file: string) => (path.basename(file) === changed ? "changed" : readFileSync(file));
+    const { mock } = t.mock.method(fs, "readFileSync", read);
+    assert.notEqual(findSave(factorio), first, changed);
+    mock.restore();
+  }
 });
 
 test("never uses the folder of another run", async (t) => {
@@ -281,7 +399,8 @@ test("fails when the squirrels do not stay busy", () => {
   const check = (before: Partial<Contents>, after: Partial<Contents>) => () =>
     checkMeasurement({ ...base, before: { ...CONTENTS, ...before }, after: { ...CONTENTS, ...after } }, MODES);
   assert.doesNotThrow(check({}, { carrying: 0 }));
-  assert.throws(check({ saplings: 0 }, {}), /does not contain: sapling/);
+  assert.doesNotThrow(check({}, { squirrels: 90 }));
+  assert.throws(check({ saplings: 0, biters: 0 }, {}), /does not contain: sapling, biter$/);
   assert.throws(check({ lost_squirrels: 1 }, {}), /lost 1 squirrels/);
   assert.throws(check({}, { belt_rides: 0 }), /do not stay busy/);
   assert.throws(check({}, { squirrels: 80 }), /do not stay busy/);
@@ -314,8 +433,92 @@ test("a failure leaves the old save, and keeps the folder of the games", async (
   }
 });
 
+test("checks the game of each version, and that both count the same", async (t) => {
+  const cases: [Fake, RegExp][] = [
+    [{ only: "play-lua", before: { carrying: 0 } }, /does not contain: carried loot/],
+    [{ only: "play-today", before: { carrying: 0 } }, /does not contain: carried loot/],
+    [{ only: "play-today", before: { regions: 8 } }, /count different contents/],
+  ];
+  for (const [fake, message] of cases) {
+    const options = createOptions(t, fake);
+    await assert.rejects(main(options), message);
+    assert.ok(!fs.existsSync(options.output));
+  }
+});
+
+test("leaves no half save when the new one cannot replace the old one", async (t) => {
+  const options = createOptions(t);
+  // A folder with a file in it cannot be replaced.
+  fs.mkdirSync(path.join(options.output, "blocked"), { recursive: true });
+  await assert.rejects(main(options));
+  assert.deepEqual(fs.readdirSync(path.dirname(options.output)), ["busy-save.zip"]);
+  assert.ok(fs.existsSync(options.parent));
+});
+
+test("replaces the old save also when it cannot delete the checkout", async (t) => {
+  const options = createOptions(t);
+  fs.mkdirSync(path.dirname(options.output));
+  fs.writeFileSync(options.output, "old");
+  const { rmSync } = fs;
+  t.mock.method(fs, "rmSync", (file: string, how: fs.RmOptions) => {
+    if (file === options.parent) throw new Error("in use");
+    rmSync(file, how);
+  });
+  const warn = t.mock.method(console, "warn", () => {});
+  await main(options);
+  assert.equal(fs.readFileSync(options.output, "utf8"), "save");
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments),
+    [[`Could not delete ${options.parent}: Error: in use`]],
+  );
+});
+
 test("a failed build stops before any game starts", async (t) => {
   const options = createOptions(t);
   await assert.rejects(main({ ...options, buildMod: () => assert.fail("the build failed") }), /the build failed/);
   assert.deepEqual(options.starts, []);
+});
+
+/** Runs the command with a replaced `main`, and returns the exit code and what it printed where. */
+async function report(create: typeof main) {
+  const lines: string[] = [];
+  const print = (stream: string) => (line: string) => void lines.push(`${stream}: ${line}`);
+  const code = await createAndReport(create, { log: print("log"), warn: print("warn"), error: print("error") });
+  return { code, lines };
+}
+
+test("prints the contents and the times, and warns when today's build played differently", async (t) => {
+  const output = path.join(createFolder(t), "busy-save.zip");
+  fs.writeFileSync(output, "x".repeat(1600));
+  const base = {
+    mods: {},
+    ticks: 10_000,
+    before: CONTENTS,
+    after: { ...CONTENTS, tick: 15_000 },
+    refresh: 1,
+    queued: 25,
+  };
+  const lua: Measurement = { ...base, code: "a1", times: [1.5, 2.004] };
+  const today: Measurement = { ...base, code: "b2", times: [1.25, 3] };
+  const expected = [
+    `log: Contents of the save: ${JSON.stringify(CONTENTS)}`,
+    `log: After 10000 ticks: ${JSON.stringify(base.after)}`,
+    "log: Script time in ms per tick, for each 1000 ticks:",
+    "log:   Lua version   1.50 2.00  (mod a1)",
+    "log:   today's build 1.25 3.00  (mod b2)",
+    `log: Wrote ${path.relative(process.cwd(), output)}, 2 KB`,
+  ];
+  assert.deepEqual(await report(async () => ({ lua, today, output })), { code: 0, lines: expected });
+
+  const other = { ...today, after: CONTENTS };
+  const warning = `warn: Warning: today's build played differently. It ended with: ${JSON.stringify(CONTENTS)}`;
+  assert.deepEqual(await report(async () => ({ lua, today: other, output })), {
+    code: 0,
+    lines: expected.toSpliced(5, 0, warning),
+  });
+});
+
+test("prints only the error when there is no new save", async () => {
+  const result = await report(async () => Promise.reject(new Error("no squirrels")));
+  assert.deepEqual(result, { code: 1, lines: ["error: Error: the save was not changed. no squirrels"] });
 });
