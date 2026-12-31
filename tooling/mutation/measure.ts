@@ -136,8 +136,8 @@ export function createTranslator(source: string, output: string) {
       if (found.length === 0) break;
       const known = leftOut.size;
       for (const error of found) {
-        const isHere = error.file && path.resolve(error.file.fileName) === module;
-        const id = isHere ? findChange(error.file!, error.start ?? 0) : undefined;
+        const { file: place, start = 0 } = error;
+        const id = place && path.resolve(place.fileName) === module ? findChange(place, start) : undefined;
         if (id !== undefined) leftOut.set(id, ts.flattenDiagnosticMessageText(error.messageText, " "));
       }
       if (leftOut.size === known) {
@@ -193,19 +193,24 @@ export async function createData(
   throw new Error(`FactorioTest does not start:\n${output}`);
 }
 
-/** Runs the task for each item, some of them at the same time. The first error stops the others. */
-async function forEach<Item>(
+/**
+ * Runs the task for each item, some of them at the same time, and returns the results in the order of the items. The first error
+ * stops the others.
+ */
+async function forEach<Item, Result>(
   items: readonly Item[],
   workers: number,
   stop: AbortController,
-  task: (item: Item) => Promise<void>,
-) {
-  const queue = [...items];
+  task: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = [];
+  const queue = [...items.entries()];
   const work = async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
       stop.signal.throwIfAborted();
+      const [index, item] = next;
       try {
-        await task(item);
+        results[index] = await task(item);
       } catch (error) {
         stop.abort(error);
       }
@@ -213,6 +218,7 @@ async function forEach<Item>(
   };
   await Promise.allSettled(Array.from({ length: workers }, work));
   stop.signal.throwIfAborted();
+  return results;
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -247,10 +253,14 @@ interface Module {
   leftOut: Measured["leftOut"];
 }
 
-/** Modules whose changes are in the same build, and its run of all tests without a change. */
-interface Group<Item = Module> {
+/** Modules whose changes are in the same build. The normal build has none. */
+interface Build<Item> {
   modules: Item[];
   mod: string;
+}
+
+/** A build, and its run of all tests without a change. */
+interface Group<Item = Module> extends Build<Item> {
   first: Game;
 }
 
@@ -263,26 +273,27 @@ export async function findGroups<Item extends { file: string }>(
   modules: Item[],
   normal: string,
   combine: (modules: Item[]) => string,
-  runAll: (mods: string[]) => Promise<Game[]>,
+  runAll: (builds: Build<Item>[]) => Promise<Group<Item>[]>,
   { log, report }: Pick<Options, "log" | "report">,
 ): Promise<Group<Item>[]> {
   const found: Group<Item>[] = [];
   let expected: Game | undefined;
-  for (let open = [modules]; open.length > 0;) {
-    const mods = open.map(combine);
-    const games = await runAll(expected ? mods : [normal, ...mods]);
-    if (!expected) {
-      expected = games.shift()!;
-      const problem = findProblem(expected, expected);
-      if (problem !== undefined) throw new Error(problem);
-    }
+  const createBuild = (group: Item[]): Build<Item> => ({ modules: group, mod: combine(group) });
+  // The first run also plays the normal build, before the other one.
+  let builds: Build<Item>[] = [{ modules: [], mod: normal }, createBuild(modules)];
+  while (builds.length > 0) {
     const next = [];
-    for (const [index, group] of open.entries()) {
-      const problem = findProblem(expected, games[index]!);
-      if (problem === undefined) {
-        found.push({ modules: group, mod: mods[index]!, first: games[index]! });
+    for (const played of await runAll(builds)) {
+      const { modules: group, first } = played;
+      const isNormal = expected === undefined;
+      expected ??= first;
+      const problem = findProblem(expected, first);
+      if (isNormal) {
+        if (problem !== undefined) throw new Error(problem);
+      } else if (problem === undefined) {
+        found.push(played);
       } else if (group.length === 1) {
-        report(group[0]!.file, new Error(problem));
+        for (const { file } of group) report(file, new Error(problem));
       } else {
         const names = group.map(({ file }) => `  ${file}`).join("\n");
         log(`These modules do not work in one build, so each half of them gets its own:\n${names}\n${problem}`);
@@ -290,7 +301,7 @@ export async function findGroups<Item extends { file: string }>(
         next.push(group.slice(0, half), group.slice(half));
       }
     }
-    open = next;
+    builds = next.map(createBuild);
   }
   return found;
 }
@@ -305,15 +316,11 @@ function createTasks(
   signal: AbortSignal,
   countTested: () => void,
 ): (() => Promise<void>)[] {
-  const verdicts = new Map<string, Verdict>();
+  // In the order of the changes, although some end earlier than others.
+  const mutants: TestedChange[] = [];
+  let open = changes.length;
   let isBroken = false;
-  const finish = () => {
-    const mutants = changes.map((change): TestedChange => {
-      const { status, reason } = verdicts.get(change.id)!;
-      return { ...change, status, statusReason: reason };
-    });
-    report(file, { source, mutants, leftOut });
-  };
+  const finish = () => report(file, { source, mutants, leftOut });
   const fail = (change: Change, error: unknown) => {
     if (signal.aborted) throw error;
     // The other modules still get their results.
@@ -322,19 +329,21 @@ function createTasks(
     }
     isBroken = true;
   };
-  const run = async (change: Change) => {
+  const run = async (change: Change, index: number) => {
     if (isBroken) return;
     try {
-      verdicts.set(change.id, await testChange(change.id));
+      const { status, reason } = await testChange(change.id);
+      mutants[index] = { ...change, status, statusReason: reason };
     } catch (error) {
       fail(change, error);
       return;
     }
     countTested();
-    if (verdicts.size === changes.length) finish();
+    open -= 1;
+    if (open === 0) finish();
   };
   if (changes.length === 0) finish();
-  return changes.map((change) => () => run(change));
+  return changes.map((change, index) => () => run(change, index));
 }
 
 const countChanges = (modules: Module[]) => sum(modules.map(({ changes }) => changes.length));
@@ -384,9 +393,10 @@ export async function translateModule(
   const source = fs.readFileSync(path.join(folder, file), "utf8").replaceAll("\r\n", "\n");
   const { changes, write } = await instrument(source, prefix);
   const reasons = translate(path.relative("src", file), changes, write);
-  const leftOut = changes
-    .filter(({ id }) => reasons.has(id))
-    .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
+  const leftOut = changes.flatMap((change) => {
+    const reason = reasons.get(change.id);
+    return reason === undefined ? [] : [{ ...change, reason }];
+  });
   if (leftOut.length > 0) {
     log(`${leftOut.length} of ${changes.length} changes do not count, because TypeScriptToLua cannot translate them:`);
     for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
@@ -447,19 +457,18 @@ async function measureIn(
 
   const data = await createData({ factorio, signal: stop.signal }, folder, normal, programs.factorioTest);
   const setup: Setup = { factorio, data, folder };
-  const runAll = async (mods: string[]) => {
-    const games = new Map<string, Game>();
-    await forEach(mods, 2, stop, async (mod) => {
+  const runAll = (builds: Build<Module>[]) =>
+    forEach(builds, 2, stop, async (item) => {
+      const { mod } = item;
       const run = { mod, seconds: SUITE_SECONDS, ...(mod !== normal && { switch: { record: true } as const }) };
-      games.set(mod, await programs.play(setup, run, stop.signal));
+      return { ...item, first: await programs.play(setup, run, stop.signal) };
     });
-    return mods.map((mod) => games.get(mod)!);
-  };
   log(`${countChanges(modules)} changes in ${modules.length} modules. All tests run without a change first.`);
   const combineGroup = (group: Module[]) => combineModules(folder, normal, translated, group);
   const groups = await findGroups(modules, normal, combineGroup, runAll, options);
-  if (groups.length === 0) return;
-  log(`${groups[0]!.first.reading.passed.length} tests passed. Now each change runs in its own game.`);
+  const [group] = groups;
+  if (!group) return;
+  log(`${group.first.reading.passed.length} tests passed. Now each change runs in its own game.`);
   const createTest = ({ mod, first }: Group, testFile: string) =>
     createTester(createPlay(programs.play, setup, mod, first, stop.signal), first.reading, testFile);
   await testChanges(groups, createTest, options, stop);

@@ -19,8 +19,9 @@ function splitExpression(node: ts.Expression) {
   const call = callOf(CHANGES, comma.left);
   if (!call) return undefined;
   const changes = [];
-  for (let index = 0; index < call.arguments.length; index += 2) {
-    changes.push({ id: idIn(call.arguments[index]), changed: call.arguments[index + 1]! });
+  // An id, and then its change.
+  for (const [index, changed] of call.arguments.entries()) {
+    if (index % 2 === 1) changes.push({ id: idIn(call.arguments[index - 1]), changed });
   }
   return { changes, original: comma.right };
 }

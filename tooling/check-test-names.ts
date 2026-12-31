@@ -2,6 +2,7 @@
 // It compares the last run with tools/lua-record.json. A test that another one replaces stands in tools/replaced-tests.json.
 import fs from "node:fs";
 import path from "node:path";
+import { isStarted } from "./is-started.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 export const RECORD = path.join(ROOT, "tools/lua-record.json");
@@ -133,4 +134,4 @@ export function main(args: string[], check = () => checkRun(), out: Pick<Console
   return 1;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));
+if (isStarted(import.meta)) process.exitCode = main(process.argv.slice(2));

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { isStarted } from "./is-started.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
 
 const VERSION_FILE = path.join(import.meta.dirname, "../tools/factorio-version.sh");
@@ -131,6 +132,6 @@ export async function main(args: readonly string[], options: Options = {}): Prom
   }
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main(process.argv.slice(2), { signal }), "Factorio: stopped, not installed");
 }

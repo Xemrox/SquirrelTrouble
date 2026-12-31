@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { RECORD, readTestRun, type TestRun } from "./check-test-names.ts";
+import { isStarted } from "./is-started.ts";
 import { LUA_COMMIT, checkCommit, prepareCheckout, runIn, type Checkout } from "./lua-version.ts";
 
 const SCRIPTS = "squirrel_madness/scripts";
@@ -178,7 +179,7 @@ export async function main({
 
 const percent = (part: number, whole: number) => `${((100 * part) / whole).toFixed(1)} %`;
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   try {
     const { total, tests } = await main();
     console.log(

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { COVERAGE } from "./check-crap.ts";
+import { isStarted } from "./is-started.ts";
 import { runStoppable } from "./stoppable.ts";
 import { BUILT_MOD, DATA, buildMod, run } from "./test-factorio.ts";
 import { measureModules, readModules } from "./typescript-coverage.ts";
@@ -74,6 +75,6 @@ export async function main({
   return 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main({ signal }), "Coverage: stopped, no result");
 }

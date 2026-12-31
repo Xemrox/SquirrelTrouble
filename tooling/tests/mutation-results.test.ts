@@ -109,3 +109,10 @@ test("survivors in the same line are sorted by their column, and then by their i
 test("a script without anything to change has the full score", () => {
   assert.equal(run().score, 100);
 });
+
+test("a survivor in a line that the code does not have is an error", () => {
+  assert.throws(
+    () => run(mutant("survived", 9, 0, "+", "-")),
+    /src\/scripts\/a\.ts has no line 9, but the report names a change there/,
+  );
+});

@@ -116,12 +116,9 @@ export function measureModule(
   }));
   const ranges = functions.flatMap((fn) => listCodeRanges(fn.found.node).map((range) => ({ fn, range })));
   const luaFunctions = findLuaFunctions(lua);
-  const luaStarts = [0];
-  for (const text of lua.split("\n")) luaStarts.push(luaStarts.at(-1)! + text.length + 1);
   const all = new Map<number, number>();
 
-  for (const { luaLine, luaColumn, line, column } of readSegments(lua, map)) {
-    const offset = luaStarts[luaLine - 1]! + luaColumn;
+  for (const { luaLine, luaOffset: offset, line, column } of readSegments(lua, map)) {
     // The names of a function and of its parameters are no code.
     if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;
     const position = source.getPositionOfLineAndCharacter(line - 1, column);

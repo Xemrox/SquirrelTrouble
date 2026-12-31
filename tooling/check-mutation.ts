@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { isStarted } from "./is-started.ts";
 import { BASELINE, TARGET, findHarmless, listModScripts, type Entry } from "./mutation-baseline.ts";
 import type { Results, Survivor } from "./mutation-results.ts";
 import { runStoppable } from "./stoppable.ts";
@@ -376,6 +377,6 @@ export async function main(
   return check(files, changes, readBaseline(), runs);
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation check: stopped, no result");
 }

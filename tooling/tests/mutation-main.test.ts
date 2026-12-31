@@ -73,7 +73,7 @@ test("the web page holds the code and the changes, also when the code contains H
   const report = JSON.parse<{ files: Record<string, { source: string; mutants: { status: string }[] }> }>(data);
   assert.equal(report.files[FILE]?.source, 'const a = "</script>";');
   assert.deepEqual(
-    report.files[FILE]?.mutants.map(({ status }) => status),
+    report.files[FILE].mutants.map(({ status }) => status),
     ["Survived", "CompileError"],
   );
   assert.doesNotMatch(data, /</);

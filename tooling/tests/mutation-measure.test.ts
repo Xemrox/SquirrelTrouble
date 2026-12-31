@@ -181,9 +181,9 @@ async function search(names: string[], isGood: (mod: string) => boolean) {
     names.map((file) => ({ file })),
     "normal",
     (modules) => modules.map(({ file }) => file).join(""),
-    async (mods) => {
-      runs.push(mods);
-      return mods.map(playMod);
+    async (builds) => {
+      runs.push(builds.map(({ mod }) => mod));
+      return builds.map((build) => ({ ...build, first: playMod(build.mod) }));
     },
     {
       log: (message) => output.push(message),

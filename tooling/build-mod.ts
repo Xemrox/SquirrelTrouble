@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { findMigrationProblems } from "./check-migrations.ts";
+import { isStarted } from "./is-started.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 /** The list of the tests. FactorioTest runs only the files that it requires. */
@@ -219,7 +220,7 @@ export function stopWithParent(): void {
   process.stdin.on("close", () => process.exit()).resume();
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   const { values } = parseArgs({
     options: {
       branches: { type: "string" },

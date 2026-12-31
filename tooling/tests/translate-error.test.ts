@@ -746,3 +746,16 @@ test("reads a message from the standard input", () => {
 
   assert.deepEqual([status, stdout], [0, "no place\n"]);
 });
+
+test("a line that the Lua code does not have is an error", () => {
+  const map = new SourceMap({
+    version: 3,
+    sources: [],
+    names: [],
+    mappings: "",
+    file: "",
+    sourceRoot: "",
+    sourcesContent: [],
+  });
+  assert.throws(() => findLine(map, ["local a"], 2), /The Lua code has no line 2/);
+});

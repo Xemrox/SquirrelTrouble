@@ -6,6 +6,7 @@ import { SourceMap, type SourceMapPayload } from "node:module";
 import path from "node:path";
 import { buffer as readAll } from "node:stream/consumers";
 import { FOLDERS, listFiles, type Folders } from "./build-mod.ts";
+import { isStarted } from "./is-started.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const MOD = "__squirrel_madness__/";
@@ -36,7 +37,8 @@ const shorten = (name: string) => (name.length > 59 ? `...${name.slice(-56)}` : 
  * And when the fields of a table have their own Lua lines, the option still names the start of the table, and this names the field.
  */
 export function findLine(map: SourceMap, lua: string[], line: number): number | undefined {
-  const text = lua[line - 1]!;
+  const text = lua[line - 1];
+  if (text === undefined) throw new Error(`The Lua code has no line ${line}`);
   for (let column = 0; column <= text.length; column += 1) {
     const entry = map.findEntry(line - 1, column);
     // Without a mapping in this line, Node returns the last one before it.
@@ -250,4 +252,4 @@ export async function main(
   return problems.size > 0 ? 1 : 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = await main(process.argv.slice(2));
+if (isStarted(import.meta)) process.exitCode = await main(process.argv.slice(2));

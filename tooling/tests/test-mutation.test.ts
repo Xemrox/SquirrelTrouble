@@ -22,7 +22,7 @@ import {
 import type { runChild } from "../stoppable.ts";
 
 const FILE = "tooling/a.ts";
-const CODE = "const add = (a, b) => {\r\n  return a + b;\r\n};\r\nif (import.meta.main) add(1, 2);\r\n";
+const CODE = "const add = (a, b) => {\r\n  return a + b;\r\n};\r\nif (isStarted(import.meta)) add(1, 2);\r\n";
 
 // Lines and columns start with 1 in the report of Stryker, and the end is the column after the last character.
 type Mutant = FileReport["mutants"][number];
@@ -64,7 +64,7 @@ test("a survivor of Stryker has the format of a Lua survivor, with columns that 
 test("a survivor over several lines keeps its whole code", () => {
   const [survivor] = run(mutant("Survived", [1, 23], [3, 2], "{\r\n}")).survivors;
   assert.equal(survivor?.original, "{\n  return a + b;\n}");
-  assert.equal(survivor?.replacement, "{\n}");
+  assert.equal(survivor.replacement, "{\n}");
 });
 
 test("a change that no test reaches counts as not noticed", () => {
@@ -81,17 +81,12 @@ test("a change that makes the tests hang counts as noticed by a timeout", () => 
   assert.deepEqual([score, timedOut], [100, 1]);
 });
 
-// `import.meta.main ?? process.argv[1] === import.meta.filename`, and the same with another field or object.
-const condition = (property: string, type = "MetaProperty") => ({
-  node: {
-    type: "LogicalExpression",
-    left: { type: "MemberExpression", object: { type }, property: { type: "Identifier", name: property } },
-  },
-});
+// `isStarted(import.meta)`, and a call of another function.
+const callOf = (name: string) => ({ node: { type: "CallExpression", callee: { type: "Identifier", name } } });
 
 test("the condition of the start block does not count, because a change would run the script inside of the tests", () => {
   const [{ value: ignorer }] = strykerPlugins;
-  const statusReason = ignorer.shouldIgnore(condition("main"));
+  const statusReason = ignorer.shouldIgnore(callOf("isStarted"));
   assert.ok(statusReason);
   assert.equal(run(plus("Killed"), plus("Ignored", { statusReason })).mutants, 1);
 });
@@ -99,14 +94,13 @@ test("the condition of the start block does not count, because a change would ru
 test("every other condition counts", () => {
   const [{ value: ignorer }] = strykerPlugins;
   const others = [
-    condition("filename"),
-    condition("main", "Identifier"),
-    { node: { type: "Identifier", name: "a" } },
-    { node: { type: "BinaryExpression", left: { type: "Identifier", name: "a" } } },
+    callOf("isReady"),
+    { node: { type: "CallExpression", callee: { type: "MemberExpression" } } },
+    { node: { type: "Identifier", name: "isStarted" } },
   ];
   assert.deepEqual(
     others.map((other) => ignorer.shouldIgnore(other)),
-    [undefined, undefined, undefined, undefined],
+    [undefined, undefined, undefined],
   );
 });
 
@@ -174,6 +168,17 @@ test("each measured script gets its own results, stored and returned", async (t)
     ],
   );
   assert.deepEqual([read("tooling-a.json"), read("tooling-b.json")], results);
+});
+
+test("a report that does not fit the tool is an error", async (t) => {
+  const beyond = setUp(t, [mutant("Killed", [9, 1], [9, 2], "x")]);
+  await assert.rejects(beyond.measure("tooling/a.ts"), /The code has no line 9, but the report names a change there/);
+
+  const other = setUp(t, [], ({ jsonReporter }) => {
+    fs.writeFileSync(jsonReporter.fileName, '{ "files": {} }');
+    return 0;
+  });
+  await assert.rejects(other.measure("tooling/a.ts"), /The report of Stryker has no results for tooling\/a\.ts/);
 });
 
 test("a survivor over several lines is stored with its first and last line only", async (t) => {

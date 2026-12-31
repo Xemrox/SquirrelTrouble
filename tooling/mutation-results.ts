@@ -46,13 +46,18 @@ export function summarize(report: Report, code: string, file: string, commit: st
   if (failed) throw new Error(`line ${failed.line}: no result for a change, only "${failed.category}"`);
 
   const lines = code.split("\n");
+  const readLine = (line: number) => {
+    const text = lines[line - 1];
+    if (text === undefined) throw new Error(`${file} has no line ${line}, but the report names a change there`);
+    return text.trim();
+  };
   const survivors = mutants
     .filter((mutant) => mutant.category === "survived")
     .toSorted((a, b) => a.line - b.line || a.column - b.column || (a.id < b.id ? -1 : 1))
     .map(({ line, column, operator, original, replacement, lines: own }) => ({
       line,
       column,
-      code: lines[line - 1]!.trim(),
+      code: readLine(line),
       operator,
       original,
       replacement,

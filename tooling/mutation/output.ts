@@ -44,13 +44,23 @@ export interface Reading {
   otherSteps: number;
 }
 
-interface TestEvent {
-  type: string;
-  test?: { path: string; source?: { file: string } };
-  block?: { path: string };
-  errors?: string[];
-  error?: string;
+interface TestInfo {
+  path: string;
+  source?: { file: string };
 }
+
+interface BlockInfo {
+  path: string;
+}
+
+/** All events that FactorioTest prints, and "loading", which stands for the time before the first one. */
+type TestEvent =
+  | { type: "testStarted" | "stepStarted" | "testPassed" | "testSkipped" | "testTodo"; test: TestInfo }
+  | { type: "testFailed"; test: TestInfo; errors: string[] }
+  | { type: "describeBlockEntered" | "describeBlockFinished"; block: BlockInfo }
+  | { type: "describeBlockFailed"; block: BlockInfo; errors: string[] }
+  | { type: "loadError"; error: string }
+  | { type: "testRunStarted" | "testRunFinished" | "testRunCancelled" | "loading" };
 
 /** Collects the output of one game, line by line. */
 export class OutputReader {
@@ -123,10 +133,10 @@ export class OutputReader {
     this.addReached(this.findPlaces(event, inTest));
     this.last = event;
 
-    if (event.type === "testPassed") this.addPassed(event.test!);
+    if (event.type === "testPassed") this.addPassed(event.test);
     else if (!inTest) this.reading.otherSteps = Math.max(this.reading.otherSteps, this.takeSteps());
     if (event.type === "testStarted") {
-      this.lastTest = event.test!.path;
+      this.lastTest = event.test.path;
       this.startedAt = this.now();
     }
     this.addFailure(event);
@@ -142,7 +152,7 @@ export class OutputReader {
     this.pending = [];
   }
 
-  private addPassed({ path, source }: NonNullable<TestEvent["test"]>): void {
+  private addPassed({ path, source }: TestInfo): void {
     const ms = this.now() - this.startedAt;
     this.reading.passed.push({ path, file: source?.file ?? "", ms, steps: this.takeSteps() });
   }
@@ -154,10 +164,11 @@ export class OutputReader {
     return steps;
   }
 
-  private addFailure({ test, block, errors, error }: TestEvent): void {
-    const found = errors ?? (error === undefined ? [] : [error]);
+  private addFailure(event: TestEvent): void {
+    const found = "errors" in event ? event.errors : "error" in event ? [event.error] : [];
     if (found.length === 0) return;
-    const name = (test ?? block)?.path || "Loading the tests";
+    // The outermost group has no name.
+    const name = ("test" in event && event.test.path) || ("block" in event && event.block.path) || "Loading the tests";
     this.reading.failures.push(`${name}: ${found.join("\n")}`);
     this.reading.failed ??= name;
   }
@@ -166,10 +177,10 @@ export class OutputReader {
   private findPlaces(event: TestEvent, inTest: boolean): string[] {
     if (inTest) return [this.lastTest];
     // The hooks before all tests of a group.
-    if (this.last.type === "describeBlockEntered") return [this.last.block!.path];
+    if (this.last.type === "describeBlockEntered") return [this.last.block.path];
     // The tick between two tests. What happens there can matter for both.
-    if (event.type === "testStarted") return [this.lastTest, event.test!.path];
+    if (event.type === "testStarted") return [this.lastTest, event.test.path];
     // The hooks after all tests of a group, or before all tests, while the mod loads.
-    return [event.block?.path ?? ALL];
+    return ["block" in event ? event.block.path : ALL];
   }
 }

@@ -44,6 +44,10 @@ test("the details name the scripts like the details of the functions do", () => 
   assert.deepEqual(details[0]?.survivors, [SURVIVOR]);
 });
 
+test("a command without a folder says how to use it", () => {
+  assert.throws(() => collect(undefined, [A]), /^Error: Usage: .* <folder with the results>$/);
+});
+
 test("a night without results for every script is refused", () => {
   assert.throws(
     () => summarize(results([A, 1, 2]), [A, B, "c.ts"]),

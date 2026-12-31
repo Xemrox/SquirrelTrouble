@@ -6,6 +6,7 @@
 // excuse for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
 import fs from "node:fs";
 import path from "node:path";
+import { isStarted } from "./is-started.ts";
 import type { Results, Survivor } from "./mutation-results.ts";
 import { listTools } from "./test-mutation.ts";
 
@@ -38,6 +39,9 @@ export const listModScripts = (): string[] =>
     .filter((file) => /(?<!\.d)\.ts$/.test(file) && !LEFT_OUT.includes(file))
     .toSorted();
 
+/** Old versions of the mutation tests did not write `timedOut`. */
+type StoredResults = Omit<Results, "timedOut"> & { timedOut?: number };
+
 function findJsonFiles(input: string): string[] {
   if (!fs.statSync(input).isDirectory()) return [input];
   return fs
@@ -49,7 +53,7 @@ function findJsonFiles(input: string): string[] {
 export function readResults(inputs: string[], scripts: string[]): Map<string, Results> {
   const results = new Map<string, Results>();
   for (const source of inputs.flatMap(findJsonFiles)) {
-    const result = JSON.parse<Results>(fs.readFileSync(source, "utf8"));
+    const { timedOut, ...result } = JSON.parse<StoredResults>(fs.readFileSync(source, "utf8"));
     if (!scripts.includes(result.file)) {
       throw new Error(`${source}: ${result.file} does not belong into the baseline`);
     }
@@ -57,11 +61,11 @@ export function readResults(inputs: string[], scripts: string[]): Map<string, Re
       throw new Error(`${source}: measured with uncommitted changes. Commit them and measure again`);
     }
     // Such a run counted changes as noticed when only its own output blocked the tests.
-    if (result.timedOut === undefined) {
+    if (timedOut === undefined) {
       throw new Error(`${source}: measured with an old version of the mutation tests. Measure again`);
     }
     if (results.has(result.file)) throw new Error(`${source}: there are two results for ${result.file}`);
-    results.set(result.file, result);
+    results.set(result.file, { ...result, timedOut });
   }
   if (results.size === 0) throw new Error(`No results in ${inputs.join(", ")}`);
   return results;
@@ -79,10 +83,9 @@ export function findHarmless(entry: Partial<Entry> | undefined, survivor: Surviv
 
 /** Each survivor gets one line, so that a diff shows which ones came and went. */
 function format(baseline: Baseline): string {
-  const entries = Object.keys(baseline)
-    .toSorted()
-    .map((file) => {
-      const { survivors, ...values } = baseline[file]!;
+  const entries = Object.entries(baseline)
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .map(([file, { survivors, ...values }]) => {
       const rows = Object.entries(values).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
       const list = survivors.map((survivor) => `\n      ${JSON.stringify(survivor)}`).join(",");
       rows.push(`    "survivors": [${list}${list && "\n    "}]`);
@@ -168,4 +171,4 @@ export function main(
   return 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));
+if (isStarted(import.meta)) process.exitCode = main(process.argv.slice(2));

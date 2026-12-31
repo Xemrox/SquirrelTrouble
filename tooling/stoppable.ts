@@ -33,8 +33,9 @@ function send(pid: number, signal: NodeJS.Signals): void {
 
 /** Returns everything that the process started, also through other processes. */
 function findDescendants(root: number): number[] {
-  const { stdout } = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
-  const processes = (stdout ?? "")
+  // Without `ps`, there is no output, but the types of Node do not say so.
+  const listed: { stdout: string | null } = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
+  const processes = (listed.stdout ?? "")
     .trim()
     .split("\n")
     .map((row) => row.trim().split(/\s+/).map(Number));

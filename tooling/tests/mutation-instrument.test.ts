@@ -309,3 +309,8 @@ test("each id starts with the prefix of the module, also when a change is left o
   assert.ok(!rest.includes(`"${first}"`));
   for (const id of others) assert.ok(rest.includes(`"${id}"`), id);
 });
+
+test("a module that uses the name of a hidden cast is an error", async () => {
+  const { write } = await instrument("const __cast7 = 1;");
+  assert.throws(() => write(NONE), /uses the name __cast7/);
+});

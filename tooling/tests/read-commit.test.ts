@@ -35,3 +35,7 @@ test("without a commit, the current one counts", () => {
   readCommit(undefined, start);
   assert.equal(calls[0]?.args.at(-1), "HEAD");
 });
+
+test("an answer of Git without a date is an error", () => {
+  assert.throws(() => readCommit("main", () => `${SHA}\n`), /no hash and date for main: "1{40}"$/);
+});

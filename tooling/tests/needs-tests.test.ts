@@ -35,6 +35,10 @@ test("the changed files are all files between the base and the current commit, a
   ]);
 });
 
+test("a command without a commit says how to use it", () => {
+  assert.throws(() => listChangedFiles(undefined, () => ""), /^Error: Usage: .* <base commit>$/);
+});
+
 test("a range without changes has no files", () => {
   assert.deepEqual(
     listChangedFiles("abc", () => ""),

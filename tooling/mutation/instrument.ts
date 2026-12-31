@@ -70,7 +70,8 @@ function hideCasts(source: string) {
   // Stryker counts lines from 0 here.
   const toOriginal = ({ line, column }: Position): Position => {
     const position = hidden.getPositionOfLineAndCharacter(line, column);
-    const copy = copies.findLast(({ to }) => to <= position)!;
+    // The first copy starts at 0, and the others follow in the order of the code.
+    const copy = copies.reduce((last, next) => (next.to <= position ? next : last));
     const original = file.getLineAndCharacterOfPosition(copy.from + Math.min(position - copy.to, copy.length));
     return { line: original.line + 1, column: original.character + 1 };
   };
@@ -231,8 +232,8 @@ function rewrite(code: string, types: string[], prefix: string, leftOut: Readonl
         }
       }
       if (ts.isIfStatement(node) && idOfCondition(node.expression) !== undefined) return rewriteStatement(node);
-      if (ts.isCallExpression(node) && calledName(node)?.startsWith(CAST)) {
-        const name = calledName(node)!;
+      const name = calledName(node);
+      if (ts.isCallExpression(node) && name?.startsWith(CAST)) {
         const isFixed = types[Number(name.slice(CAST.length))] === "const";
         return cast(visitExpression(expectNode(node.arguments[0], ts.isExpression), isFixed ? name : undefined), name);
       }
@@ -245,10 +246,16 @@ function rewrite(code: string, types: string[], prefix: string, leftOut: Readonl
   };
 
   const { transformed } = ts.transform(parse(code), [transform]);
-  return ts
-    .createPrinter()
-    .printFile(transformed[0]!)
-    .replaceAll(CASTS, (_, index: string) => types[Number(index)]!);
+  const printer = ts.createPrinter();
+  return transformed
+    .map((file) => printer.printFile(file))
+    .join("")
+    .replaceAll(CASTS, (name, index: string) => {
+      const type = types[Number(index)];
+      if (type === undefined)
+        throw new Error(`The module uses the name ${name}, which stands for a cast here. Rename it`);
+      return type;
+    });
 }
 
 /** Brings the casts back into the new code of a change. */
@@ -292,5 +299,7 @@ export async function instrument(source: string, prefix = ""): Promise<Instrumen
     return { id: prefix + id, mutatorName, replacement: showCasts(replacement, types), location: { start, end } };
   });
   // The changed code has errors that say nothing about the module, for example an operator that does not fit the types.
-  return { changes, write: (leftOut) => `// @ts-nocheck\n${rewrite(files[0]!.content, types, prefix, leftOut)}` };
+  const write = (leftOut: ReadonlySet<string>) =>
+    `// @ts-nocheck\n${files.map(({ content }) => rewrite(content, types, prefix, leftOut)).join("")}`;
+  return { changes, write };
 }

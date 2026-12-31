@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { addRecorder, findUnrecorded, readModules, report as createReport } from "./branches.ts";
+import { isStarted } from "./is-started.ts";
 import { runStoppable } from "./stoppable.ts";
 import { DATA, buildMod, run } from "./test-factorio.ts";
 
@@ -69,6 +70,6 @@ export async function main({
   return 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main({ signal }), "Branch coverage: stopped, no result");
 }

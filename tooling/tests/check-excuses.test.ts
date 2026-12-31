@@ -207,3 +207,12 @@ test("the command compares the baseline of the given commit with the one of now,
     `${A}:7  It is never nil.\nNew excuses: 1`,
   ]);
 });
+
+test("a command without both arguments says how to use it, and starts nothing", () => {
+  for (const args of [[], ["HEAD^1"]]) {
+    assert.throws(
+      () => main(args, { start: () => assert.fail("nothing may start") }),
+      /^Error: Usage: .* <number of the pull request>$/,
+    );
+  }
+});

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { build, compile, createDraft, FOLDERS, type Folders } from "./build-mod.ts";
+import { isStarted } from "./is-started.ts";
 
 const FMTK = path.join(import.meta.dirname, "../node_modules/factoriomod-debug/dist/fmtk-cli.js");
 
@@ -43,4 +44,4 @@ export function packageMod(folders: Folders = FOLDERS, start: (folders: Folders)
   return 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = packageMod();
+if (isStarted(import.meta)) process.exitCode = packageMod();

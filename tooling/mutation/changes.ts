@@ -44,11 +44,9 @@ export function splitTests(tests: PassedTest[], testFile: string): PassedTest[][
  */
 export function judge({ reading, stuck }: Game, tests: PassedTest[]): Verdict | "passed" | "early" | undefined {
   const reason = reading.failures[0] ?? reading.error;
-  if (reading.endless || reason !== undefined) {
-    if (!reading.active) return "early";
-    if (reading.endless) return { status: "Timeout", reason: "endless loop" };
-    return { status: "Killed", reason: reason! };
-  }
+  if (!reading.active && (reading.endless || reason !== undefined)) return "early";
+  if (reading.endless) return { status: "Timeout", reason: "endless loop" };
+  if (reason !== undefined) return { status: "Killed", reason };
   const passed = new Set(reading.passed.map(({ path }) => path));
   const isComplete = !stuck && reading.finished && tests.length > 0 && tests.every(({ path }) => passed.has(path));
   return isComplete ? "passed" : undefined;
@@ -89,16 +87,20 @@ export function createTester(play: Play, suite: Reading, testFile: string): (cha
     const index = tests.findIndex(({ path }) => path === failed);
     const before = index === -1 ? tests : tests.slice(0, index + 1);
     const key = keyOf(before);
-    if (!controls.has(key)) controls.set(key, passesAlone(before));
-    return controls.get(key)!;
+    const known = controls.get(key);
+    if (known) return known;
+    const result = passesAlone(before);
+    controls.set(key, result);
+    return result;
   };
 
   /** Repeats a game that ends without a clear reason. */
   const playUntilClear = async (change: string, tests?: PassedTest[]) => {
     const expected = tests ?? suite.passed;
     const games: Game[] = [];
-    while (games.length < ATTEMPTS) {
-      let game = await play(change, tests);
+    let game: Game;
+    do {
+      game = await play(change, tests);
       let isPatient = false;
       // More work than usual is not an endless loop. So the code gets much more time, and then the tests decide.
       if (game.reading.active && game.reading.endless) {
@@ -112,10 +114,9 @@ export function createTester(play: Play, suite: Reading, testFile: string): (cha
         return { game, result: verdict };
       }
       games.push(game);
-    }
+    } while (games.length < ATTEMPTS);
     // When this happens each time with the change, and not without it, the change is the reason. But a game that the system or a
     // person stopped proves nothing.
-    const game = games.at(-1)!;
     const isOwn = games.every(({ reading, stuck }) => reading.active && (stuck || reading.crashed));
     if (isOwn && judge(await play(NO_CHANGE, tests), expected) === "passed") {
       controls.set(keyOf(expected), Promise.resolve(true));
@@ -160,6 +161,7 @@ const without = (names: string[], others: string[]) => {
   const known = new Set(others);
   return names.filter((name) => !known.has(name));
 };
+const pathsOf = ({ reading }: Game) => reading.passed.map(({ path }) => path);
 
 /**
  * Returns why the build with the changes cannot be used, or undefined. While no change is on, it must run the same tests
@@ -185,8 +187,8 @@ expression.`;
       return `The tests did not end on the ${name}. The last lines of the output:\n${output}`;
     }
   }
-  const [expected, found] = [normal, changed].map(({ reading }) => reading.passed.map(({ path }) => path));
-  const [missing, added] = [without(expected!, found!), without(found!, expected!)];
+  const [expected, found] = [pathsOf(normal), pathsOf(changed)];
+  const [missing, added] = [without(expected, found), without(found, expected)];
   if (missing.length + added.length > 0) {
     return `The build with the changes does not run the same tests as the normal build.
 Missing: ${missing.length}\n${list(missing)}\nOnly there: ${added.length}\n${list(added)}`;

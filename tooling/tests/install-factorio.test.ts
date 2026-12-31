@@ -261,7 +261,9 @@ test("a file without a version or a checksum is an error", async (t) => {
 
 test("the script runs in a new checkout without packages, and reads the version of the repository", (t) => {
   const { root } = setUp(t);
-  for (const file of ["package.json", "install-factorio.ts", "stoppable.ts"].map((name) => `tooling/${name}`))
+  for (const file of ["package.json", "install-factorio.ts", "is-started.ts", "stoppable.ts"].map(
+    (name) => `tooling/${name}`,
+  ))
     write(path.join(root, file), fs.readFileSync(path.join(ROOT, file), "utf8"));
   const versions = "tools/factorio-version.sh";
   write(path.join(root, versions), fs.readFileSync(path.join(ROOT, versions), "utf8"));

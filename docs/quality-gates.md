@@ -85,7 +85,7 @@ This needs no Factorio, and the results go to `mutation-reports-node/`.
 
 **Only the test with the name of the tool runs**: `tooling/tests/check-test-names.test.ts` for `tooling/check-test-names.ts`, and `tooling/tests/mutation-main.test.ts` for `tooling/mutation/main.ts`. A tool without such a test is an error. Each change runs the whole test file until its first failure, so a run takes between 10 seconds and 17 minutes, and longer for `lint-rules.ts` and `translate-error.ts`. Keep slow tests, such as those that compile, few. These tests cannot read the built mod.
 
-The start condition `import.meta.main ?? process.argv[1] === import.meta.filename` does not count. So start a tool only behind it, and keep the code there short: no test reaches it.
+The start condition `isStarted(import.meta)`, from [is-started.ts](../tooling/is-started.ts), does not count. So start a tool only behind it, and keep the code there short: no test reaches it.
 
 - **`timedOut`** in the `.json` file counts changes that only ran into the time limit. They count as noticed, so the real score can be lower. When the number is high and the changes cannot cause an endless loop, measure again.
 - **Do not run these tests on macOS.** A changed copy of code that ends programs could end all programs on the computer. [mutation-guard.ts](../tooling/mutation-guard.ts) prevents this on Linux and WSL. Start the programs of a test with the variables of the test, or it cannot end them.

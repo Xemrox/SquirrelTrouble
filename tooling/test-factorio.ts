@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { findData } from "./check-test-names.ts";
+import { isStarted } from "./is-started.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -194,6 +195,6 @@ export async function main([subcommand = "", ...args]: readonly string[], option
   }
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main(process.argv.slice(2), { signal }), "Tests: stopped, no result");
 }

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { LIMIT, scoreMod, type ScoredFunction } from "./check-crap.ts";
 import type { MeasuredFunction } from "./functions.ts";
+import { isStarted } from "./is-started.ts";
 import { readCommit } from "./read-commit.ts";
 import { DATA } from "./test-factorio.ts";
 
@@ -25,13 +26,15 @@ export function countBranches<T extends Pick<MeasuredFunction, "file" | "start" 
   for (const row of report.split("\n")) {
     if (row.startsWith("SF:")) file = row.slice(3);
     if (!row.startsWith("BRDA:")) continue;
-    const [line, , , taken] = row.slice(5).split(",").map(Number);
+    // `BRDA:<line>,<block>,<branch>,<taken>`
+    const line = Number.parseInt(row.slice(5));
+    const taken = Number(row.slice(row.lastIndexOf(",") + 1));
     const [inner] = result
-      .filter((fn) => fn.file === file && fn.start <= line! && line! <= fn.end)
+      .filter((fn) => fn.file === file && fn.start <= line && line <= fn.end)
       .toSorted((a, b) => a.end - a.start - (b.end - b.start));
     if (!inner) continue;
     inner.branches += 1;
-    if (taken! > 0) inner.taken += 1;
+    if (taken > 0) inner.taken += 1;
   }
   return result;
 }
@@ -74,4 +77,4 @@ export function collect(
   return { ...read(), ...summarize(countBranches(score().functions, report), summary) };
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) console.log(JSON.stringify(collect()));
+if (isStarted(import.meta)) console.log(JSON.stringify(collect()));

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { MeasuredFunction } from "./functions.ts";
+import { isStarted } from "./is-started.ts";
 import { DATA } from "./test-factorio.ts";
 import { hashCode, type TypeScriptCoverage } from "./typescript-coverage.ts";
 
@@ -44,8 +45,8 @@ export function parseLcov(text: string): Coverage {
     if (row.startsWith("SF:")) {
       lines = files[row.slice(3)] = new Map<number, number>();
     } else if (row.startsWith("DA:")) {
-      const [line, hits] = row.slice(3).split(",").map(Number);
-      lines.set(line!, hits!);
+      // `DA:<line>,<hits>`
+      lines.set(Number.parseInt(row.slice(3)), Number.parseInt(row.slice(row.indexOf(",") + 1)));
     }
   }
   return files;
@@ -165,4 +166,4 @@ export function main({
   return passed ? 0 : 1;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = main();
+if (isStarted(import.meta)) process.exitCode = main();

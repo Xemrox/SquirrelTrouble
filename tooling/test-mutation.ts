@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isStarted } from "./is-started.ts";
 import type { Change, Position } from "./mutation/instrument.ts";
 import { scoreLine, summarize, type Report, type Results } from "./mutation-results.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
@@ -78,21 +79,17 @@ createToolRunner.inject = ["$injector"];
 
 /** The part of a node of the syntax tree that we read. */
 interface SyntaxNode {
-  type?: string;
-  property?: { name?: string };
-  object?: { type?: string };
-  left?: SyntaxNode;
+  /** What a call calls. */
+  callee?: { type?: string; name?: string };
 }
 
-// With a changed `import.meta.main ?? …`, a test that loads a file would also start it, and with it Factorio or Stryker.
+// With a changed `isStarted(import.meta)`, a test that loads a file would also start it, and with it Factorio or Stryker.
 const START_CONDITION = "The condition of the start block";
-const isMain = (node: SyntaxNode | undefined) =>
-  node?.property?.name === "main" && node.object?.type === "MetaProperty";
 const startCondition = {
   kind: "Ignore",
   name: "start-condition",
   value: {
-    shouldIgnore: ({ node }: { node: SyntaxNode }) => (isMain(node.left) ? START_CONDITION : undefined),
+    shouldIgnore: ({ node }: { node: SyntaxNode }) => (node.callee?.name === "isStarted" ? START_CONDITION : undefined),
   },
 };
 const toolTests = { kind: "TestRunner", name: "tool-tests", factory: createToolRunner };
@@ -130,9 +127,10 @@ const unixLines = (code: string) => code.replaceAll("\r\n", "\n");
 /** Returns the code between two positions of a Stryker report, where lines and columns start with 1. */
 function cut(code: string, { start, end }: Change["location"]): string {
   const rows = code.split("\n").slice(start.line - 1, end.line);
-  rows.push(rows.pop()!.slice(0, end.column - 1));
-  rows[0] = rows[0]!.slice(start.column - 1);
-  return rows.join("\n");
+  if (rows.length === 0) throw new Error(`The code has no line ${start.line}, but the report names a change there`);
+  const cutRow = (row: string, index: number) =>
+    row.slice(index === 0 ? start.column - 1 : 0, index === rows.length - 1 ? end.column - 1 : undefined);
+  return rows.map(cutRow).join("\n");
 }
 
 const CONTAINERS = ["BlockStatement", "ObjectLiteral", "ArrayDeclaration"];
@@ -188,10 +186,10 @@ export function toReport({ source, mutants }: FileReport): Report {
  * excuse for one harmless block in the baseline never covers another one with the same first and last line.
  */
 export function shorten(code: string): string {
-  const rows = code.split("\n");
-  if (rows.length === 1) return code;
+  if (!code.includes("\n")) return code;
+  const [first, last] = [code.slice(0, code.indexOf("\n")), code.slice(code.lastIndexOf("\n"))] as const;
   const hash = createHash("sha256").update(code).digest("hex").slice(0, 8);
-  return `${rows[0]!.trimEnd()} … ${rows.at(-1)!.trim()} #${hash}`;
+  return `${first.trimEnd()} … ${last.trim()} #${hash}`;
 }
 
 /** "tooling-mutation-main" for tooling/mutation/main.ts. */
@@ -304,7 +302,8 @@ async function runStryker(
     if (status !== 0) throw new Error("Stryker failed, see the output above", { cause: error });
 
     const { files } = JSON.parse<{ files: Record<string, FileReport> }>(fs.readFileSync(report, "utf8"));
-    const fileReport = files[file]!;
+    const fileReport = files[file];
+    if (!fileReport) throw new Error(`The report of Stryker has no results for ${file}`);
     const results = summarize(toReport(fileReport), fileReport.source, file, commit);
     results.survivors = results.survivors.map((survivor) => ({
       ...survivor,
@@ -388,6 +387,6 @@ export async function main(
   return 0;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main(process.argv.slice(2), { signal }), "Mutation tests: stopped, no result");
 }

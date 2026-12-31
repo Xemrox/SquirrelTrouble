@@ -493,7 +493,7 @@ async function stopCommand(
   { signal, group = false, env = {} }: { signal: NodeJS.Signals; group?: boolean; env?: NodeJS.ProcessEnv },
 ) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "stop-factorio-"));
-  const tools = ["test-factorio.ts", "stoppable.ts", "check-test-names.ts", "package.json"];
+  const tools = ["test-factorio.ts", "is-started.ts", "stoppable.ts", "check-test-names.ts", "package.json"];
   const files = [...tools.map((name) => `tooling/${name}`), "factorio-test.json"];
   for (const file of files) fs.cpSync(path.join(ROOT, file), path.join(repo, file));
   const written = {

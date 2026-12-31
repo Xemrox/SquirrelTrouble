@@ -1,5 +1,6 @@
 // Prints the results of the mutation tests of all modules of the mod as one line of JSON, for the dashboard:
 // `node tooling/collect-mutation-metrics.ts <folder with the results>`.
+import { isStarted } from "./is-started.ts";
 import { listModScripts, readResults } from "./mutation-baseline.ts";
 import type { Results } from "./mutation-results.ts";
 import { readCommit } from "./read-commit.ts";
@@ -35,12 +36,15 @@ export function summarize(results: Map<string, Measured>, scripts: string[]) {
   };
 }
 
-/** Returns the metrics of the results in the folder. The tests replace the list of the modules, and what reads the commit. */
-export function collect(folder: string, scripts = listModScripts(), read = readCommit) {
+/** Returns the metrics of the results in the folder, the argument of the command. The tests replace the list of the modules, and what reads the commit. */
+export function collect(folder: string | undefined, scripts = listModScripts(), read = readCommit) {
+  if (folder === undefined) {
+    throw new Error("Usage: node tooling/collect-mutation-metrics.ts <folder with the results>");
+  }
   const metrics = summarize(readResults([folder], scripts), scripts);
   return { ...metrics, ...read(metrics.sha) };
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-  console.log(JSON.stringify(collect(process.argv[2]!)));
+if (isStarted(import.meta)) {
+  console.log(JSON.stringify(collect(process.argv[2])));
 }

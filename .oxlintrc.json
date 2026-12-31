@@ -28,6 +28,19 @@
   },
   "overrides": [
     {
+      "files": ["tooling/**"],
+      "rules": {
+        // `!` says that a value is never missing, and nobody checks it.
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-unnecessary-condition": "error"
+      }
+    },
+    {
+      // In a test, a wrong `!` only makes the test fail.
+      "files": ["tooling/tests/**"],
+      "rules": { "typescript/no-non-null-assertion": "off" }
+    },
+    {
       "files": ["tooling/**", "tools/tests/**"],
       "rules": {
         // An empty text and false mostly mean the same as a missing one here: a regular expression without a match, an empty

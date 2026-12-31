@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { isStarted } from "./is-started.ts";
 import { BASELINE, findHarmless, type Entry, type KnownSurvivor } from "./mutation-baseline.ts";
 
 const LABEL = "harmless-approved";
@@ -145,6 +146,9 @@ export function main(
     out = console,
   }: Options = {},
 ): number {
+  if (base === undefined || number === undefined) {
+    throw new Error("Usage: node tooling/check-excuses.ts <commit to compare with> <number of the pull request>");
+  }
   const old = start("git", ["show", `${base}:tools/mutation-baseline.json`], {
     encoding: "utf8",
     maxBuffer: 1024 ** 3,
@@ -152,9 +156,9 @@ export function main(
   const gh: GitHub = (...args) => start("gh", ["api", ...args], { encoding: "utf8" });
   const before = JSON.parse<Excuses>(old);
   const after = JSON.parse<Excuses>(fs.readFileSync(baseline, "utf8"));
-  const { passed, lines } = check(before, after, number!, owner, gh);
+  const { passed, lines } = check(before, after, number, owner, gh);
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));
+if (isStarted(import.meta)) process.exitCode = main(process.argv.slice(2));

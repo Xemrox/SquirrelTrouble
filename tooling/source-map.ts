@@ -5,6 +5,8 @@ import { SourceMap, type SourceMapPayload } from "node:module";
 export interface Segment {
   luaLine: number;
   luaColumn: number;
+  /** The position in the whole Lua code. */
+  luaOffset: number;
   line: number;
   column: number;
 }
@@ -12,6 +14,7 @@ export interface Segment {
 /** Returns all places that the map names. Code that TypeScriptToLua adds, such as `____exports`, has none. */
 export function readSegments(lua: string, map: string): Segment[] {
   const sourceMap = new SourceMap(JSON.parse<SourceMapPayload>(map));
+  let lineStart = 0;
   return lua.split("\n").flatMap((text, row) => {
     const segments: Segment[] = [];
     for (let column = 0; column <= text.length; column += 1) {
@@ -21,10 +24,12 @@ export function readSegments(lua: string, map: string): Segment[] {
       segments.push({
         luaLine: row + 1,
         luaColumn: column,
+        luaOffset: lineStart + column,
         line: entry.originalLine + 1,
         column: entry.originalColumn,
       });
     }
+    lineStart += text.length + 1;
     return segments;
   });
 }

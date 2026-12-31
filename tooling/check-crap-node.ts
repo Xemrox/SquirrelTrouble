@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { check, parseLcov, scoreFunctions, type Output } from "./check-crap.ts";
 import { measureFunctions, type MeasuredFunction } from "./functions.ts";
+import { isStarted } from "./is-started.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
 import { listTools } from "./test-mutation.ts";
 
@@ -54,7 +55,7 @@ function isCalled(fn: MeasuredFunction, functions: MeasuredFunction[], calls: Ca
  */
 function findReason(tap: string): string {
   const [, ending = ""] = tap.split(/^1\.\.\d+$/m);
-  return ending.split("# start of coverage report")[0]!.trim();
+  return ending.replace(/# start of coverage report.*/s, "").trim();
 }
 
 /** Runs all tests of the tools. Returns their coverage report, or the reason of Node when they end with an error. */
@@ -130,16 +131,14 @@ export async function main({
   const measured = tools.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
   // Node says that lines of a function ran when they also hold other code, for example the `;` after an arrow function.
   // So a function that no test calls gets its score without the coverage.
-  const covered = scoreFunctions(measured, coverage);
-  const notCovered = scoreFunctions(measured, {});
-  const functions = measured
-    .map((fn, index) => (isCalled(fn, measured, calls[fn.file] ?? []) ? covered : notCovered)[index]!)
+  const functions = scoreFunctions(measured, coverage)
+    .flatMap((fn) => (isCalled(fn, measured, calls[fn.file] ?? []) ? [fn] : scoreFunctions([fn], {})))
     .toSorted((a, b) => b.crap - a.crap);
   const { passed, lines } = check(functions, env["GITHUB_ACTIONS"]);
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+if (isStarted(import.meta)) {
   void runStoppable((signal) => main({ signal }), "CRAP check: stopped, no result");
 }
