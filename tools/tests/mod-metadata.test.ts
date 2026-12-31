@@ -5,7 +5,7 @@ import path from "node:path";
 
 test("mod metadata keeps Robot Tree Farm as an optional dependency", () => {
   const infoPath = path.join(process.cwd(), "squirrel_madness", "info.json");
-  const info: { dependencies: string[] } = JSON.parse(fs.readFileSync(infoPath, "utf8"));
+  const info = JSON.parse<{ dependencies: string[] }>(fs.readFileSync(infoPath, "utf8"));
 
   assert.ok(Array.isArray(info.dependencies));
   assert.ok(info.dependencies.includes("? robot_tree_farm_update"));

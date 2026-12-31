@@ -73,7 +73,7 @@ function first_entry(entries: LuaMap<uint32, TrackedTree>): TrackedTree | undefi
 }
 
 function recompute_at(position: MapPosition): Report {
-  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y);
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)!;
 }
 
 function force_mature_with_command(): uint32 {

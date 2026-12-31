@@ -303,7 +303,7 @@ async function runStryker(
     const { status, error } = await spawn(process.execPath, args, { cwd: root, env, stdio: "inherit" }, signal);
     if (status !== 0) throw new Error("Stryker failed, see the output above", { cause: error });
 
-    const { files }: { files: Record<string, FileReport> } = JSON.parse(fs.readFileSync(report, "utf8"));
+    const { files } = JSON.parse<{ files: Record<string, FileReport> }>(fs.readFileSync(report, "utf8"));
     const fileReport = files[file]!;
     const results = summarize(toReport(fileReport), fileReport.source, file, commit);
     results.survivors = results.survivors.map((survivor) => ({

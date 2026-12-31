@@ -250,8 +250,11 @@ test("a file without a version or a checksum is an error", async (t) => {
   for (const text of ["FACTORIO_VERSION=2.1.28\n", `FACTORIO_SHA256=${sha256("")}\n`]) {
     fs.writeFileSync(versionFile, text);
     const errors: string[] = [];
-    const out = { log: assert.fail, error: (line: string) => errors.push(line) };
-    assert.equal(await main([target], { platform: "linux", versionFile, spawn: assert.fail, out }), 1);
+    const out = { log: (line: string) => assert.fail(line), error: (line: string) => errors.push(line) };
+    assert.equal(
+      await main([target], { platform: "linux", versionFile, spawn: () => assert.fail("too late"), out }),
+      1,
+    );
     assert.deepEqual(errors, [`Error: no version and checksum of Factorio in ${versionFile}`]);
   }
 });

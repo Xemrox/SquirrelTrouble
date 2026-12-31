@@ -42,7 +42,7 @@ export function parseLcov(text: string): Coverage {
   let lines = new Map<number, number>();
   for (const row of text.split("\n")) {
     if (row.startsWith("SF:")) {
-      lines = files[row.slice(3)] = new Map();
+      lines = files[row.slice(3)] = new Map<number, number>();
     } else if (row.startsWith("DA:")) {
       const [line, hits] = row.slice(3).split(",").map(Number);
       lines.set(line!, hits!);
@@ -89,7 +89,7 @@ export function scoreFunctions(functions: MeasuredFunction[], coverage: Coverage
 function readCoverage(root: string, file: string): Omit<TypeScriptCoverage, "hashes"> {
   let results: Partial<TypeScriptCoverage> = {};
   try {
-    results = JSON.parse(fs.readFileSync(file, "utf8"));
+    results = JSON.parse<Partial<TypeScriptCoverage>>(fs.readFileSync(file, "utf8"));
   } catch {
     // The file is missing, or a run that was stopped wrote only a part of it.
   }

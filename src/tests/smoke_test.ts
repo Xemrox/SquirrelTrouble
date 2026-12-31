@@ -29,11 +29,11 @@ function restore(): void {
 }
 
 function force_recompute(position: MapPosition): RegionReport {
-  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y);
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)!;
 }
 
 function get_region(position: MapPosition): RegionReport {
-  return remote.call(constants.mod_name, "get_region_at_position", surface().index, position.x, position.y);
+  return remote.call(constants.mod_name, "get_region_at_position", surface().index, position.x, position.y)!;
 }
 
 function enqueue_active_regions(): uint32 {

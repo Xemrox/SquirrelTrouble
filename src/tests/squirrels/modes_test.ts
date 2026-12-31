@@ -347,7 +347,7 @@ describe("squirrels.modes in the game loop", () => {
       surface().index,
       BELT_ORIGIN.x + 6,
       BELT_ORIGIN.y + 6,
-    );
+    )!;
 
     remote.call(
       constants.mod_name,

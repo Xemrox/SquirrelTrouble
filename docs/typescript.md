@@ -47,6 +47,7 @@ Each file in `src/` belongs to one [stage](factorio-guidelines.md#stages): `sett
 - When two modules need each other, move the function to its caller or to a third module. Only when neither is possible, let the caller pass the function in.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`. Declare a global that only the data stage has, such as `util`, in [data-globals.d.ts](../src/types/data-globals.d.ts).
 - In `tooling/` and `tools/tests/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
+- In these two folders, name the type of what you read from JSON: `JSON.parse<{ version: string }>(text)`. Nothing compares it with the content.
 
 ## Traps
 
@@ -107,6 +108,7 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 - [AGENTS.md](../AGENTS.md#tests) says where a test belongs.
 - Test a module against real prototypes, entities, inventories, and `storage`. To reach a case that the real modules never cause, replace one function of a module for that test, and restore it in `after_each`.
 - Destroy in `after_each` what `before_each` created, and reset the `storage` keys that the test uses. FactorioTest resets neither.
+- Call a command of the debug remote as `remote.call(constants.mod_name, "<command>", …)`. [debug_commands.d.ts](../src/tests/debug_commands.d.ts) gives the result the type that the command has. With a misspelled command or a wrong value, the result has the type `any` instead, which the linter reports when a test stores the result or reads a field of it, but not when it goes directly into an `assert`.
 - For behavior over several ticks, call `async(timeout_ticks)`, then `after_ticks(n, fn)` or `on_tick(fn)`, and `done()` at the end.
 - Prepare the places of a test with [scene.ts](../src/tests/scene.ts), and read the messages to players with [player_messages.ts](../src/tests/player_messages.ts).
 - Create a stand-in for a game object in one small function with `as`, and turn off the lint rule `no-unsafe-type-assertion` for that line, as [technologies_test.ts](../src/tests/util/technologies_test.ts) does.

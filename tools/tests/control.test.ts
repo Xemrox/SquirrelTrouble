@@ -29,7 +29,7 @@ function findForeignRequires(code: string): ForeignRequire[] {
       if (value.type === "IfClause") inner = textOf(value.condition);
     }
     const children: unknown[] = Object.values(value);
-    for (const child of children) if (child && typeof child === "object") visit(child, inner);
+    for (const child of children) if (typeof child === "object" && child !== null) visit(child, inner);
   }
   visit(luaparse.parse(code, { luaVersion: "5.2", ranges: true, comments: false }));
   return found;

@@ -18,18 +18,8 @@ const TICK = field.TICK;
 const { at, place, place_filled } = field;
 const surface = scene.surface;
 
-/** What the debug command returns. */
-interface FoundTargets {
-  state: SquirrelState;
-  local_target?: SquirrelTarget;
-  local_intent?: SquirrelIntent;
-  excursion_target?: SquirrelTarget;
-  excursion_intent?: SquirrelIntent;
-  chosen_target?: SquirrelTarget;
-}
-
 function spawn_squirrel(position: MapPosition): uint32 {
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, position.x, position.y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, position.x, position.y)!;
 }
 
 function create(name: string, position: MapPosition, direction?: defines.direction): LuaEntity | undefined {
@@ -64,7 +54,7 @@ describe("squirrels.targeting search", () => {
       inventory.insert({ name: constants.names.nut, count: constants.stocked_feeder_threshold }),
     );
 
-    const target: FoundTargets = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id);
+    const target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)!;
 
     assert.equal("calm", target.state);
     assert.is_table(target.local_target);
@@ -89,7 +79,7 @@ describe("squirrels.targeting search", () => {
     regions.note_tree_loss(surface().index, felled.position, 1, game.tick);
     felled.destroy();
 
-    const target: FoundTargets = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id);
+    const target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)!;
 
     assert.equal("curious", target.state);
     assert.is_nil(target.local_target);

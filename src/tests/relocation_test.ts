@@ -28,18 +28,6 @@ interface Values {
   tree_count: number;
 }
 
-/** The fields of an incident that these tests read. */
-interface Relocation {
-  kind: string;
-  destination_region_x: number;
-  destination_region_y: number;
-  destination_forest_health: number;
-  destination_squirrel_trust: number;
-  destination_habitat_pressure: number;
-  destination_tree_mass: number;
-  destination_score: number;
-}
-
 const ORIGIN = { x: 3000, y: 3000 };
 // The region to the east of the one with ORIGIN.
 const DESTINATION_X = regions.position_to_region_coord(ORIGIN).x + 1;
@@ -356,30 +344,25 @@ describe("relocation of a squirrel", () => {
       surface().index,
       ORIGIN.x + 6,
       ORIGIN.y,
-    );
-    const { best }: { best: RelocationCandidate } = remote.call(
+    )!;
+    const { best } = remote.call(
       constants.mod_name,
       "debug_find_relocation_destination",
       surface().index,
       ORIGIN.x,
       ORIGIN.y,
-    );
-    const incident: Relocation = remote.call(
-      constants.mod_name,
-      "debug_relocate_squirrel",
-      squirrel_id,
-      player().index,
-    );
+    )!;
+    const incident = remote.call(constants.mod_name, "debug_relocate_squirrel", squirrel_id, player().index)!;
     track_entity(squirrels.entity_for_squirrel_id(squirrel_id));
 
     assert.is_table(incident);
     assert.equal("relocation", incident.kind);
-    assert.equal(best.region_x, incident.destination_region_x);
-    assert.equal(best.region_y, incident.destination_region_y);
-    assert.equal(best.forest_health, incident.destination_forest_health);
-    assert.equal(best.squirrel_trust, incident.destination_squirrel_trust);
-    assert.equal(best.habitat_pressure, incident.destination_habitat_pressure);
-    assert.equal(best.tree_mass, incident.destination_tree_mass);
-    assert.equal(best.score, incident.destination_score);
+    assert.equal(best!.region_x, incident.destination_region_x);
+    assert.equal(best!.region_y, incident.destination_region_y);
+    assert.equal(best!.forest_health, incident.destination_forest_health);
+    assert.equal(best!.squirrel_trust, incident.destination_squirrel_trust);
+    assert.equal(best!.habitat_pressure, incident.destination_habitat_pressure);
+    assert.equal(best!.tree_mass, incident.destination_tree_mass);
+    assert.equal(best!.score, incident.destination_score);
   });
 });

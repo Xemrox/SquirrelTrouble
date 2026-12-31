@@ -11,12 +11,6 @@ import * as world from "../../scripts/habitat/world";
 import * as regions from "../../scripts/regions/module";
 import type { Area } from "../../scripts/util/position";
 
-/** The fields of a region report that these tests read. */
-interface Report {
-  nut_tree_count: number;
-  forest_health: number;
-}
-
 /** Without `this: void`, a replacement gets its arguments shifted by one. */
 type CreateEntity = (
   this: void,
@@ -104,7 +98,7 @@ function reported_nut_trees(position: MapPosition): number {
 }
 
 function ensure_grove_with_command(): uint32 {
-  return remote.call<(surface_index: uint32) => uint32>(constants.mod_name, "ensure_starting_grove", surface().index);
+  return remote.call(constants.mod_name, "ensure_starting_grove", surface().index);
 }
 
 describe("habitat.seeding submodule", () => {
@@ -162,7 +156,7 @@ describe("habitat.seeding submodule", () => {
     scene.spawn_forest(24, ORIGIN);
     const area = area_around(ORIGIN, 32);
 
-    const seeded = remote.call<(...values: number[]) => uint32>(
+    const seeded = remote.call(
       constants.mod_name,
       "seed_nut_trees_in_area",
       surface().index,
@@ -172,13 +166,7 @@ describe("habitat.seeding submodule", () => {
       area.right_bottom.y,
       2,
     );
-    const report = remote.call<(surface_index: uint32, x: number, y: number) => Report>(
-      constants.mod_name,
-      "force_recompute_at_position",
-      surface().index,
-      ORIGIN.x,
-      ORIGIN.y,
-    );
+    const report = remote.call(constants.mod_name, "force_recompute_at_position", surface().index, ORIGIN.x, ORIGIN.y)!;
 
     assert.equal(2, seeded);
     assert.equal(2, report.nut_tree_count);

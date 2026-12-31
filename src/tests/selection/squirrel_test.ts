@@ -34,7 +34,7 @@ import type { RelocationCandidate, SquirrelSelectionLock } from "../../scripts/s
 type Caption = [key: string, ...parameters: LocalisedString[]];
 
 /** What `debug_refresh_player_selection` returns. */
-type Refreshed = { name: string; unit_number: number; surface_index: uint32; via_lock?: true } | undefined;
+type Refreshed = { name: string; unit_number?: uint32; surface_index: uint32; via_lock?: boolean } | undefined;
 
 /** What `debug_get_squirrel_snapshot` returns, as far as these tests read it. */
 type Snapshot = { position: Position } | undefined;
@@ -83,7 +83,7 @@ function get_snapshot(squirrel_id: uint32): Snapshot {
 }
 
 function spawn_squirrel_at(x: number, y: number): uint32 {
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y)!;
 }
 
 function spawn_squirrel_in_forest(): LuaMultiReturn<[squirrel_id: uint32, entity: LuaEntity]> {
@@ -531,13 +531,13 @@ describe("selection squirrel panel and overlays", () => {
 
     const squirrel_id = spawn_squirrel_at(ORIGIN.x + 6, ORIGIN.y);
     const snapshot = get_snapshot(squirrel_id);
-    const destination: { best: RelocationCandidate; candidates: RelocationCandidate[] } = remote.call(
+    const destination = remote.call(
       constants.mod_name,
       "debug_find_relocation_destination",
       surface().index,
       ORIGIN.x,
       ORIGIN.y,
-    );
+    )!;
 
     const rendered = show("panel", snapshot!);
     show("overlay", snapshot!);
@@ -547,12 +547,12 @@ describe("selection squirrel panel and overlays", () => {
     assert.is_table(panel);
     assert.is_true(panel!.relocation_available);
     assert.is_false(panel!.relocation_locked);
-    assert.equal(destination.best.region_x, panel!.relocation_region_x);
-    assert.equal(destination.best.region_y, panel!.relocation_region_y);
-    assert.equal(destination.best.forest_health, panel!.relocation_forest_health);
-    assert.equal(destination.best.squirrel_trust, panel!.relocation_squirrel_trust);
-    assert.equal(destination.best.habitat_pressure, panel!.relocation_habitat_pressure);
-    assert.equal(destination.best.tree_mass, panel!.relocation_tree_mass);
+    assert.equal(destination.best!.region_x, panel!.relocation_region_x);
+    assert.equal(destination.best!.region_y, panel!.relocation_region_y);
+    assert.equal(destination.best!.forest_health, panel!.relocation_forest_health);
+    assert.equal(destination.best!.squirrel_trust, panel!.relocation_squirrel_trust);
+    assert.equal(destination.best!.habitat_pressure, panel!.relocation_habitat_pressure);
+    assert.equal(destination.best!.tree_mass, panel!.relocation_tree_mass);
     assert.equal(destination.candidates.length, panel!.relocation_candidate_count);
   });
 

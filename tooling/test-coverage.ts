@@ -10,7 +10,7 @@ import { measureModules, readModules } from "./typescript-coverage.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const LCOV = path.join(DATA, "script-output/lcov.info");
-const { factorioArgs }: { factorioArgs: string[] } = JSON.parse(
+const { factorioArgs } = JSON.parse<{ factorioArgs: string[] }>(
   fs.readFileSync(path.join(ROOT, "factorio-test.json"), "utf8"),
 );
 

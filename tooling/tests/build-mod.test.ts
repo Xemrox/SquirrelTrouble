@@ -174,8 +174,8 @@ async function buildInParallel(folders: Folders, names: string[]): Promise<(numb
   return Promise.all(
     names.map(async (name) => {
       const args = ["--input-type=module", "-e", code, JSON.stringify([folders, name, names.length])];
-      const [status] = await once(spawn(process.execPath, args, { stdio: "inherit" }), "exit");
-      return status;
+      const child = spawn(process.execPath, args, { stdio: "inherit" });
+      return new Promise<number | null>((resolve) => child.once("exit", resolve));
     }),
   );
 }
@@ -391,8 +391,8 @@ test("the program builds our mod with all its options", { timeout: 120_000 }, as
   const args = ["--watch", "--stop-with-parent", "--tests", "--branches", path.relative(root, output)];
   const program = spawn(process.execPath, [path.join(root, "tooling/build-mod.ts"), ...args]);
   t.after(() => program.kill("SIGKILL"));
-  const [text] = await once(program.stdout, "data");
-  assert.match(String(text), /up to date/);
+  const text = await new Promise<string>((resolve) => program.stdout.setEncoding("utf8").once("data", resolve));
+  assert.match(text, /up to date/);
 
   const lua = fs.readFileSync(path.join(output, "scripts/squirrels/flee.lua"), "utf8");
   assert.match(lua, /__(condition|present)\(/);

@@ -144,13 +144,14 @@ function setUp(t: TestContext, mutants: Mutant[], status: number | ((config: Con
   t.after(() => fs.rmSync(root, { recursive: true }));
   const runs: Run[] = [];
   const standIn = async (...[command, args, { cwd, stdio, env = {} }]: Parameters<typeof runChild>) => {
-    const config: Config = JSON.parse(fs.readFileSync(args.at(-1)!, "utf8"));
+    const config = JSON.parse<Config>(fs.readFileSync(args.at(-1)!, "utf8"));
     runs.push({ command, args, options: { cwd, stdio, env }, config });
     const files = Object.fromEntries(config.mutate.map((file) => [file, { source: CODE, mutants }]));
     if (status !== 1) fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ files }));
     return { status: typeof status === "function" ? status(config) : status };
   };
-  const read = (name: string) => JSON.parse(fs.readFileSync(path.join(root, "mutation-reports-node", name), "utf8"));
+  const read = (name: string): unknown =>
+    JSON.parse(fs.readFileSync(path.join(root, "mutation-reports-node", name), "utf8"));
   const options = { root, spawn: standIn, commit: "abc", workers: 2 };
   // Each tool has a test, except the one that is called untested.
   const measure = (...files: string[]) => {

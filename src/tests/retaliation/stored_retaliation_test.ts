@@ -121,7 +121,7 @@ describe("stored retaliation", () => {
       surface().index,
       ORIGIN.x + 6,
       ORIGIN.y,
-    );
+    )!;
     const squirrel = squirrels.entity_for_squirrel_id(squirrel_id)!;
     const destination_position = from_origin(5, 6);
     const death = new_incident({ incident_id: 3 });

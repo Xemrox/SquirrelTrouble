@@ -244,7 +244,11 @@ test("without coverage the command prints what to run", (t) => {
   const root = tempFolder(t);
   const errors: string[] = [];
   const none = path.join(root, "none");
-  const exitCode = main({ root, coverage: none, out: { log: assert.fail, error: (text) => errors.push(text) } });
+  const exitCode = main({
+    root,
+    coverage: none,
+    out: { log: (text: string) => assert.fail(text), error: (text: string) => errors.push(text) },
+  });
   assert.equal(exitCode, 1);
   assert.deepEqual(errors, [`Error: No complete coverage in ${none}. Run \`pnpm run test:coverage\` first.`]);
 });
@@ -303,7 +307,7 @@ test("the command prints the report, and its exit code says whether the check pa
   const root = tempFolder(t);
   const run = (options: Options) => {
     const output: string[] = [];
-    const out = { log: (text: string) => output.push(text), error: assert.fail };
+    const out = { log: (text: string) => output.push(text), error: (text: string) => assert.fail(text) };
     const exitCode = main({ root, onGitHub: undefined, out, ...options });
     return [exitCode, ...output.join("\n").split("\n")];
   };

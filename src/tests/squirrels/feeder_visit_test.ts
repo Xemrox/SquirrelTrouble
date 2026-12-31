@@ -120,8 +120,9 @@ describe("squirrels.feeder_visit", () => {
     assert.equal(TICK + constants.squirrel_feeder_nibble_interval, record.action_due_tick);
     assert.equal(defines.command.stop, record.entity.commandable!.command!.type);
     // The region counts the nuts in its feeders again.
-    const [, region] = next(storage.regions.get(surface().index)!);
-    assert.is_true(region!.dirty);
+    let dirty_regions = 0;
+    for (const [, region] of storage.regions.get(surface().index)!) if (region.dirty === true) dirty_regions += 1;
+    assert.equal(1, dirty_regions);
 
     perform_step(record);
 
@@ -213,7 +214,7 @@ describe("squirrels.feeder_visit in the game loop", () => {
         surface().index,
         BELT_ORIGIN.x + 6,
         BELT_ORIGIN.y,
-      );
+      )!;
       const feeder = track_entity(
         surface().create_entity({
           name: feeder_name,

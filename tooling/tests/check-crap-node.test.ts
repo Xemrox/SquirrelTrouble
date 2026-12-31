@@ -184,7 +184,7 @@ test("without Git, the command itself fails, so it asks Git what changed", async
       await main({
         tools: [],
         start: () => assert.fail("too late"),
-        out: { log: () => {}, error: (text) => lines.push(text) },
+        out: { log: () => {}, error: (text: string) => lines.push(text) },
       }),
       1,
     );
@@ -203,7 +203,7 @@ test("a stopped check is no pass, and the signal reaches the tests", async () =>
     return { status: null };
   };
   const lines: string[] = [];
-  const out = { log: (text) => lines.push(text), error: (text) => lines.push(text) } satisfies Options["out"];
+  const out = { log: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
   assert.equal(await main({ tools: [], find: () => ({}), start, signal: stop.signal, out }), 1);
   assert.deepEqual(lines, []);
 });
@@ -265,7 +265,7 @@ async function coverageOf(t: TestContext, code: string, calls: Record<number, [n
     lines
       .map((line) => / (\d+)%  (\S+) \(/.exec(line))
       .filter((row) => row !== null)
-      .map(([, percent, name]) => [name, Number(percent)]),
+      .map(([, percent, name]) => [String(name), Number(percent)] as const),
   );
 }
 

@@ -13,10 +13,7 @@ import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
 import type { RetaliationFeedback } from "../storage";
 
-/**
- * What the game accepts as an interface. No check compares the parameters of a command with the values that a caller gives.
- * The type calls the results void, but the caller gets them.
- */
+/** What the game accepts as an interface. The type calls the results void, but the caller gets them. */
 type Commands = Parameters<LuaRemote["add_interface"]>[1];
 
 function find_squirrel(surface: LuaSurface, x: number, y: number): LuaEntity | undefined {
@@ -27,10 +24,8 @@ function find_squirrel(surface: LuaSurface, x: number, y: number): LuaEntity | u
   })[0];
 }
 
-export function install(): void {
-  if (remote.interfaces[constants.mod_name]) return;
-
-  const commands: Commands = {
+function create_commands() {
+  return {
     get_region_at_position(surface_index: uint32, x: number, y: number) {
       const surface = game.surfaces[surface_index];
       if (!surface) return undefined;
@@ -225,10 +220,10 @@ export function install(): void {
       incidents.report_death(entity.surface, entity.position, undefined, game.tick);
       return entity.die(game.forces.player);
     },
-    debug_clear_surface_squirrels(surface_index?: uint32) {
+    debug_clear_surface_squirrels(surface_index?: uint32 | false) {
       return squirrels.debug_clear_surface(surface_index);
     },
-    debug_get_squirrel_report(surface_index?: uint32) {
+    debug_get_squirrel_report(surface_index?: uint32 | false) {
       return squirrels.debug_report(surface_index, game.tick);
     },
     debug_get_squirrel_target(squirrel_id: uint32) {
@@ -328,11 +323,18 @@ export function install(): void {
     debug_process_retaliation_waves(tick?: uint32) {
       return retaliation.process_waves(tick ?? game.tick);
     },
-  };
+  } satisfies Commands;
+}
+
+/** For the runtime tests, whose calls get the types of the results from here. */
+export type DebugCommands = ReturnType<typeof create_commands>;
+
+export function install(): void {
+  if (remote.interfaces[constants.mod_name]) return;
 
   const remote_interface: Commands = {};
-  for (const [name, command] of pairs(commands)) {
-    remote_interface[name] = (...args) => {
+  for (const [name, command] of pairs<Commands>(create_commands())) {
+    remote_interface[name] = (...args: unknown[]) => {
       storage_lib.ensure();
       return command(...args);
     };

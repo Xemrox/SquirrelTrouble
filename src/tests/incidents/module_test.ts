@@ -50,7 +50,7 @@ function spawn_at_origin(): LuaMultiReturn<[squirrel_id: uint32, entity: LuaEnti
     surface().index,
     ORIGIN.x + 6,
     ORIGIN.y,
-  );
+  )!;
   const squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id);
   assert.is_not_nil(squirrel_entity);
   return $multi(squirrel_id, squirrel_entity!);
@@ -99,7 +99,7 @@ function recorded_incidents(): Incident[] {
 }
 
 function get_snapshot(squirrel_id: uint32): Snapshot {
-  return remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id);
+  return remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id)!;
 }
 
 function get_retaliation_state(): RetaliationState {
@@ -111,7 +111,7 @@ function get_feedback(): RetaliationFeedback[] {
 }
 
 function recompute_at(position: MapPosition): RegionReport {
-  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y);
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, position.x, position.y)!;
 }
 
 function fresh_region_report(position: MapPosition): RegionReport {
@@ -249,7 +249,7 @@ describe("incidents", () => {
     const [squirrel_id] = spawn_squirrel_for_relocation();
     const origin_coord = regions.position_to_region_coord(ORIGIN);
     const before = fresh_region_report(ORIGIN);
-    const destination: { best: RelocationCandidate } | undefined = remote.call(
+    const destination = remote.call(
       constants.mod_name,
       "debug_find_relocation_destination",
       surface().index,
@@ -268,8 +268,8 @@ describe("incidents", () => {
     assert.equal(origin_coord.y, incident.region_y);
     assert.is_not_nil(destination);
     assert.is_table(destination!.best);
-    assert.equal(destination!.best.region_x, incident.destination_region_x);
-    assert.equal(destination!.best.region_y, incident.destination_region_y);
+    assert.equal(destination!.best!.region_x, incident.destination_region_x);
+    assert.equal(destination!.best!.region_y, incident.destination_region_y);
     assert.same([incident], recorded_incidents());
     const relocated = squirrels.snapshot(squirrel_id);
     assert.is_not_nil(squirrels.entity_for_squirrel_id(squirrel_id));

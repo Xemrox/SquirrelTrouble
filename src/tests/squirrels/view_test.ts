@@ -31,7 +31,7 @@ function spawn_squirrel_in_forest(): LuaMultiReturn<[squirrel_id: uint32, entity
     surface().index,
     ORIGIN.x + 6,
     ORIGIN.y,
-  );
+  )!;
   const entity = squirrels.entity_for_squirrel_id(squirrel_id);
   assert.is_not_nil(entity);
   return $multi(squirrel_id, entity!);

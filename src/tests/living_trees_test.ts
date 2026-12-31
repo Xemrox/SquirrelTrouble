@@ -35,7 +35,7 @@ function place(name: string, column: number): LuaEntity {
 }
 
 function recompute_at(position: MapPosition): Report {
-  return remote.call(mod_name, "force_recompute_at_position", surface().index, position.x, position.y);
+  return remote.call(mod_name, "force_recompute_at_position", surface().index, position.x, position.y)!;
 }
 
 function mine_at(entity_name: string, position: MapPosition): Report {

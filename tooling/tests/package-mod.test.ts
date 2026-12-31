@@ -161,7 +161,7 @@ test("packs the real mod with only the files that it uses, also after a build fo
 
   assert.equal(readOutput(), testBuild, "another terminal can still use the build for tests");
 
-  const info: { version: string } = JSON.parse(fs.readFileSync(path.join(folders.mod, "info.json"), "utf8"));
+  const info = JSON.parse<{ version: string }>(fs.readFileSync(path.join(folders.mod, "info.json"), "utf8"));
   const name = `squirrel_madness_${info.version}`;
   assert.deepEqual(fs.readdirSync(dist).toSorted(), ["squirrel_madness", `${name}.zip`]);
   const zip = new Map(

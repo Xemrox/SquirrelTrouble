@@ -311,7 +311,7 @@ async function check(
   return failed > 0 ? 1 : 0;
 }
 
-const loadBaseline = (): Record<string, Entry> => JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+const loadBaseline = () => JSON.parse<Record<string, Entry>>(fs.readFileSync(BASELINE, "utf8"));
 
 const OPTIONS = {
   since: { type: "string", multiple: true },

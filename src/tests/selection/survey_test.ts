@@ -265,7 +265,7 @@ describe("selection survey mode and station overlay", () => {
       surface().index,
       CORNER.x,
       CORNER.y,
-    );
+    )!;
 
     assert.is_table(result);
     assert.equal("broad", result.mode);
@@ -283,7 +283,7 @@ describe("selection survey mode and station overlay", () => {
       surface().index,
       CORNER.x + 2,
       CORNER.y + 2,
-    );
+    )!;
     assert.equal("power-required", before_power.mode);
     assert.equal("nearby", before_power.source);
     assert.same(station.position, before_power.anchor_position);
@@ -297,7 +297,7 @@ describe("selection survey mode and station overlay", () => {
       surface().index,
       CORNER.x + 2,
       CORNER.y + 2,
-    );
+    )!;
     assert.equal("exact", after_power.mode);
     assert.equal("nearby", after_power.source);
     assert.same(station.position, after_power.anchor_position);
@@ -316,7 +316,7 @@ describe("selection survey mode and station overlay", () => {
       CORNER.y + 16,
       station.position.x,
       station.position.y,
-    );
+    )!;
 
     assert.equal("exact", result.mode);
     assert.equal("selected", result.source);
@@ -337,13 +337,13 @@ describe("selection survey mode and station overlay", () => {
       surface().index,
       CORNER.x,
       CORNER.y,
-    );
+    )!;
     const overlay: SurveySelectionState = remote.call(
       constants.mod_name,
       "debug_get_survey_overlay_state",
       player_index,
-    );
-    const panel: SurveySelectionState = remote.call(constants.mod_name, "debug_get_survey_panel_state", player_index);
+    )!;
+    const panel: SurveySelectionState = remote.call(constants.mod_name, "debug_get_survey_panel_state", player_index)!;
 
     assert.is_table(shown);
     assert.is_table(overlay);

@@ -37,8 +37,8 @@ function missing_player_index(): uint32 {
 
 /** Calls a command of the debug remote. The caller names the type of its result. */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- remote.call() works in the same way
-const call: <Result>(this: void, command: string, ...args: unknown[]) => Result = (command, ...args) =>
-  remote.call(constants.mod_name, command, ...args);
+const call = <Result>(command: string, ...args: unknown[]) =>
+  remote.call<(...values: unknown[]) => Result>(constants.mod_name, command, ...args);
 
 function build(name: string, x_offset: number): LuaEntity {
   const entity = surface().create_entity({

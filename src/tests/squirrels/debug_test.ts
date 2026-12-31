@@ -698,7 +698,7 @@ describe("squirrels.debug", () => {
       second.surface_index = OTHER_SURFACE_INDEX;
       const name = constants.mod_name;
 
-      const report: SquirrelDebugReport = remote.call(name, "debug_get_squirrel_report", false);
+      const report = remote.call(name, "debug_get_squirrel_report", false);
       assert.same(
         [first_id, second_id],
         report.squirrels.map((squirrel) => squirrel.squirrel_id),

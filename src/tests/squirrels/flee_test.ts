@@ -659,13 +659,13 @@ interface Report {
 
 function debug_spawn_squirrel(dx: number, dy: number): uint32 {
   const { x, y } = at(dx, dy);
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y)!;
 }
 
 function get_snapshot(squirrel_id: uint32): SquirrelSnapshot {
   const snapshot = remote.call(constants.mod_name, "debug_get_squirrel_snapshot", squirrel_id);
   assert.is_table(snapshot);
-  return snapshot;
+  return snapshot!;
 }
 
 function step_at({ x, y }: MapPosition): unknown {
@@ -678,7 +678,7 @@ function advance_runtime(ticks: uint32): void {
 
 function recompute(): Report {
   const { x, y } = at(6, 2);
-  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, x, y);
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, x, y)!;
 }
 
 describe("squirrels.flee after a step or rough handling", () => {

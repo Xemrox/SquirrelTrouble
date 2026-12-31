@@ -6,7 +6,6 @@
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions_debug from "../../scripts/regions/debug";
-import type { RegionReport } from "../../scripts/regions/module";
 import * as regions from "../../scripts/regions/module";
 import * as store from "../../scripts/regions/store";
 
@@ -39,13 +38,13 @@ describe("regions debug interface", () => {
     region.last_updated_tick = game.tick;
     region.forest_health = -1;
 
-    const report = remote.call<(surface_index: number, x: number, y: number) => RegionReport>(
+    const report = remote.call(
       constants.mod_name,
       "force_recompute_at_position",
       surface().index,
       POSITION.x,
       POSITION.y,
-    );
+    )!;
 
     // a clean, current region would be skipped by a fresh read; the forced
     // recompute overwrites the planted value anyway

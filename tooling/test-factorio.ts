@@ -112,7 +112,7 @@ function checkGameEndedWell(logFile: string): number {
  */
 function checkSomeTestPassed(results: string, modifiedBefore: number | undefined): number {
   if (modifiedAt(results) === modifiedBefore) return 0;
-  const { summary }: { summary: { passed: number } } = JSON.parse(fs.readFileSync(results, "utf8"));
+  const { summary } = JSON.parse<{ summary: { passed: number } }>(fs.readFileSync(results, "utf8"));
   if (summary.passed > 0) return 0;
   console.error(
     "Error: no test passed. Does the filter match the name of a test? It is a Lua pattern, so write `.` for a space.",

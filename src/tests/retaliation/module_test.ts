@@ -6,8 +6,9 @@ import * as squirrels from "../../scripts/squirrels/module";
 import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import type { RegionReport } from "../../scripts/regions/module";
 import * as retaliation from "../../scripts/retaliation/module";
-import type { Region, RetaliationFeedback, RetaliationState, RevengeSource } from "../../scripts/storage";
+import type { RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import * as death_scene from "./death_scene";
 import { launched_wave_units, ORIGIN, player } from "./death_scene";
 
@@ -21,7 +22,7 @@ function custom_alert_count(): uint32 {
 }
 
 function spawn_squirrel_at(x: number, y: number): uint32 {
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y)!;
 }
 
 function squirrel_entity_at(x: number, y: number): LuaEntity {
@@ -43,8 +44,8 @@ function spawn_squirrel_near_nest(): LuaMultiReturn<[squirrel_entity: LuaEntity,
   return $multi(squirrel_entity, position);
 }
 
-function recompute_at({ x, y }: MapPosition): Region {
-  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, x, y);
+function recompute_at({ x, y }: MapPosition): RegionReport {
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, x, y)!;
 }
 
 function get_state(): RetaliationState {
@@ -149,11 +150,7 @@ describe("retaliation", () => {
     assert.is_true(squirrel_entity.die(player().force, player().character));
 
     const after = recompute_at(position);
-    const incidents: { kind: string; severity: number; revenge_source?: RevengeSource }[] = remote.call(
-      constants.mod_name,
-      "debug_get_squirrel_incidents",
-      surface().index,
-    );
+    const incidents = remote.call(constants.mod_name, "debug_get_squirrel_incidents", surface().index);
     const state = get_state();
     const incident = incidents[incidents.length - 1]!;
 

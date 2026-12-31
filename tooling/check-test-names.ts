@@ -21,7 +21,7 @@ export interface TestRun {
 
 /** The folder in which FactorioTest leaves the files of the last run. */
 export function findData(repo: string): string {
-  const config: { dataDirectory: string } = JSON.parse(fs.readFileSync(path.join(repo, "factorio-test.json"), "utf8"));
+  const config = JSON.parse<{ dataDirectory: string }>(fs.readFileSync(path.join(repo, "factorio-test.json"), "utf8"));
   return path.join(repo, config.dataDirectory);
 }
 
@@ -30,7 +30,7 @@ export function readTestRun(data: string): TestRun {
   const [resultsFile, logFile] = [path.join(data, "test-results.json"), path.join(data, "factorio-current.log")];
   const missing = [resultsFile, logFile].find((file) => !fs.existsSync(file));
   if (missing !== undefined) throw new Error(`${missing} does not exist. Run all tests first`);
-  const results: { timestamp: string; tests: { path: string; result: string }[] } = JSON.parse(
+  const results = JSON.parse<{ timestamp: string; tests: { path: string; result: string }[] }>(
     fs.readFileSync(resultsFile, "utf8"),
   );
   const log = fs.readFileSync(logFile, "utf8");
@@ -48,7 +48,7 @@ export function readTestRun(data: string): TestRun {
   if (payload === undefined) {
     throw new Error("the last run had a game window, so nobody knows whether it ran all tests. Run them without it");
   }
-  const { config = {} }: { config?: object } = JSON.parse(payload);
+  const { config = {} } = JSON.parse<{ config?: object }>(payload);
   if (FILTERS.some((filter) => filter in config)) {
     throw new Error("the last run contains only selected tests. Run all tests");
   }
@@ -100,9 +100,9 @@ const FILES = {
 
 /** Returns the problems of the last run. It throws when that run says nothing about the code of now. */
 export function checkRun({ data, record, replaced, code }: typeof FILES = FILES): string[] {
-  const { tests: recorded }: { tests: Record<string, string> } = JSON.parse(fs.readFileSync(record, "utf8"));
+  const { tests: recorded } = JSON.parse<{ tests: Record<string, string> }>(fs.readFileSync(record, "utf8"));
   if (Object.keys(recorded).length === 0) throw new Error(`${record} contains no tests`);
-  const replacements: Record<string, string> = JSON.parse(fs.readFileSync(replaced, "utf8"));
+  const replacements = JSON.parse<Record<string, string>>(fs.readFileSync(replaced, "utf8"));
   const { startedAt, tests } = readTestRun(data);
   if (code.some((folder) => changedAt(folder) > startedAt)) {
     throw new Error("the code changed after the last run started. Run all tests again");

@@ -568,7 +568,7 @@ test("a folder that cannot be deleted is only a warning", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   assert.equal((await main({ ...options, rounds: 6 })).verdict, "fast enough");
   assert.deepEqual(
-    warn.mock.calls.map(({ arguments: [text] }) => text),
+    warn.mock.calls.map(({ arguments: [text] }): unknown => text),
     [`Could not delete ${parent}: Error: another program has it open`],
   );
 });

@@ -81,7 +81,7 @@ function connect(number: string, gh: GitHub) {
       gh("--paginate", `${issues}/${number}/comments`, "--jq", own)
         .split("\n")
         .filter(Boolean)
-        .map((row): { id: number; body: string } => JSON.parse(row)),
+        .map((row) => JSON.parse<{ id: number; body: string }>(row)),
     addComment: (body: string) => gh("--method", "POST", `${issues}/${number}/comments`, "--raw-field", `body=${body}`),
     editComment: (id: number, body: string) =>
       gh("--method", "PATCH", `${issues}/comments/${id}`, "--raw-field", `body=${body}`),
@@ -150,7 +150,9 @@ export function main(
     maxBuffer: 1024 ** 3,
   });
   const gh: GitHub = (...args) => start("gh", ["api", ...args], { encoding: "utf8" });
-  const { passed, lines } = check(JSON.parse(old), JSON.parse(fs.readFileSync(baseline, "utf8")), number!, owner, gh);
+  const before = JSON.parse<Excuses>(old);
+  const after = JSON.parse<Excuses>(fs.readFileSync(baseline, "utf8"));
+  const { passed, lines } = check(before, after, number!, owner, gh);
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }

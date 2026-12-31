@@ -35,7 +35,7 @@ function inFolder(t: TestContext) {
   let runs = 0;
   return {
     baselineFile,
-    read: (): Record<string, Entry> => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
+    read: () => JSON.parse<Record<string, Entry>>(fs.readFileSync(baselineFile, "utf8")),
     update: (list: Partial<Results>[], scripts = [A, B], tools: string[] = []) => {
       const run = path.join(folder, `run-${(runs += 1)}`);
       fs.mkdirSync(run);

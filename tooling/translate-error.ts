@@ -2,7 +2,7 @@
 // Without a file it reads the log of the last test run, and with `-` a message that someone pastes.
 // Factorio writes such an error itself, so it names the generated Lua lines. The source maps of the build lead back.
 import fs from "node:fs";
-import { SourceMap } from "node:module";
+import { SourceMap, type SourceMapPayload } from "node:module";
 import path from "node:path";
 import { buffer as readAll } from "node:stream/consumers";
 import { FOLDERS, listFiles, type Folders } from "./build-mod.ts";
@@ -12,8 +12,8 @@ const MOD = "__squirrel_madness__/";
 const MOST_ERRORS = 10;
 const REPEAT = "Repeat the error with the current build, and then translate it again.";
 
-const readConfig = (): { dataDirectory: string } =>
-  JSON.parse(fs.readFileSync(path.join(ROOT, "factorio-test.json"), "utf8"));
+const readConfig = () =>
+  JSON.parse<{ dataDirectory: string }>(fs.readFileSync(path.join(ROOT, "factorio-test.json"), "utf8"));
 
 const show = (file: string) => path.relative(process.cwd(), file).replaceAll("\\", "/");
 
@@ -121,7 +121,7 @@ export function translate(text: string, { source, output }: Folders, started?: n
         return place;
       }
 
-      const map = read(`${lua}.map`, (content) => new SourceMap(JSON.parse(content)));
+      const map = read(`${lua}.map`, (content) => new SourceMap(JSON.parse<SourceMapPayload>(content)));
       if (map === undefined) return place;
 
       const found = findLine(map, lines, line);
@@ -163,7 +163,7 @@ function compareVersions(text: string, { output }: Folders): string | undefined 
   if (!version || !fs.existsSync(file)) return undefined;
   let info: { version: string };
   try {
-    info = JSON.parse(fs.readFileSync(file, "utf8"));
+    info = JSON.parse<{ version: string }>(fs.readFileSync(file, "utf8"));
   } catch {
     return cannotRead(file);
   }

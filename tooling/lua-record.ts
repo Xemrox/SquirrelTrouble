@@ -101,7 +101,7 @@ export function createRecord({ factorio, tests }: TestRun, metrics: Metrics, mod
 
 /** One line for each module, package and test, so that a change is easy to read. */
 export function format(record: LuaRecord): string {
-  const fields = Object.entries(record).map(([key, value]) => {
+  const fields = Object.entries({ ...record }).map(([key, value]) => {
     if (!["packages", "modules", "tests"].includes(key)) return `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`;
     const rows = Object.entries(value).map(([name, entry]) => `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`);
     return `  ${JSON.stringify(key)}: {\n${rows.join(",\n")}\n  }`;
@@ -115,8 +115,8 @@ const listModules = (repo: string): string[] =>
     .map((name) => name.replaceAll("\\", "/"))
     .filter((name) => name.endsWith(".lua") && name !== "tests.lua");
 
-const collectMetrics = ({ repo }: Checkout): Metrics =>
-  JSON.parse(execFileSync(process.execPath, ["scripts/collect-metrics.js"], { cwd: repo, encoding: "utf8" }));
+const collectMetrics = ({ repo }: Checkout) =>
+  JSON.parse<Metrics>(execFileSync(process.execPath, ["scripts/collect-metrics.js"], { cwd: repo, encoding: "utf8" }));
 
 const COMMANDS = {
   coverage: [

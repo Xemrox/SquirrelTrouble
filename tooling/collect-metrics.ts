@@ -67,7 +67,7 @@ export function collect(
   score: () => Pick<ReturnType<typeof scoreMod>, "functions"> = scoreMod,
   read = readCommit,
 ) {
-  const { summary }: { summary: { passed: number } } = JSON.parse(
+  const { summary } = JSON.parse<{ summary: { passed: number } }>(
     fs.readFileSync(path.join(data, "test-results.json"), "utf8"),
   );
   const report = fs.readFileSync(path.join(data, "script-output/branches.info"), "utf8");

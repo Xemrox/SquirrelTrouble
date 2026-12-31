@@ -54,10 +54,9 @@ function findings(t: TestContext, files: Record<string, string>): Finding[] {
   );
   // Otherwise a linter that did not start would look like one without findings.
   assert.match(stdout, /"diagnostics": \[/);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The format of oxlint.
-  const { diagnostics } = JSON.parse(stdout) as { diagnostics: Finding[] };
+  const { diagnostics } = JSON.parse<{ diagnostics: Finding[] }>(stdout);
   // Code that the linter cannot read would look like code without findings.
-  for (const { code, message } of diagnostics) assert.ok(code ?? message.startsWith("Unused "), message);
+  for (const { code, message } of diagnostics) assert.ok(code !== undefined || message.startsWith("Unused "), message);
   return diagnostics;
 }
 
@@ -586,7 +585,7 @@ test("the rule for packages lists each place where our code uses the inside of a
 });
 
 test("a migration can use the game at once, because it runs when the game is ready", (t) => {
-  const code = "storage.squirrels = { tick: game.tick };\n";
+  const code = "export const a = game.tick + rendering.get_all_objects().length;\n";
 
   assert.deepEqual(lint(t, { "src/migrations/a.ts": code }), []);
   assert.deepEqual(lint(t, { "src/control.ts": code }), ["mod(no-game-while-loading)", "mod(no-game-while-loading)"]);
@@ -644,7 +643,7 @@ test("a comment that turns off lint rules names them", (t) => {
     "f(); // oxlint-disable-line",
   ];
   const good = "// oxlint-disable-next-line no-restricted-properties -- the reason";
-  const event = "\nscript.on_nth_tick(60, f);\n";
+  const event = "\nscript.on_nth_tick(60, () => {});\n";
 
   const files = Object.fromEntries(bad.map((comment, i) => [`src/${i}.ts`, comment + event]));
   const found = findings(t, files).filter(({ code: rule }) => rule === "unicorn(no-abusive-eslint-disable)");

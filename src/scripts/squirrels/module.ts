@@ -193,7 +193,8 @@ export const debug_spawn_squirrel: (
   tick?: uint32,
 ) => uint32 | undefined = debug_ops.debug_spawn_squirrel;
 /** Returns how many squirrels it removed. */
-export const debug_clear_surface: (this: void, surface_index?: uint32) => uint32 = debug_ops.debug_clear_surface;
+export const debug_clear_surface: (this: void, surface_index?: uint32 | false) => uint32 =
+  debug_ops.debug_clear_surface;
 export const debug_force_belt_sit: (
   this: void,
   surface_index: uint32,
@@ -214,7 +215,7 @@ export const debug_target_for_squirrel: (
   squirrel_id: uint32,
   tick?: uint32,
 ) => SquirrelTargetReport | undefined = debug_ops.debug_target_for_squirrel;
-export const debug_report: (this: void, surface_index?: uint32, tick?: uint32) => SquirrelDebugReport =
+export const debug_report: (this: void, surface_index?: uint32 | false, tick?: uint32) => SquirrelDebugReport =
   debug_ops.debug_report;
 export const debug_state_for_position: (
   this: void,

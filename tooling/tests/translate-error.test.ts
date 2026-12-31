@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { SourceMap } from "node:module";
+import { SourceMap, type SourceMapPayload } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, test, type TestContext } from "node:test";
@@ -276,7 +276,7 @@ async function run(t: TestContext, args: string[], folders: Folders, lastLog?: s
 function readGenerated(output: string, file: string) {
   const code = fs.readFileSync(path.join(output, file), "utf8");
   const lines = code.split("\n");
-  const map = new SourceMap(JSON.parse(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
+  const map = new SourceMap(JSON.parse<SourceMapPayload>(fs.readFileSync(path.join(output, `${file}.map`), "utf8")));
   return { code, lines, find: (line: number) => findLine(map, lines, line) };
 }
 
@@ -589,7 +589,7 @@ test("reads the build that the last run tested, and not the one in dist/", async
   // In dist/, the same Lua line belongs to other code.
   const nut = path.join(folders.output, "scripts/nut.lua");
   fs.writeFileSync(nut, `\n\n${fs.readFileSync(nut, "utf8")}`);
-  const map = JSON.parse(fs.readFileSync(`${nut}.map`, "utf8"));
+  const map = JSON.parse<{ mappings: string }>(fs.readFileSync(`${nut}.map`, "utf8"));
   fs.writeFileSync(`${nut}.map`, JSON.stringify({ ...map, mappings: `;;${map.mappings}` }));
   const log = writeLog({ ...folders, output: tested }, describeError(lua));
   linkMod(tested, log);

@@ -410,7 +410,7 @@ test("the Factorio login replaces an old one in the folder where factorio-test-c
 
 test("a missing Factorio login is an error that names the file", () => {
   assert.throws(
-    () => linkPlayerData("/missing/login.json", "/missing/home", assert.fail),
+    () => linkPlayerData("/missing/login.json", "/missing/home", () => assert.fail("too late")),
     /^Error: FACTORIO_PLAYER_DATA does not exist: \/missing\/login\.json$/,
   );
 });

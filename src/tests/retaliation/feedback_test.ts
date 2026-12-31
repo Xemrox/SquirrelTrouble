@@ -193,7 +193,7 @@ describe("retaliation marks on the map", () => {
       surface().index,
       ORIGIN.x + 6,
       ORIGIN.y,
-    );
+    )!;
     const squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)!;
     assert.is_not_nil(squirrel_entity);
     report_relocation(player(), squirrel_id);
@@ -240,7 +240,7 @@ describe("retaliation marks on the map", () => {
       surface().index,
       ORIGIN.x + 6,
       ORIGIN.y,
-    );
+    )!;
     feedback.notify_relocation(player(), squirrel_id, new_incident({ kind: "relocation" }));
 
     const pin = relocation_pin();

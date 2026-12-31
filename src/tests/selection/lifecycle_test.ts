@@ -85,7 +85,7 @@ describe("selection lifecycle", () => {
       surface().index,
       ORIGIN.x + 6,
       ORIGIN.y,
-    );
+    )!;
     const squirrel = squirrels.entity_for_squirrel_id(squirrel_id);
     assert.is_not_nil(squirrel);
     select(squirrel);
@@ -119,7 +119,7 @@ describe("selection lifecycle", () => {
         surface().index,
         left_top.x + constants.region_tile_span / 2,
         ORIGIN.y,
-      );
+      )!;
       const squirrel = squirrels.entity_for_squirrel_id(squirrel_id);
       assert.is_not_nil(squirrel);
       select(squirrel);

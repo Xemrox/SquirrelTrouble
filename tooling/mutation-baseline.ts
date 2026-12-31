@@ -49,7 +49,7 @@ function findJsonFiles(input: string): string[] {
 export function readResults(inputs: string[], scripts: string[]): Map<string, Results> {
   const results = new Map<string, Results>();
   for (const source of inputs.flatMap(findJsonFiles)) {
-    const result: Results = JSON.parse(fs.readFileSync(source, "utf8"));
+    const result = JSON.parse<Results>(fs.readFileSync(source, "utf8"));
     if (!scripts.includes(result.file)) {
       throw new Error(`${source}: ${result.file} does not belong into the baseline`);
     }
@@ -74,7 +74,7 @@ export function readResults(inputs: string[], scripts: string[]): Map<string, Re
 export function findHarmless(entry: Partial<Entry> | undefined, survivor: Survivor): string | undefined {
   const isSame = (known: Survivor) =>
     (["code", "column", "original", "replacement"] as const).every((key) => known[key] === survivor[key]);
-  return entry?.survivors?.find((known) => known.harmless && isSame(known))?.harmless;
+  return entry?.survivors?.find((known) => Boolean(known.harmless) && isSame(known))?.harmless;
 }
 
 /** Each survivor gets one line, so that a diff shows which ones came and went. */
@@ -95,7 +95,9 @@ function format(baseline: Baseline): string {
 export function updateBaseline(baselineFile: string, scripts: string[], inputs: string[], tools: string[]): string[] {
   const known = [...scripts, ...tools];
   const results = readResults(inputs, known);
-  const baseline: Baseline = fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {};
+  const baseline: Baseline = fs.existsSync(baselineFile)
+    ? JSON.parse<Baseline>(fs.readFileSync(baselineFile, "utf8"))
+    : {};
   const output = [];
 
   for (const file of Object.keys(baseline).filter((name) => !known.includes(name))) {

@@ -21,11 +21,11 @@ const BELT_ORIGIN = { x: 1360, y: 144 };
 const CHEST_ORIGIN = { x: 1424, y: 144 };
 
 function spawn_squirrel_at(x: number, y: number): uint32 {
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, x, y)!;
 }
 
 function get_target(squirrel_id: uint32): TargetReport {
-  return remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id);
+  return remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)!;
 }
 
 function place_belt(x: number, y: number): LuaEntity {

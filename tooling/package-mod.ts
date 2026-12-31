@@ -9,7 +9,7 @@ const FMTK = path.join(import.meta.dirname, "../node_modules/factoriomod-debug/d
 
 /** Returns the exit code. Only a run that succeeds leaves a zip. Tests replace `start`. */
 export function packageMod(folders: Folders = FOLDERS, start: (folders: Folders) => number = compile): number {
-  const info: { name: string; version: string } = JSON.parse(
+  const info = JSON.parse<{ name: string; version: string }>(
     fs.readFileSync(path.join(folders.mod, "info.json"), "utf8"),
   );
   const name = `${info.name}_${info.version}.zip`;

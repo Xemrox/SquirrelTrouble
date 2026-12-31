@@ -89,13 +89,7 @@ function assert_moved(before: Region, after: Region, directions: Directions): vo
 }
 
 function force_recompute_at_origin(): RegionReport {
-  return remote.call<(surface_index: uint32, x: number, y: number) => RegionReport>(
-    constants.mod_name,
-    "force_recompute_at_position",
-    surface().index,
-    ORIGIN.x,
-    ORIGIN.y,
-  );
+  return remote.call(constants.mod_name, "force_recompute_at_position", surface().index, ORIGIN.x, ORIGIN.y)!;
 }
 
 /** The bonus of the region for one stocked feeder. */
@@ -388,13 +382,7 @@ describe("regions.recompute submodule", () => {
     remote.call(constants.mod_name, "debug_sync_feeders", surface().index);
 
     const with_feeder = force_recompute_at_origin();
-    const state = remote.call<(surface_index: uint32, x: number, y: number) => { name: string; nut_count: uint32 }>(
-      constants.mod_name,
-      "debug_get_feeder_state",
-      surface().index,
-      position.x,
-      position.y,
-    );
+    const state = remote.call(constants.mod_name, "debug_get_feeder_state", surface().index, position.x, position.y)!;
 
     assert.equal(constants.names.steel_feeder, state.name);
     assert.equal(constants.stocked_feeder_threshold, state.nut_count);

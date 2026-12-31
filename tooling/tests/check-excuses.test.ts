@@ -196,7 +196,7 @@ test("the command compares the baseline of the given commit with the one of now,
   };
   const lines: string[] = [];
   const run = () =>
-    main(["HEAD^1", "5"], { start, baseline: file, owner: "owner", out: { log: (text) => lines.push(text) } });
+    main(["HEAD^1", "5"], { start, baseline: file, owner: "owner", out: { log: (text: string) => lines.push(text) } });
 
   assert.equal(run(), 1);
   assert.match(state.comments[0]!.body, /\n\n@owner This pull request /);

@@ -571,7 +571,7 @@ function get_snapshot(squirrel_id: uint32): SquirrelSnapshot | undefined {
 }
 
 function debug_spawn_squirrel(dx: number): uint32 {
-  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + dx, BELT_ORIGIN.y);
+  return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, BELT_ORIGIN.x + dx, BELT_ORIGIN.y)!;
 }
 
 function debug_grab(squirrel_id: uint32, belt: LuaEntity): SquirrelSnapshot | undefined {
@@ -934,7 +934,7 @@ describe("squirrels.belt_theft in the game loop", () => {
       squirrel_id,
       x,
       y,
-    );
+    )!;
 
     assert.is_table(initial);
     assert.equal(constants.names.squirrel_sitting, initial.entity_name);

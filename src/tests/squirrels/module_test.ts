@@ -126,7 +126,7 @@ describe("squirrels.module game loop", () => {
       surface().index,
       BELT_ORIGIN.x,
       BELT_ORIGIN.y,
-    );
+    )!;
     const report = squirrel_report();
     const entity = surface().find_entities_filtered({
       position: report.squirrels[0]!.position,

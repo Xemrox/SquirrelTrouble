@@ -79,7 +79,7 @@ function findInnermost<T>(items: T[], rangeOf: (item: T) => Range, position: num
   const size = (item: T) => rangeOf(item).end - rangeOf(item).start;
   return items
     .filter((item) => rangeOf(item).start <= position && position < rangeOf(item).end)
-    .reduce<T | undefined>((best, item) => (best && size(best) <= size(item) ? best : item), undefined);
+    .reduce<T | undefined>((best, item) => (best !== undefined && size(best) <= size(item) ? best : item), undefined);
 }
 
 /** `runs` says how often the Lua code at this offset ran. It is undefined when Lua has no instruction there. */

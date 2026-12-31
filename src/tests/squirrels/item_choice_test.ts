@@ -4,7 +4,6 @@
 import type { LuaEntity, uint32 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
 import * as item_choice from "../../scripts/squirrels/item_choice";
-import type { SquirrelIntent, SquirrelState, SquirrelTarget } from "../../scripts/storage";
 import { set_up, spawn_forest, surface, tear_down, track_entity } from "../scene";
 
 const BELT_ORIGIN = { x: 1360, y: 144 };
@@ -23,7 +22,7 @@ describe("squirrels.item_choice", () => {
       surface().index,
       BELT_ORIGIN.x + 6,
       BELT_ORIGIN.y,
-    );
+    )!;
     const belt = track_entity(
       surface().create_entity({
         name: "transport-belt",
@@ -36,15 +35,11 @@ describe("squirrels.item_choice", () => {
     assert.is_number(squirrel_id);
     assert.is_not_nil(belt);
 
-    const target: { state: SquirrelState; local_target: SquirrelTarget; local_intent: SquirrelIntent } = remote.call(
-      constants.mod_name,
-      "debug_get_squirrel_target",
-      squirrel_id,
-    );
+    const target = remote.call(constants.mod_name, "debug_get_squirrel_target", squirrel_id)!;
 
     assert.equal("calm", target.state);
     assert.is_table(target.local_target);
-    assert.equal("belt", target.local_target.target_type);
+    assert.equal("belt", target.local_target!.target_type);
     assert.equal("inspect", target.local_intent);
   });
 });

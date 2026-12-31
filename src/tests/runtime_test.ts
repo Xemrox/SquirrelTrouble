@@ -108,8 +108,9 @@ function dirties_region(action: Action): boolean | undefined {
 
 function only_entry<Key extends AnyNotNil, Entry>(entries: ReadonlyLuaMap<Key, Entry>): Entry {
   assert.equal(1, table_size(entries));
-  const [, entry] = next(entries);
-  return entry;
+  const found: Entry[] = [];
+  for (const [, entry] of entries) found.push(entry);
+  return found[0]!;
 }
 
 /** A stored table with the ids 1, 2, and so on. */
