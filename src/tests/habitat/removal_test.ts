@@ -36,16 +36,20 @@ function losses(surface: LuaSurface): number {
   return regions.get_region_report_at_position(surface, ORIGIN, { fresh: true }).recent_tree_loss;
 }
 
-function remove(tree: LuaEntity, mined: boolean, by_player: boolean): Outcome {
-  const messages = player_messages.during(() => {
-    habitat.on_tree_removed(tree, mined, by_player ? player_index() : undefined, game.tick);
-  });
+function outcome(surface: LuaSurface, messages: string[]): Outcome {
   return {
-    losses: losses(tree.surface),
+    losses: losses(surface),
     planned: storage.pending_entity_replacements.length,
     growing: table_size(storage.saplings) + table_size(storage.harvested_nut_trees),
     messages,
   };
+}
+
+function remove(tree: LuaEntity, mined: boolean, by_player: boolean): Outcome {
+  const messages = player_messages.during(() => {
+    habitat.on_tree_removed(tree, mined, by_player ? player_index() : undefined, game.tick);
+  });
+  return outcome(tree.surface, messages);
 }
 
 describe("removal of a tree", () => {
@@ -120,5 +124,34 @@ describe("removal of a tree", () => {
       { losses: limit, planned: 0, growing: 0, messages: ["message.squirrel-madness-deforestation-hint"] },
       remove(tree, true, true),
     );
+  });
+
+  describe("on a surface without squirrels", () => {
+    const lost: Outcome = { losses: 1, planned: 0, growing: 0, messages: [] };
+    let other_surface: LuaSurface;
+
+    before_each(() => {
+      other_surface = scene.create_second_surface(ORIGIN);
+    });
+
+    it("counts a nut tree that the engineer mines as a lost tree, with no picked nut tree and no hint", () => {
+      const player = game.players[1]!;
+      const old_position = player.physical_position;
+      after_test(() => {
+        player.teleport(old_position, scene.surface());
+      });
+      const nut_tree = place(names.nut_tree, other_surface);
+      player.teleport({ x: ORIGIN.x + 2, y: ORIGIN.y }, other_surface);
+
+      const messages = player_messages.during(() => {
+        assert.is_true(player.mine_entity(nut_tree, true));
+      });
+
+      assert.same(lost, outcome(other_surface, messages));
+    });
+
+    it("counts a nut tree that a robot mines as a lost tree", () => {
+      assert.same(lost, remove(place(names.nut_tree, other_surface), true, false));
+    });
   });
 });

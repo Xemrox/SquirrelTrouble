@@ -19,8 +19,8 @@ export function on_tree_removed(tree: LuaEntity, mined: boolean, player_index: u
     return;
   }
 
-  if (name === names.nut_tree && mined) {
-    lifecycle.harvest_nut_tree(tree, tick);
+  // Only a nut tree can be harvested, and only on a surface with squirrels. Elsewhere, mining it is a tree loss.
+  if (mined && lifecycle.harvest_nut_tree(tree, tick)) {
     tutorials.maybe_show_harvest_hint(player_index);
     return;
   }
