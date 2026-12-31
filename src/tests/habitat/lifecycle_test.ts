@@ -600,7 +600,7 @@ describe("habitat.lifecycle submodule", () => {
 
     assert.equal(1, table_size(storage.saplings));
 
-    habitat.unregister_sapling(surface().index, ORIGIN);
+    lifecycle.unregister_sapling(surface().index, ORIGIN);
 
     assert.equal(0, table_size(storage.saplings));
   });

@@ -111,13 +111,13 @@ describe("habitat.tutorials submodule", () => {
       regions.note_tree_loss(surface().index, hint_forest[index]!.position, 1, game.tick);
     }
 
-    habitat.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
+    tutorials.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
 
     assert.is_nil(force_tutorials.deforestation_hint);
 
     regions.note_tree_loss(surface().index, hint_forest[2]!.position, 1, game.tick);
-    habitat.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
-    habitat.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
+    tutorials.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
+    tutorials.maybe_show_deforestation_hint(1, surface(), FOREST_ORIGIN, game.tick);
 
     assert.is_true(force_tutorials.deforestation_hint);
   });

@@ -10,6 +10,7 @@ import type {
 import { handle, type Handlers } from "../event_binding";
 import type { TrackedTree } from "../storage";
 import * as lifecycle from "./lifecycle";
+import * as removal from "./removal";
 import * as seeding from "./seeding";
 import * as tutorials from "./tutorials";
 
@@ -18,8 +19,6 @@ export const resolve_pending_replacements: (this: void, current_tick: uint32, su
   lifecycle.resolve_pending_replacements;
 export const register_sapling: (this: void, entity: LuaEntity | undefined, tick?: uint32) => TrackedTree | undefined =
   lifecycle.register_sapling;
-export const unregister_sapling: (this: void, surface_index: uint32, position: MapPosition) => void =
-  lifecycle.unregister_sapling;
 export const mature_ready_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
   lifecycle.mature_ready_saplings;
 export const force_mature_all_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
@@ -29,8 +28,6 @@ export const register_harvested_nut_tree: (
   entity: LuaEntity | undefined,
   tick?: uint32,
 ) => TrackedTree | undefined = lifecycle.register_harvested_nut_tree;
-export const unregister_harvested_nut_tree: (this: void, surface_index: uint32, position: MapPosition) => void =
-  lifecycle.unregister_harvested_nut_tree;
 export const recover_ready_harvested_nut_trees: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
   lifecycle.recover_ready_harvested_nut_trees;
 export const force_recover_all_harvested_nut_trees: (
@@ -49,8 +46,13 @@ export const move_tracked_tree: (
   old_position: MapPosition,
   tick: uint32,
 ) => void = lifecycle.move_tracked_tree;
-export const harvest_nut_tree: (this: void, entity: LuaEntity | undefined, tick?: uint32) => boolean =
-  lifecycle.harvest_nut_tree;
+export const on_tree_removed: (
+  this: void,
+  tree: LuaEntity,
+  mined: boolean,
+  player_index: uint32 | undefined,
+  tick: uint32,
+) => void = removal.on_tree_removed;
 
 export const seed_nut_trees_in_area: (
   this: void,
@@ -68,17 +70,8 @@ export const seed_chunk: (
 export const ensure_starting_grove: (this: void, surface: LuaSurface | undefined) => uint32 =
   seeding.ensure_starting_grove;
 
-export const maybe_show_deforestation_hint: (
-  this: void,
-  player_index: uint32 | undefined,
-  surface: LuaSurface,
-  position: MapPosition,
-  tick: uint32,
-) => void = tutorials.maybe_show_deforestation_hint;
 export const maybe_show_sapling_hint: (this: void, player_index: uint32 | undefined) => void =
   tutorials.maybe_show_sapling_hint;
-export const maybe_show_harvest_hint: (this: void, player_index: uint32 | undefined) => void =
-  tutorials.maybe_show_harvest_hint;
 export const on_research_finished: (this: void, research: LuaTechnology | undefined) => void =
   tutorials.on_research_finished;
 

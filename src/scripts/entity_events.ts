@@ -15,7 +15,6 @@ import { handle, handle_entities, type Handlers } from "./event_binding";
 import * as feeders from "./feeders/module";
 import * as habitat from "./habitat/module";
 import * as incidents from "./incidents/module";
-import * as living_trees from "./living_trees";
 import * as regions from "./regions/module";
 import * as selection from "./selection/module";
 import * as squirrels from "./squirrels/module";
@@ -52,8 +51,10 @@ function on_entity_removed(event: EntityRemovedEvent): void {
   const entity = event.entity as LuaEntity | undefined;
   if (!(entity && entity.valid)) return;
 
-  if (entity.name === constants.names.nut_sapling) {
-    habitat.unregister_sapling(entity.surface.index, entity.position);
+  if (entity.type === "tree") {
+    const mined =
+      event.name === defines.events.on_player_mined_entity || event.name === defines.events.on_robot_mined_entity;
+    habitat.on_tree_removed(entity, mined, event.player_index, game.tick);
     return;
   }
 
@@ -66,24 +67,6 @@ function on_entity_removed(event: EntityRemovedEvent): void {
     }
 
     squirrels.on_squirrel_removed(entity, game.tick);
-    return;
-  }
-
-  if (entity.name === constants.names.nut_tree) {
-    if (event.name === defines.events.on_player_mined_entity || event.name === defines.events.on_robot_mined_entity) {
-      habitat.harvest_nut_tree(entity, game.tick);
-
-      if (event.player_index !== undefined) habitat.maybe_show_harvest_hint(event.player_index);
-
-      return;
-    }
-  } else if (entity.name === constants.names.nut_tree_harvested) {
-    habitat.unregister_harvested_nut_tree(entity.surface.index, entity.position);
-  }
-
-  if (living_trees.is_living(entity)) {
-    regions.note_tree_loss(entity.surface.index, entity.position, 1, game.tick);
-    habitat.maybe_show_deforestation_hint(event.player_index, entity.surface, entity.position, game.tick);
     return;
   }
 

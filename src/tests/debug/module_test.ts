@@ -350,7 +350,8 @@ describe("debug remote", () => {
   it("recovers a harvested nut tree at once and counts it", () => {
     const nut_tree = build(constants.names.nut_tree, 0);
     const position = nut_tree.position;
-    assert.is_true(habitat.harvest_nut_tree(nut_tree));
+    habitat.on_tree_removed(nut_tree, true, undefined, game.tick);
+    assert.equal(1, storage.pending_entity_replacements.length);
     nut_tree.destroy();
     habitat.resolve_pending_replacements(game.tick + 1, surface().index);
     assert.is_nil(surface().find_entity(constants.names.nut_tree, position));
