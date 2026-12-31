@@ -177,14 +177,14 @@
     ]
   },
   "src/scripts/incidents/module.ts": {
-    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
-    "score": 98.3,
-    "mutants": 124,
-    "noticed": 122,
+    "commit": "89c261175609eea3bd2acc9248348df8cc9ad0c4",
+    "score": 98.4,
+    "mutants": 129,
+    "noticed": 127,
     "timedOut": 0,
     "survivors": [
-      {"line":135,"column":2,"code":"retaliation.notify(surface, player.force, player.index, incident);","operator":"CallExpression","original":"retaliation.notify(surface, player.force, player.index, incident);","replacement":";"},
-      {"line":149,"column":6,"code":"if (squirrel_id === undefined) return undefined;","operator":"ConditionalExpression","original":"squirrel_id === undefined","replacement":"false"}
+      {"line":146,"column":2,"code":"retaliation.notify(surface, player.force, player.index, incident);","operator":"CallExpression","original":"retaliation.notify(surface, player.force, player.index, incident);","replacement":";"},
+      {"line":160,"column":6,"code":"if (squirrel_id === undefined) return undefined;","operator":"ConditionalExpression","original":"squirrel_id === undefined","replacement":"false"}
     ]
   },
   "src/scripts/living_trees.ts": {
@@ -336,7 +336,7 @@
     ]
   },
   "src/scripts/retaliation/feedback.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "89c261175609eea3bd2acc9248348df8cc9ad0c4",
     "score": 90.3,
     "mutants": 229,
     "noticed": 207,
@@ -462,30 +462,29 @@
     ]
   },
   "src/scripts/selection/squirrel.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
-    "score": 92.8,
-    "mutants": 252,
-    "noticed": 234,
+    "commit": "eb068f8bf88977af592f7a99dd2807b2088a04c3",
+    "score": 93.5,
+    "mutants": 262,
+    "noticed": 245,
     "timedOut": 0,
     "survivors": [
       {"line":38,"column":58,"code":"return [`gui.squirrel-madness-squirrel-state-${state ?? \"unknown\"}`];","operator":"StringLiteral","original":"\"unknown\"","replacement":"\"\""},
-      {"line":48,"column":101,"code":"const [destination, candidates] = relocation.find_destination(squirrel.surface, squirrel.position, tick ?? game.tick);","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
-      {"line":125,"column":15,"code":"color: { r: 0.95, g: 0.49, b: 0.12, a: 0.11 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.49, b: 0.12, a: 0.11 }","replacement":"{}"},
-      {"line":134,"column":15,"code":"color: { r: 0.95, g: 0.18, b: 0.12, a: 0.95 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.18, b: 0.12, a: 0.95 }","replacement":"{}"},
-      {"line":151,"column":15,"code":"storage_key: \"squirrel_selection_overlays\",","operator":"StringLiteral","original":"\"squirrel_selection_overlays\"","replacement":"\"\""},
-      {"line":205,"column":6,"code":"if (squirrels.is_squirrel_entity(opened_entity(player))) player.opened = undefined;","operator":"ConditionalExpression","original":"squirrels.is_squirrel_entity(opened_entity(player))","replacement":"false"},
-      {"line":222,"column":4,"code":"lock.squirrel_id === squirrel_id &&","operator":"ConditionalExpression","original":"lock.squirrel_id === squirrel_id","replacement":"true"},
-      {"line":224,"column":4,"code":"lock.surface_index === squirrel.surface.index","operator":"ConditionalExpression","original":"lock.surface_index === squirrel.surface.index","replacement":"true"},
-      {"line":247,"column":4,"code":"selected &&","operator":"ConditionalExpression","original":"selected && … selected.valid #8300ebcb","replacement":"true"},
-      {"line":247,"column":4,"code":"selected &&","operator":"LogicalOperator","original":"selected && … selected.valid #8300ebcb","replacement":"selected || selected.valid"},
-      {"line":251,"column":4,"code":"opened.unit_number !== undefined &&","operator":"ConditionalExpression","original":"opened.unit_number !== undefined","replacement":"true"},
-      {"line":258,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","replacement":"true"},
-      {"line":258,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"LogicalOperator","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked)","replacement":"locked && locked.valid || squirrels.is_squirrel_entity(locked)"},
-      {"line":258,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid","replacement":"true"},
-      {"line":258,"column":75,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked.surface.index === lock.surface_index","replacement":"true"},
-      {"line":295,"column":13,"code":"} else if (!squirrels.is_squirrel_entity(opened_entity(player))) {","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(opened_entity(player))","replacement":"true"},
-      {"line":317,"column":74,"code":"selected && selected.unit_number === lock.squirrel_unit_number && selected.surface.index === lock.surface_index;","operator":"ConditionalExpression","original":"selected.surface.index === lock.surface_index","replacement":"true"},
-      {"line":320,"column":30,"code":"refresh(player, tick, true);","operator":"BooleanLiteral","original":"true","replacement":"false"}
+      {"line":54,"column":101,"code":"const [destination, candidates] = relocation.find_destination(squirrel.surface, squirrel.position, tick ?? game.tick);","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
+      {"line":131,"column":15,"code":"color: { r: 0.95, g: 0.49, b: 0.12, a: 0.11 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.49, b: 0.12, a: 0.11 }","replacement":"{}"},
+      {"line":140,"column":15,"code":"color: { r: 0.95, g: 0.18, b: 0.12, a: 0.95 },","operator":"ObjectLiteral","original":"{ r: 0.95, g: 0.18, b: 0.12, a: 0.95 }","replacement":"{}"},
+      {"line":210,"column":6,"code":"if (squirrels.is_squirrel_entity(opened_entity(player))) player.opened = undefined;","operator":"ConditionalExpression","original":"squirrels.is_squirrel_entity(opened_entity(player))","replacement":"false"},
+      {"line":227,"column":4,"code":"lock.squirrel_id === squirrel_id &&","operator":"ConditionalExpression","original":"lock.squirrel_id === squirrel_id","replacement":"true"},
+      {"line":229,"column":4,"code":"lock.surface_index === squirrel.surface.index","operator":"ConditionalExpression","original":"lock.surface_index === squirrel.surface.index","replacement":"true"},
+      {"line":252,"column":4,"code":"selected &&","operator":"ConditionalExpression","original":"selected && … selected.valid #8300ebcb","replacement":"true"},
+      {"line":252,"column":4,"code":"selected &&","operator":"LogicalOperator","original":"selected && … selected.valid #8300ebcb","replacement":"selected || selected.valid"},
+      {"line":256,"column":4,"code":"opened.unit_number !== undefined &&","operator":"ConditionalExpression","original":"opened.unit_number !== undefined","replacement":"true"},
+      {"line":263,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","replacement":"true"},
+      {"line":263,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"LogicalOperator","original":"locked && locked.valid && squirrels.is_squirrel_entity(locked)","replacement":"locked && locked.valid || squirrels.is_squirrel_entity(locked)"},
+      {"line":263,"column":9,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked && locked.valid","replacement":"true"},
+      {"line":263,"column":75,"code":"return locked && locked.valid && squirrels.is_squirrel_entity(locked) && locked.surface.index === lock.surface_index","operator":"ConditionalExpression","original":"locked.surface.index === lock.surface_index","replacement":"true"},
+      {"line":300,"column":13,"code":"} else if (!squirrels.is_squirrel_entity(opened_entity(player))) {","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(opened_entity(player))","replacement":"true"},
+      {"line":322,"column":74,"code":"selected && selected.unit_number === lock.squirrel_unit_number && selected.surface.index === lock.surface_index;","operator":"ConditionalExpression","original":"selected.surface.index === lock.surface_index","replacement":"true"},
+      {"line":325,"column":30,"code":"refresh(player, tick, true);","operator":"BooleanLiteral","original":"true","replacement":"false"}
     ]
   },
   "src/scripts/selection/survey.ts": {
@@ -900,10 +899,10 @@
     ]
   },
   "src/scripts/squirrels/variant.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
-    "score": 86.5,
-    "mutants": 52,
-    "noticed": 45,
+    "commit": "89c261175609eea3bd2acc9248348df8cc9ad0c4",
+    "score": 87.3,
+    "mutants": 63,
+    "noticed": 55,
     "timedOut": 0,
     "survivors": [
       {"line":14,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
@@ -911,8 +910,9 @@
       {"line":17,"column":6,"code":"if (!(replacement && replacement.valid)) return undefined;","operator":"ConditionalExpression","original":"!(replacement && replacement.valid)","replacement":"false"},
       {"line":17,"column":8,"code":"if (!(replacement && replacement.valid)) return undefined;","operator":"ConditionalExpression","original":"replacement && replacement.valid","replacement":"true"},
       {"line":17,"column":8,"code":"if (!(replacement && replacement.valid)) return undefined;","operator":"LogicalOperator","original":"replacement && replacement.valid","replacement":"replacement || replacement.valid"},
-      {"line":38,"column":2,"code":"render_ops.destroy_render(record);","operator":"CallExpression","original":"render_ops.destroy_render(record);","replacement":";"},
-      {"line":43,"column":6,"code":"if (!replacement) return entity;","operator":"ConditionalExpression","original":"!replacement","replacement":"false"}
+      {"line":29,"column":10,"code":"if (targets.includes(entity)) {","operator":"ConditionalExpression","original":"targets.includes(entity)","replacement":"true"},
+      {"line":50,"column":2,"code":"render_ops.destroy_render(record);","operator":"CallExpression","original":"render_ops.destroy_render(record);","replacement":";"},
+      {"line":55,"column":6,"code":"if (!replacement) return entity;","operator":"ConditionalExpression","original":"!replacement","replacement":"false"}
     ]
   },
   "src/scripts/squirrels/view.ts": {
@@ -924,15 +924,15 @@
     "survivors": []
   },
   "src/scripts/storage.ts": {
-    "commit": "351b57e35c40378f25d02f74907727ba53589fab",
+    "commit": "eb068f8bf88977af592f7a99dd2807b2088a04c3",
     "score": 100,
-    "mutants": 40,
-    "noticed": 40,
+    "mutants": 45,
+    "noticed": 45,
     "timedOut": 0,
     "survivors": []
   },
   "src/scripts/surface_data.ts": {
-    "commit": "351b57e35c40378f25d02f74907727ba53589fab",
+    "commit": "eb068f8bf88977af592f7a99dd2807b2088a04c3",
     "score": 100,
     "mutants": 18,
     "noticed": 18,
