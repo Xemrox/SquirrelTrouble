@@ -3,6 +3,7 @@ import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
 import * as render_ops from "./render";
 import * as stash_ops from "./stash";
+import * as storage_ops from "./storage";
 
 function clear_carrying(record: SquirrelRecord, entity: LuaEntity | undefined): void {
   record.carrying = undefined;
@@ -78,6 +79,21 @@ export function spill(record: SquirrelRecord, surface: LuaSurface, position: Map
 
 export function deposit_or_spill(record: SquirrelRecord, entity: LuaEntity): void {
   if (!deposit(record, entity)) spill(record, entity.surface, entity.position);
+}
+
+/**
+ * For a save in which the player removed a mod: loot from this mod is gone, and loot in a quality from it becomes normal.
+ * Otherwise the game raises an error when the squirrel stores, drops, or shows the loot.
+ */
+export function forget_unknown_loot(): void {
+  for (const [, record] of storage_ops.get_squirrel_store()) {
+    const loot = record.carrying;
+    if (loot && !prototypes.item[loot.name]) {
+      clear_carrying(record, undefined);
+    } else if (loot && loot.quality !== undefined && !prototypes.quality[loot.quality]) {
+      loot.quality = undefined;
+    }
+  }
 }
 
 /**

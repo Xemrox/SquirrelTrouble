@@ -171,6 +171,38 @@ describe("squirrels.carrying submodule", () => {
     for (const belt of belts) assert.equal(0, belt.get_item_count(constants.names.nut));
   });
 
+  it("forgets loot from a mod that the player removed, and keeps all other loot", () => {
+    const with_gone_item = spawn_squirrel();
+    carrying.set_carrying(with_gone_item, with_gone_item.entity, constants.names.nut, 4, "normal");
+    with_gone_item.carrying!.name = "item-of-a-removed-mod";
+    const with_nuts = spawn_squirrel();
+    carrying.set_carrying(with_nuts, with_nuts.entity, constants.names.nut, 3, "normal");
+    const without_quality = spawn_squirrel();
+    carrying.set_carrying(without_quality, without_quality.entity, constants.names.nut, 2);
+    const without_loot = spawn_squirrel();
+
+    carrying.forget_unknown_loot();
+
+    assert.is_nil(with_gone_item.carrying);
+    assert.is_nil(with_gone_item.render_id);
+    assert.is_nil(with_gone_item.render_count_id);
+    assert.same({ name: constants.names.nut, count: 3, quality: "normal" }, with_nuts.carrying);
+    assert.is_true(with_nuts.render_id!.valid);
+    assert.same({ name: constants.names.nut, count: 2 }, without_quality.carrying);
+    assert.is_nil(without_loot.carrying);
+  });
+
+  it("makes loot normal when the player removed the mod with its quality", () => {
+    const record = spawn_squirrel();
+    carrying.set_carrying(record, record.entity, constants.names.nut, 4, "normal");
+    record.carrying!.quality = "quality-of-a-removed-mod";
+
+    carrying.forget_unknown_loot();
+    carrying.spill(record, surface(), field.CENTER);
+
+    assert.equal(4, nuts_on_ground());
+  });
+
   it("spills carried loot on the ground when no stash is available", () => {
     const record = spawn_squirrel();
     record.surface_index = MISSING_SURFACE_INDEX;

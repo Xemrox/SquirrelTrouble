@@ -54,7 +54,8 @@ export function resolve_target_reference(
   if (entity) return entity;
 
   const surface = game.surfaces[surface_index];
-  if (!surface) return undefined;
+  // The search raises an error for a name that no longer exists, because the player removed the mod of the entity.
+  if (!surface || !prototypes.entity[target.name]) return undefined;
 
   const matches = surface.find_entities_filtered({
     position: target.position,

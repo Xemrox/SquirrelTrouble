@@ -96,6 +96,14 @@ describe("squirrels.target submodule", () => {
     assert.is_nil(target_ops.resolve_target_reference(9999, target));
   });
 
+  it("resolves nothing when the entity came from a mod that the player removed", () => {
+    const target = target_ops.serialize_target(entity, "belt")!;
+    entity.destroy();
+    target.name = "belt-of-a-removed-mod";
+
+    assert.is_nil(target_ops.resolve_target_reference(surface().index, target));
+  });
+
   // What src/migrations/2026-12-27-one-feeder-entity.ts calls, because a test cannot run a migration.
   it("finds the feeders of a save from when an empty feeder was its own entity", () => {
     const old_squirrels = storage.squirrels;

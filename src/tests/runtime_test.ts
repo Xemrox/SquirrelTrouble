@@ -1528,6 +1528,19 @@ describe("runtime start of a game or a new mod version", () => {
     assert.equal(25, storage.region_refresh_queue.length);
   });
 
+  it("forgets the loot of a panicked squirrel when the player removed the mod with the item", () => {
+    const [squirrel, squirrel_id] = spawn_squirrel(at(0, 10));
+    squirrel.destroy();
+    const record = storage.squirrels.get(squirrel_id)!;
+    record.entity = spawn(constants.names.squirrel_panicked, at(0, 10));
+    record.carrying = { name: "item-of-a-removed-mod", count: 1, quality: "normal" };
+
+    recorded_handlers().setup.get("on_configuration_changed")!();
+
+    assert.is_nil(record.carrying);
+    assert.equal(constants.names.squirrel, squirrels.entity_for_squirrel_id(squirrel_id)!.name);
+  });
+
   for (const [setup, queued] of [
     // At the start of a game, three regions are recomputed at once.
     ["on_init", 22],

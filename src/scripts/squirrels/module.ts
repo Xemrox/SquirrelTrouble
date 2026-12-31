@@ -14,6 +14,7 @@ import * as constants from "../constants";
 import * as regions from "../regions/module";
 import type { SquirrelRecord, SquirrelState } from "../storage";
 import * as belt_ops from "./belt";
+import * as carrying_ops from "./carrying";
 import * as cooldowns from "./cooldowns";
 import * as debug_ops from "./debug";
 import type { SquirrelDebugReport, SquirrelTargetReport } from "./debug";
@@ -49,6 +50,8 @@ export const cleanup_empty_stashes: (this: void, surface_index?: uint32) => uint
 export const forget_expired_targets: (this: void, tick: uint32) => void = cooldowns.forget_expired_targets;
 
 export const forget_unused_belt_blocks: (this: void) => void = belt_ops.forget_unused_belt_blocks;
+
+export const forget_unknown_loot: (this: void) => void = carrying_ops.forget_unknown_loot;
 
 export const normalize_entity_variants: (this: void) => void = variant_ops.normalize_entity_variants;
 

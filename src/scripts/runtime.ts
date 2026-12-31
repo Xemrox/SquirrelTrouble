@@ -79,6 +79,8 @@ function on_configuration_changed(): void {
   storage_lib.ensure();
   selection.reset();
   feeders.rebuild_tracking();
+  // Before the change of the variants, which draws the loot again.
+  squirrels.forget_unknown_loot();
   squirrels.normalize_entity_variants();
   feeders.sync_registered();
   regions.refresh_active_regions(true);

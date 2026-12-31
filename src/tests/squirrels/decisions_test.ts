@@ -279,6 +279,17 @@ describe("squirrels.decisions of a squirrel that waits or walks", () => {
     assert_went_home(record);
   });
 
+  it("sends a squirrel home when its target came from a mod that the player removed", () => {
+    const belt = place_belt(at(3, 0));
+    const record = approach("belt", belt, "inspect");
+    record.target!.name = "belt-of-a-removed-mod";
+    belt.destroy();
+
+    arrive(record);
+
+    assert_went_home(record);
+  });
+
   it("sends a squirrel home from a target that it can do nothing with", () => {
     const stash = field.place(constants.names.stash, at(3, 0));
     const record = approach("stash", stash, "steal");
