@@ -145,6 +145,7 @@ const new_game = (): Raw => ({
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
+  next_squirrel_feedback_id: 1,
   next_delayed_task_id: 1,
 });
 
@@ -216,6 +217,7 @@ const save_of_lua_version = (surface_index: uint32): Raw => ({
   next_squirrel_id: 0,
   next_squirrel_stash_id: 7,
   next_squirrel_incident_id: 10,
+  next_squirrel_feedback_id: 11,
   next_delayed_task_id: 6,
 });
 

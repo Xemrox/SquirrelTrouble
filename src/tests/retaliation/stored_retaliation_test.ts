@@ -7,7 +7,15 @@ import { surface } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";
 import * as death_scene from "./death_scene";
-import { build_nest, from_origin, new_incident, ORIGIN, player, process_waves } from "./death_scene";
+import {
+  build_nest,
+  expire_feedback_at,
+  from_origin,
+  new_incident,
+  ORIGIN,
+  player,
+  process_waves,
+} from "./death_scene";
 
 const MESSAGE = "message.squirrel-madness-squirrel-killed-warning";
 
@@ -138,7 +146,7 @@ describe("stored retaliation", () => {
     retaliation.notify(surface(), force, player().index, death);
     retaliation.notify_relocation(player(), squirrel_id, relocation);
     retaliation.notify_relocation(player(), undefined, relocation);
-    assert.equal(4, retaliation.process_feedback_expiry(game.tick));
+    assert.equal(4, expire_feedback_at(game.tick));
 
     const stored = storage.squirrel_retaliation_feedback;
     const chart_tag = force.find_chart_tags(surface())[0]!;
@@ -149,6 +157,9 @@ describe("stored retaliation", () => {
         ...common,
         kind: "death-site-pin",
         incident_id: 3,
+        // The first pin had the id 1 and the first task, and the wave has the second task.
+        feedback_id: 2,
+        task_id: 3,
         surface_index,
         tag: chart_tag,
         tag_number: chart_tag.tag_number,
@@ -167,6 +178,8 @@ describe("stored retaliation", () => {
         ...common,
         kind: "relocation-destination-pin",
         incident_id: 4,
+        feedback_id: 3,
+        task_id: 4,
         surface_index,
         tag: stored[2]!.tag,
         position: destination_position,
@@ -176,6 +189,8 @@ describe("stored retaliation", () => {
         ...common,
         kind: "relocation-destination-pin",
         incident_id: 4,
+        feedback_id: 4,
+        task_id: 5,
         surface_index,
         tag: stored[3]!.tag,
         position: destination_position,

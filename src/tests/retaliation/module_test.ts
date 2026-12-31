@@ -10,7 +10,14 @@ import type { RegionReport } from "../../scripts/regions/module";
 import * as retaliation from "../../scripts/retaliation/module";
 import type { RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import * as death_scene from "./death_scene";
-import { launched_wave_units, ORIGIN, player, process_waves as process_waves_at } from "./death_scene";
+import {
+  expire_feedback_at,
+  launched_wave_units,
+  move_expiry,
+  ORIGIN,
+  player,
+  process_waves as process_waves_at,
+} from "./death_scene";
 
 function custom_alert_count(): uint32 {
   let count = 0;
@@ -56,11 +63,6 @@ function get_feedback(): RetaliationFeedback[] {
   return remote.call(constants.mod_name, "debug_get_retaliation_feedback", player().index);
 }
 
-/** Returns how many entries remain. */
-function expire_feedback_at(tick: uint32): uint32 {
-  return remote.call(constants.mod_name, "debug_process_retaliation_feedback_expiry", tick);
-}
-
 describe("retaliation", () => {
   before_each(death_scene.set_up);
   after_each(death_scene.tear_down);
@@ -92,10 +94,10 @@ describe("retaliation", () => {
     const first = entries[0]!;
     const second = entries[1]!;
     const kept_pin = second.tag!;
-    second.expires_tick = first.expires_tick + 1;
+    move_expiry(second, first.expires_tick + 1);
 
     first.tag!.destroy();
-    assert.equal(1, retaliation.process_feedback_expiry(first.expires_tick));
+    assert.equal(1, expire_feedback_at(first.expires_tick));
     assert.is_true(kept_pin.valid);
   });
 
@@ -111,13 +113,13 @@ describe("retaliation", () => {
     assert.is_true(second_squirrel.die(player().force, player().character));
     const entries = storage.squirrel_retaliation_feedback;
     assert.equal(4, entries.length);
-    entries[2]!.expires_tick += 1;
+    move_expiry(entries[2]!, expires_tick + 1);
     entries[3]!.expires_tick += 1;
     const chest = track_entity(surface().create_entity({ name: "wooden-chest", position: ORIGIN, force: "player" }))!;
     player().add_custom_alert(chest, { type: "item", name: constants.names.nut }, "An alert of another mod", true);
     assert.equal(2, custom_alert_count());
 
-    assert.equal(2, retaliation.process_feedback_expiry(expires_tick));
+    assert.equal(2, expire_feedback_at(expires_tick));
 
     assert.equal(2, custom_alert_count());
   });

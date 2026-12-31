@@ -324,7 +324,7 @@ describe("relocation of a squirrel", () => {
 
   after_each(() => {
     // Removes the map pin of the destination.
-    retaliation.process_feedback_expiry(game.tick + constants.retaliation_feedback_duration);
+    retaliation.forget_expired(game.tick + constants.retaliation_feedback_duration);
     tear_down();
   });
 

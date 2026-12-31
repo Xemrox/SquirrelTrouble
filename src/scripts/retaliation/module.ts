@@ -11,9 +11,9 @@ import type { Escalation, SevereIncident } from "./waves";
 // The functions themselves, so that a call through this module costs nothing more.
 export const state: (this: void, surface_index: uint32, player_index: uint32) => RetaliationState = waves.state;
 export const escalate: (this: void, incident: SevereIncident) => Escalation = waves.escalate;
-export const forget_expired: (this: void, tick: uint32) => void = waves.forget_expired;
 export const schedule_old_waves: (this: void) => void = waves.schedule_old_waves;
-export const tasks: readonly TaskHandler[] = [waves.launch_wave];
+export const schedule_old_pins: (this: void) => void = feedback.schedule_old_pins;
+export const tasks: readonly TaskHandler[] = [waves.launch_wave, feedback.remove_pin];
 export const notify: (
   this: void,
   surface: LuaSurface,
@@ -27,5 +27,10 @@ export const notify_relocation: (
   squirrel_id: uint32 | undefined,
   incident: Incident | undefined,
 ) => void = feedback.notify_relocation;
-export const process_feedback_expiry: (this: void, tick: uint32) => uint32 = feedback.process_feedback_expiry;
 export const storage_feedback: (this: void) => RetaliationFeedback[] = feedback.storage_feedback;
+
+/** Removes the old incidents and waves, and the expired pins and alerts that no task removes. */
+export function forget_expired(tick: uint32): void {
+  waves.forget_expired(tick);
+  feedback.forget_expired(tick);
+}

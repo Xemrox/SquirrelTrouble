@@ -1625,21 +1625,14 @@ describe("runtime tick", () => {
   });
 
   it("removes the pin of a squirrel death after its time", () => {
-    const tag = player().force.add_chart_tag(surface(), { position: ORIGIN, text: "Squirrel death site" });
-    loose_storage().squirrel_retaliation_feedback = [
-      {
-        kind: "death-site-pin",
-        player_index: player().index,
-        surface_index: surface().index,
-        tag,
-        expires_tick: 1000,
-      },
-    ];
+    const [squirrel] = spawn_squirrel(at(5, 0));
+    squirrel.die(player().force, player().character);
+    const tag = storage.squirrel_retaliation_feedback[0]!.tag!;
 
-    run_tick(999);
-    assert.is_true(tag!.valid);
-    run_tick(1000);
-    assert.is_false(tag!.valid);
+    run_tick(game.tick + 3599);
+    assert.is_true(tag.valid);
+    run_tick(game.tick + 3600);
+    assert.is_false(tag.valid);
   });
 
   it("starts the retaliation wave three seconds after a kill", () => {
@@ -1677,7 +1670,7 @@ const JOB_FUNCTIONS: [module_name: string, module: object, functions: string[]][
   ["regions", regions, ["refresh_active_regions", "process_queue", "forget_expired_events"]],
   ["selection", selection, ["refresh_locked_squirrel_selections", "refresh_overlays"]],
   ["feeders", feeders, ["sync_registered"]],
-  ["retaliation", retaliation, ["process_feedback_expiry", "forget_expired"]],
+  ["retaliation", retaliation, ["forget_expired"]],
   ["delayed_tasks", delayed_tasks, ["run_due"]],
   ["storage", storage_lib, ["ensure"]],
   ["squirrels", squirrels, ["forget_expired_targets"]],
@@ -1711,7 +1704,6 @@ describe("runtime order of the repeating jobs", () => {
         "selection.refresh_locked_squirrel_selections 1200",
         "feeders.sync_registered",
         "selection.refresh_overlays 1200",
-        "retaliation.process_feedback_expiry 1200",
         "delayed_tasks.run_due 1200",
         "squirrels.jobs[0] 1200",
         "squirrels.jobs[1] 1200",
@@ -1748,7 +1740,6 @@ describe("runtime order of the repeating jobs", () => {
         "selection.refresh_locked_squirrel_selections": 600,
         "feeders.sync_registered": 40,
         "selection.refresh_overlays": 10,
-        "retaliation.process_feedback_expiry": 600,
         "delayed_tasks.run_due": 600,
         "squirrels.jobs[0]": 600,
         "squirrels.jobs[1]": 2,

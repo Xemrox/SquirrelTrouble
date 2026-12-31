@@ -3,8 +3,9 @@
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
+import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as retaliation from "../../scripts/retaliation/module";
-import type { Incident, RetaliationState } from "../../scripts/storage";
+import type { Incident, RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import type { SevereIncident } from "../../scripts/retaliation/waves";
 
 export const ORIGIN: MapPosition = { x: 2400, y: 2400 };
@@ -47,8 +48,22 @@ export function new_incident(values?: Partial<Incident>): SevereIncident {
   };
 }
 
+/** Runs the delayed tasks and the cleanup that are due in the tick, and returns how many pins and alerts remain. */
+export function expire_feedback_at(tick: uint32): uint32 {
+  return remote.call(constants.mod_name, "debug_process_retaliation_feedback_expiry", tick);
+}
+
 export function expire_feedback(tick_offset?: number): uint32 {
-  return retaliation.process_feedback_expiry(game.tick + constants.retaliation_feedback_duration + (tick_offset ?? 0));
+  return expire_feedback_at(game.tick + constants.retaliation_feedback_duration + (tick_offset ?? 0));
+}
+
+/** Lets a pin expire at another tick, as if it had appeared earlier or later. */
+export function move_expiry(entry: RetaliationFeedback, tick: uint32): void {
+  const surface_index = entry.surface_index!;
+  const feedback_id = entry.feedback_id!;
+  delayed_tasks.cancel(entry.task_id!);
+  entry.expires_tick = tick;
+  entry.task_id = delayed_tasks.run_at(tick, "retaliation.pin", { surface_index, feedback_id });
 }
 
 /** Runs the delayed tasks that are due in the tick, and returns how many waves started. */
@@ -94,8 +109,8 @@ export function set_up(): void {
 }
 
 export function tear_down(): void {
-  // Also removes the pins of relocations.
-  expire_feedback();
+  // Also removes the pins of relocations. The cleanup alone starts no wave.
+  retaliation.forget_expired(game.tick + constants.retaliation_feedback_duration);
   clear_chart_tags();
   scene.tear_down();
 }

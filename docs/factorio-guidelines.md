@@ -31,7 +31,7 @@ A module that several stages load, such as [constants.ts](../src/scripts/constan
 
 A delayed task runs a named handler once, at a tick. Saves keep it. [delayed_tasks.ts](../src/scripts/delayed_tasks.ts) has the functions, and the example is the revenge wave in [waves.ts](../src/scripts/retaliation/waves.ts). For a new task:
 
-1. Add its name and the type of its data to `TaskData` in [storage.ts](../src/scripts/storage.ts). The data only says which record the task belongs to. It needs a `surface_index`, because the tasks of a deleted surface go away.
+1. Add its name and the type of its data to `TaskData` in [storage.ts](../src/scripts/storage.ts). The data only says which record the task belongs to. It needs a `surface_index`, because the tasks of a deleted or cleared surface go away. When the record outlives its surface, as the pin in [feedback.ts](../src/scripts/retaliation/feedback.ts) does, let the cleanup remove it.
 2. Write the handler with `on_due(name, run)`, and export it in the `tasks` of the package. When the package is new there, add its `tasks` to the list in `runtime.ts`. A task without a handler is logged and dropped.
 3. Create the task with `run_at(tick, name, data)` or `run_after(delay, name, data)`, and store the id that it returns in the record. The tick must be a whole number after the current one. When the work can be overdue already, use `not_too_early(tick)`.
 4. When the record goes away or gets another tick, call `cancel(id)`. The handler must also do nothing when the record is gone.

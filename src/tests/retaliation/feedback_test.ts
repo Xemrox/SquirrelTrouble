@@ -19,6 +19,7 @@ import type {
 import * as squirrels from "../../scripts/squirrels/module";
 import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
+import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";
 import * as feedback from "../../scripts/retaliation/feedback";
@@ -26,9 +27,10 @@ import * as waves from "../../scripts/retaliation/waves";
 import type { RetaliationFeedback } from "../../scripts/storage";
 import * as theft_scene from "../squirrels/theft_scene";
 import * as death_scene from "./death_scene";
-import { build_nest, expire_feedback, from_origin, new_incident, ORIGIN, player } from "./death_scene";
+import { build_nest, expire_feedback, from_origin, move_expiry, new_incident, ORIGIN, player } from "./death_scene";
 
 const DESTINATION = from_origin(6, 0);
+const ON_SMALL_MAP: MapPosition = { x: 0, y: 0 };
 
 function add_marker(position: MapPosition, text: string): LuaCustomChartTag {
   const tag = player().force.add_chart_tag(surface(), { position, text });
@@ -123,7 +125,7 @@ describe("retaliation marks on the map", () => {
     const second = report_death(ORIGIN);
     const first_pin = first.tag!;
     const second_pin = second.tag!;
-    first.expires_tick = second.expires_tick + 1;
+    move_expiry(first, second.expires_tick + 1);
     remove_field(second, "tag");
 
     assert.equal(1, expire_feedback());
@@ -287,7 +289,7 @@ describe("retaliation marks on the map", () => {
       entry.incident_id = index;
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the entry of a death has a chart tag
       pins.push(entry.tag as LuaCustomChartTag);
-      if (index % 2 === 1) entry.expires_tick -= 1;
+      if (index % 2 === 1) move_expiry(entry, entry.expires_tick - 1);
     }
 
     assert.equal(3, expire_feedback(-1));
@@ -307,6 +309,134 @@ describe("retaliation marks on the map", () => {
     assert.same([], pin.targets);
     assert.same(DESTINATION, pin.position);
     assert.equal("Relocated squirrel (7, -8)", pin.label);
+  });
+});
+
+/** Reports a death with an alert, and a relocation without a squirrel. */
+function report_all_kinds(): RetaliationFeedback[] {
+  build_nest(from_origin(18, 0));
+  report_death_at(ORIGIN);
+  report_relocation(player());
+  const entries = feedback.storage_feedback();
+  assert.same(
+    ["death-site-pin", "revenge-source-alert", "relocation-destination-pin"],
+    entries.map(({ kind }) => kind),
+  );
+  return entries;
+}
+
+describe("retaliation pin tasks", () => {
+  before_each(death_scene.set_up);
+  after_each(death_scene.tear_down);
+
+  it("remove each pin exactly when it expires, and leave the entry of the alert to the cleanup", () => {
+    const [death, alert, relocation] = report_all_kinds();
+    const pins = [death!.tag!, relocation!.tag!];
+    const { expires_tick } = alert!;
+
+    delayed_tasks.run_due(expires_tick - 1);
+    feedback.forget_expired(expires_tick - 1);
+    assert.equal(3, feedback.storage_feedback().length);
+    for (const pin of pins) assert.is_true(pin.valid);
+
+    delayed_tasks.run_due(expires_tick);
+    for (const pin of pins) assert.is_false(pin.valid);
+    assert.same([alert], feedback.storage_feedback());
+
+    feedback.forget_expired(expires_tick);
+    assert.same([], feedback.storage_feedback());
+  });
+
+  it("do nothing when the entry of their pin is gone", () => {
+    const { expires_tick } = report_death(ORIGIN);
+    const kept = report_death(from_origin(5, 0));
+    move_expiry(kept, expires_tick + 1);
+    storage.squirrel_retaliation_feedback = [kept];
+
+    delayed_tasks.run_due(expires_tick);
+
+    assert.same([kept], feedback.storage_feedback());
+    assert.is_true(kept.tag!.valid);
+  });
+
+  it("go away when the cleanup removes the entry of their pin", () => {
+    const { expires_tick, task_id } = report_death(ORIGIN);
+    assert.is_true(storage.delayed_tasks.has(task_id!));
+
+    feedback.forget_expired(expires_tick);
+
+    assert.is_false(storage.delayed_tasks.has(task_id!));
+  });
+
+  // The game keeps a chart tag on a cleared surface, and a pin at a place also when the surface is deleted.
+  const ways_to_lose: { name: string; lose: (this: void, lost: LuaSurface) => void }[] = [
+    { name: "deleted", lose: (lost) => game.delete_surface(lost) },
+    { name: "cleared", lose: (lost) => lost.clear() },
+  ];
+  for (const { name, lose } of ways_to_lose) {
+    it(`leave the pins of a ${name} surface to the cleanup, which removes them when they expire`, () => {
+      async(60);
+      const lost = game.create_surface(`lost-${name}-${game.tick}`, { width: 64, height: 64 });
+      const surface_index = lost.index;
+      feedback.notify(lost, player().force, player().index, new_incident({ surface_index, position: ON_SMALL_MAP }));
+      feedback.notify_relocation(
+        player(),
+        undefined,
+        new_incident({ surface_index, kind: "relocation", destination_position: ON_SMALL_MAP }),
+      );
+      const [death, relocation] = feedback.storage_feedback();
+      const pins = [death!.tag!, relocation!.tag!];
+      const { expires_tick } = relocation!;
+      lose(lost);
+
+      after_ticks(2, () => {
+        assert.same({}, storage.delayed_tasks);
+        delayed_tasks.run_due(expires_tick);
+        feedback.forget_expired(expires_tick - 1);
+        assert.equal(2, feedback.storage_feedback().length);
+        assert.is_true(pins[1]!.valid);
+
+        feedback.forget_expired(expires_tick);
+
+        assert.same([], feedback.storage_feedback());
+        for (const pin of pins) assert.is_false(pin.valid);
+        if (lost.valid) game.delete_surface(lost);
+        done();
+      });
+    });
+  }
+
+  // The migration calls this. A runtime test cannot run the migration itself.
+  it("remove the pins of an old save at their old due tick, and overdue ones at the next tick", () => {
+    const { tick } = game;
+    const [overdue, alert, waiting] = report_all_kinds();
+    const pins = [overdue!.tag!, waiting!.tag!];
+    overdue!.expires_tick = tick - 50;
+    waiting!.expires_tick = tick + 100;
+    for (const entry of [overdue!, waiting!]) {
+      remove_field(entry, "feedback_id");
+      remove_field(entry, "task_id");
+    }
+    storage.delayed_tasks = new LuaMap();
+    storage.delayed_task_queue = [];
+
+    feedback.schedule_old_pins();
+
+    assert.is_nil(alert!.task_id);
+    assert.same(
+      [
+        { tick: tick + 1, id: overdue!.task_id },
+        { tick: tick + 100, id: waiting!.task_id },
+      ],
+      storage.delayed_task_queue,
+    );
+    delayed_tasks.run_due(tick + 1);
+    assert.is_false(pins[0]!.valid);
+    delayed_tasks.run_due(tick + 99);
+    assert.is_true(pins[1]!.valid);
+    delayed_tasks.run_due(tick + 100);
+    assert.is_false(pins[1]!.valid);
+    assert.same([alert], feedback.storage_feedback());
   });
 });
 

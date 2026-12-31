@@ -5,16 +5,15 @@ import type { uint32 } from "factorio:runtime";
 import * as delayed_tasks from "../scripts/delayed_tasks";
 import * as runtime from "../scripts/runtime";
 import * as storage_lib from "../scripts/storage";
-import type { TaskName } from "../scripts/storage";
 import * as player_messages from "./player_messages";
 import * as scene from "./scene";
 
 const ORIGIN = { x: 2800, y: -2800 };
 
-/** The type knows only the tasks of the mod. */
-const as_name = (name: string): TaskName =>
+/** The type knows only the tasks of the mod. The tests use the data of a wave. */
+const as_name = (name: string): "retaliation.wave" =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
-  name as TaskName;
+  name as "retaliation.wave";
 const NOTE = as_name("test.note");
 const OTHER = as_name("test.other");
 

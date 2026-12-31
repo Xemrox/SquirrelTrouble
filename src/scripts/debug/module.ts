@@ -41,6 +41,13 @@ function launch_waves(tick: uint32): { launched: uint32 } {
   return { launched };
 }
 
+/** Runs all delayed tasks that are due in the tick, and the cleanup of the retaliation. Returns how many entries remain. */
+function expire_feedback(tick: uint32): uint32 {
+  delayed_tasks.run_due(tick);
+  retaliation.forget_expired(tick);
+  return retaliation.storage_feedback().length;
+}
+
 function create_commands() {
   return {
     get_region_at_position(surface_index: uint32, x: number, y: number) {
@@ -332,7 +339,7 @@ function create_commands() {
       return true;
     },
     debug_process_retaliation_feedback_expiry(tick?: uint32) {
-      return retaliation.process_feedback_expiry(tick ?? game.tick);
+      return expire_feedback(tick ?? game.tick);
     },
     debug_process_retaliation_waves(tick?: uint32) {
       return launch_waves(tick ?? game.tick);

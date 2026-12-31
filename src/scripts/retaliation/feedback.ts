@@ -1,5 +1,5 @@
-// What the players see of an incident: messages, pins on the map, and alerts. Pins go away after a while, and the
-// game drops the alerts.
+// What the players see of an incident: messages, pins on the map, and alerts. A delayed task removes each pin after a while,
+// and the game drops the alerts.
 
 import type {
   ChartTagSpec,
@@ -16,6 +16,7 @@ import type {
   uint32,
 } from "factorio:runtime";
 import * as constants from "../constants";
+import * as delayed_tasks from "../delayed_tasks";
 import * as squirrels from "../squirrels/module";
 import type { Incident, RetaliationFeedback, RevengeSource, StorageBeforeEnsure } from "../storage";
 import * as position_util from "../util/position";
@@ -39,6 +40,15 @@ function remember(kind: RetaliationFeedback["kind"], player: LuaPlayer, incident
   };
   get_squirrel_retaliation_feedback().push(entry);
   return entry;
+}
+
+/** Creates the task that removes a pin. When that is overdue already, it runs at the next tick. */
+function schedule_removal(entry: RetaliationFeedback, surface_index: uint32): void {
+  const feedback_id = storage.next_squirrel_feedback_id;
+  storage.next_squirrel_feedback_id = feedback_id + 1;
+  entry.feedback_id = feedback_id;
+  const due_tick = delayed_tasks.not_too_early(entry.expires_tick);
+  entry.task_id = delayed_tasks.run_at(due_tick, "retaliation.pin", { surface_index, feedback_id });
 }
 
 function player_by_index(player_index: uint32): LuaPlayer | undefined {
@@ -139,14 +149,16 @@ const REMOVE: Record<RetaliationFeedback["kind"], (this: void, entry: Retaliatio
     "revenge-source-alert": () => {},
   };
 
-export function process_feedback_expiry(tick: uint32): uint32 {
+/** Removes these entries, with what the player still sees of them. The others keep their order. */
+function remove_entries(is_over: (this: void, entry: RetaliationFeedback) => boolean): void {
   const feedback = get_squirrel_retaliation_feedback();
   // Without the entries that expired, the end of the list is empty.
   const kept: (RetaliationFeedback | undefined)[] = feedback;
   let write_index = 0;
 
   for (const entry of feedback) {
-    if (tick >= entry.expires_tick) {
+    if (is_over(entry)) {
+      if (entry.task_id !== undefined) delayed_tasks.cancel(entry.task_id);
       const player = player_by_index(entry.player_index);
       if (player && player.valid) REMOVE[entry.kind](entry, player);
     } else {
@@ -156,8 +168,26 @@ export function process_feedback_expiry(tick: uint32): uint32 {
   }
 
   for (const index of $range(write_index, feedback.length - 1)) kept[index] = undefined;
+}
 
-  return feedback.length;
+/** Removes a pin that has been on the map long enough, when its entry is still there. */
+export const remove_pin = delayed_tasks.on_due("retaliation.pin", ({ feedback_id }) => {
+  remove_entries((entry) => entry.feedback_id === feedback_id);
+});
+
+/**
+ * Removes the expired entries that have no task: those of alerts, and those of pins whose task went away with the data of a
+ * deleted or cleared surface.
+ */
+export function forget_expired(tick: uint32): void {
+  remove_entries((entry) => tick >= entry.expires_tick);
+}
+
+/** For the migration: saves from before 2026-12-31 have no tasks. Each pin gets one, with its old due tick. */
+export function schedule_old_pins(): void {
+  for (const entry of get_squirrel_retaliation_feedback()) {
+    if (entry.surface_index !== undefined) schedule_removal(entry, entry.surface_index);
+  }
 }
 
 function chart_relocation_destination(force: LuaForce, incident: Incident): void {
@@ -223,6 +253,7 @@ export function notify_relocation(
     entry.tag = tag;
     entry.position = position_util.clone(incident.destination_position);
     entry.entity_unit_number = squirrel_entity && squirrel_entity.valid ? squirrel_entity.unit_number : undefined;
+    schedule_removal(entry, incident.surface_index);
   }
 }
 
@@ -249,6 +280,7 @@ function remember_death_site(player: LuaPlayer, surface: LuaSurface, incident: I
   entry.tag_number = tag.valid ? tag.tag_number : undefined;
   entry.position = position_util.clone(incident.position);
   entry.text = DEATH_SITE_TEXT;
+  schedule_removal(entry, surface.index);
 }
 
 function alert_revenge_source(

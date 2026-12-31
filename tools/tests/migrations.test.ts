@@ -16,6 +16,7 @@ const MIGRATIONS = [
   "2026-12-28-rename-flee-goals.lua",
   "2026-12-28-squirrels-block-their-place-on-a-belt.lua",
   "2026-12-31-launch-waves-with-delayed-tasks.lua",
+  "2026-12-31-remove-pins-with-delayed-tasks.lua",
 ];
 
 test("the built mod has exactly the migrations that saves remember by name", () => {

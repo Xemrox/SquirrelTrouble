@@ -413,6 +413,10 @@ export interface RetaliationFeedback {
   player_index: uint32;
   incident_id: uint32;
   expires_tick: uint32;
+  /** Only a pin has it, and its delayed task finds it with this id. */
+  feedback_id?: uint32;
+  /** Only a pin has it: the delayed task that removes it. */
+  task_id?: uint32;
   /** Only a pin has it. */
   surface_index?: uint32;
   /** Only a pin has it. */
@@ -544,6 +548,7 @@ export interface SquirrelSelectionLock {
  * together with its surface. Saves hold the names and the data, so a change needs a migration.
  */
 export interface TaskData {
+  "retaliation.pin": { surface_index: uint32; feedback_id: uint32 };
   "retaliation.wave": { surface_index: uint32; player_index: uint32 };
 }
 
@@ -623,6 +628,7 @@ type StoredNumbers = {
   next_squirrel_id: uint32;
   next_squirrel_stash_id: uint32;
   next_squirrel_incident_id: uint32;
+  next_squirrel_feedback_id: uint32;
   next_delayed_task_id: uint32;
 };
 
@@ -706,6 +712,7 @@ const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   squirrel_damage_attribution: keep,
   squirrel_incidents: keep,
   squirrel_retaliation: drop_by_key_start,
+  // The game keeps some pins of such a surface. So the cleanup removes the pins together with their entries when they expire.
   squirrel_retaliation_feedback: keep,
   region_refresh_queue: drop_from_list,
   region_refresh_enqueued: drop_by_key_start,
@@ -728,6 +735,7 @@ const NUMBERS: StoredNumbers = {
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
+  next_squirrel_feedback_id: 1,
   next_delayed_task_id: 1,
 };
 

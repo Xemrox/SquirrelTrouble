@@ -79,9 +79,6 @@ export const jobs: readonly Job[] = [
   every(constants.survey_overlay_refresh_interval, (tick) => {
     selection.refresh_overlays(tick);
   }),
-  every(1, (tick) => {
-    retaliation.process_feedback_expiry(tick);
-  }),
   // In an old save, this can run before the job that adds the missing tables.
   every(1, (tick) => {
     delayed_tasks.run_due(tick);
