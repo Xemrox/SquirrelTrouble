@@ -507,6 +507,8 @@ interface FeederSelectionContent extends StoredSelectionContent {
 }
 
 export interface FoundRelocation {
+  /** The region of the squirrel during the search. Searches from before 2026-12-31 have none. */
+  origin?: { x: int32; y: int32 };
   destination?: RelocationCandidate | undefined;
   candidate_count: uint32;
 }

@@ -38,15 +38,21 @@ function localized_squirrel_state(state: SquirrelPanelState["state"] | undefined
   return [`gui.squirrel-madness-squirrel-state-${state ?? "unknown"}`];
 }
 
+/** The search reads up to 168 regions, so it keeps the previous result while the squirrel stays in the same region. */
 function find_relocation(
   player: LuaPlayer,
   squirrel: LuaEntity,
   tick: uint32 | undefined,
+  previous: FoundRelocation | undefined,
 ): FoundRelocation | undefined {
+  const origin = regions.position_to_region_coord(squirrel.position);
+  const searched = previous && previous.origin;
+  if (searched && searched.x === origin.x && searched.y === origin.y) return previous;
+
   if (!technologies.force_has_technology(player.force, constants.technologies.wildlife_relocation)) return undefined;
 
   const [destination, candidates] = relocation.find_destination(squirrel.surface, squirrel.position, tick ?? game.tick);
-  return { destination, candidate_count: candidates.length };
+  return { origin, destination, candidate_count: candidates.length };
 }
 
 function add_relocation_labels(labels: LocalisedString[], found: FoundRelocation | undefined): void {
@@ -155,8 +161,7 @@ const view = lifecycle.new({
     const view_state = squirrels.selection_overlay_state(squirrel, tick);
     if (!view_state) return undefined;
 
-    // The search reads up to 168 regions, so do it only for a new selection.
-    const found = (previous && previous.found) || find_relocation(player, squirrel, tick);
+    const found = find_relocation(player, squirrel, tick, previous && previous.found);
     const [panel, panel_state] = describe_panel(squirrel, view_state, found, tick);
     panel_state.local_radius = view_state.local_radius;
     panel_state.belt_interest_radius = view_state.belt_interest_radius;

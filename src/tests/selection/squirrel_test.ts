@@ -20,6 +20,7 @@ import {
   spawn_forest,
   surface,
   tear_down,
+  track_entity,
 } from "../scene";
 import * as theft_scene from "../squirrels/theft_scene";
 import * as constants from "../../scripts/constants";
@@ -592,6 +593,144 @@ describe("selection squirrel panel and overlays", () => {
       remote.call(constants.mod_name, "debug_refresh_locked_squirrel_selections", game.tick + offset);
 
     assert.is_nil(get_lock());
+  });
+});
+
+describe("selection squirrel panel after the squirrel got into another region", () => {
+  const REFRESHED = constants.survey_overlay_refresh_interval + 1;
+  const { find_destination } = relocation;
+  let relocation_researched: boolean;
+  let player_position: MapPosition;
+  let squirrel_id: uint32;
+  let squirrel: LuaEntity;
+  let trees: LuaEntity[];
+
+  before_each(() => {
+    const technology = player().force.technologies[constants.technologies.wildlife_relocation]!;
+    relocation_researched = technology.researched;
+    technology.researched = true;
+    player_position = player().physical_position;
+    selection.squirrel.reset();
+    set_up(ORIGIN);
+    trees = spawn_forest(18, ORIGIN);
+    const coord = regions.position_to_region_coord(ORIGIN);
+    // From here, the first forest is the best destination. From the first one, it is the second one.
+    fill_region_with_forest(coord.x + 2, coord.y, 5);
+    fill_region_with_forest(coord.x + 4, coord.y, 5);
+    player().teleport({ x: ORIGIN.x + 6, y: ORIGIN.y - 5 }, surface());
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, { x: ORIGIN.x + 6, y: ORIGIN.y + 1 }, game.tick)!;
+    squirrel = track_entity(squirrels.entity_for_squirrel_id(squirrel_id)!);
+  });
+
+  after_each(() => {
+    changeable_relocation.find_destination = find_destination;
+    remove_field(player(), "selected");
+    selection.squirrel.reset();
+    tear_down();
+    player().teleport(player_position, surface());
+    player().force.technologies[constants.technologies.wildlife_relocation]!.researched = relocation_researched;
+  });
+
+  /** The panel must show what a search from the present place of the squirrel finds. */
+  function assert_panel_is_fresh(): void {
+    const panel = selection.squirrel.state(player().index);
+    assert.is_not_nil(panel);
+    const [best, candidates] = find_destination(surface(), squirrel.position, game.tick);
+    assert.is_not_nil(best);
+    assert.equal(best!.region_x, panel!.relocation_region_x);
+    assert.equal(best!.region_y, panel!.relocation_region_y);
+    assert.equal(candidates.length, panel!.relocation_candidate_count);
+  }
+
+  it("shows the new destination when the squirrel stays selected after a relocation", () => {
+    async(200);
+    // The game does the same when the cursor moves onto an entity.
+    player().update_selected_entity(squirrel.position);
+    after_ticks(2, () => {
+      assert_panel_is_fresh();
+      assert.is_not_nil(incidents.relocate_selected_squirrel(player(), game.tick));
+      assert.equal(squirrel, squirrels.entity_for_squirrel_id(squirrel_id));
+
+      // The squirrel is gone from under the cursor, which now points at a tree. The hold goes back to the squirrel.
+      player().update_selected_entity(trees[1]!.position);
+      after_ticks(REFRESHED, () => {
+        assert.equal(squirrel, player().selected);
+        assert_panel_is_fresh();
+        done();
+      });
+    });
+  });
+
+  it("shows the new destination when the squirrel changes its region without a relocation", () => {
+    async(200);
+    player().update_selected_entity(squirrel.position);
+    after_ticks(2, () => {
+      const { x, y } = squirrel.position;
+      assert.is_true(squirrel.teleport({ x: x + constants.region_tile_span * 2, y }));
+      after_ticks(REFRESHED, () => {
+        assert.equal(squirrel, player().selected);
+        assert_panel_is_fresh();
+        done();
+      });
+    });
+  });
+
+  it("closes the panel when the cursor points at nothing after a relocation", () => {
+    async(200);
+    player().update_selected_entity(squirrel.position);
+    after_ticks(2, () => {
+      assert.is_not_nil(selection.squirrel.state(player().index));
+      assert.is_not_nil(incidents.relocate_selected_squirrel(player(), game.tick));
+      player().clear_selected_entity();
+      after_ticks(REFRESHED, () => {
+        assert.is_nil(player().selected);
+        assert.is_nil(selection.squirrel.state(player().index));
+        done();
+      });
+    });
+  });
+
+  describe("counts the searches, and", () => {
+    let searches: uint32;
+
+    before_each(() => {
+      searches = 0;
+      changeable_relocation.find_destination = () => {
+        searches += 1;
+        return $multi(undefined, []);
+      };
+      selection.squirrel.show(player(), squirrel, game.tick);
+      assert.equal(1, searches);
+    });
+
+    function searches_after_move(dx: number, dy: number): uint32 {
+      const { x, y } = squirrel.position;
+      const before = searches;
+      assert.is_true(squirrel.teleport({ x: x + dx, y: y + dy }));
+      // The second time, the squirrel is still in the same region.
+      selection.squirrel.show(player(), squirrel, game.tick);
+      selection.squirrel.show(player(), squirrel, game.tick);
+      return searches - before;
+    }
+
+    it("searches once for each new region, and not for a move within the region", () => {
+      const span = constants.region_tile_span;
+
+      assert.equal(0, searches_after_move(1, 1));
+      assert.equal(1, searches_after_move(span, 0));
+      assert.equal(1, searches_after_move(0, span));
+      assert.equal(1, searches_after_move(-span, -span));
+    });
+
+    it("searches again for a panel of an old save, which does not know the region of the search", () => {
+      const { found } = storage.squirrel_selection_overlays.get(player().index)!.content!;
+      remove_field(found!, "origin");
+
+      selection.squirrel.show(player(), squirrel, game.tick);
+      assert.equal(2, searches);
+      selection.squirrel.show(player(), squirrel, game.tick);
+      assert.equal(2, searches);
+    });
   });
 });
 
