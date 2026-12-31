@@ -122,6 +122,22 @@ test("another version in the repository is downloaded, and the old installation 
   assert.deepEqual((await install({ version: "2.1.29" })).programs, []);
 });
 
+test("the old installation also moves on Windows, which renames nothing to a folder that exists", async (t) => {
+  const { target, read, install } = setUp(t);
+  await install();
+  const rename = fs.renameSync;
+  t.mock.method(fs, "renameSync", (from: string, to: string) => {
+    assert.equal(fs.existsSync(to), false, `${to} exists`);
+    rename(from, to);
+  });
+
+  const { exitCode, errors } = await install({ version: "2.1.29" });
+
+  assert.deepEqual([exitCode, errors], [0, []]);
+  assert.equal(read(PROGRAM), "game 2.1.29");
+  assert.equal(fs.readdirSync(target).length, 2);
+});
+
 test("the same version with another checksum is not taken for installed", async (t) => {
   const { read, install } = setUp(t);
   await install();
