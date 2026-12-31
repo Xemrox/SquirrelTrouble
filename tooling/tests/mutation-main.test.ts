@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { instrument } from "../mutation/instrument.ts";
-import { findFactorio, measureTypeScript, readWorkers, toResults, toWebPage } from "../mutation/main.ts";
+import { findFactorio, measureTypeScript, toResults, toWebPage } from "../mutation/main.ts";
 import type { TestedChange } from "../mutation/measure.ts";
 
 const FILE = "src/scripts/util/a.ts";
@@ -93,11 +93,6 @@ test("a Factorio of Windows works only on Windows", (t) => {
   fs.writeFileSync(factorio, "");
   assert.equal(findFactorio({ FACTORIO_PATH: factorio }, "win32"), factorio);
   assert.throws(() => findFactorio({ FACTORIO_PATH: factorio }, "linux"), /in WSL FACTORIO_LINUX_PATH/);
-});
-
-test("the number of games at the same time must be a positive integer", () => {
-  assert.deepEqual([readWorkers(), readWorkers("2")], [4, 2]);
-  for (const value of ["0", "-1", "1.5", "many", ""]) assert.throws(() => readWorkers(value), /WORKERS must be/, value);
 });
 
 const POSITION = "src/scripts/util/position.ts";

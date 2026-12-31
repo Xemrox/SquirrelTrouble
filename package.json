@@ -12,6 +12,7 @@
     "format": "oxfmt src tooling tools/tests",
     "format:check": "oxfmt --check src tooling tools/tests",
     "test:tooling": "node --test tooling/tests/*.test.ts",
+    "worktree": "node tooling/create-worktree.ts",
     "check:test-names": "node tooling/check-test-names.ts",
     "record:lua": "node tooling/lua-record.ts",
     "test:watch": "node tooling/test-factorio.ts run -w",

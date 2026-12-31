@@ -60,7 +60,7 @@ Each run writes two files for each measured file:
 - **`.html`** is a web page that shows each change in the code, and for the mod which test noticed it.
 - **`.json`** holds the score, the commit (with `-dirty` when you had uncommitted changes), and each survivor with its line and the change from `original` to `replacement`. An empty `replacement` means that the code was removed. Of a change over several lines, it holds only the first and the last line.
 
-[Stryker](https://stryker-mutator.io) makes the changes. A comment such as `// Stryker disable` makes the run fail, because it would hide a survivor. Four changes run at the same time. To use fewer, set the variable `WORKERS`.
+[Stryker](https://stryker-mutator.io) makes the changes. A comment such as `// Stryker disable` makes the run fail, because it would hide a survivor. Half as many changes run at the same time as the computer has threads, but only one for each 2 GB of free memory, and at least four: [workers.ts](../tooling/workers.ts). For another number, set the variable `WORKERS`.
 
 ### Mutation tests of the modules
 
@@ -73,7 +73,7 @@ This needs Factorio. Name several modules in one command, because they share the
 One build contains the changes of all modules, and each change runs in its own game, only with the tests that reach it. A change counts as noticed when a test fails, when the mod stops the game with an error, when an endless loop starts (`timedOut` in the `.json` file), or when Factorio crashes. Each case counts only when the same tests pass without the change. So let each test prepare all that it needs: otherwise all tests must run for this change, which takes longer.
 
 - **A module gets no result** when something else stops the game three times, for example because no memory is free. An error names the change, and the command fails, but the other modules keep their results. Set `WORKERS` to a lower number, and run it again. When the change itself uses up the memory, write this code in another way.
-- **Not changed** are types, imports, single numbers, and the values of an `enum`. A change that TypeScriptToLua cannot translate does not count, and is listed as `untranslatable`.
+- **Not changed** are types, imports, single numbers, the values of an `enum`, and the text of `nothing_because`, which the mod never uses. A change that TypeScriptToLua cannot translate does not count, and is listed as `untranslatable`.
 
 ### Mutation tests of the tools
 
@@ -129,7 +129,7 @@ When the remaining survivors leave the behavior unchanged, no test can bring the
   "reason": "The survivors change only the color of an effect."
   ```
 
-A person must approve each new `harmless` text and each new `reason`, so ask the user in the chat before you commit it. Then run the check again for these files until it passes. In a pull request, for example from another contributor, the job `Excuses for weak tests` asks for the label `harmless-approved`. Agents never set this label.
+For work on a ticket that the user asked for, write these texts yourself: that request is the approval. Name each new `harmless` text and each new `reason` in your report. Then run the check again for these files until it passes. In a pull request, for example from another contributor, the job `Excuses for weak tests` asks for the label `harmless-approved`. Agents never set this label.
 
 ### Baseline of the mutation scores
 

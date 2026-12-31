@@ -132,6 +132,26 @@ const z = 5 - 6;`;
   );
 });
 
+test("an explanation why nothing happens is not changed, but everything beside it is", async () => {
+  const source = `const a = { nothing_because: "b " + ("c " + \`d\`), e: "f" };
+const g = { nothing_because: h("i") };`;
+  const { changes, write } = await instrument(source, "p");
+  assert.deepEqual(
+    changes.map(({ mutatorName, replacement }) => [mutatorName, replacement]),
+    [
+      ["ObjectLiteral", "{}"],
+      ["StringLiteral", '""'],
+      ["ObjectLiteral", "{}"],
+      ["StringLiteral", '""'],
+    ],
+  );
+  const code = write(NONE);
+  // Brackets mean nothing here.
+  const plain = code.replaceAll(/[()]/g, "").replaceAll(/\s+/g, " ");
+  assert.match(plain, /nothing_because: "b " \+ "c " \+ `d`, e: __changes"p\d", "", "f"/);
+  assert.match(plain, /nothing_because: h__changes"p\d", "", "i"/);
+});
+
 test("fails when a new version of Stryker writes other code", async (t) => {
   const outputs = {
     'const a = stryMutAct_9fa48("0") ? 1 : 2;': "2",

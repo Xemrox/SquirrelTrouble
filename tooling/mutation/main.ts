@@ -6,6 +6,7 @@ import path from "node:path";
 import { scoreLine, summarize, type Results as MutationResults } from "../mutation-results.ts";
 import { readEnv } from "../test-factorio.ts";
 import { currentCommit, shorten, toReport } from "../test-mutation.ts";
+import { readWorkers } from "../workers.ts";
 import { measureModules, type Measured, type Options } from "./measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -70,14 +71,6 @@ export function findFactorio(env: NodeJS.ProcessEnv, platform: NodeJS.Platform =
   return factorio;
 }
 
-export function readWorkers(value = "4"): number {
-  const workers = Number(value);
-  if (!Number.isInteger(workers) || workers < 1) {
-    throw new Error(`WORKERS must be the number of games at the same time, for example 4, and not "${value}"`);
-  }
-  return workers;
-}
-
 const log = (message: string) => console.log(message);
 
 const isModule = (file: string) =>
@@ -89,7 +82,7 @@ const measureInGames: Measure = (modules, options) =>
   measureModules(modules, {
     ...options,
     factorio: findFactorio(readEnv()),
-    workers: readWorkers(process.env["WORKERS"]),
+    workers: readWorkers(),
   });
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));

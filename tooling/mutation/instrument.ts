@@ -265,6 +265,26 @@ function showCasts(replacement: string, types: string[]): string {
   return code.slice(1, code.lastIndexOf(")"));
 }
 
+/** The mod never uses this text, see `Nothing` in src/scripts/entity_kinds.ts. It only tells readers of the code why nothing happens. */
+const EXPLANATION = "nothing_because";
+
+/** Returns a function that tells whether a change only replaces a text of an explanation. */
+function findExplanations(source: string): (change: Change) => boolean {
+  const file = parse(source);
+  const texts = new Set<number>();
+  const visit = (node: ts.Node, isExplanation: boolean): void => {
+    if (isExplanation && ts.isStringLiteralLike(node)) texts.add(node.getStart(file));
+    const isInside =
+      ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === EXPLANATION
+        ? true
+        : isExplanation && (ts.isBinaryExpression(node) || ts.isParenthesizedExpression(node));
+    ts.forEachChild(node, (child) => visit(child, isInside));
+  };
+  visit(file, false);
+  return ({ mutatorName, location: { start } }) =>
+    mutatorName === "StringLiteral" && texts.has(file.getPositionOfLineAndCharacter(start.line - 1, start.column - 1));
+}
+
 const ignore = () => {};
 const LOGGER = {
   isTraceEnabled: () => false,
@@ -289,7 +309,7 @@ export async function instrument(source: string, prefix = ""): Promise<Instrumen
     { plugins: null, legacyDecorators: false, ignorers: [], excludedMutations: [] },
   );
 
-  const changes = mutants.map(({ id, mutatorName, replacement, location, statusReason }) => {
+  const all = mutants.map(({ id, mutatorName, replacement, location, statusReason }) => {
     const [start, end] = [toOriginal(location.start), toOriginal(location.end)];
     if (statusReason !== undefined) {
       throw new Error(
@@ -298,8 +318,11 @@ export async function instrument(source: string, prefix = ""): Promise<Instrumen
     }
     return { id: prefix + id, mutatorName, replacement: showCasts(replacement, types), location: { start, end } };
   });
+  const isExplanation = findExplanations(source);
+  const changes = all.filter((change) => !isExplanation(change));
+  const explanations = all.filter(isExplanation).map(({ id }) => id);
   // The changed code has errors that say nothing about the module, for example an operator that does not fit the types.
   const write = (leftOut: ReadonlySet<string>) =>
-    `// @ts-nocheck\n${files.map(({ content }) => rewrite(content, types, prefix, leftOut)).join("")}`;
+    `// @ts-nocheck\n${files.map(({ content }) => rewrite(content, types, prefix, new Set([...leftOut, ...explanations]))).join("")}`;
   return { changes, write };
 }

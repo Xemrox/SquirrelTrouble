@@ -15,6 +15,7 @@ import { isStarted } from "./is-started.ts";
 import type { Change, Position } from "./mutation/instrument.ts";
 import { scoreLine, summarize, type Report, type Results } from "./mutation-results.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
+import { readWorkers } from "./workers.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
@@ -261,13 +262,7 @@ export interface RunOptions {
 /** Measures the tool in one run of Stryker, and returns its results. It also stores them in mutation-reports-node/. */
 async function runStryker(
   file: string,
-  {
-    root = ROOT,
-    spawn = runChild,
-    signal,
-    commit = currentCommit(),
-    workers = Number(process.env["WORKERS"] ?? 4),
-  }: RunOptions,
+  { root = ROOT, spawn = runChild, signal, commit = currentCommit(), workers = readWorkers() }: RunOptions,
 ): Promise<Results> {
   const resultFile = path.join(root, RESULTS, `${nameOf(file)}.json`);
   const webPage = path.join(root, RESULTS, `${nameOf(file)}.html`);

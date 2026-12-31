@@ -42,6 +42,17 @@ Commit automatically after each substantial change without waiting for the user 
 
 Do not commit after every tiny edit. Batch related edits (e.g. file + its locale entry + AGENTS.md update) into one commit. When in doubt, commit.
 
+## Several agents at the same time
+
+Each agent that changes files gets a worktree of its own:
+
+```bash
+pnpm run worktree agent/fix-120              # a new branch at origin/main
+pnpm run worktree agent/next agent/fix-120   # one that builds on another branch
+```
+
+It creates `../<checkout>-worktrees/agent-fix-120/repo` with the settings, the packages and the mod for the tests, and runs a small test there. Keep logs and trial saves of the work in its parent folder. When the branch is on `main`, run `git worktree remove <folder>` and delete the parent folder.
+
 ## What not to do
 
 - Never use `--no-verify` (bypass hooks)
