@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -71,4 +72,11 @@ test("the metrics come from all results in the folder, with the date of the comm
   const metrics = collect(folder, [A, B], (sha = "") => ({ sha, date: `date of ${sha}` }));
   assert.deepEqual([metrics.sha, metrics.date, metrics.score], [COMMIT, `date of ${COMMIT}`, 66.6]);
   assert.throws(() => collect(folder, [A, B, "src/scripts/c.ts"]), /No results for src\/scripts\/c\.ts$/);
+});
+
+test("the started tool fails without its argument", () => {
+  const tool = path.join(import.meta.dirname, "../collect-mutation-metrics.ts");
+  const { status, stderr } = spawnSync(process.execPath, [tool], { encoding: "utf8" });
+  assert.equal(status, 1);
+  assert.match(stderr, /Error: Usage: node tooling\/collect-mutation-metrics\.ts/);
 });

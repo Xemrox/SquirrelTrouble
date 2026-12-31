@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { test } from "node:test";
 import { listChangedFiles, needsTests } from "../needs-tests.ts";
 
@@ -44,4 +46,11 @@ test("a range without changes has no files", () => {
     listChangedFiles("abc", () => ""),
     [],
   );
+});
+
+test("the started tool fails without its argument", () => {
+  const tool = path.join(import.meta.dirname, "../needs-tests.ts");
+  const { status, stderr } = spawnSync(process.execPath, [tool], { encoding: "utf8" });
+  assert.equal(status, 1);
+  assert.match(stderr, /Error: Usage: node tooling\/needs-tests\.ts/);
 });

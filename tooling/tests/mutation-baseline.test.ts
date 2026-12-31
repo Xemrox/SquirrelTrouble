@@ -1,5 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -58,6 +59,17 @@ test("the first run creates the baseline with the score, the survivors, and the 
     [B]: { commit: COMMIT, score: 90, mutants: 1000, noticed: 900, timedOut: 0, survivors: [SURVIVOR] },
   });
   assert.deepEqual(Object.keys(read()), [A, B]);
+});
+
+test("the entries are sorted by the name of the script, whatever order the results have", (t) => {
+  for (const list of [
+    [results(A, 85), results(B, 90)],
+    [results(B, 90), results(A, 85)],
+  ]) {
+    const { update, read } = inFolder(t);
+    update(list);
+    assert.deepEqual(Object.keys(read()), [A, B]);
+  }
 });
 
 test("a new run keeps why a survivor is harmless, also when its line moved, but not for another change", (t) => {
@@ -307,4 +319,10 @@ test("the command stores the results and prints one line for each message, lists
     `Updated 1 of 2 scripts\nNot in the baseline yet:\n  ${A}\nBelow 80 % without a reason:\n  70.0 %  ${TOOL_A}`,
   ]);
   assert.deepEqual(errors, ["Usage: node tooling/mutation-baseline.ts <JSON file or folder>... | --list"]);
+});
+
+test("the started tool reads its arguments", () => {
+  const tool = path.join(import.meta.dirname, "../mutation-baseline.ts");
+  const { status, stdout } = spawnSync(process.execPath, [tool, "--list"], { encoding: "utf8" });
+  assert.deepEqual([status, stdout], [0, `${JSON.stringify(listModScripts())}\n`]);
 });
