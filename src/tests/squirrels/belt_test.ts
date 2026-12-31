@@ -168,6 +168,7 @@ describe("squirrels.belt submodule", () => {
 
     const ride = record.belt_ride!;
     assert.equal(belt_entity, ride.belt.entity);
+    assert.equal("belt", ride.belt.target_type);
     assert.equal(2, ride.line_index);
     assert.equal(1, belt_entity.get_transport_line(2).get_item_count(constants.names.belt_placeholder));
     assert.same({ [1]: true }, storage.squirrel_active_belt_riders);
@@ -403,6 +404,24 @@ describe("squirrels.belt submodule", () => {
     }
   });
 
+  it("waits on the line of its target when it gets no place, but not on a line in a tunnel", () => {
+    const splitter = place_eastward("splitter", 0, 3);
+    const rows: [ridden: LuaEntity, target_line: uint32, expected: uint32][] = [
+      [splitter, 2, 2],
+      [splitter, 8, 8],
+      [belt_entity, 2, 2],
+      [belt_entity, 4, 2],
+    ];
+    for (const [ridden, target_line, expected] of rows) {
+      const record = sit(1, rider, ridden);
+      record.target!.line_index = target_line;
+
+      belt.begin_belt_ride(record, rider, ridden);
+
+      assert.equal(expected, record.belt_ride!.line_index, `${ridden.name}, line ${target_line}`);
+    }
+  });
+
   /** A squirrel blocks its place at the end of a line only when the line leads to a belt where it can ride on. */
   function rides_on_from_end(belt_under_squirrel: LuaEntity, line_index: uint32): boolean {
     const record = record_with({ squirrel_id: 1, surface_index: surface().index, entity: rider, mode: "blocking" });
@@ -548,6 +567,7 @@ describe("squirrels.belt submodule", () => {
       assert.equal("iron-plate", target.item_name);
       assert.equal(3, target.count);
       assert.equal(2, target.line_index);
+      assert.equal("belt", record.belt_ride!.belt.target_type);
     });
   });
 
