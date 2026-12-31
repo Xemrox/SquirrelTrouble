@@ -137,6 +137,25 @@ describe("squirrels.variant swap", () => {
     assert_drawn_on(sitting, record.render_count_id);
   });
 
+  it("lets a pin follow only this squirrel, and keeps its other targets in their order", () => {
+    const [record, squirrel] = spawn_tracked(WALKING);
+    const before = spawn(WALKING);
+    const after = spawn(WALKING);
+    const player = game.players[1]!;
+    const shared_pin = player.add_pin({ entity: squirrel });
+    shared_pin.targets = [before, squirrel, after];
+    const other_pin = player.add_pin({ entity: before });
+
+    const sitting = variant.ensure_entity_variant(record, SITTING)!;
+    const shared_targets = shared_pin.targets;
+    const other_targets = other_pin.targets;
+    shared_pin.destroy();
+    other_pin.destroy();
+
+    assert.same([before, sitting, after], shared_targets);
+    assert.same([before], other_targets);
+  });
+
   it("returns nil when the entity of the record is gone", () => {
     const [record, squirrel] = spawn_tracked(WALKING);
     squirrel.destroy();

@@ -17,11 +17,14 @@ import type {
   uint32,
 } from "factorio:runtime";
 import * as squirrels from "../../scripts/squirrels/module";
-import { surface } from "../scene";
+import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
+import * as incidents from "../../scripts/incidents/module";
+import * as regions from "../../scripts/regions/module";
 import * as feedback from "../../scripts/retaliation/feedback";
 import * as waves from "../../scripts/retaliation/waves";
 import type { RetaliationFeedback } from "../../scripts/storage";
+import * as theft_scene from "../squirrels/theft_scene";
 import * as death_scene from "./death_scene";
 import { build_nest, expire_feedback, from_origin, new_incident, ORIGIN, player } from "./death_scene";
 
@@ -304,6 +307,103 @@ describe("retaliation marks on the map", () => {
     assert.same([], pin.targets);
     assert.same(DESTINATION, pin.position);
     assert.equal("Relocated squirrel (7, -8)", pin.label);
+  });
+});
+
+describe("retaliation pin on a relocated squirrel", () => {
+  let squirrel_id: uint32;
+
+  before_each(() => {
+    death_scene.set_up();
+    spawn_forest(18, ORIGIN);
+    const coord = regions.position_to_region_coord(ORIGIN);
+    fill_region_with_forest(coord.x + 2, coord.y, 5);
+    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, from_origin(6, 1), game.tick)!;
+  });
+
+  after_each(() => {
+    for (const [id] of storage.squirrels) track_entity(squirrels.entity_for_squirrel_id(id));
+    for (const pin of player().get_pins()) pin.destroy();
+    death_scene.tear_down();
+    player().teleport({ x: 0, y: 0 }, surface());
+  });
+
+  function assert_pinned(): void {
+    assert.is_true(game.tick < feedback.storage_feedback()[0]!.expires_tick);
+    const pins = player().get_pins();
+    assert.equal(1, pins.length);
+    const pin = pins[0]!;
+    assert.same([squirrels.entity_for_squirrel_id(squirrel_id)], pin.targets);
+    assert.is_true(pin.always_visible);
+    assert.equal(256, pin.preview_distance);
+  }
+
+  /** Relocates the squirrel to a place where the engineer is near, and maybe a belt. */
+  function relocate(with_belt: boolean): LuaPin {
+    const { x, y } = incidents.relocate(squirrel_id, player(), game.tick)!.destination_position!;
+    player().teleport({ x, y: y - 12 }, surface());
+    if (with_belt) theft_scene.create_belt_line({ x: math.floor(x) - 3.5, y: math.floor(y) + 3.5 }, 8, "iron-plate", 0);
+    assert_pinned();
+    return player().get_pins()[0]!;
+  }
+
+  /** The squirrel decides by itself when it sits down and gets up. */
+  function when_it_has_the_variant(name: string, action: (this: void) => void): void {
+    on_tick(() => {
+      if (squirrels.entity_for_squirrel_id(squirrel_id)!.name !== name) return true;
+      // The game removes a pin without an entity shortly after.
+      after_ticks(5, action);
+      return false;
+    });
+  }
+
+  it("follows the squirrel when it sits down on a belt and gets up again, until the pin expires", () => {
+    async(3500);
+    const { label } = relocate(true);
+    when_it_has_the_variant(constants.names.squirrel_sitting, () => {
+      assert_pinned();
+      when_it_has_the_variant(constants.names.squirrel, () => {
+        assert_pinned();
+        assert.equal(label, player().get_pins()[0]!.label);
+
+        assert.equal(1, expire_feedback(-1000));
+        assert_pinned();
+        assert.equal(0, expire_feedback());
+        assert.equal(0, player().get_pins().length);
+        done();
+      });
+    });
+  });
+
+  it("stays without a belt", () => {
+    async(1100);
+    relocate(false);
+    after_ticks(1000, () => {
+      assert_pinned();
+      done();
+    });
+  });
+
+  it("does not come back when the player removed it before the squirrel sits down", () => {
+    async(3500);
+    relocate(true).destroy();
+    when_it_has_the_variant(constants.names.squirrel_sitting, () => {
+      assert.equal(0, player().get_pins().length);
+      done();
+    });
+  });
+
+  it("goes away with a squirrel that dies while it sits on a belt", () => {
+    async(3500);
+    relocate(true);
+    when_it_has_the_variant(constants.names.squirrel_sitting, () => {
+      assert_pinned();
+      squirrels.entity_for_squirrel_id(squirrel_id)!.die();
+      after_ticks(5, () => {
+        assert.equal(0, player().get_pins().length);
+        done();
+      });
+    });
   });
 });
 

@@ -21,6 +21,18 @@ function create_variant_entity(entity: LuaEntity, name: string, orientation: num
   return replacement;
 }
 
+/** Lets the pins of the players follow the squirrel. The game removes a pin when all its targets are gone. */
+function hand_over_pins(entity: LuaEntity, replacement: LuaEntity): void {
+  for (const [, player] of game.players) {
+    for (const pin of player.get_pins()) {
+      const { targets } = pin;
+      if (targets.includes(entity)) {
+        pin.targets = targets.map((target) => (target === entity ? replacement : target));
+      }
+    }
+  }
+}
+
 /** Returns the entity that the squirrel has now. The old one is gone when the variant changed. */
 export function ensure_entity_variant(
   record: SquirrelRecord | undefined,
@@ -43,6 +55,7 @@ export function ensure_entity_variant(
   if (!replacement) return entity;
 
   record_ops.replace_record_entity(record, replacement);
+  hand_over_pins(entity, replacement);
   entity.destroy();
   render_ops.sync_render(record, replacement);
   return replacement;
