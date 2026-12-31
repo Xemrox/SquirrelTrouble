@@ -311,6 +311,11 @@ test("fails when the two versions are the same code", async (t) => {
   assert.equal(options.games.length, 0);
 });
 
+test("allows that today's code ends the belt rides of the save when it loads it", async (t) => {
+  const options = createOptions(t, { before: (game) => (isToday(game) ? { belt_rides: 0 } : {}) });
+  assert.equal((await main({ ...options, rounds: 6 })).verdict, "fast enough");
+});
+
 const BAD_GAMES: [string, Fake, RegExp][] = [
   ["the game loaded other code", { result: { code: "other" } }, /does not belong to this run/],
   ["the games start differently", { before: (g) => (isToday(g) ? { stash_items: 1 } : {}) }, /different contents/],

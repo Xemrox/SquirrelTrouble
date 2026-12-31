@@ -13,6 +13,7 @@ import {
   measure,
   playSave,
   readModes,
+  startsLike,
   type Contents,
   type Measurement,
 } from "../busy-save.ts";
@@ -149,7 +150,6 @@ test("names everything that is missing in the save", () => {
 
 for (const [key, name] of [
   ["players", "connected player"],
-  ["belt_rides", "belt ride"],
   ["carrying", "carried loot"],
   ["filled_stashes", "filled stash"],
   ["stocked_feeders", "stocked feeder"],
@@ -406,6 +406,12 @@ test("fails when the squirrels do not stay busy", () => {
   assert.throws(check({}, { belt_rides: 0 }), /do not stay busy/);
   assert.throws(check({}, { squirrels: 80 }), /do not stay busy/);
   assert.throws(check({}, { players: 0 }), /do not stay busy/);
+});
+
+test("two games start alike when only the number of belt rides differs", () => {
+  assert.ok(startsLike(CONTENTS, { ...CONTENTS, belt_rides: 0 }));
+  assert.ok(!startsLike(CONTENTS, { ...CONTENTS, saplings: 1000 }));
+  assert.ok(!startsLike(CONTENTS, { ...CONTENTS, belt_rides: 0, modes: { idle: 1000 } }));
 });
 
 test("writes the save after both versions played it, and deletes the checkout", async (t) => {

@@ -73,14 +73,16 @@ export function readModes(mod: string): string[] {
   return modes;
 }
 
-/** The names of what the save should contain, but does not. */
+/**
+ * The names of what the save should contain, but does not. Belt rides are left out, because today's code ends the rides of an
+ * older save when it loads it. create.lua makes sure that the save has some.
+ */
 export function findMissing(contents: Contents, modes: string[]): string[] {
   const kinds = ["death", "rough-handling", "relocation"];
   const wanted: [string, number | undefined][] = [
     ...modes.map((mode): [string, number | undefined] => [`mode ${mode}`, contents.modes[mode]]),
     ...kinds.map((kind): [string, number | undefined] => [`incident ${kind}`, contents.incidents[kind]]),
     ["connected player", contents.players],
-    ["belt ride", contents.belt_rides],
     ["carried loot", contents.carrying],
     ["filled stash", contents.filled_stashes],
     ["stocked feeder", contents.stocked_feeders],
@@ -255,6 +257,10 @@ export async function measure(
   return { ...result, times, refresh: refresh / REFRESHES };
 }
 
+/** Whether two games started from the same save. Today's code ends the belt rides of an older save when it loads it. */
+export const startsLike = (first: Contents, second: Contents): boolean =>
+  isDeepStrictEqual({ ...first, belt_rides: 0 }, { ...second, belt_rides: 0 });
+
 /** Throws when the save lacks something, or when the squirrels stop during the measurement. */
 export function checkMeasurement({ before, after }: Measurement, modes: string[]): void {
   const missing = findMissing(before, modes);
@@ -291,7 +297,7 @@ export async function main({
   const modes = readModes(luaMod);
   checkMeasurement(lua, modes);
   checkMeasurement(today, modes);
-  if (!isDeepStrictEqual(lua.before, today.before)) throw new Error("the two versions count different contents");
+  if (!startsLike(lua.before, today.before)) throw new Error("the two versions count different contents");
 
   // Renaming is one step, so nobody finds half a save.
   fs.mkdirSync(path.dirname(output), { recursive: true });

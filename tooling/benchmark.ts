@@ -15,6 +15,7 @@ import {
   fingerprint,
   measure,
   readModes,
+  startsLike,
   type Contents,
   type Measurement,
 } from "./busy-save.ts";
@@ -310,7 +311,7 @@ async function playRounds(
       if (game.code !== version.code) throw new Error(`the game loaded ${game.code}, not ${version.code}`);
       checkMeasurement(game, modes);
       start ??= game.before;
-      if (!isDeepStrictEqual(game.before, start)) throw new Error("the games started with different contents");
+      if (!startsLike(game.before, start)) throw new Error("the games started with different contents");
       // The game is deterministic. So this finds a mistake of ours, and never noise.
       if (!isDeepStrictEqual(game.after, (version.games[0] ?? game).after)) {
         throw new Error(`two games with the same mod played differently: ${version.name}`);
