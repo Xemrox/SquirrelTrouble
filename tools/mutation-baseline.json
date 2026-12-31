@@ -1,6 +1,6 @@
 {
   "src/scripts/debug/module.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
     "score": 98.7,
     "mutants": 242,
     "noticed": 239,
@@ -12,7 +12,7 @@
     ]
   },
   "src/scripts/feeders/coverage.ts": {
-    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
     "score": 100,
     "mutants": 43,
     "noticed": 43,
@@ -28,20 +28,17 @@
     "survivors": []
   },
   "src/scripts/feeders/module.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
-    "score": 94.6,
-    "mutants": 149,
-    "noticed": 141,
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
+    "score": 95.4,
+    "mutants": 110,
+    "noticed": 105,
     "timedOut": 0,
     "survivors": [
-      {"line":30,"column":6,"code":"if (entity.unit_number === undefined) return undefined;","operator":"ConditionalExpression","original":"entity.unit_number === undefined","replacement":"false"},
-      {"line":62,"column":6,"code":"if (unit_number === undefined) return;","operator":"ConditionalExpression","original":"unit_number === undefined","replacement":"false"},
-      {"line":96,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
-      {"line":105,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
-      {"line":114,"column":17,"code":"const record = entity.unit_number !== undefined ? storage.feeders.get(entity.unit_number) : undefined;","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"},
-      {"line":121,"column":25,"code":"const changed_visual = current !== undefined && nut_overlay.sync(current, entity, inventory_ops.shows_nuts(nuts));","operator":"ConditionalExpression","original":"current !== undefined","replacement":"true"},
-      {"line":130,"column":33,"code":"const unit_numbers: uint64[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
-      {"line":144,"column":12,"code":"if (entity.unit_number !== undefined && entity.unit_number !== unit_number) {","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"}
+      {"line":41,"column":6,"code":"if (unit_number === undefined) return;","operator":"ConditionalExpression","original":"unit_number === undefined","replacement":"false"},
+      {"line":75,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
+      {"line":84,"column":56,"code":"for (const entity of surface.find_entities_filtered({ name: constants.feeder_entity_names })) register(entity);","operator":"ObjectLiteral","original":"{ name: constants.feeder_entity_names }","replacement":"{}"},
+      {"line":90,"column":33,"code":"const unit_numbers: uint64[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":104,"column":12,"code":"if (entity.unit_number !== undefined && entity.unit_number !== unit_number) {","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"}
     ]
   },
   "src/scripts/feeders/nut_overlay.ts": {
@@ -51,6 +48,18 @@
     "noticed": 30,
     "timedOut": 0,
     "survivors": []
+  },
+  "src/scripts/feeders/records.ts": {
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
+    "score": 92.3,
+    "mutants": 39,
+    "noticed": 36,
+    "timedOut": 0,
+    "survivors": [
+      {"line":16,"column":6,"code":"if (entity.unit_number === undefined) return undefined;","operator":"ConditionalExpression","original":"entity.unit_number === undefined","replacement":"false"},
+      {"line":35,"column":17,"code":"const record = entity.unit_number !== undefined ? storage.feeders.get(entity.unit_number) : undefined;","operator":"ConditionalExpression","original":"entity.unit_number !== undefined","replacement":"true"},
+      {"line":42,"column":25,"code":"const changed_visual = current !== undefined && nut_overlay.sync(current, entity, inventory_ops.shows_nuts(nuts));","operator":"ConditionalExpression","original":"current !== undefined","replacement":"true"}
+    ]
   },
   "src/scripts/habitat/lifecycle.ts": {
     "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
@@ -378,7 +387,7 @@
     ]
   },
   "src/scripts/selection/feeder.ts": {
-    "commit": "3fd5a481b4b9800167147c73eb728f04b64c4d62",
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
     "score": 95.2,
     "mutants": 21,
     "noticed": 20,
@@ -898,7 +907,7 @@
     ]
   },
   "src/scripts/storage.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
     "score": 100,
     "mutants": 37,
     "noticed": 37,
