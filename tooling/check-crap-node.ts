@@ -73,7 +73,7 @@ async function measureCoverage(
       `--test-reporter-destination=${lcov}`,
       "--test-reporter=dot",
       "--test-reporter-destination=stdout",
-      "tools/tests/*.test.js",
+      "tools/tests/*.test.{js,ts}",
       "tooling/tests/*.test.ts",
     ];
     const { status } = await start(process.execPath, args, { cwd: root, stdio: "inherit" }, signal);

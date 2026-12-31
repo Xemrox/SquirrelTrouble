@@ -10,7 +10,9 @@ import { INNER_IMPORTS } from "../lint-rules.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 // The settings and arguments of `pnpm run lint:ts`, without the folders at the end.
-const LINT = /"lint:ts": "oxlint (.*) src tooling"/.exec(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))?.[1];
+const LINT = /"lint:ts": "oxlint (.*) src tooling tools\/tests"/.exec(
+  fs.readFileSync(path.join(ROOT, "package.json"), "utf8"),
+)?.[1];
 const OXLINT = path.join(ROOT, "node_modules/oxlint/bin/oxlint");
 
 type Finding = {

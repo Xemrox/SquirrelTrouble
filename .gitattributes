@@ -4,3 +4,4 @@
 # The format check of oxfmt expects LF on every system.
 src/** text eol=lf
 tooling/** text eol=lf
+tools/tests/** text eol=lf

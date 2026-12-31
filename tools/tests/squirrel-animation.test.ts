@@ -1,13 +1,13 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const {BUILT_MOD, readBuilt} = require('./built-mod.js');
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { BUILT_MOD, readBuilt } from "./built-mod.ts";
 
-test('squirrel prototype uses paired body and shadow sprite sheets', () => {
-  const source = readBuilt('prototypes/entities.lua');
-  const bodyRelativePath = 'graphics/entities/squirrel/sq.png';
-  const shadowRelativePath = 'graphics/entities/squirrel/sq_shadow.png';
+test("squirrel prototype uses paired body and shadow sprite sheets", () => {
+  const source = readBuilt("prototypes/entities.lua");
+  const bodyRelativePath = "graphics/entities/squirrel/sq.png";
+  const shadowRelativePath = "graphics/entities/squirrel/sq_shadow.png";
   const bodyAbsolutePath = path.join(BUILT_MOD, bodyRelativePath);
   const shadowAbsolutePath = path.join(BUILT_MOD, shadowRelativePath);
 

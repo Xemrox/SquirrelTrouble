@@ -46,7 +46,7 @@ Each file in `src/` belongs to one [stage](factorio-guidelines.md#stages): `sett
 - Keep the tick loop of a package in `module.ts`. Split a module by cohesive subsystem: extract the part with the fewest callers first, and let the callers use the new module directly.
 - When two modules need each other, move the function to its caller or to a third module. Only when neither is possible, let the caller pass the function in.
 - Declare a Lua library of Factorio that `typed-factorio` does not describe, such as `math2d`, in [factorio-lualib.d.ts](../src/types/factorio-lualib.d.ts), and add its name to `noResolvePaths` in [tsconfig.json](../src/tsconfig.json). For the data stage, also add the file to `include` in `tsconfig.data.json`. Declare a global that only the data stage has, such as `util`, in [data-globals.d.ts](../src/types/data-globals.d.ts).
-- In `tooling/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
+- In `tooling/` and `tools/tests/`, Node only removes the types. So imports need the ending `.ts`, and `enum` is an error.
 
 ## Traps
 
@@ -113,7 +113,7 @@ The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src
 
 ### Node tests of the built mod
 
-Some tests in `tools/tests/` check our files without the game, for example that each tip has a text. They read the built mod. A single test file, such as `node --test tools/tests/tips-locale.test.js`, reads the last build and does not notice that it is old, so run `pnpm run build` before it.
+Some tests in `tools/tests/` check our files without the game, for example that each tip has a text. They read the built mod. A single test file, such as `node --test tools/tests/tips-locale.test.ts`, reads the last build and does not notice that it is old, so run `pnpm run build` before it.
 
 ## Lines in error messages
 

@@ -119,7 +119,7 @@ interface Tests {
 // The test of the asset paths needs an installed Factorio, and tests no script.
 const NODE_TESTS: Tests = {
   testRunner: "tap",
-  testFiles: ["tools/tests/!(asset-paths).test.js"],
+  testFiles: ["tools/tests/!(asset-paths).test.{js,ts}"],
   inputs: [...INPUTS, BUILT_MOD],
 };
 

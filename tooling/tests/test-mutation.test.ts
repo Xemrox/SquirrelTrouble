@@ -317,7 +317,7 @@ test("Stryker changes only the given scripts, and runs the tests that need no Fa
   assert.deepEqual([options.cwd, options.stdio], [root, "inherit"]);
   assert.deepEqual([config.mutate, config.concurrency, config.testRunner], [["scripts/a.js"], 2, "tap"]);
   assert.deepEqual(config.tap, {
-    testFiles: ["tools/tests/!(asset-paths).test.js"],
+    testFiles: ["tools/tests/!(asset-paths).test.{js,ts}"],
     nodeArgs: ["--test-reporter=tap"],
   });
   assert.equal(path.basename(config.htmlReporter.fileName), "a.html");

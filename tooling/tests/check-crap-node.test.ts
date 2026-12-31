@@ -269,7 +269,7 @@ test("the coverage comes from all Node tests and all tests of the tools in one r
     `--test-reporter-destination=${lcov}`,
     "--test-reporter=dot",
     "--test-reporter-destination=stdout",
-    "tools/tests/*.test.js",
+    "tools/tests/*.test.{js,ts}",
     "tooling/tests/*.test.ts",
   ]);
   assert.deepEqual(options, { cwd: root, stdio: "inherit" });

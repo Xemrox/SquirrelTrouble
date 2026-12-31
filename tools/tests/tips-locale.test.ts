@@ -1,6 +1,6 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { findNames, readBuilt } = require("./built-mod.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import { findNames, readBuilt } from "./built-mod.ts";
 
 // The game shows "Unknown key" for a missing text, and a runtime test cannot read tips.
 test("every tip has a name and a description", () => {

@@ -1,0 +1,6 @@
+{
+  // The rules of the tools. No package.json here says that the files are ES modules: Node sees it in the code, but "nodenext" does not.
+  "extends": "../../tooling/tsconfig.json",
+  "compilerOptions": { "module": "esnext", "moduleResolution": "bundler" },
+  "include": ["."]
+}

@@ -40,7 +40,7 @@ While you work, run the smallest command that covers the change. Before a push, 
 | `src/scripts/` | the row above, `pnpm run check:crap`, and at the end `pnpm run check:mutation` |
 | only the tests of a module in `src/scripts/` | the row for `src/`, and at the end `pnpm run check:mutation` |
 | `tooling/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
-| Node scripts in `scripts/`, or `tools/tests/` | `pnpm run test:node`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
+| Node scripts in `scripts/`, or `tools/tests/` | `pnpm run check:ts`, `pnpm run test:node`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
 | sprites or locale | `pnpm run test:node` |
 | other files in `squirrel_madness/` | `pnpm test` |
 | a sprite or sound added, renamed, or removed | also `pnpm run test:tooling`, which checks the files in the release zip |
