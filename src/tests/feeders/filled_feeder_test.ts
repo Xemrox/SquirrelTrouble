@@ -64,7 +64,7 @@ for (const name of [constants.names.feeder, constants.names.steel_feeder]) {
   }
 
   /** Takes a blueprint of everything next to ORIGIN, removes it, and runs prepare before pasting. */
-  function paste_blueprint(prepare?: () => void, build_mode?: defines.build_mode): void {
+  function paste_blueprint(prepare?: () => void, build_mode = defines.build_mode.normal): void {
     const items = game.create_inventory(1);
     items[0]!.set_stack("blueprint");
     items[0]!.create_blueprint({

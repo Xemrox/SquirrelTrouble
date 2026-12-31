@@ -14,7 +14,7 @@ const PLACE = { x: 220, y: 220 };
 function old_target(feeder: LuaEntity | undefined, old_name: string): SquirrelTarget {
   const target = target_ops.serialize_target(feeder, "feeder")!;
   const changeable: { entity?: LuaEntity } = target;
-  changeable.entity = undefined;
+  remove_field(changeable, "entity");
   target.name = old_name;
   return target;
 }
@@ -24,7 +24,7 @@ describe("squirrels.target submodule", () => {
 
   before_each(() => {
     set_up(PLACE);
-    entity = surface().create_entity({ name: "transport-belt", position: PLACE, force: game.forces.player })!;
+    entity = surface().create_entity({ name: "transport-belt", position: PLACE, force: "player" })!;
     assert.is_not_nil(entity);
   });
 
@@ -82,7 +82,7 @@ describe("squirrels.target submodule", () => {
     const replacement = surface().create_entity({
       name: "transport-belt",
       position: PLACE,
-      force: game.forces.player,
+      force: "player",
     });
 
     const resolved = target_ops.resolve_target_reference(surface_index, target);

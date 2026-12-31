@@ -15,7 +15,9 @@ const FAR_AWAY = 1000;
 const STATES: SquirrelState[] = ["calm", "curious", "mischievous", "agitated", "grieving"];
 
 function squirrel(squirrel_id: uint32, roam_step: uint32, state?: SquirrelState): SquirrelRecord {
-  return record_with({ squirrel_id, roam_step, state, home_position: HOME });
+  const record = record_with({ squirrel_id, roam_step, home_position: HOME });
+  if (state !== undefined) record.state = state;
+  return record;
 }
 
 type ValueOf = (squirrel_id: uint32, roam_step: uint32) => number;

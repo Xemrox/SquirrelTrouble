@@ -28,7 +28,7 @@ describe("selection feeder overlay", () => {
     const feeder = surface().create_entity({
       name: constants.names.steel_feeder,
       position: ORIGIN,
-      force: game.forces.player,
+      force: "player",
     });
     assert.is_not_nil(feeder);
     assert.equal(20, feeder!.get_inventory(defines.inventory.chest)!.insert({ name: constants.names.nut, count: 20 }));
@@ -44,7 +44,7 @@ describe("selection feeder overlay", () => {
     const feeder = surface().create_entity({
       name: constants.names.feeder,
       position: ORIGIN,
-      force: game.forces.player,
+      force: "player",
     })!;
 
     function check_circles(is_green: boolean): void {
@@ -73,7 +73,7 @@ describe("selection feeder overlay", () => {
     const feeder = surface().create_entity({
       name: constants.names.feeder,
       position: ORIGIN,
-      force: game.forces.player,
+      force: "player",
     })!;
     const inventory = feeder.get_inventory(defines.inventory.chest);
 

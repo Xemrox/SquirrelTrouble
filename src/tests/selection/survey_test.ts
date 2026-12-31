@@ -21,7 +21,10 @@ import type { SurveyRequest, SurveySelectionState } from "../../scripts/selectio
 type Message = [key: string, ...parameters: LocalisedString[]];
 
 /** What `debug_resolve_survey` returns. */
-type ResolvedSurvey = Pick<SurveyRequest, "mode" | "source" | "anchor_position"> & { station_powered: boolean };
+type ResolvedSurvey = Pick<SurveyRequest, "mode" | "anchor_position"> & {
+  source?: SurveyRequest["source"] | undefined;
+  station_powered: boolean;
+};
 
 const POSITION = { x: 3600, y: 3000 };
 const SURVEY_PANEL = "squirrel_madness_survey_station_panel";
@@ -575,7 +578,7 @@ describe("selection survey mode and station overlay", () => {
     assert.equal(machine, player.selected);
 
     const current = selection.survey.current(player);
-    player.selected = undefined;
+    remove_field(player, "selected");
 
     assert.is_nil(current);
   });

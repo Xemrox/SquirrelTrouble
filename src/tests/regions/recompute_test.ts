@@ -25,7 +25,7 @@ const ORIGIN = {
 const TICK = 8000;
 
 function place_entity(name: string, position: MapPosition): LuaEntity {
-  const entity = surface().create_entity({ name, position, force: game.forces.player });
+  const entity = surface().create_entity({ name, position, force: "player" });
   assert.is_not_nil(entity);
   return entity!;
 }

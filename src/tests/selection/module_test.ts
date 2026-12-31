@@ -18,7 +18,7 @@ describe("selection refresh", () => {
   });
 
   after_each(() => {
-    player.selected = undefined;
+    remove_field(player, "selected");
     selection.reset();
     tear_down();
   });
@@ -31,7 +31,7 @@ describe("selection refresh", () => {
       force: player.force,
     });
     assert.is_not_nil(station);
-    player.selected = station;
+    player.selected = station!;
     selection.update_for_player(player, interval);
     station!.energy = 60000;
 

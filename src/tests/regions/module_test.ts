@@ -183,7 +183,7 @@ describe("regions.module forgets expired events", () => {
     for (const missing of EVENT_KINDS) {
       for (const kind of EVENT_KINDS) kind.note(surface_index(), POSITION, 1, EVENT_TICK);
       const region: Partial<Region> = regions_debug.get_raw_region_at_position(surface(), POSITION);
-      region[missing.list] = undefined;
+      remove_field(region, missing.list);
 
       const longest_window = math.max(constants.recent_tree_loss_window, constants.squirrel_conflict_window);
       regions.forget_expired_events(EVENT_TICK + longest_window + 1);

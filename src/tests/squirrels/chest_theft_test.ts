@@ -137,7 +137,7 @@ function start_container_scenario(
   name: string,
   trees_to_fell: uint32,
   on_finished: (remaining: uint32) => void,
-  quality?: string,
+  quality = "normal",
   each_tick?: (remaining: uint32) => void,
 ): void {
   const trees = spawn_forest(18, CHEST_ORIGIN);
@@ -147,7 +147,7 @@ function start_container_scenario(
     surface().create_entity({
       name,
       position: { x: CHEST_ORIGIN.x + 8, y: CHEST_ORIGIN.y - 4 },
-      force: game.forces["player"],
+      force: "player",
     }),
   )!;
   const inventory = container.get_inventory(defines.inventory.chest)!;
@@ -180,7 +180,7 @@ describe("squirrels.chest_theft in the game loop", () => {
         surface().create_entity({
           name: "wooden-chest",
           position: { x: CHEST_ORIGIN.x + offset.x, y: CHEST_ORIGIN.y + offset.y },
-          force: game.forces["player"],
+          force: "player",
         }),
       )!;
       chest.insert({ name: "iron-gear-wheel", count: 80 });

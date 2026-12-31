@@ -2,6 +2,7 @@
 // game drops the alerts.
 
 import type {
+  ChartTagSpec,
   LocalisedString,
   LuaCustomChartTag,
   LuaEntity,
@@ -236,11 +237,9 @@ function mark_death_site(
     left_top: { x: death_position.x - 1, y: death_position.y - 1 },
     right_bottom: { x: death_position.x + 1, y: death_position.y + 1 },
   });
-  return force.add_chart_tag(surface, {
-    position: death_position,
-    text: DEATH_SITE_TEXT,
-    last_user: author,
-  });
+  const tag: Writable<ChartTagSpec> = { position: death_position, text: DEATH_SITE_TEXT };
+  if (author) tag.last_user = author;
+  return force.add_chart_tag(surface, tag);
 }
 
 function remember_death_site(player: LuaPlayer, surface: LuaSurface, incident: Incident, tag: LuaCustomChartTag): void {

@@ -216,7 +216,7 @@ function prepare(): void {
 }
 
 function restore(): void {
-  player().selected = undefined;
+  remove_field(player(), "selected");
   player().cursor_stack!.clear();
   player().get_main_inventory()!.clear();
   player().force.set_spawn_position(saved_spawn_position, surface());
@@ -1113,7 +1113,7 @@ describe("runtime player events", () => {
     player().selected = feeder;
     assert.equal(feeder.unit_number, selection.feeder.state(player().index)!.unit_number!);
 
-    player().selected = undefined;
+    remove_field(player(), "selected");
     assert.is_nil(selection.feeder.state(player().index));
   });
 
@@ -1314,7 +1314,7 @@ describe("runtime tick", () => {
 
   it("removes the panel of a station that the player no longer selects", () => {
     selection.survey.show(player(), spawn(constants.names.survey_station, at(5, 0)), game.tick);
-    player().selected = undefined;
+    remove_field(player(), "selected");
 
     run_tick(next_busy_tick());
 
@@ -1614,7 +1614,9 @@ describe("runtime load of a save without squirrel indexes", () => {
     const coord = regions.position_to_region_coord(ORIGIN);
     storage.squirrels.set(squirrel_id, {
       squirrel_id,
-      entity: spawn(constants.names.squirrel, position, { force: game.forces[constants.squirrel_force_name] }),
+      entity: spawn(constants.names.squirrel, position, {
+        force: game.forces[constants.squirrel_force_name] ?? "player",
+      }),
       surface_index: surface().index,
       home_position: position,
       region_x: coord.x,

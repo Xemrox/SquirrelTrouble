@@ -80,6 +80,7 @@ A finding of the linter says what to do. The compiler does not, so do this:
 | `Cannot find name 'game'`, or another global of Factorio | The [stage](factorio-guidelines.md#stages) of this file does not have it. In the settings and data stage, read `mods["<name>"]` instead of `script.active_mods`, and in the data stage `data.raw` instead of `prototypes`. Move other code to `src/scripts/`, and call it from an event. At runtime, read `prototypes` instead of `data.raw`, and `script.active_mods` instead of `mods` |
 | `Property 'global' does not exist on type 'SettingsGlobal'` | The data stage has only `settings.startup`. Read the other settings in `src/scripts/` |
 | `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it. It has no effect on transport belts: their items keep moving, and the field still reads `false` (tried in 2.1.28) |
+| `… with 'exactOptionalPropertyTypes: true'` | An optional field `x?: T` does not accept `undefined`. Write `x?: T \| undefined` only when code clears the field or passes on a value that can be missing. Otherwise, leave the field out. To clear a field of an object of the game, such as a player or a prototype, or of an object that the game reads as a parameter, such as `CarriedItems`, call `remove_field(player, "selected")` from [optional-fields.d.ts](../src/types/optional-fields.d.ts): it becomes `player.selected = nil` |
 | A key does not exist on the type of `storage` | Add the key in the [storage module](#types-of-the-storage) |
 
 Fix the cause of a finding. A comment that hides one must be exact: `// @ts-expect-error` with a reason, or `// oxlint-disable-next-line` with the name of the rule.
@@ -100,7 +101,7 @@ Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the pr
 The example is [recipes.ts](../src/prototypes/recipes.ts) with [its test](../src/tests/prototypes/recipes_test.ts). The rules of the game are in [prototype-guidelines.md](prototype-guidelines.md).
 
 - Name the type of the prototypes: `data.extend<RecipePrototype>([...])`, or `<RecipePrototype | ItemPrototype>` for several types. Write the prototypes directly in this list, or give each variable and each result of a function its type. The compiler accepts a misspelled field in an object from elsewhere, for example from `map()`, and in `{…} as RecipePrototype`. Then only the [check of the game](prototype-guidelines.md#data-stage) finds it.
-- To change a copy of a prototype of the base game, as [entities.ts](../src/prototypes/entities.ts) does, copy it with `table.deepcopy(data.raw.container["wooden-chest"])` after a check that it exists. Write `= undefined` to remove a field. Where a field can be an object or a list, ask for the inner field first: `"action_delivery" in action`.
+- To change a copy of a prototype of the base game, as [entities.ts](../src/prototypes/entities.ts) does, copy it with `table.deepcopy(data.raw.container["wooden-chest"])` after a check that it exists. Write `remove_field(prototype, "minable")` to remove a field. Where a field can be an object or a list, ask for the inner field first: `"action_delivery" in action`.
 - Write `name` directly after `type`. A Node test that searches for names stops when it finds another order.
 
 ## Tests

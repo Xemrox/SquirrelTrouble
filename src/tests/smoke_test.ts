@@ -61,7 +61,7 @@ describe("squirrel_madness remote interface", () => {
     const feeder = surface().create_entity({
       name: constants.names.feeder,
       position: POS,
-      force: game.forces.player,
+      force: "player",
     });
 
     assert.is_not_nil(feeder);

@@ -143,7 +143,7 @@ describe("retaliation", () => {
 
     const entry = storage.squirrel_retaliation_feedback[0]!;
     assert.equal("relocation-destination-pin", entry.kind);
-    entry.tag = undefined;
+    remove_field(entry, "tag");
 
     const player_tag = player().force.add_chart_tag(surface(), { position: entry.position!, text: "my marker" });
     assert.is_not_nil(player_tag);
@@ -206,7 +206,7 @@ describe("retaliation", () => {
 
     const entry = storage.squirrel_retaliation_feedback[0]!;
     assert.equal("death-site-pin", entry.kind);
-    entry.tag = undefined;
+    remove_field(entry, "tag");
     entry.tag_number = undefined;
 
     const remaining_after_expiry = expire_feedback_at(game.tick + constants.retaliation_feedback_duration);

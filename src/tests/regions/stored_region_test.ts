@@ -15,7 +15,7 @@ function build(name: string, dx: number, dy: number, nuts = 0): void {
   const entity = surface().create_entity({
     name,
     position: { x: ORIGIN.x + dx, y: ORIGIN.y + dy },
-    force: game.forces.player,
+    force: "player",
   });
   assert.is_not_nil(entity);
   if (nuts > 0) entity!.insert({ name: constants.names.nut, count: nuts });

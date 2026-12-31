@@ -23,7 +23,7 @@ export type CircleParams = {
   target: LuaEntity;
   /** This module sets the last three. */
   surface?: LuaSurface;
-  players?: uint32[];
+  players?: PlayerIndex[];
   draw_on_ground?: boolean;
 };
 
@@ -35,7 +35,7 @@ export type RectangleParams = {
   right_bottom: MapPosition;
   /** This module sets the last three. */
   surface?: LuaSurface;
-  players?: uint32[];
+  players?: PlayerIndex[];
   draw_on_ground?: boolean;
 };
 
@@ -50,13 +50,13 @@ export type SelectionShape =
  */
 export interface SelectionContent extends StoredSelectionContent {
   /** Always there in the result of `describe`. */
-  shapes?: SelectionShape[];
+  shapes?: SelectionShape[] | undefined;
 }
 
 export interface SelectionKind {
   /** The key in `storage` for what each player sees now. */
   storage_key: "survey_station_overlays" | "feeder_selection_overlays" | "squirrel_selection_overlays";
-  /** The name of the GUI frame. A kind without a panel has none. */
+  /** The name of the GUI frame. A kind without a name shows no panel. */
   panel_name?: string;
   matches: (this: void, entity: LuaEntity) => boolean | undefined;
   /**
@@ -74,7 +74,7 @@ export interface SelectionKind {
 
 /** What every kind has in its state. Each kind adds its own values. */
 export interface SelectionState {
-  unit_number?: uint64;
+  unit_number?: uint64 | undefined;
   surface_index: uint32;
   render_ids: uint64[];
   render_count: uint32;
@@ -136,14 +136,14 @@ function create(kind: SelectionKind): SelectionView {
     return frame && frame.valid ? frame : undefined;
   }
 
-  function draw_panel(player: LuaPlayer, panel: SelectionPanel): void {
+  function draw_panel(player: LuaPlayer, name: string, panel: SelectionPanel): void {
     let frame = find_frame(player);
     if (frame) {
       frame.clear();
     } else {
       frame = player.gui.left.add({
         type: "frame",
-        name: kind.panel_name,
+        name,
         direction: "vertical",
         caption: panel.caption,
       });
@@ -191,7 +191,7 @@ function create(kind: SelectionKind): SelectionView {
       if (record) destroy_shapes(record);
       const render_ids = draw_shapes(player, entity, content.shapes!);
       content.shapes = undefined;
-      if (content.panel) draw_panel(player, content.panel);
+      if (content.panel && kind.panel_name !== undefined) draw_panel(player, kind.panel_name, content.panel);
 
       get_shown().set(player.index, {
         unit_number: entity.unit_number,

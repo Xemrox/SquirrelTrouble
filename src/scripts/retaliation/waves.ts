@@ -13,7 +13,7 @@ import type {
 import * as nearest from "../util/nearest";
 import * as position_util from "../util/position";
 
-export type Escalation = { retaliation_level: number; revenge_source?: RevengeSource };
+export type Escalation = { retaliation_level: number; revenge_source?: RevengeSource | undefined };
 
 function get_squirrel_retaliation(): typeof storage.squirrel_retaliation {
   storage.squirrel_retaliation ??= new LuaMap();

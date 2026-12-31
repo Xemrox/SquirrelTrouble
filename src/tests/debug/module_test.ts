@@ -150,7 +150,7 @@ describe("debug remote", () => {
 
   it("creates a table that is missing in the storage before a command runs", () => {
     const stored: Partial<Record<"feeders", object>> = storage;
-    stored.feeders = undefined;
+    remove_field(stored, "feeders");
 
     assert.equal(0, call("debug_sync_feeders", surface().index));
 
@@ -409,7 +409,7 @@ describe("debug remote", () => {
     });
 
     after_each(() => {
-      player().selected = undefined;
+      remove_field(player(), "selected");
       selection.reset();
       player().teleport({ x: 0, y: 0 }, surface());
     });

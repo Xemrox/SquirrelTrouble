@@ -380,7 +380,7 @@ function player(): LuaPlayer {
   return game.players[1]!;
 }
 
-function create(name: string, position: MapPosition, quality?: string): LuaEntity {
+function create(name: string, position: MapPosition, quality = "normal"): LuaEntity {
   const entity = surface().create_entity({ name, position, force: "player", quality });
   assert.is_not_nil(entity);
   return entity!;

@@ -44,7 +44,7 @@ describe("squirrels.record submodule", () => {
     const entity = surface().create_entity({
       name: constants.names.squirrel,
       position: { x: ORIGIN.x + entity_count * 2, y: ORIGIN.y },
-      force: game.forces[constants.squirrel_force_name] ?? game.forces["player"],
+      force: game.forces[constants.squirrel_force_name] ?? "player",
     });
     assert.is_not_nil(entity);
     entity_count += 1;

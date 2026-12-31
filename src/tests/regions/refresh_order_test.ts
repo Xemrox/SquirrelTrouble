@@ -215,9 +215,9 @@ describe("order of the region refresh", () => {
 
   it("creates the tables of the queue in a save that lacks them", () => {
     const stored: Partial<typeof storage> = storage;
-    stored.region_refresh_queue = undefined;
-    stored.region_refresh_enqueued = undefined;
-    stored.player_region_centers = undefined;
+    remove_field(stored, "region_refresh_queue");
+    remove_field(stored, "region_refresh_enqueued");
+    remove_field(stored, "player_region_centers");
 
     assert.same({ processed: 0, queued: 0 }, regions.process_queue(1, game.tick));
     assert.equal(AROUND.length, regions.refresh_active_regions(false));

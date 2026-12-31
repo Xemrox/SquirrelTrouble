@@ -5,5 +5,5 @@
     "types": ["@typescript-to-lua/language-extensions", "typed-factorio/prototype"]
   },
   // The runtime stage checks the constants too, so they can use only what both stages have.
-  "include": ["data*.ts", "prototypes", "scripts/constants.ts", "types/data-globals.d.ts"]
+  "include": ["data*.ts", "prototypes", "scripts/constants.ts", "types/data-globals.d.ts", "types/optional-fields.d.ts"]
 }

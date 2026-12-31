@@ -1,4 +1,4 @@
-import type { LuaEntity, MapPosition } from "factorio:runtime";
+import type { GoToLocationCommandWrite, LuaEntity, MapPosition } from "factorio:runtime";
 
 /**
  * With a target, the squirrel walks up to its edge. The game cannot find a way to a position inside a solid entity such
@@ -16,13 +16,14 @@ export function move_entity(
   const commandable = entity.commandable;
   if (!commandable) error(string.format("Expected squirrel entity '%s' to be commandable", entity.name));
 
-  commandable.set_command({
+  const command: Writable<GoToLocationCommandWrite> = {
     type: defines.command.go_to_location,
     destination,
-    destination_entity: target,
     radius: radius ?? 0.8,
     distraction: defines.distraction.none,
-  });
+  };
+  if (target) command.destination_entity = target;
+  commandable.set_command(command);
 
   return true;
 }

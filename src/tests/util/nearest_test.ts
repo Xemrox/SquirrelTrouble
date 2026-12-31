@@ -12,7 +12,7 @@ function place(name: string, dx: number, dy: number): LuaEntity {
     scene.surface().create_entity({
       name,
       position: { x: ORIGIN.x + dx, y: ORIGIN.y + dy },
-      force: game.forces.player,
+      force: "player",
     }),
   );
   assert.is_not_nil(entity);

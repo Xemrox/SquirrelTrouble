@@ -276,10 +276,10 @@ export function was_just_scared_by(record: SquirrelRecord, player: LuaPlayer, ti
 
 /** The names of the fields of a flight in saves of older versions. */
 interface OldFlight {
-  flee_goal_position?: MapPosition;
-  flee_goal_min_distance_squared?: number;
-  flee_nearest_goal_distance?: number;
-  flee_nearest_goal_tick?: uint32;
+  flee_goal_position?: MapPosition | undefined;
+  flee_goal_min_distance_squared?: number | undefined;
+  flee_nearest_goal_distance?: number | undefined;
+  flee_nearest_goal_tick?: uint32 | undefined;
 }
 
 /** For squirrels from saves of older versions, which called the flight goal "flee goal". */

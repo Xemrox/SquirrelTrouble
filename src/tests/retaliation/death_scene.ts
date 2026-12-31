@@ -19,9 +19,7 @@ export function clear_chart_tags(): void {
 }
 
 export function build_nest(position: MapPosition): LuaEntity {
-  const nest = scene.track_entity(
-    scene.surface().create_entity({ name: "biter-spawner", position, force: game.forces.enemy }),
-  );
+  const nest = scene.track_entity(scene.surface().create_entity({ name: "biter-spawner", position, force: "enemy" }));
   assert.is_not_nil(nest);
   return nest!;
 }
@@ -64,7 +62,7 @@ export function launched_wave_units(state: RetaliationState | undefined): LuaEnt
       [source.x - search_radius, source.y - search_radius],
       [source.x + search_radius, source.y + search_radius],
     ],
-    force: game.forces.enemy,
+    force: "enemy",
     type: "unit",
   });
   for (const entity of entities) {

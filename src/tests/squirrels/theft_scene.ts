@@ -93,7 +93,7 @@ export function create_belt_line(
         name: "transport-belt",
         position: { x: origin.x + index, y: origin.y },
         direction: defines.direction.east,
-        force: game.forces["player"],
+        force: "player",
       }),
     );
     belts.push(belt!);

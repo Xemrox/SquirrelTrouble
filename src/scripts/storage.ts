@@ -120,7 +120,7 @@ export interface FeederRecord {
   position: MapPosition;
   nut_count: uint32;
   stocked: boolean;
-  nuts_drawing?: LuaRenderObject;
+  nuts_drawing?: LuaRenderObject | undefined;
 }
 
 // From scripts/squirrels/: target, carrying, belt, state, intent, record, storage, and stash.
@@ -131,13 +131,13 @@ export interface SquirrelTarget {
   target_type: SquirrelTargetType;
   /** It can be invalid. */
   entity: LuaEntity;
-  unit_number?: uint64;
+  unit_number?: uint64 | undefined;
   name: string;
   position: MapPosition;
-  item_name?: string;
+  item_name?: string | undefined;
   count: uint32;
   /** The transport line of the item on a belt. */
-  line_index?: uint32;
+  line_index?: uint32 | undefined;
   /** How much the squirrel likes the target, while it compares targets. */
   score?: number;
 }
@@ -165,9 +165,9 @@ export interface BeltRide {
   /** The place of the squirrel on this line. */
   position: MapPosition;
   /** The item that blocks this place. It is missing when the squirrel blocks nothing. */
-  placeholder_id?: uint32;
+  placeholder_id?: uint32 | undefined;
   /** The squirrel only carries the item that lay in its place, and drops it when it leaves. */
-  drops_item?: true;
+  drops_item?: true | undefined;
 }
 
 export interface RegionActivity {
@@ -185,7 +185,7 @@ export interface SquirrelBase {
   squirrel_id: uint32;
   /** It can be invalid. */
   entity: LuaEntity;
-  entity_unit_number?: uint64;
+  entity_unit_number?: uint64 | undefined;
   surface_index: uint32;
   region_x: int32;
   region_y: int32;
@@ -193,29 +193,29 @@ export interface SquirrelBase {
   /** A player relocated the squirrel, so it stays when no player is near. */
   relocated?: true;
   state: SquirrelState;
-  carrying?: CarriedItems;
+  carrying?: CarriedItems | undefined;
   next_decision_tick: uint32;
   action_due_tick: uint32;
   last_action_tick: uint32;
-  last_loot_name?: string;
-  stash_id?: uint32;
-  render_id?: LuaRenderObject;
-  render_count_id?: LuaRenderObject;
+  last_loot_name?: string | undefined;
+  stash_id?: uint32 | undefined;
+  render_id?: LuaRenderObject | undefined;
+  render_count_id?: LuaRenderObject | undefined;
   roam_step?: uint32;
 }
 
 /** The fear and the flight goal. They belong to no mode: they stay when the mode changes, and end with the fear. */
 export interface SquirrelFear {
-  feared_player_index?: uint32;
-  fear_until_tick?: uint32;
-  fear_position?: MapPosition;
-  flight_goal_position?: MapPosition;
+  feared_player_index?: uint32 | undefined;
+  fear_until_tick?: uint32 | undefined;
+  fear_position?: MapPosition | undefined;
+  flight_goal_position?: MapPosition | undefined;
   /** The least distance to the goal so far. */
-  flight_nearest_goal_distance?: number;
+  flight_nearest_goal_distance?: number | undefined;
   /** When the squirrel reached that distance. */
-  flight_nearest_goal_tick?: uint32;
+  flight_nearest_goal_tick?: uint32 | undefined;
   /** How near the engineer can come to the goal. When it is missing, the default distance counts. */
-  flight_goal_min_distance_squared?: number;
+  flight_goal_min_distance_squared?: number | undefined;
 }
 
 /**
@@ -223,17 +223,17 @@ export interface SquirrelFear {
  * can hold each of them in every mode, and only the type of its mode says which ones mean something.
  */
 export interface SquirrelModeFields {
-  intent?: SquirrelIntent;
-  target?: SquirrelTarget;
-  destination?: MapPosition;
-  arrival_distance?: number;
-  excursion_target?: SquirrelTarget;
-  excursion_intent?: SquirrelIntent;
-  blocking_until_tick?: uint32;
-  feeder_nibbles_remaining?: uint32;
-  belt_ride?: BeltRide;
+  intent?: SquirrelIntent | undefined;
+  target?: SquirrelTarget | undefined;
+  destination?: MapPosition | undefined;
+  arrival_distance?: number | undefined;
+  excursion_target?: SquirrelTarget | undefined;
+  excursion_intent?: SquirrelIntent | undefined;
+  blocking_until_tick?: uint32 | undefined;
+  feeder_nibbles_remaining?: uint32 | undefined;
+  belt_ride?: BeltRide | undefined;
   flee_last_progress_tick?: uint32;
-  flee_last_progress_position?: MapPosition;
+  flee_last_progress_position?: MapPosition | undefined;
 }
 
 /** What the types of all modes share. */
@@ -250,13 +250,13 @@ export interface RoamingSquirrel extends SquirrelInAnyMode {
   destination: MapPosition;
   arrival_distance: number;
   /** A target that the squirrel saw from far away and roams towards. */
-  excursion_target?: SquirrelTarget;
-  excursion_intent?: SquirrelIntent;
+  excursion_target?: SquirrelTarget | undefined;
+  excursion_intent?: SquirrelIntent | undefined;
 }
 
 export interface ApproachingSquirrel extends SquirrelInAnyMode {
   mode: "approach";
-  intent?: SquirrelIntent;
+  intent?: SquirrelIntent | undefined;
   target: SquirrelTarget;
   destination: MapPosition;
   arrival_distance: number;
@@ -265,7 +265,7 @@ export interface ApproachingSquirrel extends SquirrelInAnyMode {
 /** It looks at a chest without a theft. */
 export interface InspectingSquirrel extends SquirrelInAnyMode {
   mode: "inspect";
-  intent?: SquirrelIntent;
+  intent?: SquirrelIntent | undefined;
   target: SquirrelTarget;
 }
 
@@ -273,20 +273,20 @@ export interface InspectingSquirrel extends SquirrelInAnyMode {
 export interface BlockingSquirrel extends SquirrelInAnyMode {
   mode: "blocking";
   /** When it is missing, it means "steal". */
-  intent?: SquirrelIntent;
+  intent?: SquirrelIntent | undefined;
   target: SquirrelTarget;
   blocking_until_tick: uint32;
   /** Only on a belt. */
-  belt_ride?: BeltRide;
+  belt_ride?: BeltRide | undefined;
   /** Only at a feeder. */
-  feeder_nibbles_remaining?: uint32;
+  feeder_nibbles_remaining?: uint32 | undefined;
 }
 
 export interface RetreatingSquirrel extends SquirrelInAnyMode {
   mode: "retreat";
   intent: "deposit";
   /** The stash. It is missing when no stash can take the loot. */
-  target?: SquirrelTarget;
+  target?: SquirrelTarget | undefined;
   destination: MapPosition;
   arrival_distance: number;
 }
@@ -294,10 +294,10 @@ export interface RetreatingSquirrel extends SquirrelInAnyMode {
 export interface FleeingSquirrel extends SquirrelInAnyMode {
   mode: "flee";
   /** It is missing while the squirrel rests at its flight goal or finds no way. */
-  destination?: MapPosition;
+  destination?: MapPosition | undefined;
   arrival_distance: number;
   flee_last_progress_tick: uint32;
-  flee_last_progress_position?: MapPosition;
+  flee_last_progress_position?: MapPosition | undefined;
 }
 
 /** Everything that the mod stores about one squirrel. */
@@ -356,7 +356,7 @@ export interface Incident {
   /** Only a death has it. */
   retaliation_level?: number;
   /** Only a death has it. */
-  revenge_source?: RevengeSource;
+  revenge_source?: RevengeSource | undefined;
   destination_region_x?: number;
   destination_region_y?: number;
   destination_position?: MapPosition;
@@ -398,8 +398,8 @@ export interface RetaliationState {
   player_index: uint32;
   recent_incidents: RetaliationIncident[];
   total_severity: number;
-  pending_wave?: RetaliationWave;
-  last_wave?: LaunchedWave;
+  pending_wave?: RetaliationWave | undefined;
+  last_wave?: LaunchedWave | undefined;
 }
 
 /** A pin that a player sees until it expires, or an alert, which the game drops earlier. */
@@ -413,14 +413,14 @@ export interface RetaliationFeedback {
   /** Only a pin has it. */
   tag?: LuaCustomChartTag | LuaPin;
   /** Only a death site has it. */
-  tag_number?: uint32;
+  tag_number?: uint32 | undefined;
   /** Only a pin has it. */
-  position?: MapPosition;
+  position?: MapPosition | undefined;
   /** Only a death site has it. */
   text?: string;
   /** Only an alert has it. */
   entity?: LuaEntity;
-  entity_unit_number?: uint64;
+  entity_unit_number?: uint64 | undefined;
   /** Only an alert has it. */
   message?: LocalisedString;
 }
@@ -442,7 +442,7 @@ export interface StoredSelectionContent {
 
 /** What a player sees while an entity is selected. */
 export interface SelectionRecord {
-  unit_number?: uint64;
+  unit_number?: uint64 | undefined;
   surface_index: uint32;
   render_ids: uint64[];
   /** Overlays from before 2026-12-22 have none, until `on_configuration_changed` removes them. */
@@ -454,7 +454,7 @@ interface RecordOf<Content extends StoredSelectionContent> extends SelectionReco
 }
 
 export interface SurveyState {
-  powered?: boolean;
+  powered?: boolean | undefined;
   region_count: uint32;
   member_regions: { region_x: number; region_y: number }[];
   exact_radius: number;
@@ -508,7 +508,7 @@ interface FeederSelectionContent extends StoredSelectionContent {
 }
 
 export interface FoundRelocation {
-  destination?: RelocationCandidate;
+  destination?: RelocationCandidate | undefined;
   candidate_count: uint32;
 }
 
@@ -520,12 +520,12 @@ interface SquirrelSelectionContent extends StoredSelectionContent {
 
 /** While a lock is there, the squirrel stays selected although the cursor has left it. */
 export interface SquirrelSelectionLock {
-  squirrel_id?: uint32;
-  squirrel_unit_number?: uint64;
+  squirrel_id?: uint32 | undefined;
+  squirrel_unit_number?: uint64 | undefined;
   surface_index: uint32;
   expires_tick: uint32;
   next_refresh_tick: uint32;
-  clear_candidate_tick?: uint32;
+  clear_candidate_tick?: uint32 | undefined;
   skip_extend_until_tick?: uint32;
 }
 

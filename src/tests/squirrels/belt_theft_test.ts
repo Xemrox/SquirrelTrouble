@@ -88,7 +88,7 @@ function place_plates(stacks: { count?: uint32; quality?: string }[], position?:
   const belt = field.place("transport-belt", position);
   for (const [slot, stack] of ipairs(stacks)) {
     const count = stack.count ?? 1;
-    const item: ItemStackDefinition = { name: "iron-plate", count, quality: stack.quality };
+    const item: ItemStackDefinition = { name: "iron-plate", count, quality: stack.quality ?? "normal" };
     assert.is_true(belt.get_transport_line(LEFT_LINE).insert_at((slot - 1) * 0.25, item, count));
   }
   return belt;
@@ -97,8 +97,8 @@ function place_plates(stacks: { count?: uint32; quality?: string }[], position?:
 function place_on_field(
   name: string,
   position: MapPosition,
-  direction: defines.direction | undefined,
-  type?: "input" | "output",
+  direction: defines.direction,
+  type: "input" | "output" = "input",
 ): LuaEntity {
   const entity = surface().create_entity({ name, type, position, direction, force: "player" });
   assert.is_not_nil(entity);
@@ -107,7 +107,7 @@ function place_on_field(
 
 /** The entrance of a tunnel beside the center, with one plate. */
 function place_tunnel(): LuaEntity {
-  const tunnel = place_on_field("underground-belt", at(1, 0), undefined, "input");
+  const tunnel = place_on_field("underground-belt", at(1, 0), defines.direction.north, "input");
   assert.is_true(tunnel.get_transport_line(LEFT_LINE).insert_at_back({ name: "iron-plate", count: 1 }));
   return tunnel;
 }
@@ -576,7 +576,7 @@ function start_natural_theft_scenario(
       surface().create_entity({
         name: constants.names.feeder,
         position: { x: BELT_ORIGIN.x + 21, y: BELT_ORIGIN.y + 2 },
-        force: game.forces["player"],
+        force: "player",
       }),
     );
     const inventory = feeder!.get_inventory(defines.inventory.chest)!;
@@ -743,7 +743,7 @@ describe("squirrels.belt_theft in the game loop", () => {
       surface().create_entity({
         name: constants.names.feeder,
         position: { x: BELT_ORIGIN.x + 9, y: BELT_ORIGIN.y + 1 },
-        force: game.forces["player"],
+        force: "player",
       }),
     )!;
     const inventory = feeder.get_inventory(defines.inventory.chest)!;

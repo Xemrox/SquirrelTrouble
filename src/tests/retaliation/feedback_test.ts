@@ -121,7 +121,7 @@ describe("retaliation marks on the map", () => {
     const first_pin = first.tag!;
     const second_pin = second.tag!;
     first.expires_tick = second.expires_tick + 1;
-    second.tag = undefined;
+    remove_field(second, "tag");
 
     assert.equal(1, expire_feedback());
     assert.is_true(first_pin.valid);
@@ -140,7 +140,7 @@ describe("retaliation marks on the map", () => {
       add_marker(from_origin(0, -10), text),
       add_marker(from_origin(0, 10), text),
     ];
-    entry.tag = undefined;
+    remove_field(entry, "tag");
     entry.tag_number = undefined;
 
     expire_feedback();
@@ -268,7 +268,7 @@ describe("retaliation marks on the map", () => {
       add_marker(from_origin(-2, 0), text),
       add_marker(from_origin(0, 2), text),
     ];
-    entry.tag = undefined;
+    remove_field(entry, "tag");
     entry.tag_number = undefined;
 
     expire_feedback();
@@ -444,13 +444,15 @@ describe("retaliation messages", () => {
 
   /** Reports an incident that the culprit caused, or a player who is not known. */
   function notify(kind: Kind, culprit: StandIn | undefined, connected_players: StandIn[], level?: number): void {
+    const incident = new_incident({ kind, message_key: "message.test" });
+    if (level !== undefined) incident.retaliation_level = level;
     with_players(connected_players, culprit, () => {
       feedback.notify(
         surface(),
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
         force as unknown as LuaForce,
         culprit && culprit.index,
-        new_incident({ kind, message_key: "message.test", retaliation_level: level }),
+        incident,
       );
     });
   }

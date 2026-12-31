@@ -27,18 +27,18 @@ import type { SquirrelSnapshot } from "./view";
 
 export interface SquirrelDebugTarget {
   target_type: SquirrelTargetType;
-  item_name?: string;
+  item_name?: string | undefined;
   count: uint32;
   position: MapPosition;
 }
 
 export interface SquirrelTargetReport {
   state: SquirrelState;
-  local_target?: SquirrelDebugTarget;
-  local_intent?: SquirrelIntent;
-  excursion_target?: SquirrelDebugTarget;
-  excursion_intent?: SquirrelIntent;
-  chosen_target?: SquirrelDebugTarget;
+  local_target?: SquirrelDebugTarget | undefined;
+  local_intent?: SquirrelIntent | undefined;
+  excursion_target?: SquirrelDebugTarget | undefined;
+  excursion_intent?: SquirrelIntent | undefined;
+  chosen_target?: SquirrelDebugTarget | undefined;
 }
 
 export interface SquirrelReportEntry {
@@ -46,12 +46,12 @@ export interface SquirrelReportEntry {
   entity_name: string;
   state: SquirrelState;
   mode: SquirrelMode;
-  intent?: SquirrelIntent;
+  intent?: SquirrelIntent | undefined;
   region_x: int32;
   region_y: int32;
   /** The name of the item. */
-  carrying?: string;
-  stash_id?: uint32;
+  carrying?: string | undefined;
+  stash_id?: uint32 | undefined;
   belt_riding: boolean;
   position: MapPosition;
   home_position: MapPosition;

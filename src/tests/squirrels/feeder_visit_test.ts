@@ -219,7 +219,7 @@ describe("squirrels.feeder_visit in the game loop", () => {
         surface().create_entity({
           name: feeder_name,
           position: { x: BELT_ORIGIN.x + 9, y: BELT_ORIGIN.y + 1 },
-          force: game.forces["player"],
+          force: "player",
         }),
       )!;
 
@@ -261,7 +261,7 @@ describe("squirrels.feeder_visit in the game loop", () => {
       surface().create_entity({
         name: constants.names.feeder,
         position: { x: CHEST_ORIGIN.x + 8, y: CHEST_ORIGIN.y - 4 },
-        force: game.forces["player"],
+        force: "player",
       }),
     )!;
     const inventory = feeder.get_inventory(defines.inventory.chest)!;

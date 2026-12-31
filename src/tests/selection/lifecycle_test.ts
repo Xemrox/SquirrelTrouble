@@ -6,6 +6,7 @@ import * as squirrels from "../../scripts/squirrels/module";
 import { set_region_values, set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as lifecycle from "../../scripts/selection/lifecycle";
 import * as selection from "../../scripts/selection/module";
 
 const ORIGIN = { x: 3400, y: 3000 };
@@ -19,14 +20,15 @@ function spawn(name: string, x_offset: number): LuaEntity {
   const entity = surface().create_entity({
     name,
     position: { x: ORIGIN.x + x_offset, y: ORIGIN.y },
-    force: game.forces.player,
+    force: "player",
   });
   assert.is_not_nil(entity);
   return entity!;
 }
 
 function select(entity: LuaEntity | undefined): void {
-  player().selected = entity;
+  if (entity) player().selected = entity;
+  else remove_field(player(), "selected");
   assert.equal(entity, player().selected);
   selection.update_for_player(player(), game.tick);
 }
@@ -54,7 +56,7 @@ describe("selection lifecycle", () => {
   });
 
   after_each(() => {
-    player().selected = undefined;
+    remove_field(player(), "selected");
     selection.reset();
     tear_down();
   });
@@ -230,5 +232,18 @@ describe("selection lifecycle", () => {
     const record = storage.feeder_selection_overlays.get(player().index);
     assert.is_table(record);
     assert.is_true(all_drawn(record!.render_ids));
+  });
+
+  it("shows no panel for a kind without a name for it, because nothing could remove the panel again", () => {
+    const view = lifecycle.new({
+      storage_key: "feeder_selection_overlays",
+      matches: () => true,
+      describe: () => ({ shapes: [], panel: { caption: "test", width: 100, labels: [] }, state: {} }),
+    });
+    const panel_count = player().gui.left.children.length;
+
+    assert.is_table(view.show(player(), spawn(constants.names.steel_feeder, 0), game.tick));
+
+    assert.equal(panel_count, player().gui.left.children.length);
   });
 });

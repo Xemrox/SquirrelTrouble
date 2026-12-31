@@ -21,18 +21,18 @@ export interface SquirrelSnapshot {
   position: MapPosition;
   home_position: MapPosition;
   mode: SquirrelMode;
-  intent?: SquirrelIntent;
-  destination?: MapPosition;
+  intent?: SquirrelIntent | undefined;
+  destination?: MapPosition | undefined;
   belt_riding: boolean;
   belt_pose_render: boolean;
-  feared_player_index?: uint32;
-  fear_until_tick?: uint32;
-  fear_position?: MapPosition;
+  feared_player_index?: uint32 | undefined;
+  fear_until_tick?: uint32 | undefined;
+  fear_position?: MapPosition | undefined;
   /** Whether the item icon is there. */
   render_sprite: boolean;
   /** Whether the item count is there. */
   render_count: boolean;
-  carrying?: CarriedItem;
+  carrying?: CarriedItem | undefined;
 }
 
 export interface SquirrelOverlayState {
@@ -44,7 +44,7 @@ export interface SquirrelOverlayState {
   region_x: int32;
   region_y: int32;
   mode: SquirrelMode;
-  habitat_pressure?: number;
+  habitat_pressure?: number | undefined;
   home_position: MapPosition;
 }
 

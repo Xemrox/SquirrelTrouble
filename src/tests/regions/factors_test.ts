@@ -108,7 +108,7 @@ describe("regions.factors submodule", () => {
 
     // The report calls the pollution of a region its rolling pollution.
     const expected: Partial<Region & factors.RegionReportBase> = region_with(7);
-    expected.pollution = undefined;
+    remove_field(expected, "pollution");
     expected.rolling_pollution = 7;
     expected.forest_health_band = "fragile";
     expected.squirrel_unrest_band = "watchful";

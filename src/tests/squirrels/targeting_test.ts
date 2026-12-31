@@ -22,8 +22,8 @@ function spawn_squirrel(position: MapPosition): uint32 {
   return remote.call(constants.mod_name, "debug_spawn_squirrel", surface().index, position.x, position.y)!;
 }
 
-function create(name: string, position: MapPosition, direction?: defines.direction): LuaEntity | undefined {
-  return scene.track_entity(surface().create_entity({ name, position, direction, force: game.forces.player }));
+function create(name: string, position: MapPosition, direction = defines.direction.north): LuaEntity | undefined {
+  return scene.track_entity(surface().create_entity({ name, position, direction, force: "player" }));
 }
 
 describe("squirrels.targeting search", () => {

@@ -16,9 +16,9 @@ import type { Incident, RelocationCandidate, RetaliationFeedback, RetaliationSta
 interface Snapshot {
   mode: string;
   position: MapPosition;
-  feared_player_index?: uint32;
-  fear_position?: MapPosition;
-  destination?: MapPosition;
+  feared_player_index?: uint32 | undefined;
+  fear_position?: MapPosition | undefined;
+  destination?: MapPosition | undefined;
 }
 
 type RegionReport = ReturnType<typeof regions.get_region_report_at_position>;
@@ -142,7 +142,7 @@ describe("incidents", () => {
   });
 
   after_each(() => {
-    player().selected = undefined;
+    remove_field(player(), "selected");
     clear_chart_tags();
     tear_down();
     research_relocation(relocation_researched);
@@ -702,7 +702,7 @@ describe("incidents", () => {
       research_relocation(false);
       assert.is_nil(incidents.relocate_selected_squirrel(listener, game.tick));
       research_relocation(true);
-      player().selected = undefined;
+      remove_field(player(), "selected");
       assert.is_nil(incidents.relocate_selected_squirrel(listener, game.tick));
 
       assert.same(

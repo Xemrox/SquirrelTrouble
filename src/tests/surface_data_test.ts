@@ -204,9 +204,9 @@ describe("surface data", () => {
       event: { surface_index: uint32 },
     ) => void;
     const changeable: { regions?: object; squirrel_retaliation?: object } = storage;
-    const { regions: regions_before, squirrel_retaliation: retaliation_before } = changeable;
-    changeable.regions = undefined;
-    changeable.squirrel_retaliation = undefined;
+    const { regions: regions_before, squirrel_retaliation: retaliation_before } = storage;
+    remove_field(changeable, "regions");
+    remove_field(changeable, "squirrel_retaliation");
 
     const [ok, message] = pcall(handler, { surface_index: MISSING_SURFACE_INDEX });
 

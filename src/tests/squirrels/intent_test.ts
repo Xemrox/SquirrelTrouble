@@ -12,9 +12,9 @@ import type { SquirrelIntent, SquirrelState, SquirrelTargetType } from "../../sc
 /** What `debug_get_squirrel_target` returns, as far as these tests read it. */
 type TargetReport = {
   state: SquirrelState;
-  local_target?: { target_type: SquirrelTargetType };
-  local_intent?: SquirrelIntent;
-  chosen_target?: { target_type: SquirrelTargetType };
+  local_target?: { target_type: SquirrelTargetType } | undefined;
+  local_intent?: SquirrelIntent | undefined;
+  chosen_target?: { target_type: SquirrelTargetType } | undefined;
 };
 
 const BELT_ORIGIN = { x: 1360, y: 144 };
@@ -34,7 +34,7 @@ function place_belt(x: number, y: number): LuaEntity {
       name: "transport-belt",
       position: { x, y },
       direction: defines.direction.east,
-      force: game.forces.player,
+      force: "player",
     }),
   );
   assert.is_not_nil(belt);
@@ -100,7 +100,7 @@ describe("squirrels.intent", () => {
       surface().create_entity({
         name: "wooden-chest",
         position: { x: CHEST_ORIGIN.x + 8, y: CHEST_ORIGIN.y },
-        force: game.forces.player,
+        force: "player",
       }),
     );
     const inventory = chest!.get_inventory(defines.inventory.chest)!;

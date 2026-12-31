@@ -203,7 +203,7 @@ function configure_squirrel(prototype: UnitPrototype, animation: RotatedAnimatio
   prototype.icon_size = 64;
   prototype.flags = ["placeable-player", "placeable-off-grid", "not-repairable", "breaths-air"];
   prototype.subgroup = "capsule";
-  prototype.factoriopedia_simulation = undefined;
+  remove_field(prototype, "factoriopedia_simulation");
   prototype.max_health = 30;
   prototype.healing_per_tick = 0;
   prototype.vision_distance = 15;
@@ -227,22 +227,22 @@ function configure_squirrel(prototype: UnitPrototype, animation: RotatedAnimatio
   ];
   prototype.selectable_in_game = true;
   prototype.distraction_cooldown = 30;
-  prototype.damaged_trigger_effect = undefined;
-  prototype.absorptions_to_join_attack = undefined;
-  prototype.working_sound = undefined;
-  prototype.walking_sound = undefined;
-  prototype.running_sound_animation_positions = undefined;
-  prototype.water_reflection = undefined;
+  remove_field(prototype, "damaged_trigger_effect");
+  remove_field(prototype, "absorptions_to_join_attack");
+  remove_field(prototype, "working_sound");
+  remove_field(prototype, "walking_sound");
+  remove_field(prototype, "running_sound_animation_positions");
+  remove_field(prototype, "water_reflection");
   prototype.ai_settings = prototype.ai_settings ?? {};
   prototype.ai_settings.destroy_when_commands_fail = false;
   prototype.run_animation = animation;
   prototype.attack_parameters = prototype.attack_parameters ?? {};
-  prototype.attack_parameters.sound = undefined;
+  remove_field(prototype.attack_parameters, "sound");
   prototype.attack_parameters.range = 0.01;
   prototype.attack_parameters.animation = table.deepcopy(animation);
-  prototype.corpse = undefined;
-  prototype.dying_explosion = undefined;
-  prototype.dying_sound = undefined;
+  remove_field(prototype, "corpse");
+  remove_field(prototype, "dying_explosion");
+  remove_field(prototype, "dying_sound");
 
   // Each of them can also be a list. Then the field is missing, and the damage stays.
   const attack_action = prototype.attack_parameters.ammo_type?.action;
@@ -281,9 +281,9 @@ function create_survey_station(): RadarPrototype {
   prototype.name = "forest-survey-station";
   prototype.icon = "__squirrel_madness__/graphics/icons/forest-survey-station.png";
   prototype.icon_size = 64;
-  prototype.icons = undefined;
+  remove_field(prototype, "icons");
   prototype.minable = { mining_time: 0.2, result: "forest-survey-station" };
-  prototype.fast_replaceable_group = undefined;
+  remove_field(prototype, "fast_replaceable_group");
   prototype.localised_name = ["entity-name.forest-survey-station"];
   prototype.localised_description = ["entity-description.forest-survey-station"];
   prototype.energy_usage = "60kW";
@@ -292,10 +292,10 @@ function create_survey_station(): RadarPrototype {
   prototype.max_distance_of_sector_revealed = 0;
   prototype.max_distance_of_nearby_sector_revealed = 0;
   prototype.radius_minimap_visualisation_color = [0, 0, 0, 0];
-  prototype.working_sound = undefined;
-  prototype.open_sound = undefined;
-  prototype.close_sound = undefined;
-  prototype.integration_patch = undefined;
+  remove_field(prototype, "working_sound");
+  remove_field(prototype, "open_sound");
+  remove_field(prototype, "close_sound");
+  remove_field(prototype, "integration_patch");
   // A radar shows its pictures by rotation, not as an animation. Each
   // frame is one direction, so a full turn plays the animation once.
   prototype.rotation_speed = 0.01;
@@ -359,7 +359,7 @@ function clone_tree(source_name: string, new_name: string): TreePrototype {
   prototype.name = new_name;
   prototype.localised_name = ["entity-name." + new_name];
   prototype.localised_description = ["entity-description." + new_name];
-  prototype.autoplace = undefined;
+  remove_field(prototype, "autoplace");
   prototype.order = "a[tree]-z[" + new_name + "]";
   return prototype;
 }
@@ -387,7 +387,7 @@ function clone_unit(source_name: string, new_name: string): UnitPrototype {
   prototype.name = new_name;
   prototype.localised_name = ["entity-name." + new_name];
   prototype.localised_description = ["entity-description." + new_name];
-  prototype.autoplace = undefined;
+  remove_field(prototype, "autoplace");
   prototype.order = "b[animal]-a[" + new_name + "]";
   return prototype;
 }
@@ -398,7 +398,7 @@ make_feeder_repairable(feeder, 150);
 feeder.icon = "__squirrel_madness__/graphics/icons/wooden-feeder-icon.png";
 feeder.icon_size = 64;
 feeder.inventory_size = 1;
-feeder.fast_replaceable_group = undefined;
+remove_field(feeder, "fast_replaceable_group");
 feeder.icon_draw_specification = { scale: 0, scale_for_many: 0 };
 feeder.localised_description = ["entity-description.squirrel-feeder"];
 feeder.picture = feeder_picture(
@@ -418,7 +418,7 @@ make_feeder_repairable(steel_feeder, 400);
 steel_feeder.icon = "__squirrel_madness__/graphics/icons/steel-feeder-icon.png";
 steel_feeder.icon_size = 64;
 steel_feeder.inventory_size = 2;
-steel_feeder.fast_replaceable_group = undefined;
+remove_field(steel_feeder, "fast_replaceable_group");
 steel_feeder.icon_draw_specification = { scale: 0, scale_for_many: 0 };
 steel_feeder.localised_description = ["entity-description.steel-squirrel-feeder"];
 steel_feeder.picture = feeder_picture(
@@ -454,7 +454,7 @@ stash.icon = "__base__/graphics/icons/wooden-chest.png";
 stash.icon_size = 64;
 stash.inventory_size = 8;
 stash.icon_draw_specification = { scale: 0, scale_for_many: 0 };
-stash.minable = undefined;
+remove_field(stash, "minable");
 stash.max_health = 1000000;
 stash.resistances = [
   { type: "physical", percent: 100 },
@@ -466,8 +466,8 @@ stash.resistances = [
   { type: "poison", percent: 100 },
   { type: "electric", percent: 100 },
 ];
-stash.corpse = undefined;
-stash.dying_explosion = undefined;
+remove_field(stash, "corpse");
+remove_field(stash, "dying_explosion");
 stash.localised_description = ["entity-description.forest-stash"];
 stash.picture = stash_picture("__squirrel_madness__/graphics/entities/structures/stash.png");
 
@@ -477,8 +477,8 @@ squirrel_corpse.icon_size = 64;
 squirrel_corpse.localised_name = ["entity-name.squirrel"];
 squirrel_corpse.localised_description = ["entity-description.squirrel"];
 squirrel_corpse.animation = squirrel_corpse_animation();
-squirrel_corpse.decay_animation = undefined;
-squirrel_corpse.direction_shuffle = undefined;
+remove_field(squirrel_corpse, "decay_animation");
+remove_field(squirrel_corpse, "direction_shuffle");
 
 const squirrel = configure_squirrel(clone_unit("small-biter", "squirrel"), squirrel_run_animation());
 squirrel.corpse = squirrel_corpse_name;
@@ -508,11 +508,7 @@ function scale_sprite(sprite: Animation | undefined, multiplier: number): void {
   }
 }
 
-function scale_box(box: BoundingBox | undefined, multiplier: number): BoundingBox | undefined {
-  if (!box) {
-    return undefined;
-  }
-
+function scale_box(box: BoundingBox, multiplier: number): BoundingBox {
   // The type also allows names (left_top, x), but the trees of the base game use lists.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the type does not say which form a prototype uses
   const [left_top, right_bottom] = box as readonly [readonly [number, number], readonly [number, number]];
@@ -573,8 +569,8 @@ nut_tree.corpse = "nut-tree-stump";
 nut_tree.remains_when_mined = "nut-tree-stump";
 nut_tree.variations = [nut_tree_variation()];
 nut_tree.variation_weights = [1];
-nut_tree.collision_box = scale_box(nut_tree.collision_box, nut_tree_visual_scale);
-nut_tree.selection_box = scale_box(nut_tree.selection_box, nut_tree_visual_scale);
+if (nut_tree.collision_box) nut_tree.collision_box = scale_box(nut_tree.collision_box, nut_tree_visual_scale);
+if (nut_tree.selection_box) nut_tree.selection_box = scale_box(nut_tree.selection_box, nut_tree_visual_scale);
 nut_tree.emissions_per_second = { pollution: -0.003 };
 // 10 nuts per harvest: two harvests stock a feeder past stocked_feeder_threshold. The old yield of 5
 // made the mod's core mitigation cost four harvests per feeder and forty to fill a steel one.

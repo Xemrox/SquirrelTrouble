@@ -34,7 +34,9 @@ import type { RelocationCandidate, SquirrelSelectionLock } from "../../scripts/s
 type Caption = [key: string, ...parameters: LocalisedString[]];
 
 /** What `debug_refresh_player_selection` returns. */
-type Refreshed = { name: string; unit_number?: uint32; surface_index: uint32; via_lock?: boolean } | undefined;
+type Refreshed =
+  | { name: string; unit_number?: uint32 | undefined; surface_index: uint32; via_lock?: boolean }
+  | undefined;
 
 /** What `debug_get_squirrel_snapshot` returns, as far as these tests read it. */
 type Snapshot = { position: Position } | undefined;
@@ -132,7 +134,7 @@ describe("selection squirrel panel and overlays", () => {
   });
 
   after_each(() => {
-    player().selected = undefined;
+    remove_field(player(), "selected");
     selection.squirrel.reset();
     player().teleport({ x: 0, y: 0 }, surface());
     tear_down();
@@ -390,7 +392,7 @@ describe("selection squirrel panel and overlays", () => {
     const untracked = surface().create_entity({ name: constants.names.squirrel, position: ORIGIN });
     assert.is_not_nil(untracked);
 
-    player().selected = untracked;
+    player().selected = untracked!;
     selection.update_for_player(player(), game.tick);
 
     assert.equal(untracked, player().selected);
@@ -462,7 +464,7 @@ describe("selection squirrel panel and overlays", () => {
     player().update_selected_entity(squirrel!.position);
     assert.is_not_nil(refresh_selection(game.tick));
 
-    player().selected = undefined;
+    remove_field(player(), "selected");
 
     const sat: { entity_name: string } | undefined = remote.call(
       constants.mod_name,
@@ -486,7 +488,7 @@ describe("selection squirrel panel and overlays", () => {
     const chest = surface().create_entity({
       name: "wooden-chest",
       position: { x: ORIGIN.x + 14, y: ORIGIN.y + 8 },
-      force: game.forces.player,
+      force: "player",
     });
 
     assert.is_not_nil(chest);
@@ -561,7 +563,7 @@ describe("selection squirrel panel and overlays", () => {
     const dummy = surface().create_entity({
       name: constants.names.feeder,
       position: { x: ORIGIN.x + 20, y: ORIGIN.y },
-      force: game.forces.player,
+      force: "player",
     });
 
     assert.is_not_nil(dummy);
@@ -577,14 +579,14 @@ describe("selection squirrel panel and overlays", () => {
     assert.is_table(initial_lock);
     assert.equal(squirrel.unit_number, initial_lock!.squirrel_unit_number);
 
-    player().selected = dummy;
+    player().selected = dummy!;
     remote.call(constants.mod_name, "debug_refresh_locked_squirrel_selections", game.tick + 1);
     const lock_after_tick_refresh = get_lock();
 
     assert.is_table(lock_after_tick_refresh);
     assert.equal(initial_lock!.expires_tick, lock_after_tick_refresh!.expires_tick);
 
-    player().selected = undefined;
+    remove_field(player(), "selected");
     refresh_selection(game.tick + 2);
     for (const offset of $range(3, 25))
       remote.call(constants.mod_name, "debug_refresh_locked_squirrel_selections", game.tick + offset);
@@ -626,7 +628,7 @@ describe("selection squirrel with an open window", () => {
     // First, because a changed selection reads what is open.
     player().opened = undefined;
     selection.squirrel.reset();
-    player().selected = undefined;
+    remove_field(player(), "selected");
     inventory().clear();
     player().teleport(player_position, surface());
     tear_down();
@@ -668,7 +670,7 @@ describe("selection squirrel with an open window", () => {
 
     it(`keeps the lock on the squirrel for a moment while the player has opened ${window.name}`, () => {
       const lock = lock_squirrel();
-      player().selected = undefined;
+      remove_field(player(), "selected");
       window.open();
       assert_open();
 
@@ -738,7 +740,8 @@ function click(entity: LuaEntity, tick: uint32): void {
 function move_cursor_to(entity: LuaEntity | undefined): void {
   const held = selection.squirrel.lock_state(player().index);
   selection.squirrel.clear_lock(player().index);
-  player().selected = entity;
+  if (entity) player().selected = entity;
+  else remove_field(player(), "selected");
   if (held) storage.squirrel_selection_locks.set(player().index, held);
   else selection.squirrel.clear_lock(player().index);
   assert.equal(entity, player().selected);
@@ -771,7 +774,7 @@ describe("selection squirrel hold", () => {
   after_each(() => {
     player().opened = undefined;
     selection.squirrel.reset();
-    player().selected = undefined;
+    remove_field(player(), "selected");
     player().teleport(player_position, surface());
     if (other_surface) {
       game.delete_surface(other_surface);

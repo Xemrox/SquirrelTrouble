@@ -28,7 +28,7 @@ describe("squirrels.item_choice", () => {
         name: "transport-belt",
         position: { x: BELT_ORIGIN.x + 8, y: BELT_ORIGIN.y },
         direction: defines.direction.east,
-        force: game.forces.player,
+        force: "player",
       }),
     );
 

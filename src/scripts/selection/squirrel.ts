@@ -18,7 +18,7 @@ const LOCK_REFRESH_INTERVAL_TICKS = 10;
 const LOCK_CLEAR_GRACE_TICKS = 20;
 
 interface SquirrelContent extends SelectionContent {
-  found?: FoundRelocation;
+  found?: FoundRelocation | undefined;
 }
 
 type SquirrelOverlayState = NonNullable<ReturnType<typeof squirrels.selection_overlay_state>>;
@@ -199,7 +199,7 @@ export function clear_player(player: LuaPlayer | undefined): void {
   clear(player.index);
 
   if (squirrels.is_squirrel_entity(opened_entity(player))) player.opened = undefined;
-  if (squirrels.is_squirrel_entity(player.selected)) player.selected = undefined;
+  if (squirrels.is_squirrel_entity(player.selected)) remove_field(player, "selected");
 }
 
 /** Starts the hold time again, except when this module selected the squirrel and not the player. */

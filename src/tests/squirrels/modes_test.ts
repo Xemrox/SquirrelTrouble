@@ -202,7 +202,7 @@ describe("squirrels.modes", () => {
 
   it("lets a squirrel of an old save roam, which has no roam step yet", () => {
     const record = spawn_squirrel(at(0, 0), at(-6, 0));
-    record.roam_step = undefined;
+    remove_field(record, "roam_step");
 
     modes.start_roam(record, record.entity, TICK, undefined);
 

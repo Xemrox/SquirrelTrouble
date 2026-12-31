@@ -15,7 +15,7 @@ describe("squirrels.render submodule", () => {
 
   before_each(() => {
     set_up(PLACE);
-    target = surface().create_entity({ name: "wooden-chest", position: PLACE, force: game.forces.player })!;
+    target = surface().create_entity({ name: "wooden-chest", position: PLACE, force: "player" })!;
     assert.is_not_nil(target);
   });
 

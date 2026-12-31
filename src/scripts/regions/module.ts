@@ -33,7 +33,7 @@ export interface RegionReport extends RegionReportBase {
 export interface RegionReportOptions {
   /** Recompute the region first when it needs it. */
   fresh?: boolean;
-  tick?: uint32;
+  tick?: uint32 | undefined;
 }
 
 export function serialize(region: Region): RegionReport {

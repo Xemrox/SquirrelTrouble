@@ -1,6 +1,6 @@
 import type { LuaEntity, LuaItemStack, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
-import type { SquirrelRecord } from "../storage";
+import type { CarriedItems, SquirrelRecord } from "../storage";
 import * as render_ops from "./render";
 import * as stash_ops from "./stash";
 import * as storage_ops from "./storage";
@@ -65,15 +65,15 @@ export function spill(record: SquirrelRecord, surface: LuaSurface, position: Map
     math.floor(position.x / constants.chunk_size),
     math.floor(position.y / constants.chunk_size),
   ]);
-  surface.spill_item_stack({
+  const spilled: Writable<Parameters<LuaSurface["spill_item_stack"]>[0]> = {
     position,
     stack: record.carrying,
     enable_looted: true,
-    force: undefined,
     allow_belts: false,
-    max_radius: !has_ground ? constants.region_tile_span : undefined,
     use_start_position_on_failure: has_ground,
-  });
+  };
+  if (!has_ground) spilled.max_radius = constants.region_tile_span;
+  surface.spill_item_stack(spilled);
   clear_carrying(record, undefined);
 }
 
@@ -91,7 +91,7 @@ export function forget_unknown_loot(): void {
     if (loot && !prototypes.item[loot.name]) {
       clear_carrying(record, undefined);
     } else if (loot && loot.quality !== undefined && !prototypes.quality[loot.quality]) {
-      loot.quality = undefined;
+      remove_field(loot, "quality");
     }
   }
 }
@@ -101,15 +101,12 @@ export function forget_unknown_loot(): void {
  * were.
  */
 export function hold(record: SquirrelRecord, entity: LuaEntity, stack: LuaItemStack): void {
-  record.carrying = {
-    name: stack.name,
-    count: stack.count,
-    quality: stack.quality.name,
-    health: stack.health < 1 ? stack.health : undefined,
-    ammo: stack.is_ammo ? stack.ammo : undefined,
-    durability: stack.is_tool ? stack.durability : undefined,
-    spoil_percent: stack.spoil_percent > 0 ? stack.spoil_percent : undefined,
-  };
+  const held: CarriedItems = { name: stack.name, count: stack.count, quality: stack.quality.name };
+  if (stack.health < 1) held.health = stack.health;
+  if (stack.is_ammo) held.ammo = stack.ammo;
+  if (stack.is_tool) held.durability = stack.durability;
+  if (stack.spoil_percent > 0) held.spoil_percent = stack.spoil_percent;
+  record.carrying = held;
   render_ops.sync_render(record, entity);
 }
 
@@ -128,7 +125,8 @@ export function set_carrying(
 
   if (record.carrying && record.carrying.name === item_name) total = record.carrying.count + count;
 
-  record.carrying = { name: item_name, count: total, quality };
+  record.carrying = { name: item_name, count: total };
+  if (quality !== undefined) record.carrying.quality = quality;
   record.last_loot_name = item_name;
   render_ops.sync_render(record, entity);
 }

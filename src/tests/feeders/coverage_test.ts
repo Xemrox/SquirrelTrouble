@@ -10,7 +10,7 @@ import * as feeders from "../../scripts/feeders/module";
 const ORIGIN = { x: 1500, y: 1500 };
 
 function spawn_feeder(name: string, position: MapPosition, nuts: uint32): LuaEntity {
-  const feeder = surface().create_entity({ name, position, force: game.forces.player });
+  const feeder = surface().create_entity({ name, position, force: "player" });
   assert.is_not_nil(feeder);
 
   if (nuts > 0) {
