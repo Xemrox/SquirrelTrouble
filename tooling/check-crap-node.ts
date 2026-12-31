@@ -1,13 +1,11 @@
 // Fails when a function of a tool in tooling/ is both complex and badly tested: `pnpm run check:crap:node`.
 //
 // It runs the tests of the tools with coverage, and needs no Factorio. The formula and the limit are those of check-crap.ts.
-// No function may be above the limit in a tool that changed since origin/main, or whose own test changed. Of the other tools, it only
-// lists the functions above the limit.
+// No function of any tool may be above the limit.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { LIMIT, check, parseLcov, scoreFunctions, type Output } from "./check-crap.ts";
-import { findChanges, toolsToTest } from "./check-mutation.ts";
+import { check, parseLcov, scoreFunctions, type Output } from "./check-crap.ts";
 import { measureFunctions, type MeasuredFunction } from "./functions.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
 import { listTools } from "./test-mutation.ts";
@@ -100,7 +98,6 @@ async function measureCoverage(
 export interface Options {
   root?: string;
   tools?: string[];
-  find?: typeof findChanges;
   start?: typeof runChild;
   env?: NodeJS.ProcessEnv;
   /** Stops the check. */
@@ -112,20 +109,11 @@ export interface Options {
 export async function main({
   root = ROOT,
   tools = listTools(),
-  find = findChanges,
   start = runChild,
   env = process.env,
   signal,
   out = console,
 }: Options = {}): Promise<number> {
-  let judged: string[];
-  try {
-    judged = toolsToTest(Object.keys(find()), tools).selected;
-  } catch (error) {
-    // Without the changes, a bad tool would look like an old one.
-    out.error(`Error: cannot find the changed tools: ${error instanceof Error ? error.message : String(error)}`);
-    return 1;
-  }
   const result = await measureCoverage(root, start, signal);
   if (signal?.aborted) return 1;
   if ("reason" in result) {
@@ -147,11 +135,7 @@ export async function main({
   const functions = measured
     .map((fn, index) => (isCalled(fn, measured, calls[fn.file] ?? []) ? covered : notCovered)[index]!)
     .toSorted((a, b) => b.crap - a.crap);
-  const old = functions.filter(({ file, crap }) => !judged.includes(file) && crap > LIMIT);
-  if (old.length > 0) out.log(`Above ${LIMIT}, but in tools that did not change:`);
-  for (const { name, file, start: line, crap } of old) out.log(`  ${crap.toFixed(1)}  ${name} (${file}:${line})`);
-  const ownFunctions = functions.filter(({ file }) => judged.includes(file));
-  const { passed, lines } = check(ownFunctions, env["GITHUB_ACTIONS"]);
+  const { passed, lines } = check(functions, env["GITHUB_ACTIONS"]);
   out.log(lines.join("\n"));
   return passed ? 0 : 1;
 }

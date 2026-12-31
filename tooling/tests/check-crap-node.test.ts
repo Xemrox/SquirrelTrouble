@@ -8,14 +8,13 @@ import { main, type Options } from "../check-crap-node.ts";
 
 const COMPLEX = "function run(a) {\n  return a.b ? a?.c || a?.d || 1 : 2;\n}\n";
 
-interface StandIn extends Pick<Options, "env" | "find"> {
+interface StandIn extends Pick<Options, "env"> {
   report?: string;
   write?: boolean;
   status?: number | null;
   error?: Error;
   /** What Node writes to the TAP report. */
   tap?: string;
-  changed?: string[];
 }
 
 interface Run {
@@ -29,16 +28,7 @@ interface Run {
 async function checkTools(
   t: TestContext,
   tools: Record<string, string>,
-  {
-    report = "",
-    write = true,
-    status = 0,
-    error,
-    tap,
-    env = {},
-    changed = Object.keys(tools),
-    find = () => Object.fromEntries(changed.map((file) => [file, []])),
-  }: StandIn = {},
+  { report = "", write = true, status = 0, error, tap, env = {} }: StandIn = {},
 ) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
@@ -61,7 +51,6 @@ async function checkTools(
   const exitCode = await main({
     root,
     tools: Object.keys(tools),
-    find,
     start,
     env,
     out: { log: print, error: print },
@@ -144,63 +133,6 @@ test("a tool with types in an inner folder is measured with the same limit", asy
   );
 });
 
-test("a bad function fails the check only in a changed tool, and in a tool whose test changed", async (t) => {
-  const tools = {
-    "tooling/a.ts": "const one = () => 1;\n",
-    "tooling/mutation/b.ts": `${COMPLEX}const small = () => 1;\n`,
-  };
-  const report = "SF:tooling/a.ts\nFN:1,one\nFNDA:1,one\nDA:1,1\nend_of_record\n";
-  for (const changed of [["tooling/mutation/b.ts"], ["tooling/tests/mutation-b.test.ts"]]) {
-    assert.equal((await checkTools(t, tools, { report, changed })).exitCode, 1, changed[0]);
-  }
-  const { exitCode, lines } = await checkTools(t, tools, {
-    report,
-    changed: ["tooling/a.ts", "tooling/tests/other.test.ts"],
-  });
-  assert.equal(exitCode, 0);
-  assert.deepEqual(lines, [
-    "No test loads tooling/mutation/b.ts, so its functions count as not covered.",
-    "Above 15, but in tools that did not change:",
-    "  42.0  run (tooling/mutation/b.ts:1)",
-    "  CRAP   CC   Cov  Function",
-    "   1.0    1  100%  one (tooling/a.ts:1)",
-    "CRAP check: 1 functions, 0 above 15",
-  ]);
-});
-
-test("the check fails before it runs a test when Git cannot say what changed", async (t) => {
-  const { exitCode, lines, runs } = await checkTools(
-    t,
-    { "tooling/a.ts": "" },
-    {
-      find: () => {
-        throw new Error("no origin/main");
-      },
-    },
-  );
-  assert.deepEqual([exitCode, lines, runs], [1, ["Error: cannot find the changed tools: no origin/main"], []]);
-});
-
-test("without Git, the command itself fails, so it asks Git what changed", async () => {
-  const before = process.env["GIT_DIR"];
-  process.env["GIT_DIR"] = path.join(os.tmpdir(), "no-such-repository");
-  const lines: string[] = [];
-  try {
-    assert.equal(
-      await main({
-        tools: [],
-        start: () => assert.fail("too late"),
-        out: { log: () => {}, error: (text: string) => lines.push(text) },
-      }),
-      1,
-    );
-  } finally {
-    if (before === undefined) delete process.env["GIT_DIR"];
-    else process.env["GIT_DIR"] = before;
-  }
-  assert.match(lines.join("\n"), /^Error: cannot find the changed tools: /);
-});
-
 test("a stopped check is no pass, and the signal reaches the tests", async () => {
   const stop = new AbortController();
   const start: Options["start"] = async (_command, _args, _options, signal) => {
@@ -210,7 +142,7 @@ test("a stopped check is no pass, and the signal reaches the tests", async () =>
   };
   const lines: string[] = [];
   const out = { log: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
-  assert.equal(await main({ tools: [], find: () => ({}), start, signal: stop.signal, out }), 1);
+  assert.equal(await main({ tools: [], start, signal: stop.signal, out }), 1);
   assert.deepEqual(lines, []);
 });
 
@@ -271,7 +203,7 @@ test("a", () => fs.writeFileSync(process.env.NODE_V8_COVERAGE + "/coverage-1-176
   );
   // A process of its own, because its tests print to the output.
   const code = `import { main } from ${JSON.stringify(new URL("../check-crap-node.ts", import.meta.url).href)};
-process.exitCode = await main({ root: ${JSON.stringify(root)}, tools: [], find: () => ({}) });`;
+process.exitCode = await main({ root: ${JSON.stringify(root)}, tools: [] });`;
   // Node runs no tests inside of a test that has the first variable. The second would pass the damaged file on to our own coverage. Node
   // adds it again unless it is here.
   const env = { ...process.env, NODE_TEST_CONTEXT: undefined, NODE_V8_COVERAGE: undefined };

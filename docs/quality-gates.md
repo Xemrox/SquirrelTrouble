@@ -10,7 +10,7 @@ The score of a function rises with its complexity and falls with its line covera
 
 `pnpm run check:crap` (about 3 minutes) first checks the tools, and stops when one of them fails. Then it builds the mod, runs the runtime tests, and checks the mod. Do not change `src/scripts/` or build the mod while it runs: it stops with an error then.
 
-`pnpm run check:crap:node` checks only the tools (about 1.5 minutes, without Factorio). A tool in `tooling/` counts only when the tool or [its own test](#mutation-tests-of-the-tools) changed since `origin/main`, so run it before the push. The check only lists the functions above the limit in the other tools, because they are older than this check.
+`pnpm run check:crap:node` checks only the tools (about 1.5 minutes, without Factorio). It judges all tools in `tooling/`, not only the changed ones.
 
 Only a last line with `0 above 15` counts as passed.
 

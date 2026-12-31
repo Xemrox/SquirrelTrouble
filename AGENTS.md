@@ -48,7 +48,7 @@ While you work, run the smallest command that covers the change. Before a push, 
 
 - **One group of tests:** `node tooling/test-factorio.ts run "incidents"`. All commands are in [docs/typescript.md](docs/typescript.md#commands).
 - **Start Factorio only through these commands**, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
-- **`check:crap`** finds complex functions that are badly tested, and includes `check:crap:node`. It passes only when its last line says `0 above 15`. When it fails, add tests or split the function: [docs/quality-gates.md](docs/quality-gates.md#crap-check). It judges only the tools that changed since `origin/main`, so run it before the push.
+- **`check:crap`** finds complex functions that are badly tested, and includes `check:crap:node`. It passes only when its last line says `0 above 15`. When it fails, add tests or split the function: [docs/quality-gates.md](docs/quality-gates.md#crap-check).
 - **`check:mutation`** measures whether the tests notice wrong code, in your changed lines and in the whole file. Run it in the background, once the implementation is complete and all other checks pass. Only a last line with `0 failed` counts as passed.
   - **Several pushes for one package or spec:** run it [once for all of them](docs/quality-gates.md#mutation-check), before the last push, with `--since <commit before the work>`.
   - **A score below 80 %**, in your changed lines or in the whole file: add tests for the survivors that it prints, and run it again. [`pnpm run test:mutation <file>`](docs/quality-gates.md#mutation-tests) measures one file. Never change the target, and never change code only to raise the score.
