@@ -1,7 +1,5 @@
-// Behavioral tests for scripts/squirrels/belt.ts. Exercises the
-// belt mechanics against a live transport
-// belt and rider entity plus real storage, so the ongoing decomposition of the
-// squirrel runtime cannot silently change belt riding, blocking or theft.
+// Behavioral tests for scripts/squirrels/belt.ts. Exercises the belt mechanics against a live transport belt and rider
+// entity plus real storage. The tests of the placeholder are in placeholder_test.ts.
 
 import type { LuaEntity, LuaTransportBeltControlBehavior, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
@@ -19,6 +17,7 @@ import type {
   SquirrelRecord,
   SquirrelTarget,
 } from "../../scripts/storage";
+import { clone } from "../../scripts/util/position";
 import { change_mode, record_with } from "./records";
 
 const BELT_POS = { x: 220, y: 220 };
@@ -57,64 +56,79 @@ function place_eastward(name: string, x: number, y = 0): LuaEntity {
 // Positions in the game are multiples of 1/256, so a step can be a little longer than the way.
 const ROUNDING = 0.01;
 
-function new_record(squirrel_id: uint32): SquirrelRecord {
+/** How many squirrels block a place on the belt. */
+function placeholder_count(belt_with_items: LuaEntity): uint32 {
+  return squirrels.debug_blocked_place_count(surface().index, belt_with_items.position);
+}
+
+/** A squirrel that sits in a free place of the belt. */
+function sit(
+  squirrel_id: uint32,
+  entity: LuaEntity,
+  belt_under_squirrel: LuaEntity,
+  line_index: uint32 = 1,
+): SquirrelRecord {
   // The stored target of a real squirrel has all fields, but the ride needs only the line.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the ride replaces this target
-  const target = { line_index: 1 } as SquirrelRecord["target"];
-  return record_with({ squirrel_id, surface_index: surface().index, target });
+  const target = { target_type: "belt", line_index } as SquirrelTarget;
+  const record = record_with({ squirrel_id, surface_index: surface().index, entity, mode: "blocking", target });
+  storage.squirrels.set(squirrel_id, record);
+  belt.begin_belt_ride(record, entity, belt_under_squirrel, belt.free_place(belt_under_squirrel, line_index));
+  return record;
 }
 
-/** The time that a squirrel needs to ride along this number of belts. */
-function ride_ticks(belts: number): uint32 {
-  return math.floor(belts / prototypes.entity["transport-belt"]!.belt_speed!);
-}
-
-function block_counts(entity: LuaEntity, count: uint32): LuaMap<string, uint32> {
-  const counts = new LuaMap<string, uint32>();
-  counts.set(tostring(entity.unit_number), count);
-  return counts;
-}
-
-function total_blocks(): uint32 {
-  let total = 0;
-  for (const [, count] of storage.squirrel_belt_block_counts) total += count;
-  return total;
-}
-
-/** Calls check in every tick with the way that the squirrel moved, until it rests on the last belt. */
+/**
+ * Calls check in every tick with the way that the squirrel moved, until it hops off. The last belt is missing when a
+ * splitter decides where the ride ends.
+ */
 function watch_ride(
   record: SquirrelRecord,
-  last_belt: LuaEntity,
+  last_belt: LuaEntity | undefined,
   check: (moved: number, belt: LuaEntity) => void,
-  on_finished?: () => void,
 ): void {
   async(constants.squirrel_belt_inspect_duration);
   let before = record.entity.position;
+  let belt_under_squirrel: LuaEntity | undefined;
   on_tick(() => {
-    const position = record.entity.position;
-    const moved = position_math.distance(before, position);
-    const belt_under_squirrel = record.belt_ride!.belt.entity;
-    check(moved, belt_under_squirrel);
-    before = position;
-    if (belt_under_squirrel === last_belt && moved === 0) {
-      if (on_finished) on_finished();
+    if (!record.belt_ride) {
+      assert.is_not_nil(belt_under_squirrel);
+      assert.equal(last_belt ?? belt_under_squirrel, belt_under_squirrel);
       done();
+      return;
     }
+    const position = record.entity.position;
+    belt_under_squirrel = record.belt_ride.belt.entity;
+    check(position_math.distance(before, position), belt_under_squirrel);
+    before = position;
   });
 }
 
-/** The first item on the belts. */
-function item_position(belts: LuaEntity[]): MapPosition | undefined {
-  for (const part of belts) {
-    for (const index of $range(1, part.get_max_transport_line_index())) {
-      const line = part.get_transport_line(index);
-      if (line.length > 0) {
-        const [, position] = line.get_item_position(1);
-        return position;
-      }
+/** A ride as an older version stored it. */
+function old_ride(ridden: LuaEntity): BeltRide {
+  const stored = {
+    belt: target_ops.serialize_target(ridden, "belt", undefined, 1),
+    line_index: 1,
+    half_offset: 0,
+    progress: 0.2,
+    last_tick: 100,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an old ride has other fields
+  return stored as unknown as BeltRide;
+}
+
+/** Runs real game ticks until the squirrel frees its place at the end of the belts. */
+function ride_to_end(record: SquirrelRecord, on_finished: () => void): void {
+  // Only this test moves the squirrel, not the game loop.
+  storage.squirrels = new LuaMap();
+  storage.squirrel_active_belt_riders = new LuaMap();
+  async(400);
+  on_tick(() => {
+    belt.advance_belt_ride(record, record.entity, game.tick);
+    if (record.belt_ride!.placeholder_id === undefined) {
+      on_finished();
+      done();
     }
-  }
-  return undefined;
+  });
 }
 
 type OwnFields = {
@@ -149,54 +163,79 @@ describe("squirrels.belt submodule", () => {
 
   after_each(tear_down);
 
-  it("begins a belt ride: blocks the belt, registers the rider, records the ride", () => {
-    const record = new_record(1);
+  it("begins a belt ride: blocks a place, registers the rider, records the ride", () => {
+    const record = sit(1, rider, belt_entity, 2);
 
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-
-    assert.is_not_nil(record.belt_ride);
-    assert.is_true(storage.squirrel_active_belt_riders.get(1));
-    assert.is_false(belt_entity.active);
+    const ride = record.belt_ride!;
+    assert.equal(belt_entity, ride.belt.entity);
+    assert.equal(2, ride.line_index);
+    assert.equal(1, belt_entity.get_transport_line(2).get_item_count(constants.names.belt_placeholder));
+    assert.same({ [1]: true }, storage.squirrel_active_belt_riders);
     assert.equal("belt", record.target!.target_type);
+    assert.same(ride.position, rider.position);
   });
 
-  it("clears a belt ride: releases the block and deregisters the rider", () => {
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-
-    assert.equal(1, total_blocks());
+  it("clears a belt ride: frees the place and deregisters the rider", () => {
+    const record = sit(1, rider, belt_entity);
 
     belt.clear_belt_ride(record);
 
     assert.is_nil(record.belt_ride);
-    assert.is_nil(storage.squirrel_active_belt_riders.get(1));
-    // The block count is the deterministic contract. (belt_entity.active toggles
-    // back to true here too, but Factorio only reflects that on the next tick,
-    // and begin/clear run on the same tick in this test.)
-    assert.equal(0, total_blocks());
+    assert.same({}, storage.squirrel_active_belt_riders);
+    assert.equal(0, placeholder_count(belt_entity));
   });
 
-  it("releases the first belt when the squirrel begins a ride on another one", () => {
+  it("frees the place on the first belt when the squirrel begins a ride on another one", () => {
     const other_belt = place_eastward("transport-belt", 0, 3);
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
+    const record = sit(1, rider, belt_entity);
 
-    belt.begin_belt_ride(record, rider, other_belt, 110);
+    belt.begin_belt_ride(record, rider, other_belt, belt.free_place(other_belt, 1));
 
-    assert.same(block_counts(other_belt, 1), storage.squirrel_belt_block_counts);
+    assert.equal(0, placeholder_count(belt_entity));
+    assert.equal(1, placeholder_count(other_belt));
   });
 
-  it("starts and continues no ride without a record or without a squirrel", () => {
-    const record = new_record(1);
-    belt.begin_belt_ride(undefined, rider, belt_entity, 100);
-    belt.begin_belt_ride(record, undefined, belt_entity, 100);
-    assert.is_nil(record.belt_ride);
+  it("blocks nothing when it gets no place, and waits where it sits", () => {
+    const record = sit(1, rider, belt_entity);
+    belt.begin_belt_ride(record, rider, belt_entity);
+    const ride = record.belt_ride!;
+    const line = belt_entity.get_transport_line(1);
+    assert.same(line.get_line_item_position(1 - constants.squirrel_belt_ride_edge_distance), ride.position);
+    rider.teleport({ x: BELT_POS.x + 3, y: BELT_POS.y });
 
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-    assert.is_false(belt.advance_belt_ride(undefined, rider, 110));
-    assert.is_false(belt.advance_belt_ride(record, undefined, 110));
-    rider.destroy();
-    assert.is_false(belt.advance_belt_ride(record, rider, 110));
+    belt.advance_belt_ride(record, rider, 100);
+
+    assert.equal(0, placeholder_count(belt_entity));
+    assert.same(ride.position, rider.position);
+    assert.is_table(record.belt_ride);
+  });
+
+  it("finds the free place that is the farthest from the end, and none on a full belt", () => {
+    const far = belt.free_place(belt_entity, 1)!;
+    assert.equal(1, far.line.index);
+    assert.is_true(math.abs(far.remaining - 0.85) < 0.001);
+
+    const filled = place_eastward("transport-belt", 0, 2);
+    place_eastward("transport-belt", -1, 2);
+    for (const line_index of $range(1, 2)) {
+      const line = filled.get_transport_line(line_index);
+      for (const place_index of $range(0, 4)) line.insert_at(place_index * 0.25, { name: "iron-plate", count: 1 });
+    }
+    assert.is_nil(belt.free_place(filled, 1));
+  });
+
+  it("finds the wanted item that is the farthest from the end, but not the place of another squirrel", () => {
+    sit(1, rider, belt_entity);
+    const line = belt_entity.get_transport_line(1);
+    line.insert_at(0, { name: "coal", count: 1 });
+    line.insert_at(0.3, { name: "coal", count: 1 });
+    const find = (name: string) => belt.item_place(belt_entity, 2, (stack) => stack.name === name);
+
+    const place_of_coal = find("coal")!;
+    assert.is_true(math.abs(place_of_coal.remaining - 0.3) < 0.05);
+    assert.equal("coal", place_of_coal.stack!.name);
+    assert.is_nil(find("iron-plate"));
+    assert.is_nil(find(constants.names.belt_placeholder));
   });
 
   it("removes items from a belt transport line", () => {
@@ -221,107 +260,15 @@ describe("squirrels.belt submodule", () => {
     assert.equal(0, right.get_item_count("iron-plate"));
   });
 
-  it("starts no ride on a belt that is gone", () => {
-    const record = new_record(1);
-    belt_entity.destroy();
-
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-
-    assert.is_nil(record.belt_ride);
-    assert.same({}, storage.squirrel_active_belt_riders);
-  });
-
   it("does not move a squirrel without a ride", () => {
-    const before = rider.position;
+    const record = sit(1, rider, belt_entity);
+    belt.clear_belt_ride(record);
+    assert.is_true(rider.teleport(BELT_POS));
 
-    assert.is_false(belt.advance_belt_ride(new_record(1), rider, 110));
+    belt.advance_belt_ride(record, rider, 110);
 
-    assert.same(before, rider.position);
+    assert.same(BELT_POS, rider.position);
   });
-
-  const DIRECTIONS: Record<"north" | "east" | "south" | "west", MapPosition> = {
-    north: { x: 0, y: -1 },
-    east: { x: 1, y: 0 },
-    south: { x: 0, y: 1 },
-    west: { x: -1, y: 0 },
-  };
-  for (const [direction, ahead] of pairs(DIRECTIONS)) {
-    it(`moves steadily along a belt to the ${direction}`, () => {
-      belt_entity.direction = defines.direction[direction];
-      const record = new_record(1);
-      belt.begin_belt_ride(record, rider, belt_entity, 100);
-
-      const step = ride_ticks(0.25);
-      for (const tick of $range(100 + step, 100 + 3 * step, step)) {
-        const before = rider.position;
-        assert.is_true(belt.advance_belt_ride(record, rider, tick));
-        const after = rider.position;
-        const x = after.x - before.x;
-        const y = after.y - before.y;
-        assert.is_true(x * ahead.x + y * ahead.y > 0, `forward at tick ${tick}`);
-        assert.equal(0, x * ahead.y + y * ahead.x, `sideways at tick ${tick}`);
-      }
-      assert.equal(belt_entity, record.belt_ride!.belt.entity);
-    });
-  }
-
-  it("gets equally far over several belts in one long step and in many short steps", () => {
-    let last_belt = belt_entity;
-    for (const index of $range(1, 5)) last_belt = place_eastward("transport-belt", index);
-
-    const duration = ride_ticks(2.7);
-
-    function ride(ticks_per_step: uint32): LuaMultiReturn<[belt: LuaEntity, position: MapPosition]> {
-      const record = new_record(1);
-      belt.begin_belt_ride(record, rider, belt_entity, 100);
-      for (const tick of $range(100 + ticks_per_step, 100 + duration, ticks_per_step)) {
-        belt.advance_belt_ride(record, rider, tick);
-      }
-      return $multi(record.belt_ride!.belt.entity, rider.position);
-    }
-
-    const [belt_after_short_steps, short_steps] = ride(1);
-    const [belt_after_long_step, long_step] = ride(duration);
-
-    assert.is_true(short_steps.x > belt_entity.position.x + 1);
-    assert.not_equal(last_belt, belt_after_short_steps);
-    assert.equal(belt_after_short_steps, belt_after_long_step);
-    assert.is_true(math.abs(short_steps.x - long_step.x) < 0.01);
-    assert.equal(short_steps.y, long_step.y);
-  });
-
-  it("keeps the item, the count, and the line of the target on the next belt", () => {
-    const next_belt = place_eastward("transport-belt", 1);
-    const record = new_record(1);
-    record.target = target_ops.serialize_target(belt_entity, "belt", "iron-plate", 3)!;
-    record.target.line_index = 2;
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-
-    belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4));
-
-    const target = record.target;
-    assert.equal(next_belt, target.entity);
-    assert.equal("iron-plate", target.item_name);
-    assert.equal(3, target.count);
-    assert.equal(2, target.line_index);
-  });
-
-  for (const [half, line_index] of pairs({ left: 2, right: 4 })) {
-    it(`stays on the ${half} half from one splitter to the next`, () => {
-      belt_entity.destroy();
-      const splitter = place_eastward("splitter", 0);
-      const next_splitter = place_eastward("splitter", 1);
-      const record = new_record(1);
-      record.target!.line_index = line_index;
-      belt.begin_belt_ride(record, rider, splitter, 100);
-      const y_before = rider.position.y;
-
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(1.4));
-
-      assert.equal(next_splitter, record.belt_ride!.belt.entity);
-      assert.equal(y_before, rider.position.y);
-    });
-  }
 
   const ENDS: Record<string, (record: SquirrelRecord) => void> = {
     roams: (record) => {
@@ -339,11 +286,7 @@ describe("squirrels.belt submodule", () => {
   };
   for (const [name, change] of pairs(ENDS)) {
     it(`ends the ride when the squirrel ${name}`, () => {
-      const record = new_record(1);
-      record.entity = rider;
-      change_mode(record, "blocking");
-      storage.squirrels.set(1, record);
-      belt.begin_belt_ride(record, rider, belt_entity, 100);
+      const record = sit(1, rider, belt_entity);
       belt.advance_active_belt_riders(105);
       assert.is_not_nil(record.belt_ride);
 
@@ -352,7 +295,7 @@ describe("squirrels.belt submodule", () => {
 
       assert.is_nil(record.belt_ride);
       assert.same({}, storage.squirrel_active_belt_riders);
-      assert.same({}, storage.squirrel_belt_block_counts);
+      assert.equal(0, placeholder_count(belt_entity));
     });
   }
 
@@ -362,7 +305,8 @@ describe("squirrels.belt submodule", () => {
     it(`${rides_on ? "goes on with" : "ends"} the ride of a squirrel in mode ${mode} with fields of all other modes`, () => {
       const target = target_ops.serialize_target(belt_entity, "belt")!;
       const record = record_with({
-        ...new_record(1),
+        squirrel_id: 1,
+        surface_index: surface().index,
         entity: rider,
         intent: "steal",
         destination: BELT_POS,
@@ -377,7 +321,7 @@ describe("squirrels.belt submodule", () => {
         target,
       });
       storage.squirrels.set(1, record);
-      belt.begin_belt_ride(record, rider, belt_entity, 100);
+      belt.begin_belt_ride(record, rider, belt_entity, belt.free_place(belt_entity, 1));
 
       belt.advance_active_belt_riders(105);
 
@@ -389,220 +333,200 @@ describe("squirrels.belt submodule", () => {
     });
   }
 
-  it("ends the ride when the belt is no longer valid", () => {
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
+  it("ends the ride when the belt is gone", () => {
+    const record = sit(1, rider, belt_entity);
     belt_entity.destroy();
 
-    const advanced = belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, rider, 110);
 
-    assert.is_false(advanced);
     assert.is_nil(record.belt_ride);
+    assert.same({}, storage.squirrel_active_belt_riders);
   });
 
-  describe("with two squirrels on one belt", () => {
-    let second_rider: LuaEntity;
-    let first: SquirrelRecord;
-    let second: SquirrelRecord;
-
-    before_each(() => {
-      second_rider = new_rider();
-      first = new_record(1);
-      second = new_record(2);
-      storage.squirrels.set(1, first);
-      storage.squirrels.set(2, second);
-      belt.begin_belt_ride(first, rider, belt_entity, 100);
-      belt.begin_belt_ride(second, second_rider, belt_entity, 100);
-      assert.same(block_counts(belt_entity, 2), storage.squirrel_belt_block_counts);
-    });
-
-    it("keeps the count through the cleanup until the last squirrel leaves", () => {
-      belt.forget_unused_belt_blocks();
-      assert.same(block_counts(belt_entity, 2), storage.squirrel_belt_block_counts);
-
-      belt.clear_belt_ride(first);
-      belt.forget_unused_belt_blocks();
-      assert.same(block_counts(belt_entity, 1), storage.squirrel_belt_block_counts);
-
-      belt.clear_belt_ride(second);
-      assert.same({}, storage.squirrel_belt_block_counts);
-    });
-
-    it("forgets the count when the belt is gone", () => {
-      belt_entity.destroy();
-
-      belt.clear_belt_ride(first);
-      assert.same({}, storage.squirrel_belt_block_counts);
-
-      belt.clear_belt_ride(second);
-      assert.same({}, storage.squirrel_belt_block_counts);
-    });
-
-    it("keeps the count of a new belt on the same tile", () => {
-      belt_entity.destroy();
-      belt_entity = place_eastward("transport-belt", 0);
-      belt.clear_belt_ride(second);
-      belt.begin_belt_ride(second, second_rider, belt_entity, 110);
-
-      belt.clear_belt_ride(first);
-
-      assert.same(block_counts(belt_entity, 1), storage.squirrel_belt_block_counts);
-    });
-  });
-
-  it("forgets the count of a replaced belt when the squirrel rides on to the next belt", () => {
-    const next_belt = place_eastward("transport-belt", 1);
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
+  it("blocks its place again on a new belt on the same tile", () => {
+    const record = sit(1, rider, belt_entity);
     belt_entity.destroy();
-    belt_entity = place_eastward("transport-belt", 0);
+    const new_belt = place_eastward("transport-belt", 0);
 
-    belt.advance_belt_ride(record, rider, 130);
+    belt.advance_belt_ride(record, rider, 110);
 
-    assert.equal(next_belt, record.belt_ride!.belt.entity);
-    assert.same(block_counts(next_belt, 1), storage.squirrel_belt_block_counts);
+    assert.equal(new_belt, record.belt_ride!.belt.entity);
+    assert.equal(1, placeholder_count(new_belt));
   });
 
-  it("keeps the rider at the exit of an underground belt that leads nowhere", () => {
+  it("keeps its only place on a belt that is upgraded", () => {
+    const record = sit(1, rider, belt_entity, 2);
+    const place_before = clone(record.belt_ride!.position);
+    const fast_belt = surface().create_entity({
+      name: "fast-transport-belt",
+      position: BELT_POS,
+      direction: defines.direction.east,
+      force: "player",
+      fast_replace: true,
+      spill: false,
+    })!;
+    assert.is_false(belt_entity.valid);
+
+    belt.advance_belt_ride(record, rider, 110);
+
+    assert.equal(1, placeholder_count(fast_belt));
+    assert.equal(fast_belt, record.belt_ride!.belt.entity);
+    assert.same(place_before, record.belt_ride!.position);
+    belt.clear_belt_ride(record);
+    assert.equal(0, placeholder_count(fast_belt));
+  });
+
+  it("gives each of two squirrels its own place, and frees only the place of the one that leaves", () => {
+    const first = sit(1, rider, belt_entity);
+    const second = sit(2, new_rider(), belt_entity);
+    assert.equal(2, placeholder_count(belt_entity));
+    assert.not_same(first.belt_ride!.position, second.belt_ride!.position);
+
+    belt.clear_belt_ride(first);
+
+    assert.equal(1, placeholder_count(belt_entity));
+    const place_before = clone(second.belt_ride!.position);
+    belt.advance_belt_ride(second, second.entity, 110);
+    assert.same(place_before, second.belt_ride!.position);
+    assert.equal(1, placeholder_count(belt_entity));
+  });
+
+  it("sits down on each line of a splitter", () => {
     belt_entity.destroy();
-    const exit = place("underground-belt", { x: 0, y: 0 }, defines.direction.east, "output");
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, exit, 100);
-
-    belt.advance_belt_ride(record, rider, 130);
-
-    assert.equal(exit, record.belt_ride!.belt.entity);
+    const splitter = place_eastward("splitter", 0);
+    for (const line_index of $range(1, 8)) {
+      const record = sit(1, rider, splitter, line_index);
+      assert.equal(line_index, record.belt_ride!.line_index);
+      const place_before = clone(record.belt_ride!.position);
+      belt.clear_belt_ride(record);
+      assert.same(place_before, rider.position);
+    }
   });
 
-  function expect_squirrel_stays_at_the_end(ridden: LuaEntity): void {
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, ridden, 100);
-
-    for (const tick of $range(101, 100 + ride_ticks(3))) belt.advance_belt_ride(record, rider, tick);
-
-    assert.equal(ridden, record.belt_ride!.belt.entity);
-    const line_end = ridden.get_line_item_position(
-      defines.transport_line.left_line,
-      constants.squirrel_belt_ride_edge_distance,
-    );
-    assert.is_true(position_math.distance(line_end, rider.position) < 0.01);
+  /** A squirrel blocks its place at the end of a line only when the line leads to a belt where it can ride on. */
+  function rides_on_from_end(belt_under_squirrel: LuaEntity, line_index: uint32): boolean {
+    const record = record_with({ squirrel_id: 1, surface_index: surface().index, entity: rider, mode: "blocking" });
+    const line = belt_under_squirrel.get_transport_line(line_index);
+    belt.begin_belt_ride(record, rider, belt_under_squirrel, { line, remaining: 0.05 });
+    const rides_on = record.belt_ride!.placeholder_id !== undefined;
+    belt.clear_belt_ride(record);
+    return rides_on;
   }
 
-  it("passes a splitter at the speed of the belt", () => {
-    place_eastward("splitter", 1, 0.5);
-    place_eastward("transport-belt", 2);
-    const record = new_record(1);
-    belt.begin_belt_ride(record, rider, belt_entity, 100);
-    const start = rider.position.x;
-
-    belt.advance_belt_ride(record, rider, 100 + ride_ticks(2));
-
-    const moved = rider.position.x - start;
-    assert.is_true(math.abs(moved - 2) < 0.02, `moved ${moved} tiles`);
-  });
-
-  it("leaves a squirrel on the right half of a splitter where it is when the ride ends", () => {
+  it("rides on from the back of a splitter to its front, and hops off there when nothing follows", () => {
     belt_entity.destroy();
-    const record = new_record(1);
-    record.entity = rider;
-    record.target!.line_index = 3;
-    belt.begin_belt_ride(record, rider, place_eastward("splitter", 0), 100);
-    const before = rider.position;
+    const splitter = place_eastward("splitter", 0, 0.5);
 
-    belt.clear_belt_ride(record);
-
-    assert.same(before, rider.position);
+    for (const line_index of $range(1, 8)) {
+      assert.equal(line_index <= 4, rides_on_from_end(splitter, line_index), `line ${line_index}`);
+    }
   });
 
-  const COURSES: Record<
-    string,
-    { from: defines.direction; to: defines.direction; before: MapPosition; behind: MapPosition }
-  > = {
-    "to the east": {
-      from: defines.direction.south,
-      to: defines.direction.east,
-      before: { x: 0, y: -1 },
-      behind: { x: -1, y: 0 },
-    },
-    "to the south": {
-      from: defines.direction.east,
-      to: defines.direction.south,
-      before: { x: -1, y: 0 },
-      behind: { x: 0, y: -1 },
+  // The upper half of the splitter leads into the side of one belt, and the lower half into the side of another one.
+  // Only one of them is a tunnel, so the squirrel must know which of the two belts its line leads to.
+  const SIDEWAYS: ["north", "south"] = ["north", "south"];
+  for (const [tunnel_half, tunnel_y] of pairs({ upper: 0, lower: 1 })) {
+    for (const belt_direction of SIDEWAYS) {
+      for (const tunnel_direction of SIDEWAYS) {
+        const layout = `${tunnel_half} half, tunnel to the ${tunnel_direction}, belt to the ${belt_direction}`;
+        it(`hops off a splitter only at the half that leads into a tunnel: ${layout}`, () => {
+          belt_entity.destroy();
+          const splitter = place_eastward("splitter", 0, 0.5);
+          place("underground-belt", { x: 1, y: tunnel_y }, defines.direction[tunnel_direction], "input");
+          place("transport-belt", { x: 1, y: 1 - tunnel_y }, defines.direction[belt_direction]);
+
+          for (const line_index of $range(5, 8)) {
+            const is_upper = line_index <= 6;
+            const expected = is_upper !== (tunnel_half === "upper");
+            assert.equal(expected, rides_on_from_end(splitter, line_index), `line ${line_index}`);
+          }
+        });
+      }
+    }
+  }
+
+  // A line of the other half is near, so the squirrel must know that its own line does not lead there.
+  const HALVES_BESIDE_A_BELT: Record<string, () => void> = {
+    "leads nowhere": () => {},
+    "leads into a loader": () => {
+      place("loader", { x: 1.5, y: 1 }, defines.direction.east, "input");
     },
   };
-  for (const [name, course] of pairs(COURSES)) {
-    it(`enters a belt ${name} from the side near its middle`, () => {
+  for (const [name, place_next] of pairs(HALVES_BESIDE_A_BELT)) {
+    it(`hops off a splitter at the half that ${name}, beside a belt`, () => {
       belt_entity.destroy();
-      place("transport-belt", course.behind, course.to);
-      const crossed = place("transport-belt", { x: 0, y: 0 }, course.to);
-      const record = new_record(1);
-      belt.begin_belt_ride(record, rider, place("transport-belt", course.before, course.from), 100);
+      const splitter = place_eastward("splitter", 0, 0.5);
+      place_eastward("transport-belt", 1);
+      place_next();
 
-      belt.advance_belt_ride(record, rider, 100 + ride_ticks(0.9));
-
-      assert.equal(crossed, record.belt_ride!.belt.entity);
-      const remaining = record.belt_ride!.remaining;
-      assert.is_true(remaining > 0.2 && remaining < 0.8, `${remaining} tiles before the end`);
+      for (const line_index of $range(5, 8)) {
+        assert.equal(line_index <= 6, rides_on_from_end(splitter, line_index), `line ${line_index}`);
+      }
     });
   }
 
-  it("holds the squirrel near the end of a belt that leads nowhere", () => {
-    expect_squirrel_stays_at_the_end(belt_entity);
-  });
-
-  it("holds the squirrel near the end of a belt that leads into a loader", () => {
-    const loader = place("loader", { x: 1.5, y: 0 }, defines.direction.east, "input");
-    assert.equal(loader, belt_entity.belt_neighbours.outputs[0]);
-
-    expect_squirrel_stays_at_the_end(belt_entity);
-  });
-
-  it("holds a squirrel that sits on an entrance in front of the tunnel", () => {
+  it("rides on from the exit of a tunnel only when a belt follows, and never from the entrance", () => {
     belt_entity.destroy();
     const entrance = place("underground-belt", { x: 0, y: 0 }, defines.direction.east, "input");
     const exit = place("underground-belt", { x: 4, y: 0 }, defines.direction.east, "output");
     assert.equal(exit, entrance.underground_belt_neighbour);
 
-    expect_squirrel_stays_at_the_end(entrance);
+    for (const line_index of $range(1, 2)) {
+      assert.is_false(rides_on_from_end(entrance, line_index));
+      assert.is_false(rides_on_from_end(exit, line_index));
+    }
+    place_eastward("transport-belt", 5);
+    for (const line_index of $range(1, 2)) assert.is_true(rides_on_from_end(exit, line_index));
   });
 
-  // Each case is a ride as an older version stored it, and the line that continues it.
-  const OLD_RIDES: Record<string, { belt: string; line_index: uint32; half_offset?: number; line_after: uint32 }> = {
-    "a belt": { belt: "transport-belt", line_index: 2, half_offset: 0, line_after: 2 },
-    "the belt after a splitter": { belt: "transport-belt", line_index: 3, half_offset: 0, line_after: 1 },
-    "the left half of a splitter": { belt: "splitter", line_index: 6, half_offset: -0.5, line_after: 2 },
-    "the right half of a splitter": { belt: "splitter", line_index: 1, half_offset: 0.5, line_after: 3 },
-    "a splitter, without its half": { belt: "splitter", line_index: 2, line_after: 2 },
-  };
-  for (const [name, old_ride] of pairs(OLD_RIDES)) {
-    it(`continues a ride from an old save on ${name}`, () => {
-      belt_entity.destroy();
-      belt_entity = place_eastward(old_ride.belt, 0);
-      const record = new_record(1);
-      const stored_ride = {
-        belt: target_ops.serialize_target(belt_entity, "belt", undefined, 1),
-        line_index: old_ride.line_index,
-        half_offset: old_ride.half_offset,
-        progress: 0.2,
-        last_tick: 100,
-      };
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an old ride has other fields
-      record.belt_ride = stored_ride as unknown as BeltRide;
-      storage.squirrels.set(1, record);
-      storage.squirrels.set(2, new_record(2));
+  it("hops off at once when it sits down where the belt ends, or where robots come to mine it", () => {
+    const line = belt_entity.get_transport_line(1);
+    const record = sit(1, rider, belt_entity);
+    record.action_due_tick = 500;
+    belt.begin_belt_ride(record, rider, belt_entity, { line, remaining: 0.05 });
+    assert.is_nil(record.belt_ride!.placeholder_id);
+    belt.advance_belt_ride(record, rider, 110);
+    assert.equal(110, record.action_due_tick);
 
-      belt.convert_old_rides();
-      // A second run changes nothing.
-      belt.convert_old_rides();
+    record.action_due_tick = 500;
+    belt.begin_belt_ride(record, rider, belt_entity);
+    belt.advance_belt_ride(record, rider, 120);
+    assert.equal(500, record.action_due_tick);
 
-      const ride: Partial<BeltRide> = record.belt_ride;
-      assert.is_true(math.abs(ride.remaining! - 0.3) < 0.001);
-      ride.remaining = undefined;
-      assert.same({ belt: ride.belt, line_index: old_ride.line_after, last_tick: 100 }, ride);
-      assert.is_nil(storage.squirrels.get(2)!.belt_ride);
-    });
-  }
+    belt_entity.order_deconstruction("player");
+    belt.advance_belt_ride(record, rider, 130);
+    assert.equal(130, record.action_due_tick);
+  });
+
+  it("ends a ride without a place, too, when the belt is gone", () => {
+    const record = sit(1, rider, belt_entity);
+    belt.begin_belt_ride(record, rider, belt_entity);
+    belt_entity.destroy();
+
+    belt.advance_belt_ride(record, rider, 110);
+
+    assert.is_nil(record.belt_ride);
+  });
+
+  it("ends the rides of an old save, also on a belt that is gone", () => {
+    const record = sit(1, rider, belt_entity);
+    belt.clear_belt_ride(record);
+    record.belt_ride = old_ride(belt_entity);
+    const gone = sit(2, new_rider(), belt_entity);
+    belt.clear_belt_ride(gone);
+    const gone_belt = place_eastward("transport-belt", 0, 2);
+    gone.belt_ride = old_ride(gone_belt);
+    gone_belt.destroy();
+    storage.squirrel_active_belt_riders.set(1, true);
+    storage.squirrel_active_belt_riders.set(2, true);
+
+    squirrels.end_old_belt_rides();
+
+    assert.is_nil(record.belt_ride);
+    assert.is_nil(gone.belt_ride);
+    assert.same({}, storage.squirrel_active_belt_riders);
+    assert.equal("blocking", record.mode);
+  });
 
   it("prunes active-rider entries that no longer have a record", () => {
     storage.squirrel_active_belt_riders.set(999, true);
@@ -611,6 +535,46 @@ describe("squirrels.belt submodule", () => {
 
     assert.is_nil(storage.squirrel_active_belt_riders.get(999));
   });
+
+  it("keeps the item, the count, and the line of the target on the next belt", () => {
+    const next_belt = place_eastward("transport-belt", 1);
+    const record = sit(1, rider, belt_entity, 2);
+    record.target = target_ops.serialize_target(belt_entity, "belt", "iron-plate", 3)!;
+    record.target.line_index = 2;
+
+    ride_to_end(record, () => {
+      const target = record.target!;
+      assert.equal(next_belt, target.entity);
+      assert.equal("iron-plate", target.item_name);
+      assert.equal(3, target.count);
+      assert.equal(2, target.line_index);
+    });
+  });
+
+  const PLACE_NEXT: Record<string, () => void> = {
+    "leads nowhere": () => {},
+    "leads into a loader": () => {
+      place("loader", { x: 1.5, y: 0 }, defines.direction.east, "input");
+    },
+    "leads into a tunnel": () => {
+      place("underground-belt", { x: 1, y: 0 }, defines.direction.east, "input");
+      place("underground-belt", { x: 4, y: 0 }, defines.direction.east, "output");
+    },
+  };
+  for (const [name, place_next] of pairs(PLACE_NEXT)) {
+    it(`frees its place and ends its visit at the end of a belt that ${name}`, () => {
+      place_next();
+      const record = sit(1, rider, belt_entity);
+      record.action_due_tick = game.tick + 1000;
+
+      ride_to_end(record, () => {
+        assert.equal(game.tick, record.action_due_tick);
+        assert.equal(belt_entity, record.belt_ride!.belt.entity);
+        assert.equal(0, placeholder_count(belt_entity));
+        assert.is_true(record.belt_ride!.remaining < constants.squirrel_belt_ride_edge_distance);
+      });
+    });
+  }
 });
 
 // The squirrel rides in the real game loop, and the tests look at it in every tick.
@@ -632,6 +596,7 @@ describe("squirrels.belt ride in the game loop", () => {
   const EAST = defines.direction.east;
   const NORTH = defines.direction.north;
   const SOUTH = defines.direction.south;
+  const WEST = defines.direction.west;
 
   /** How far east and south of the start it lies. */
   interface CourseBelt extends MapPosition {
@@ -685,6 +650,11 @@ describe("squirrels.belt ride in the game loop", () => {
       { x: 2, y: 0, direction: EAST },
       { x: 3, y: 0, direction: EAST },
     ],
+    "straight belts to the west": [
+      { x: 3, y: 0, direction: WEST },
+      { x: 2, y: 0, direction: WEST },
+      { x: 1, y: 0, direction: WEST },
+    ],
     "a curve to the left": LEFT_CURVE,
     "a curve to the right": RIGHT_CURVE,
     "fast belts with a curve": with_belts(LEFT_CURVE, "fast-transport-belt"),
@@ -698,30 +668,24 @@ describe("squirrels.belt ride in the game loop", () => {
   };
   for (const [name, course] of pairs(SMOOTH_COURSES)) {
     for (const [lane, line_index] of pairs({ left: 1, right: 2 })) {
-      it(`moves smoothly beside an item over ${name} on the ${lane} lane`, () => {
+      it(`moves smoothly over ${name} on the ${lane} lane`, () => {
         const [record, belts] = start_ride(course, line_index);
-        const last_belt = belts[belts.length - 1]!;
-        const line = belts[0]!.get_transport_line(line_index);
-        assert.is_true(
-          line.insert_at(1 - constants.squirrel_belt_ride_edge_distance, { name: "iron-plate", count: 1 }),
-        );
 
-        watch_ride(record, last_belt, (moved, belt_under_squirrel) => {
+        watch_ride(record, belts[belts.length - 1], (moved, belt_under_squirrel) => {
           const speed = belt_under_squirrel.prototype.belt_speed!;
           assert.is_true(moved <= speed + ROUNDING, `moved ${moved} tiles in one tick`);
-          const distance = position_math.distance(record.entity.position, item_position(belts)!);
-          const is_at_end = belt_under_squirrel === last_belt && record.belt_ride!.remaining < 0.2;
-          // At the end, only the item goes on to the edge.
-          assert.is_true(distance < (is_at_end ? 0.2 : 0.11), `${distance} tiles away from the item`);
+          assert.equal(belt_under_squirrel.direction / 16, record.entity.orientation);
+          const distance = position_math.distance(record.entity.position, record.belt_ride!.position);
+          assert.is_true(distance < 0.11, `${distance} tiles away from its place`);
         });
       });
     }
   }
 
-  const COURSES_WITHOUT_JUMP: Record<string, { line_index: uint32; line_after: uint32; course: CourseBelt[] }> = {
-    "through a splitter on its half": {
+  const COURSES_WITHOUT_JUMP: Record<string, { line_index: uint32; has_two_ends?: true; course: CourseBelt[] }> = {
+    "through a splitter": {
       line_index: 1,
-      line_after: 1,
+      has_two_ends: true,
       course: [
         { x: 0, y: 0, direction: EAST },
         { x: 1, y: 0.5, direction: EAST, name: "splitter" },
@@ -731,7 +695,6 @@ describe("squirrels.belt ride in the game loop", () => {
     },
     "through a splitter to the only half that leads on": {
       line_index: 1,
-      line_after: 1,
       course: [
         { x: 0, y: 0, direction: EAST },
         { x: 1, y: 0.5, direction: EAST, name: "splitter" },
@@ -740,7 +703,6 @@ describe("squirrels.belt ride in the game loop", () => {
     },
     "into the side of another belt": {
       line_index: 2,
-      line_after: 2,
       course: [
         { x: 0, y: 0, direction: EAST },
         { x: 1, y: -1, direction: SOUTH },
@@ -749,25 +711,17 @@ describe("squirrels.belt ride in the game loop", () => {
       ],
     },
   };
-  for (const [name, { line_index, line_after, course }] of pairs(COURSES_WITHOUT_JUMP)) {
+  for (const [name, { line_index, has_two_ends, course }] of pairs(COURSES_WITHOUT_JUMP)) {
     it(`moves without a jump ${name}`, () => {
       const [record, belts] = start_ride(course, line_index);
-      const last_belt = belts[belts.length - 1]!;
+      const last_belt = has_two_ends ? undefined : belts[belts.length - 1];
 
-      watch_ride(
-        record,
-        last_belt,
-        (moved, belt_under_squirrel) => {
-          // Between two steps of the ride, the game also carries the squirrel along with the belt.
-          const speed = belt_under_squirrel.prototype.belt_speed!;
-          const limit = speed * (constants.squirrel_belt_ride_catch_up + 1) + ROUNDING;
-          assert.is_true(moved <= limit, `moved ${moved} tiles in one tick`);
-        },
-        () => {
-          const end = last_belt.get_line_item_position(line_after, constants.squirrel_belt_ride_edge_distance);
-          assert.is_true(position_math.distance(end, record.entity.position) < ROUNDING);
-        },
-      );
+      watch_ride(record, last_belt, (moved, belt_under_squirrel) => {
+        // Between two steps of the ride, the game also carries the squirrel along with the belt.
+        const speed = belt_under_squirrel.prototype.belt_speed!;
+        const limit = speed * (constants.squirrel_belt_ride_catch_up + 1) + ROUNDING;
+        assert.is_true(moved <= limit, `moved ${moved} tiles in one tick`);
+      });
     });
   }
 
@@ -839,13 +793,13 @@ describe("squirrels.belt ride in the game loop", () => {
     async(200);
     after_ticks(60, () => {
       const stop = record.entity.position;
-      assert.equal(stopped_belt, record.belt_ride!.belt.entity);
+      assert.equal(belts[0], record.belt_ride!.belt.entity);
 
       after_ticks(30, () => {
         assert.same(stop, record.entity.position);
         behavior.circuit_enable_disable = false;
 
-        watch_ride(record, belts[2]!, (moved) => {
+        watch_ride(record, belts[2], (moved) => {
           const speed = stopped_belt.prototype.belt_speed!;
           assert.is_true(moved <= speed + ROUNDING, `moved ${moved} tiles in one tick`);
         });

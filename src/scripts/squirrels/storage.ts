@@ -106,8 +106,3 @@ export function get_active_belt_riders(): LuaMap<uint32, true> {
   storage.squirrel_active_belt_riders ??= new LuaMap();
   return storage.squirrel_active_belt_riders;
 }
-
-export function get_belt_block_counts(): LuaMap<string, uint32> {
-  storage.squirrel_belt_block_counts ??= new LuaMap();
-  return storage.squirrel_belt_block_counts;
-}

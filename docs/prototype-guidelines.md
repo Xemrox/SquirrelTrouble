@@ -37,7 +37,7 @@ Rules for prototypes, recipes, crafting machines, and technologies. Nearly all o
 - Inventories: `defines.inventory.crafter_input`, `crafter_output`, and `crafter_trash`, and `lab_input` for labs. Read them with `entity.get_inventory(...)`.
 - `entity.set_recipe(recipe)` empties the input slots and returns the removed items as `ItemWithQualityCount[]`. The list includes the ingredients of a craft in progress. It also includes items that the new recipe could use. Always store or spill the returned items, or they are lost.
 - `entity.crafting_progress > 0` means that the ingredients of the current craft are no longer in the input slots.
-- To stop a machine from a script, set `disabled_by_script = true`. Set `custom_status` as well, so that the player sees the reason.
+- To stop a machine from a script, set `disabled_by_script = true`. Set `custom_status` as well, so that the player sees the reason. It does not stop a transport belt.
 
 ## Technologies
 

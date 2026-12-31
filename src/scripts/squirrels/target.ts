@@ -11,7 +11,7 @@ export const BELT_TYPE_LIST: string[] = ["transport-belt", "underground-belt", "
 export const BELT_TYPES: Record<string, true> = {};
 for (const belt_type of BELT_TYPE_LIST) BELT_TYPES[belt_type] = true;
 
-/** The storage key of a target entity, for target cooldowns and belt block counts. */
+/** The storage key of a target entity, for target cooldowns. */
 export function target_key(entity: LuaEntity): string {
   if (entity.unit_number !== undefined) return tostring(entity.unit_number);
 

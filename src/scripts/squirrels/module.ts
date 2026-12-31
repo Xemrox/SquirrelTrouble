@@ -5,6 +5,7 @@ import type {
   ChunkPosition,
   int32,
   LuaEntity,
+  LuaInventory,
   LuaPlayer,
   LuaSurface,
   MapPosition,
@@ -21,6 +22,7 @@ import type { SquirrelDebugReport, SquirrelTargetReport } from "./debug";
 import * as decisions from "./decisions";
 import * as flee from "./flee";
 import * as lifecycle from "./lifecycle";
+import * as placeholder_ops from "./placeholder";
 import * as population_ops from "./population";
 import * as record_ops from "./record";
 import * as stash_ops from "./stash";
@@ -34,6 +36,11 @@ import type { SquirrelOverlayState, SquirrelSnapshot } from "./view";
 const HURT_SOUND = "squirrel-madness-angry-squeak";
 
 export const is_squirrel_entity: (this: void, entity: LuaEntity | undefined) => boolean = record_ops.is_squirrel_entity;
+
+/** Whether a squirrel can block a place on the entity. */
+export function is_belt(entity: LuaEntity): boolean {
+  return target_ops.BELT_TYPES[entity.type] === true;
+}
 
 export const squirrel_id_for_entity: (this: void, entity: LuaEntity | undefined) => uint32 | undefined =
   record_ops.id_for_entity;
@@ -49,7 +56,14 @@ export const cleanup_empty_stashes: (this: void, surface_index?: uint32) => uint
 
 export const forget_expired_targets: (this: void, tick: uint32) => void = cooldowns.forget_expired_targets;
 
-export const forget_unused_belt_blocks: (this: void) => void = belt_ops.forget_unused_belt_blocks;
+/** Without it, the player or the robot who mines a belt gets the placeholder of a squirrel there. */
+export const remove_placeholder_from_mined: (this: void, buffer: LuaInventory | undefined) => void =
+  placeholder_ops.remove_from_mined;
+
+/** For a belt that another mod cloned. */
+export const remove_placeholder_from_clone: (this: void, belt: LuaEntity) => void = placeholder_ops.remove_from_clone;
+/** For a migration. */
+export const end_old_belt_rides: (this: void) => void = belt_ops.end_old_rides;
 
 export const forget_unknown_loot: (this: void) => void = carrying_ops.forget_unknown_loot;
 
@@ -227,5 +241,6 @@ export const debug_state_for_position: (
   tick?: uint32,
 ) => SquirrelState = debug_ops.debug_state_for_position;
 export const debug_item_desirability: (this: void, item_name: string) => number = debug_ops.debug_item_desirability;
-export const debug_belt_block_count: (this: void, surface_index: uint32, position: MapPosition) => uint32 =
-  debug_ops.debug_belt_block_count;
+/** How many squirrels block a place on the belt at the position. */
+export const debug_blocked_place_count: (this: void, surface_index: uint32, position: MapPosition) => uint32 =
+  debug_ops.debug_blocked_place_count;

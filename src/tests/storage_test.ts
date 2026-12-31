@@ -136,7 +136,6 @@ const new_game = (): Raw => ({
   squirrel_selection_overlays: {},
   squirrel_selection_locks: {},
   squirrel_active_belt_riders: {},
-  squirrel_belt_block_counts: {},
   version: 8,
   last_refresh_tick: 0,
   next_sapling_id: 1,
@@ -201,7 +200,6 @@ const save_of_lua_version = (surface_index: uint32): Raw => ({
   squirrel_selection_overlays: { 3: { surface_index, render_ids: [23], content: { state: { state: "calm" } } } },
   squirrel_selection_locks: { 3: { squirrel_id: 4, surface_index, expires_tick: 65, next_refresh_tick: 61 } },
   squirrel_active_belt_riders: { 4: true },
-  squirrel_belt_block_counts: { "504": 1 },
   // Different from the first values, and 0 is a value, too.
   version: 7,
   last_refresh_tick: 60,
@@ -219,6 +217,7 @@ const REMOVED_KEYS = {
   squirrel_selection_panels: {},
   squirrel_step_feedback: { player_index: 1, tick: 42 },
   squirrel_ignored_removals: { 42: true },
+  squirrel_belt_block_counts: { "504": 1 },
 };
 
 const is_table = (value: unknown): value is Raw => type(value) === "table";

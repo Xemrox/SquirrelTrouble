@@ -1164,11 +1164,6 @@ describe("runtime event filters", () => {
   const trees_and_feeders = [names.nut_sapling, names.nut_tree_harvested, names.feeder, names.steel_feeder];
   const cases: [event: string, id: EventId<object, { filter: string; name?: string }>, names: string[]][] = [
     ["on_entity_damaged", defines.events.on_entity_damaged, [names.squirrel, names.squirrel_sitting]],
-    [
-      "on_entity_cloned",
-      defines.events.on_entity_cloned,
-      [...trees_and_feeders, names.stash, names.squirrel, names.squirrel_panicked, names.squirrel_sitting],
-    ],
     ["script_raised_teleported", defines.events.script_raised_teleported, trees_and_feeders],
   ];
 
@@ -1183,6 +1178,19 @@ describe("runtime event filters", () => {
       assert.same(expected, filtered);
     });
   }
+
+  it("lets only entities of the mod and belts raise on_entity_cloned", () => {
+    const id: EventId<object, { filter: string; name?: string; type?: string }> = defines.events.on_entity_cloned;
+    const filtered: string[] = [];
+    for (const { filter, name, type } of script.get_event_filter(id)!) {
+      filtered.push(`${filter} ${name ?? type}`);
+    }
+
+    const { stash, squirrel, squirrel_panicked, squirrel_sitting } = names;
+    const own_names = [...trees_and_feeders, stash, squirrel, squirrel_panicked, squirrel_sitting];
+    const belts = ["type transport-belt", "type underground-belt", "type splitter"];
+    assert.same([...belts, ...own_names.map((name) => `name ${name}`)], filtered);
+  });
 });
 
 describe("runtime map and research events", () => {
@@ -1446,14 +1454,6 @@ describe("runtime periodic refresh", () => {
       assert.same([{ tick: game.tick - window, amount: 1 }], region![field_name], field_name);
     }
     assert.is_true(region!.dirty);
-  });
-
-  it("forgets the count of a belt without a squirrel", () => {
-    loose_storage().squirrel_belt_block_counts = { "1": 1 };
-
-    run_refresh();
-
-    assert.same({}, storage.squirrel_belt_block_counts);
   });
 
   it("queues the regions again although the player did not move", () => {

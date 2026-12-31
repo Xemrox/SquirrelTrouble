@@ -1,6 +1,6 @@
 import type { BoundingBox, int32, LuaEntity, LuaInventory, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
-import type { SquirrelLoot, SquirrelRecord } from "../storage";
+import type { CarriedItems, SquirrelRecord } from "../storage";
 import * as position_util from "../util/position";
 import * as position_ops from "./position";
 import * as storage_ops from "./storage";
@@ -114,7 +114,7 @@ export function unregister_stash(surface_index: uint32, stash_id: uint32): void 
   }
 }
 
-export function stash_can_accept(entity: LuaEntity, item_stack: SquirrelLoot | undefined): boolean | undefined {
+export function stash_can_accept(entity: LuaEntity, item_stack: CarriedItems | undefined): boolean | undefined {
   const inventory = entity.get_inventory(defines.inventory.chest);
   const stack = item_stack ?? { name: constants.names.nut, count: 1 };
   return inventory && inventory.valid && inventory.can_insert(stack);
@@ -203,7 +203,7 @@ function create_stash(surface: LuaSurface, record: SquirrelRecord, origin: MapPo
 
 export function ensure_stash(
   record: SquirrelRecord,
-  item_stack?: SquirrelLoot,
+  item_stack?: CarriedItems,
   origin_position?: MapPosition,
 ): LuaEntity | undefined {
   const surface = game.surfaces[record.surface_index];

@@ -1,4 +1,4 @@
-import type { LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+import type { LuaEntity, LuaItemStack, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
 import * as render_ops from "./render";
@@ -52,8 +52,8 @@ export function deposit(record: SquirrelRecord, entity: LuaEntity): boolean {
 }
 
 /**
- * Drops the loot on the ground. Call it when a squirrel leaves the place
- * where it carries the loot, so that stolen items are not lost. They are lost
+ * Drops the carried items on the ground. Call it when a squirrel leaves the place
+ * where it carries them, so that the items are not lost. They are lost
  * only when the ground there was deleted and no other ground is near.
  */
 export function spill(record: SquirrelRecord, surface: LuaSurface, position: MapPosition): void {
@@ -94,6 +94,23 @@ export function forget_unknown_loot(): void {
       loot.quality = undefined;
     }
   }
+}
+
+/**
+ * The squirrel only holds the items for a while, so they are no loot that it looks for again, and they come back as they
+ * were.
+ */
+export function hold(record: SquirrelRecord, entity: LuaEntity, stack: LuaItemStack): void {
+  record.carrying = {
+    name: stack.name,
+    count: stack.count,
+    quality: stack.quality.name,
+    health: stack.health < 1 ? stack.health : undefined,
+    ammo: stack.is_ammo ? stack.ammo : undefined,
+    durability: stack.is_tool ? stack.durability : undefined,
+    spoil_percent: stack.spoil_percent > 0 ? stack.spoil_percent : undefined,
+  };
+  render_ops.sync_render(record, entity);
 }
 
 /**

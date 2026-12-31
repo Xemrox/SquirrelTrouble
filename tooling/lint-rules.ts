@@ -217,7 +217,6 @@ export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
   { from: "scripts/regions/", to: "scripts/feeders/coverage", spec: "#6" },
   // Named by a spec. The entry point for migrations replaces these.
   { from: "migrations/2026-12-27-one-feeder-entity", to: "scripts/squirrels/target", spec: "#7" },
-  { from: "migrations/2026-12-28-belt-rides-follow-lines", to: "scripts/squirrels/belt", spec: "#7" },
   { from: "migrations/2026-12-28-rename-flee-goals", to: "scripts/squirrels/flee", spec: "#7" },
   // Not named by a spec: the Lua code did this before the port, and the first step of a port keeps the structure (rule 3
   // of #2). The second step of the package that is imported removes its entries (rule 5 of #2). Add none here.

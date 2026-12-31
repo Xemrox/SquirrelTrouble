@@ -3,6 +3,7 @@
 import type { int32, LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
+import * as belt_ops from "./belt";
 import * as carrying_ops from "./carrying";
 import * as record_ops from "./record";
 import * as target_ops from "./target";
@@ -27,6 +28,8 @@ export function spawn(
 
 /** For a squirrel without a player near it. The loot goes into a stash, or on the ground when no stash can take it. */
 export function put_away(record: SquirrelRecord, entity: LuaEntity): void {
+  // An item from its place on a belt is no loot, so it drops there.
+  belt_ops.clear_belt_ride(record);
   carrying_ops.deposit_or_spill(record, entity);
   entity.destroy();
   record_ops.remove_record(record.squirrel_id);
@@ -45,6 +48,8 @@ export function remove_killed(record: SquirrelRecord, entity: LuaEntity): void {
  * was deleted and no other ground is near.
  */
 export function remove_vanished(record: SquirrelRecord): void {
+  // An item from its place on a belt is no loot, so it drops there.
+  belt_ops.clear_belt_ride(record);
   const surface = game.surfaces[record.surface_index];
   if (surface && surface.valid) carrying_ops.spill(record, surface, record.home_position);
   record_ops.remove_record(record.squirrel_id);
@@ -57,6 +62,7 @@ export function remove_vanished(record: SquirrelRecord): void {
 export function discard(record: SquirrelRecord): boolean {
   const entity = target_ops.resolve_entity_reference(record.entity);
   if (entity) entity.destroy();
+  record.carrying = undefined;
   record_ops.remove_record(record.squirrel_id);
   return entity !== undefined;
 }

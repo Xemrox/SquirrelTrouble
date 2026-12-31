@@ -21,7 +21,6 @@ const STORES: Record<string, [key: string, get_store: () => object]> = {
   get_stash_target_counts: ["squirrel_stash_target_counts", storage_ops.get_stash_target_counts],
   get_target_cooldowns: ["squirrel_target_cooldowns", storage_ops.get_target_cooldowns],
   get_active_belt_riders: ["squirrel_active_belt_riders", storage_ops.get_active_belt_riders],
-  get_belt_block_counts: ["squirrel_belt_block_counts", storage_ops.get_belt_block_counts],
 };
 
 const SURFACE_STORES: Record<string, [key: string, get_store: (surface_index: uint32) => object]> = {

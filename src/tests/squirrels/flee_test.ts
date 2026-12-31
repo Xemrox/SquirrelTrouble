@@ -410,7 +410,7 @@ describe("squirrels.flee flight", () => {
     record.intent = "steal";
     record.target = target;
     excursion.set_excursion_focus(record, target, "steal");
-    belt_ops.begin_belt_ride(record, squirrel, belt, 900);
+    belt_ops.begin_belt_ride(record, squirrel, belt);
     record.feeder_nibbles_remaining = 2;
     record.blocking_until_tick = 5000;
     flee.start_flee(record, squirrel, 1000, at(-3, 0));
@@ -422,7 +422,6 @@ describe("squirrels.flee flight", () => {
     assert.is_nil(record.feeder_nibbles_remaining);
     assert.is_nil(record.blocking_until_tick);
     assert.is_nil(record.belt_ride);
-    assert.is_false(belt.disabled_by_script);
     assert.is_nil(record.excursion_target);
     assert.is_nil(record.excursion_intent);
   });

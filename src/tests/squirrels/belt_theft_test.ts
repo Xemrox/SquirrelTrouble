@@ -51,13 +51,13 @@ function player(): LuaPlayer {
   return game.players[1]!;
 }
 
-function total_debug_belt_block_count(belts: LuaEntity[]): number {
+function total_debug_blocked_place_count(belts: LuaEntity[]): number {
   let total = 0;
 
   for (const belt of belts) {
     if (belt.valid) {
       const { x, y } = belt.position;
-      const count: number = remote.call(constants.mod_name, "debug_get_belt_block_count", surface().index, x, y);
+      const count: number = remote.call(constants.mod_name, "debug_get_blocked_place_count", surface().index, x, y);
       total += count;
     }
   }
@@ -118,9 +118,13 @@ function spawn_beside(belt: LuaEntity, item_name: string): SquirrelRecord {
   return record;
 }
 
-/** A squirrel that sits on the belt and is ready for its next grab. It moves, so each grab must stop it. */
-function spawn_thief(belt: LuaEntity): SquirrelRecord {
+/**
+ * A squirrel that sits on the belt and is ready for its next grab. It moves, so each grab must stop it. `prepare` runs
+ * before the squirrel sits down.
+ */
+function spawn_thief(belt: LuaEntity, prepare?: (thief: SquirrelRecord) => void): SquirrelRecord {
   const record = spawn_beside(belt, "iron-plate");
+  if (prepare) prepare(record);
   belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
   movement_ops.move_entity(record.entity, at(3, 0));
   return record;
@@ -239,72 +243,11 @@ describe("squirrels.belt_theft", () => {
     });
   }
 
-  it("rides from the right half of a splitter onto the middle of the next belt", () => {
-    const splitter = place_on_field("splitter", at(0, 0.5), defines.direction.east);
-    const next_belt = place_on_field("transport-belt", at(1, 1), defines.direction.east);
-    const record = spawn_beside(splitter, "iron-plate");
-    record.target!.line_index = 4;
-    belt_theft.start_belt_block(record, record.entity, splitter, FIELD_TICK);
-
-    belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30);
-
-    assert.equal(next_belt, record.belt_ride!.belt.entity);
-    assert.is_true(distance_beside_line(next_belt, 2, record.entity) < 0.15);
-  });
-
-  it("rides onto the half of a splitter that continues the belt", () => {
-    for (const { name, value: direction, ahead } of DIRECTIONS) {
-      for (const [half, half_offset] of pairs({ left: -0.5, right: 0.5 })) {
-        const label = `${name} ${half}`;
-        const belt = place_on_field("transport-belt", at(0, 0), direction);
-        // The splitter lies ahead of the belt, and its other half lies beside the path of the belt.
-        const splitter = place_on_field(
-          "splitter",
-          at(ahead.x + ahead.y * half_offset, ahead.y - ahead.x * half_offset),
-          direction,
-        );
-        const record = spawn_beside(belt, "iron-plate");
-        record.target!.line_index = 2;
-        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
-
-        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30);
-
-        assert.equal(splitter, record.belt_ride!.belt.entity, label);
-        assert.is_true(distance_beside_line(belt, 2, record.entity) < 0.15, label);
-        belt_ops.clear_belt_ride(record);
-        record.entity.destroy();
-        splitter.destroy();
-        belt.destroy();
-      }
-    }
-  });
-
-  for (const [turn, quarter_turns] of pairs({ left: 3, right: 1 })) {
-    it(`faces the way the belt moves, also after a curve to the ${turn}`, () => {
-      for (const [number, before] of ipairs(DIRECTIONS)) {
-        const after = DIRECTIONS[(number - 1 + quarter_turns) % 4]!;
-        const label = `${before.name} to ${after.name}`;
-        const belt = place_on_field("transport-belt", at(0, 0), before.value);
-        const curve = place_on_field("transport-belt", at(before.ahead.x, before.ahead.y), after.value);
-        const record = spawn_beside(belt, "iron-plate");
-        belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
-        assert.equal(before.value / 16, record.entity.orientation, `${label} before the curve`);
-
-        belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 30);
-
-        assert.equal(curve, record.belt_ride!.belt.entity, label);
-        assert.equal(after.value / 16, record.entity.orientation, `${label} after the curve`);
-        belt_ops.clear_belt_ride(record);
-        record.entity.destroy();
-        curve.destroy();
-        belt.destroy();
-      }
-    });
-  }
-
   it("lets a squirrel go home after an inspection and leave the belt alone for a while", () => {
     const belt = place_plates([{}]);
-    const record = spawn_thief(belt);
+    const record = spawn_thief(belt, (thief) => {
+      thief.intent = "inspect";
+    });
 
     belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK);
 
@@ -324,9 +267,10 @@ describe("squirrels.belt_theft", () => {
 
   it("takes nothing when another squirrel of the region stole first", () => {
     const belt = place_plates([{}]);
-    const record = spawn_thief(belt);
-    const activity = state_ops.get_region_activity(record.surface_index, record.region_x, record.region_y);
-    activity.last_theft_tick = FIELD_TICK - 1;
+    const record = spawn_thief(belt, (thief) => {
+      const activity = state_ops.get_region_activity(thief.surface_index, thief.region_x, thief.region_y);
+      activity.last_theft_tick = FIELD_TICK - 1;
+    });
 
     grab(record);
 
@@ -337,8 +281,9 @@ describe("squirrels.belt_theft", () => {
 
   it("puts a belt that a feeder now protects on cooldown and visits the feeder", () => {
     const belt = place_plates([{}]);
-    const record = spawn_thief(belt);
     field.place_filled(constants.names.feeder, constants.names.nut, constants.stocked_feeder_threshold, at(4, 0));
+    const record = spawn_thief(belt);
+    assert.is_nil(record.carrying);
 
     grab(record);
 
@@ -346,23 +291,39 @@ describe("squirrels.belt_theft", () => {
     assert.is_true(is_on_cooldown(belt));
   });
 
-  it("takes at most the amount of one grab, and only the first grab starts the wait for the next theft", () => {
-    const belt = place_plates([{ count: 4 }, { count: 4 }]);
+  it("takes the items in its place, then at most the amount of one grab, and only the first loot starts the wait for the next theft", () => {
+    const belt = place_plates([{ count: 4 }, { count: 4 }, { count: 4 }]);
     const record = spawn_thief(belt);
+    assert.equal(4, record.carrying!.count);
+    assert.equal(FIELD_TICK, record.last_action_tick);
 
     grab(record);
 
-    assert.equal(constants.squirrel_belt_grab_amount, record.carrying!.count);
+    assert.equal(4 + constants.squirrel_belt_grab_amount, record.carrying!.count);
     assert.equal(8 - constants.squirrel_belt_grab_amount, plate_count(belt));
-    assert.equal(FIELD_TICK, record.last_action_tick);
     assert_waits_for_next_grab(record);
 
     record.last_action_tick = FIELD_TICK - 1;
     grab(record);
 
-    assert.equal(8, record.carrying!.count);
+    assert.equal(12, record.carrying!.count);
     assert.equal(FIELD_TICK - 1, record.last_action_tick);
     assert_waits_for_next_grab(record);
+  });
+
+  it("leaves items in its place that it cannot carry, and grabs what fits", () => {
+    const belt = place_plates([{ count: 4 }]);
+    const stack_size = prototypes.item["iron-plate"]!.stack_size;
+    const record = spawn_thief(belt, (thief) => {
+      thief.carrying = { name: "iron-plate", count: stack_size - 3, quality: "normal" };
+    });
+    assert.equal(4, plate_count(belt));
+
+    grab(record);
+
+    assert.equal(stack_size, record.carrying!.count);
+    assert.equal(1, plate_count(belt));
+    assert.equal("retreat", record.mode);
   });
 
   it("ends with the loot of the last grab when the time is over", () => {
@@ -454,10 +415,9 @@ describe("squirrels.belt_theft", () => {
 
   it("takes only normal items when the loot has no quality", () => {
     const belt = place_plates([{ quality: QUALITY }, { quality: "normal" }]);
-    const record = spawn_thief(belt);
-    record.carrying = { name: "iron-plate", count: 1 };
-
-    grab(record);
+    const record = spawn_thief(belt, (thief) => {
+      thief.carrying = { name: "iron-plate", count: 1 };
+    });
 
     assert.same({ name: "iron-plate", count: 2, quality: "normal" }, record.carrying);
 
@@ -919,8 +879,7 @@ describe("squirrels.belt_theft in the game loop", () => {
     });
   });
 
-  it("rides belts while inspecting and releases the blocked segment afterwards", () => {
-    spawn_forest(18, BELT_ORIGIN);
+  it("rides belts while inspecting and frees its place afterwards", () => {
     const squirrel_id = debug_spawn_squirrel(0);
     const belts = create_belt_line({ x: BELT_ORIGIN.x + 8, y: BELT_ORIGIN.y }, 8, "iron-plate", 8);
 
@@ -942,32 +901,29 @@ describe("squirrels.belt_theft in the game loop", () => {
     assert.equal("inspect", initial.intent);
     assert.is_true(initial.belt_riding);
     assert.is_true(initial.belt_pose_render);
-    assert.equal(1, total_debug_belt_block_count(belts));
+    assert.equal(1, total_debug_blocked_place_count(belts));
 
-    const before = get_snapshot(squirrel_id)!;
-    advance_runtime(60 * 2);
-    const during = get_snapshot(squirrel_id)!;
+    async(constants.squirrel_belt_inspect_duration + 60);
+    after_ticks(60 * 2, () => {
+      const during = get_snapshot(squirrel_id)!;
+      assert.equal(constants.names.squirrel_sitting, during.entity_name);
+      assert.equal("blocking", during.mode);
+      assert.equal("inspect", during.intent);
+      assert.is_true(during.belt_riding);
+      assert.is_true(during.belt_pose_render);
+      assert.is_true(during.position.x > initial.position.x + 0.5);
+      assert.equal(1, total_debug_blocked_place_count(belts));
+    });
+    on_tick(() => {
+      const after = get_snapshot(squirrel_id)!;
+      if (after.belt_riding) return;
 
-    assert.is_table(before);
-    assert.is_table(during);
-    assert.equal(constants.names.squirrel_sitting, during.entity_name);
-    assert.equal("blocking", during.mode);
-    assert.equal("inspect", during.intent);
-    assert.is_true(during.belt_riding);
-    assert.is_true(during.belt_pose_render);
-    assert.is_true(during.position.x > before.position.x + 0.5);
-    assert.equal(1, total_debug_belt_block_count(belts));
-
-    advance_runtime(constants.squirrel_belt_inspect_duration + constants.squirrel_update_interval);
-
-    const after = get_snapshot(squirrel_id)!;
-
-    assert.is_table(after);
-    assert.equal(constants.names.squirrel, after.entity_name);
-    assert.is_false(after.belt_riding);
-    assert.is_false(after.belt_pose_render);
-    assert.is_true(after.mode === "roam" || after.mode === "idle");
-    assert.equal(0, total_debug_belt_block_count(belts));
+      assert.equal(constants.names.squirrel, after.entity_name);
+      assert.is_false(after.belt_pose_render);
+      assert.is_true(after.mode === "roam" || after.mode === "idle");
+      assert.equal(0, total_debug_blocked_place_count(belts));
+      done();
+    });
   });
 
   for (const direction of DIRECTIONS) {

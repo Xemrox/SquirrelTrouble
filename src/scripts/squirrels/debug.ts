@@ -1,4 +1,5 @@
 import type { int32, LuaEntity, MapPosition, uint32 } from "factorio:runtime";
+import * as constants from "../constants";
 import * as regions from "../regions/module";
 import type {
   SquirrelInAnyMode,
@@ -273,11 +274,16 @@ export function debug_item_desirability(item_name: string): number {
   return item_choice.item_desirability(item_name);
 }
 
-export function debug_belt_block_count(surface_index: uint32, position: MapPosition): uint32 {
+/** How many squirrels block a place on the belt. */
+export function debug_blocked_place_count(surface_index: uint32, position: MapPosition): uint32 {
   const belt = find_belt_at(surface_index, position);
   if (!belt) return 0;
 
-  return storage_ops.get_belt_block_counts().get(target_ops.target_key(belt)) ?? 0;
+  let count = 0;
+  for (const line_index of $range(1, belt.get_max_transport_line_index())) {
+    count += belt.get_transport_line(line_index).get_item_count(constants.names.belt_placeholder);
+  }
+  return count;
 }
 
 export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined {

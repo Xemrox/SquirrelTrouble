@@ -156,16 +156,14 @@ describe("squirrels.lifecycle submodule", () => {
       it(`ends the block of the belt under the squirrel: ${name}`, () => {
         const belt = field.place("transport-belt", AWAY);
         const record = spawn();
-        belt_ops.begin_belt_ride(record, record.entity, belt, field.TICK);
-        // The game shows the change of a belt only in the next tick, so the count stands for the block.
-        const one_block = new LuaMap<string, uint32>();
-        one_block.set(tostring(belt.unit_number), 1);
-        assert.same(one_block, storage.squirrel_belt_block_counts);
+        belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1));
+        const line = belt.get_transport_line(1);
+        assert.equal(1, line.get_item_count(constants.names.belt_placeholder));
         assert.same(region_of(record).ids, storage.squirrel_active_belt_riders);
 
         leave(record);
 
-        assert.same({}, storage.squirrel_belt_block_counts);
+        assert.equal(0, line.length);
         assert.same({}, storage.squirrel_active_belt_riders);
       });
     }

@@ -74,7 +74,9 @@ export function choose_belt_item(
 
     if (line.valid) {
       for (const detail of line.get_detailed_contents()) {
-        if (detail.stack.valid_for_read && (quality === undefined || detail.stack.quality.name === quality)) {
+        // Another squirrel sits on a placeholder.
+        const is_item = detail.stack.valid_for_read && detail.stack.name !== constants.names.belt_placeholder;
+        if (is_item && (quality === undefined || detail.stack.quality.name === quality)) {
           const item_name = detail.stack.name;
           const score = item_score(item_name, preferred_item_name);
 

@@ -142,12 +142,17 @@ export interface SquirrelTarget {
   score?: number;
 }
 
-/** The stolen items that a squirrel carries. */
-export interface SquirrelLoot {
+/** The items that a squirrel carries: its loot, or the item that lay in its place on a belt. */
+export interface CarriedItems {
   name: string;
   count: uint32;
   /** It is missing in a save of an older version, where the items are normal. */
   quality?: string;
+  // Only an item from its place on a belt has these.
+  health?: number;
+  ammo?: number;
+  durability?: number;
+  spoil_percent?: number;
 }
 
 export interface BeltRide {
@@ -157,7 +162,12 @@ export interface BeltRide {
   line_index: uint32;
   /** The distance to the end of this line. */
   remaining: number;
-  last_tick: uint32;
+  /** The place of the squirrel on this line. */
+  position: MapPosition;
+  /** The item that blocks this place. It is missing when the squirrel blocks nothing. */
+  placeholder_id?: uint32;
+  /** The squirrel only carries the item that lay in its place, and drops it when it leaves. */
+  drops_item?: true;
 }
 
 export interface RegionActivity {
@@ -183,7 +193,7 @@ export interface SquirrelBase {
   /** A player relocated the squirrel, so it stays when no player is near. */
   relocated?: true;
   state: SquirrelState;
-  carrying?: SquirrelLoot;
+  carrying?: CarriedItems;
   next_decision_tick: uint32;
   action_due_tick: uint32;
   last_action_tick: uint32;
@@ -571,8 +581,6 @@ type StoredTables = {
   squirrel_selection_locks: LuaMap<uint32, SquirrelSelectionLock>;
   /** The ids of the squirrels. */
   squirrel_active_belt_riders: LuaMap<uint32, true>;
-  /** How many squirrels block a belt. The key is like the one of squirrel_target_cooldowns. */
-  squirrel_belt_block_counts: LuaMap<string, uint32>;
 };
 
 type StoredNumbers = {
@@ -658,7 +666,6 @@ const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   squirrel_selection_overlays: keep,
   squirrel_selection_locks: keep,
   squirrel_active_belt_riders: keep,
-  squirrel_belt_block_counts: keep,
 };
 
 const NUMBERS: StoredNumbers = {
@@ -679,6 +686,7 @@ const REMOVED = [
   "squirrel_selection_panels",
   "squirrel_step_feedback",
   "squirrel_ignored_removals",
+  "squirrel_belt_block_counts",
 ];
 
 export function ensure(): void {

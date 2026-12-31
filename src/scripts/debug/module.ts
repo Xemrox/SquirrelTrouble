@@ -229,8 +229,8 @@ function create_commands() {
     debug_get_squirrel_target(squirrel_id: uint32) {
       return squirrels.debug_target_for_squirrel(squirrel_id, game.tick);
     },
-    debug_get_belt_block_count(surface_index: uint32, x: number, y: number) {
-      return squirrels.debug_belt_block_count(surface_index, { x, y });
+    debug_get_blocked_place_count(surface_index: uint32, x: number, y: number) {
+      return squirrels.debug_blocked_place_count(surface_index, { x, y });
     },
     debug_get_squirrel_snapshot(squirrel_id: uint32) {
       return squirrels.snapshot(squirrel_id);

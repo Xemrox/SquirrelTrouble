@@ -2,6 +2,7 @@ import type {
   CustomInputEvent,
   EventId,
   LuaEntity,
+  LuaInventory,
   LuaPlayer,
   OnChunkGeneratedEvent,
   OnEntityClonedEvent,
@@ -43,6 +44,8 @@ interface EntityRemovedEvent {
   readonly player_index?: PlayerIndex;
   /** Only on_entity_died has it. */
   readonly cause?: LuaEntity;
+  /** The items that the player or the robot gets. Only the events for mining have it. */
+  readonly buffer?: LuaInventory;
 }
 
 function on_selected_entity_changed(event: OnSelectedEntityChangedEvent): void {
@@ -95,7 +98,6 @@ function on_periodic_refresh(): void {
   incidents.forget_expired_rough_handling(game.tick);
   incidents.forget_expired_incidents(game.tick);
   regions.forget_expired_events(game.tick);
-  squirrels.forget_unused_belt_blocks();
   regions.refresh_active_regions(true);
 }
 
@@ -121,6 +123,8 @@ function on_tick(event: OnTickEvent): void {
 }
 
 function on_entity_removed(event: EntityRemovedEvent): void {
+  squirrels.remove_placeholder_from_mined(event.buffer);
+
   const entity = event.entity as LuaEntity | undefined;
   if (!(entity && entity.valid)) return;
 
@@ -211,6 +215,8 @@ function on_entity_cloned(event: OnEntityClonedEvent): void {
   } else if (squirrels.is_squirrel_entity(clone)) {
     // The population refills itself. Without raise_destroy, no incident, no grief and no loot follows.
     clone.destroy();
+  } else if (squirrels.is_belt(clone)) {
+    squirrels.remove_placeholder_from_clone(clone);
   }
 }
 
@@ -318,6 +324,9 @@ export function register(): void {
     on_entity_created,
   );
   script.on_event(defines.events.on_entity_cloned, on_entity_cloned, [
+    { filter: "type", type: "transport-belt" },
+    { filter: "type", type: "underground-belt" },
+    { filter: "type", type: "splitter" },
     { filter: "name", name: constants.names.nut_sapling },
     { filter: "name", name: constants.names.nut_tree_harvested },
     { filter: "name", name: constants.names.feeder },

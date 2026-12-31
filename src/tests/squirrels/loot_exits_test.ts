@@ -13,7 +13,9 @@ import type {
 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import * as squirrels from "../../scripts/squirrels/module";
+import * as target_ops from "../../scripts/squirrels/target";
 import * as scene from "../scene";
 
 const ORIGIN = { x: 3400, y: 3400 };
@@ -149,11 +151,16 @@ describe("stolen loot", () => {
     });
 
     /** Deletes all chunks except the kept one, and calls check after the search for vanished squirrels. */
-    function delete_chunks(kept_chunk: ChunkPosition | undefined, check: (items: LuaEntity[]) => void): void {
+    function delete_chunks(
+      kept_chunk: ChunkPosition | undefined,
+      check: (items: LuaEntity[]) => void,
+      prepare?: (squirrel_id: uint32) => void,
+    ): void {
       async(GAME_LOOP_TICKS + 60);
       generate({ x: 0, y: 0 });
       const id = squirrels.debug_spawn_squirrel(island.index, { x: 5, y: 5 }, game.tick)!;
       carry_loot(id);
+      if (prepare) prepare(id);
       storage.squirrel_last_cleanup_tick = game.tick;
       if (kept_chunk) generate(kept_chunk);
       for (const chunk of island.get_chunks()) {
@@ -181,6 +188,23 @@ describe("stolen loot", () => {
       delete_chunks(FAR_CHUNK, (items) => {
         assert.equal(0, items.length);
       });
+    });
+
+    it("is given up with its squirrel that sits on a belt", () => {
+      delete_chunks(
+        undefined,
+        (items) => {
+          assert.equal(0, items.length);
+          assert.same({}, storage.squirrel_active_belt_riders);
+        },
+        (id) => {
+          const belt = island.create_entity({ name: "transport-belt", position: { x: 5, y: 5 }, force: "player" })!;
+          const record = storage.squirrels.get(id)!;
+          record.target = target_ops.serialize_target(belt, "belt", undefined, 1);
+          belt_theft.start_belt_block(record, record.entity, belt, game.tick);
+          assert.is_number(record.belt_ride!.placeholder_id);
+        },
+      );
     });
 
     // Without the limited search, the game freezes here.

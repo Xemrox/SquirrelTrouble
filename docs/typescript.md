@@ -79,7 +79,7 @@ A finding of the linter says what to do. The compiler does not, so do this:
 |---|---|
 | `Cannot find name 'game'`, or another global of Factorio | The [stage](factorio-guidelines.md#stages) of this file does not have it. In the settings and data stage, read `mods["<name>"]` instead of `script.active_mods`, and in the data stage `data.raw` instead of `prototypes`. Move other code to `src/scripts/`, and call it from an event. At runtime, read `prototypes` instead of `data.raw`, and `script.active_mods` instead of `mods` |
 | `Property 'global' does not exist on type 'SettingsGlobal'` | The data stage has only `settings.startup`. Read the other settings in `src/scripts/` |
-| `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it |
+| `Cannot assign to 'active' because it is a read-only property` | Write `disabled_by_script` instead: `true` freezes the entity, `false` releases it. It has no effect on transport belts: their items keep moving, and the field still reads `false` (tried in 2.1.28) |
 | A key does not exist on the type of `storage` | Add the key in the [storage module](#types-of-the-storage) |
 
 Fix the cause of a finding. A comment that hides one must be exact: `// @ts-expect-error` with a reason, or `// oxlint-disable-next-line` with the name of the rule.
