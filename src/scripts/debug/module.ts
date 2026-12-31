@@ -214,10 +214,7 @@ function create_commands() {
       const entity = squirrels.entity_for_squirrel_id(squirrel_id);
       if (!entity) return false;
 
-      // The kill has no player as the cause, so the runtime dispatch does not report it. Report it here as a kill without
-      // a player, before the entity dies, in the same order as the runtime dispatch: the region notes one death and no
-      // incident is recorded. The death then starts grief through the removal handler.
-      incidents.report_death(entity.surface, entity.position, undefined, game.tick);
+      // Like a real kill without a player: the removal handler starts grief, and the region notes no death.
       return entity.die(game.forces.player);
     },
     debug_clear_surface_squirrels(surface_index?: uint32 | false) {

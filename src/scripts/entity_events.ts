@@ -4,6 +4,7 @@
 import type {
   LuaEntity,
   LuaInventory,
+  LuaPlayer,
   OnEntityClonedEvent,
   OnEntityDamagedEvent,
   PlayerIndex,
@@ -37,10 +38,10 @@ interface EntityRemovedEvent {
   readonly buffer?: LuaInventory;
 }
 
-function player_index_from_actor(actor: LuaEntity | undefined): PlayerIndex | undefined {
+function player_from_actor(actor: LuaEntity | undefined): LuaPlayer | undefined {
   if (!(actor && actor.valid)) return undefined;
 
-  if (actor.type === "character" && actor.player) return actor.player.index;
+  if (actor.type === "character" && actor.player) return game.get_player(actor.player.index);
 
   return undefined;
 }
@@ -60,10 +61,8 @@ function on_entity_removed(event: EntityRemovedEvent): void {
     selection.squirrel.clear_entity(entity);
 
     if (event.name === defines.events.on_entity_died) {
-      const player_index = player_index_from_actor(event.cause);
-      if (player_index !== undefined) {
-        incidents.report_death(entity.surface, entity.position, game.get_player(player_index), game.tick);
-      }
+      const player = player_from_actor(event.cause);
+      if (player) incidents.report_death(entity.surface, entity.position, player, game.tick);
     }
 
     squirrels.on_squirrel_removed(entity, game.tick);
@@ -164,10 +163,7 @@ function on_squirrel_damaged(event: OnEntityDamagedEvent): void {
   const entity = event.entity;
   if (!squirrels.is_squirrel_entity(entity)) return;
 
-  const player_index = player_index_from_actor(event.cause) ?? player_index_from_actor(event.source);
-  if (player_index === undefined) return;
-
-  const player = game.get_player(player_index);
+  const player = player_from_actor(event.cause) ?? player_from_actor(event.source);
   if (!player) return;
 
   if (event.final_health <= 0) return;

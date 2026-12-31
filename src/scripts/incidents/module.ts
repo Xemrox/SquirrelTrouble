@@ -92,17 +92,11 @@ export function forget_expired_rough_handling(tick: uint32): void {
 }
 
 /**
- * A kill at the position. The region remembers it even without a player, but only a kill by a player is an incident and
- * calls for revenge.
+ * A kill by the player at the position. The region remembers it, and it calls for revenge. A kill without a player is no
+ * incident, so nobody reports it.
  */
-export function report_death(
-  surface: LuaSurface,
-  position: MapPosition,
-  player: LuaPlayer | undefined,
-  tick: uint32,
-): Incident | undefined {
+export function report_death(surface: LuaSurface, position: MapPosition, player: LuaPlayer, tick: uint32): Incident {
   regions.note_squirrel_death(surface.index, position, 1, tick);
-  if (!(player && player.valid)) return undefined;
 
   const incident = record("death", surface, position, player, tick, {
     message_key: "message.squirrel-madness-squirrel-killed-warning",

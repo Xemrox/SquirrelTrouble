@@ -92,16 +92,15 @@ describe("debug remote", () => {
 
   after_each(tear_down);
 
-  it("counts one squirrel death, starts grief and records no incident when the debug remote kills a squirrel", () => {
+  it("starts grief, but notes no squirrel death and no incident when the debug remote kills a squirrel", () => {
     const [squirrel_id, entity] = spawn_squirrel_in_forest();
     const position = entity.position;
-    assert.equal(0, fresh_region_report(position).recent_squirrel_deaths);
     assert.not_equal("grieving", squirrel_state_at(position));
 
     assert.is_true(call("debug_kill_squirrel", squirrel_id));
 
     assert.is_nil(squirrels.entity_for_squirrel_id(squirrel_id));
-    assert.equal(1, fresh_region_report(position).recent_squirrel_deaths);
+    assert.equal(0, fresh_region_report(position).recent_squirrel_deaths);
     assert.equal("grieving", squirrel_state_at(position));
     assert.equal(0, call<Incident[]>("debug_get_squirrel_incidents", surface().index).length);
   });

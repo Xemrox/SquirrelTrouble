@@ -1,4 +1,6 @@
 {
+  "debug remote > counts one squirrel death, starts grief and records no incident when the debug remote kills a squirrel": "debug remote > starts grief, but notes no squirrel death and no incident when the debug remote kills a squirrel",
+  "incidents > notes the squirrel death in the region but records no incident when the killer has no player": "incidents > notes no squirrel death and no incident when a biter or a script kills a squirrel",
   "retaliation > removes the revenge-source alert when its entry expires": "retaliation > keeps the alert of a later death and those of other mods when a revenge-source entry expires",
   "runtime periodic refresh > forgets the count of a belt without a squirrel": "squirrels.belt submodule > gives each of two squirrels its own place, and frees only the place of the one that leaves",
   "squirrels.belt ride in the game loop > moves smoothly beside an item over a curve to the left on the left lane": "squirrels.belt ride in the game loop > moves smoothly over a curve to the left on the left lane",

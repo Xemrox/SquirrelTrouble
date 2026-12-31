@@ -19,7 +19,7 @@ Call one from the game console. The first call spawns a squirrel next to the pla
 
 What the names do not tell:
 
-- `debug_kill_squirrel` kills without a player as the cause. The region notes one death and grief starts, but no incident is recorded.
+- `debug_kill_squirrel` does the same as a real kill without a player, for example by a biter: grief starts, but the region notes no death and no incident is recorded.
 - `debug_relocate_squirrel` reports a relocation like the real shortcut does, so it is recorded as an incident.
 - `get_region_at_position` and `get_region_by_coord` recompute a region that needs it before they return it. `force_recompute_at_position` recomputes even a clean region.
 - `debug_show_squirrel_overlay` returns nothing unless the squirrel overlay is on, see below.

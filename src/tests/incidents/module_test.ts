@@ -284,13 +284,19 @@ describe("incidents", () => {
     assert.is_true(after.squirrel_unrest < before.squirrel_unrest);
   });
 
-  it("notes the squirrel death in the region but records no incident when the killer has no player", () => {
-    const position = { x: ORIGIN.x + 6, y: ORIGIN.y };
-
-    assert.is_nil(incidents.report_death(surface(), position, undefined, game.tick));
+  it("notes no squirrel death and no incident when a biter or a script kills a squirrel", () => {
+    const biter = track_entity(
+      surface().create_entity({ name: "small-biter", position: { x: ORIGIN.x - 10, y: ORIGIN.y }, force: "enemy" }),
+    );
+    assert.is_not_nil(biter);
+    const [, killed_by_biter] = spawn_squirrel();
+    const { position } = killed_by_biter;
+    assert.is_true(killed_by_biter.die("enemy", biter));
+    const [, killed_by_script] = spawn_at_origin();
+    assert.is_true(killed_by_script.die(player().force));
 
     assert.equal(0, recorded_incidents().length);
-    assert.equal(1, fresh_region_report(position).recent_squirrel_deaths);
+    assert.equal(0, fresh_region_report(position).recent_squirrel_deaths);
   });
 
   it("reports no rough handling of an entity that is not a squirrel", () => {
@@ -556,7 +562,7 @@ describe("incidents", () => {
   it("marks the place of a kill when no nest is near", () => {
     const position = { x: ORIGIN.x + 6, y: ORIGIN.y };
 
-    const incident = incidents.report_death(surface(), position, player(), game.tick)!;
+    const incident = incidents.report_death(surface(), position, player(), game.tick);
 
     assert.is_nil(incident.revenge_source);
     assert.same(position, incident.marker_position);
@@ -567,7 +573,6 @@ describe("incidents", () => {
     const gone = { valid: false } as LuaPlayer;
     const [squirrel_id] = spawn_squirrel_for_relocation();
 
-    assert.is_nil(incidents.report_death(surface(), ORIGIN, gone, game.tick));
     assert.is_nil(incidents.relocate(squirrel_id, gone, game.tick));
 
     assert.equal(0, recorded_incidents().length);

@@ -6,6 +6,7 @@ import type { LuaEntity, uint32 } from "factorio:runtime";
 import { set_region_values, set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as squirrels from "../../scripts/squirrels/module";
 import * as state_ops from "../../scripts/squirrels/state";
 import type { Region, SquirrelState } from "../../scripts/storage";
 
@@ -155,7 +156,8 @@ describe("squirrels.state of a damaged forest", () => {
     );
 
     assert.is_number(squirrel_id);
-    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", squirrel_id));
+    const { character, force } = game.players[1]!;
+    assert.is_true(squirrels.entity_for_squirrel_id(squirrel_id)!.die(force, character));
     assert.equal("grieving", current_state());
   });
 });

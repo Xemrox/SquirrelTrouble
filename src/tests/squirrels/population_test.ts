@@ -317,7 +317,8 @@ describe("squirrels.population in the game", () => {
     const before = squirrel_report();
 
     assert.is_true(before.squirrels.length >= 2);
-    assert.is_true(remote.call(constants.mod_name, "debug_kill_squirrel", before.squirrels[0]!.squirrel_id));
+    const { character, force } = player();
+    assert.is_true(squirrels.entity_for_squirrel_id(before.squirrels[0]!.squirrel_id)!.die(force, character));
 
     const after_loss = squirrel_report();
     const replenished = force_region_squirrels(BELT_ORIGIN);
