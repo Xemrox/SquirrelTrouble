@@ -40,6 +40,14 @@ _Avoid_: raid, scavenge
 A grown tree that squirrels can live in: any living vanilla tree, a nut tree, or a picked nut tree. Saplings and dead trunks are not living trees.
 _Avoid_: canopy tree, forest tree
 
+**Harvest**:
+The engineer or a robot takes the nuts from a nut tree by mining it. The tree becomes a picked nut tree and stays a living tree, so a harvest is not a tree loss.
+_Avoid_: picking, felling
+
+**Tree loss**:
+A living tree is gone for good, whether felled, killed, or removed in another way. The region remembers it for a while. Losing a sapling or a dead trunk is not a tree loss.
+_Avoid_: deforestation event, tree death
+
 **Variant**:
 One of the forms in which the same squirrel appears, such as a walking and a sitting squirrel. When the variant changes, it is still the same squirrel. A feeder has no variants: it is one entity, empty or filled.
 _Avoid_: swap, pose, skin
