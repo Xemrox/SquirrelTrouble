@@ -64,6 +64,30 @@ const describe = (diagnostic: ts.Diagnostic): string =>
     getNewLine: () => "\n",
   });
 
+/** Everything that starts another program. The tests replace it. */
+export interface Programs {
+  /** Builds the whole mod without changes, and returns the exit code. */
+  build: (folders: Folders) => number;
+  factorioTest: (args: string[]) => { status: number | null; stdout: string; stderr: string; error?: Error };
+  play: typeof play;
+}
+
+const PROGRAMS: Programs = {
+  build: (folders) => build(folders, (draft) => compile(draft, true)),
+  factorioTest: (args) =>
+    spawnSync(process.execPath, [path.join(ROOT, "node_modules/factorio-test-cli/cli.js"), ...args], {
+      cwd: ROOT,
+      encoding: "utf8",
+    }),
+  play,
+};
+
+/** Node reports a signal only after a program that blocked it, for example Ctrl+C, which stops that program too. */
+async function stopAfterSignal(signal: AbortSignal): Promise<void> {
+  await setImmediate();
+  signal.throwIfAborted();
+}
+
 type Write = (leftOut: ReadonlySet<string>) => string;
 
 /**
@@ -139,7 +163,12 @@ function addSwitch(mod: string): void {
 }
 
 /** Lets FactorioTest create a data directory with everything except our mod. */
-async function createData(factorio: string, folder: string, mod: string, signal: AbortSignal): Promise<string> {
+async function createData(
+  { factorio, signal }: Options,
+  folder: string,
+  mod: string,
+  factorioTest: Programs["factorioTest"],
+): Promise<string> {
   const data = path.join(folder, "data");
   const mods = path.join(data, "mods");
   fs.mkdirSync(mods, { recursive: true });
@@ -147,22 +176,11 @@ async function createData(factorio: string, folder: string, mod: string, signal:
   for (const name of fs.readdirSync(library).filter((entry) => entry.endsWith(".zip"))) {
     fs.copyFileSync(path.join(library, name), path.join(mods, name));
   }
-  const args = [
-    path.join(ROOT, "node_modules/factorio-test-cli/cli.js"),
-    "run",
-    "--factorio-path",
-    factorio,
-    "--data-directory",
-    data,
-    "--mod-path",
-    mod,
-    "--no-output-file",
-    "no test has this name",
-  ];
+  const args = ["run", "--factorio-path", factorio, "--data-directory", data, "--mod-path", mod];
   let output = "";
   // On a busy computer, Factorio sometimes needs more time than this program gives it.
   for (let attempt = 0; attempt < 5; attempt++) {
-    const { status, stdout, stderr, error } = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" });
+    const { status, stdout, stderr, error } = factorioTest([...args, "--no-output-file", "no test has this name"]);
     if (error) throw error;
     if (status === 0) {
       // A link to the mod.
@@ -170,9 +188,7 @@ async function createData(factorio: string, folder: string, mod: string, signal:
       return data;
     }
     output = stdout + stderr;
-    // Node reports a signal only now, for example Ctrl+C, which also stops FactorioTest.
-    await setImmediate();
-    signal.throwIfAborted();
+    await stopAfterSignal(signal);
   }
   throw new Error(`FactorioTest does not start:\n${output}`);
 }
@@ -212,13 +228,13 @@ export function findLimits(steps: number, ms: number, isPatient: boolean) {
   return { limit: Math.max(3000, 100 * steps), depth: 30_000, seconds: 60 + patience };
 }
 
-function createPlay(setup: Setup, mod: string, { reading }: Game, signal: AbortSignal): Play {
+function createPlay(start: typeof play, setup: Setup, mod: string, { reading }: Game, signal: AbortSignal): Play {
   return (change, tests, isPatient = false) => {
     const selected = tests ?? reading.passed;
     const steps = Math.max(reading.otherSteps, ...selected.map((test) => test.steps));
     const { seconds, ...limits } = findLimits(steps, sum(selected.map(({ ms }) => ms)), isPatient);
     const run = { mod, switch: { active: change, ...limits }, seconds };
-    return play(setup, { ...run, ...(tests && { tests: tests.map(({ path: name }) => name) }) }, signal);
+    return start(setup, { ...run, ...(tests && { tests: tests.map(({ path: name }) => name) }) }, signal);
   };
 }
 
@@ -279,113 +295,173 @@ export async function findGroups<Item extends { file: string }>(
   return found;
 }
 
+type TestChange = (change: string) => Promise<Verdict>;
+
+/** Returns a task for each change of a module. The last one reports the result, and the first error replaces it. */
+function createTasks(
+  { file, source, changes, leftOut }: Module,
+  testChange: TestChange,
+  report: Options["report"],
+  signal: AbortSignal,
+  countTested: () => void,
+): (() => Promise<void>)[] {
+  const verdicts = new Map<string, Verdict>();
+  let isBroken = false;
+  const finish = () => {
+    const mutants = changes.map((change): TestedChange => {
+      const { status, reason } = verdicts.get(change.id)!;
+      return { ...change, status, statusReason: reason };
+    });
+    report(file, { source, mutants, leftOut });
+  };
+  const fail = (change: Change, error: unknown) => {
+    if (signal.aborted) throw error;
+    // The other modules still get their results.
+    if (!isBroken) {
+      report(file, new Error(`${describeChange(file, change)}: ${toError(error).message}`, { cause: error }));
+    }
+    isBroken = true;
+  };
+  const run = async (change: Change) => {
+    if (isBroken) return;
+    try {
+      verdicts.set(change.id, await testChange(change.id));
+    } catch (error) {
+      fail(change, error);
+      return;
+    }
+    countTested();
+    if (verdicts.size === changes.length) finish();
+  };
+  if (changes.length === 0) finish();
+  return changes.map((change) => () => run(change));
+}
+
+const countChanges = (modules: Module[]) => sum(modules.map(({ changes }) => changes.length));
+
 /** Tests all changes, those of all modules in one queue, so that no worker waits for the last change of a module. */
 export async function testChanges(
   groups: Group[],
-  createTest: (group: Group, testFile: string) => (change: string) => Promise<Verdict>,
+  createTest: (group: Group, testFile: string) => TestChange,
   { workers, log, report }: Pick<Options, "workers" | "log" | "report">,
   stop: AbortController,
 ): Promise<void> {
-  const total = groups.flatMap(({ modules }) => modules.flatMap(({ changes }) => changes)).length;
+  const total = countChanges(groups.flatMap(({ modules }) => modules));
   let tested = 0;
+  const countTested = () => {
+    if (++tested % 50 === 0) log(`${tested} of ${total} changes tested`);
+  };
   const tasks = groups.flatMap((group) =>
-    group.modules.flatMap(({ file, source, changes, leftOut }) => {
-      const testChange = createTest(group, file.replace("src/scripts/", "tests/").replace(/\.ts$/, "_test"));
-      const verdicts = new Map<string, Verdict>();
-      let isBroken = false;
-      const finish = () => {
-        const mutants = changes.map((change): TestedChange => {
-          const { status, reason } = verdicts.get(change.id)!;
-          return { ...change, status, statusReason: reason };
-        });
-        report(file, { source, mutants, leftOut });
-      };
-      if (changes.length === 0) finish();
-      return changes.map((change) => async () => {
-        if (isBroken) return;
-        try {
-          verdicts.set(change.id, await testChange(change.id));
-        } catch (error) {
-          if (stop.signal.aborted) throw error;
-          // The other modules still get their results.
-          if (!isBroken) {
-            report(file, new Error(`${describeChange(file, change)}: ${toError(error).message}`, { cause: error }));
-          }
-          isBroken = true;
-          return;
-        }
-        if (++tested % 50 === 0) log(`${tested} of ${total} changes tested`);
-        if (verdicts.size === changes.length) finish();
-      });
+    group.modules.flatMap((module) => {
+      const testFile = module.file.replace("src/scripts/", "tests/").replace(/\.ts$/, "_test");
+      return createTasks(module, createTest(group, testFile), report, stop.signal, countTested);
     }),
   );
   await forEach(tasks, workers, stop, (task) => task());
 }
 
-async function measureIn(folder: string, files: string[], options: Options, stop: AbortController) {
-  const { factorio, log, report } = options;
-  // Copies, because somebody can save a file during the run.
-  for (const input of INPUTS) fs.cpSync(path.join(ROOT, input), path.join(folder, input), { recursive: true });
+/** Copies everything that the builds read, because somebody can save a file during the run. Returns the folders of the normal build. */
+function copyInputs(root: string, folder: string): Folders {
+  for (const input of INPUTS) fs.cpSync(path.join(root, input), path.join(folder, input), { recursive: true });
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(folder, "node_modules"), "junction");
-  const [typescript, normal] = [path.join(folder, "src"), path.join(folder, "normal")];
-  const folders: Folders = { source: typescript, mod: path.join(folder, "squirrel_madness"), output: normal };
-  const status = build(folders, (draft) => compile(draft, true));
-  // Node reports a signal only now, for example Ctrl+C, which also stops the build.
-  await setImmediate();
-  stop.signal.throwIfAborted();
-  if (status !== 0) throw new Error("The build of the mod failed");
+  return {
+    source: path.join(folder, "src"),
+    mod: path.join(folder, "squirrel_madness"),
+    output: path.join(folder, "normal"),
+  };
+}
 
-  const translated = path.join(folder, "translated");
-  const translate = createTranslator(typescript, translated);
+type Translate = ReturnType<typeof createTranslator>;
+
+/** Translates one module with its changes. `prefix` makes their ids different from those of the other modules. */
+export async function translateModule(
+  folder: string,
+  file: string,
+  prefix: string,
+  translate: Translate,
+  log: Options["log"],
+): Promise<Module> {
+  const source = fs.readFileSync(path.join(folder, file), "utf8").replaceAll("\r\n", "\n");
+  const { changes, write } = await instrument(source, prefix);
+  const reasons = translate(path.relative("src", file), changes, write);
+  const leftOut = changes
+    .filter(({ id }) => reasons.has(id))
+    .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
+  if (leftOut.length > 0) {
+    log(`${leftOut.length} of ${changes.length} changes do not count, because TypeScriptToLua cannot translate them:`);
+    for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
+  }
+  return { file, source, changes: changes.filter(({ id }) => !reasons.has(id)), leftOut };
+}
+
+/** Translates each module. One that does not work gets no result, and the others go on. */
+async function translateModules(
+  folder: string,
+  files: string[],
+  translate: Translate,
+  { log, report }: Options,
+  signal: AbortSignal,
+): Promise<Module[]> {
   const modules: Module[] = [];
   for (const [index, file] of files.entries()) {
-    await setImmediate();
-    stop.signal.throwIfAborted();
+    await stopAfterSignal(signal);
     try {
-      const source = fs.readFileSync(path.join(folder, file), "utf8").replaceAll("\r\n", "\n");
-      const { changes, write } = await instrument(source, `${index}:`);
-      const reasons = translate(path.relative("src", file), changes, write);
-      const leftOut = changes
-        .filter(({ id }) => reasons.has(id))
-        .map((change) => ({ ...change, reason: reasons.get(change.id)! }));
-      if (leftOut.length > 0) {
-        log(
-          `${leftOut.length} of ${changes.length} changes do not count, because TypeScriptToLua cannot translate them:`,
-        );
-        for (const change of leftOut) log(`  ${describeChange(file, change)}: ${change.reason}`);
-      }
-      modules.push({ file, source, changes: changes.filter(({ id }) => !reasons.has(id)), leftOut });
+      modules.push(await translateModule(folder, file, `${index}:`, translate, log));
     } catch (error) {
       report(file, toError(error));
     }
   }
+  return modules;
+}
+
+/** Creates a mod with the changes of these modules, and with the normal code of all others. */
+function combineModules(folder: string, normal: string, translated: string, modules: Module[]): string {
+  const mod = fs.mkdtempSync(path.join(folder, "changed-"));
+  fs.cpSync(normal, mod, { recursive: true });
+  for (const file of ["lualib_bundle.lua", ...modules.map((module) => toLua(path.relative("src", module.file)))]) {
+    fs.copyFileSync(path.join(translated, file), path.join(mod, file));
+  }
+  addSwitch(mod);
+  return mod;
+}
+
+async function measureIn(
+  folder: string,
+  files: string[],
+  options: Options,
+  stop: AbortController,
+  root: string,
+  programs: Programs,
+): Promise<void> {
+  const { factorio, log } = options;
+  const folders = copyInputs(root, folder);
+  const normal = folders.output;
+  const status = programs.build(folders);
+  await stopAfterSignal(stop.signal);
+  if (status !== 0) throw new Error("The build of the mod failed");
+
+  const translated = path.join(folder, "translated");
+  const translate = createTranslator(folders.source, translated);
+  const modules = await translateModules(folder, files, translate, options, stop.signal);
   if (modules.length === 0) return;
 
-  const setup: Setup = { factorio, data: await createData(factorio, folder, normal, stop.signal), folder };
-  const combine = (group: Module[]): string => {
-    const mod = fs.mkdtempSync(path.join(folder, "changed-"));
-    fs.cpSync(normal, mod, { recursive: true });
-    for (const file of ["lualib_bundle.lua", ...group.map((module) => toLua(path.relative("src", module.file)))]) {
-      fs.copyFileSync(path.join(translated, file), path.join(mod, file));
-    }
-    addSwitch(mod);
-    return mod;
-  };
+  const data = await createData({ ...options, signal: stop.signal }, folder, normal, programs.factorioTest);
+  const setup: Setup = { factorio, data, folder };
   const runAll = async (mods: string[]) => {
     const games = new Map<string, Game>();
     await forEach(mods, 2, stop, async (mod) => {
       const run = { mod, seconds: SUITE_SECONDS, ...(mod !== normal && { switch: { record: true } as const }) };
-      games.set(mod, await play(setup, run, stop.signal));
+      games.set(mod, await programs.play(setup, run, stop.signal));
     });
     return mods.map((mod) => games.get(mod)!);
   };
-  const count = modules.flatMap(({ changes }) => changes).length;
-  log(`${count} changes in ${modules.length} modules. All tests run without a change first.`);
-  const groups = await findGroups(modules, normal, combine, runAll, options);
+  log(`${countChanges(modules)} changes in ${modules.length} modules. All tests run without a change first.`);
+  const combineGroup = (group: Module[]) => combineModules(folder, normal, translated, group);
+  const groups = await findGroups(modules, normal, combineGroup, runAll, options);
   if (groups.length === 0) return;
   log(`${groups[0]!.first.reading.passed.length} tests passed. Now each change runs in its own game.`);
   const createTest = ({ mod, first }: Group, testFile: string) =>
-    createTester(createPlay(setup, mod, first, stop.signal), first.reading, testFile);
+    createTester(createPlay(programs.play, setup, mod, first, stop.signal), first.reading, testFile);
   await testChanges(groups, createTest, options, stop);
 }
 
@@ -402,14 +478,22 @@ export function createFolder(parent = os.tmpdir()): string {
   return fs.mkdtempSync(path.join(parent, PREFIX));
 }
 
-/** Measures modules, for example `src/scripts/util/position.ts`. The signal stops all games. An error counts for all modules. */
-export async function measureModules(files: string[], options: Options): Promise<void> {
+/**
+ * Measures modules, for example `src/scripts/util/position.ts`. The signal stops all games. An error counts for all modules.
+ * `root` is the folder with the code of the mod.
+ */
+export async function measureModules(
+  files: string[],
+  options: Options,
+  root = ROOT,
+  programs: Programs = PROGRAMS,
+): Promise<void> {
   const folder = createFolder();
   const stop = new AbortController();
   const abort = () => stop.abort(options.signal.reason);
   options.signal.addEventListener("abort", abort);
   try {
-    await measureIn(folder, files, options, stop);
+    await measureIn(folder, files, options, stop, root, programs);
   } finally {
     options.signal.removeEventListener("abort", abort);
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

@@ -11,8 +11,11 @@ import {
   createFolder as createRunFolder,
   findGroups,
   findLimits,
+  measureModules,
   testChanges,
+  translateModule,
   type Measured,
+  type Programs,
 } from "../mutation/measure.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -194,7 +197,7 @@ async function search(names: string[], isGood: (mod: string) => boolean) {
   const runs: string[][] = [];
   const errors = new Map<string, string>();
   const output: string[] = [];
-  const gameOf = (mod: string): Game => {
+  const playMod = (mod: string): Game => {
     const { reading } = new OutputReader();
     const passed = [{ path: "a", file: "", ms: 1, steps: 0 }];
     const failures = isGood(mod) ? [] : [`${mod} is broken`];
@@ -206,7 +209,7 @@ async function search(names: string[], isGood: (mod: string) => boolean) {
     (modules) => modules.map(({ file }) => file).join(""),
     async (mods) => {
       runs.push(mods);
-      return mods.map(gameOf);
+      return mods.map(playMod);
     },
     {
       log: (message) => output.push(message),
@@ -275,6 +278,259 @@ test("a new run removes the folders of runs that were killed long ago, and no ot
   );
 });
 
+const EVENT = "FACTORIO-TEST-EVENT:";
+const SUCCESS = "  36.268 Info RunTest.cpp:105: Test passed at tick 78686";
+const TEST_A = { path: "A > 1", source: { file: "__squirrel_madness__/tests/a_test.ts" } };
+
+/** What a game prints: one test passes or fails, and the switch says what it saw meanwhile. */
+function gameOf(messages: string[], errors?: string[]): Game {
+  const reader = new OutputReader(() => 0);
+  const lines = [
+    `${EVENT}${JSON.stringify({ type: "testStarted", test: TEST_A })}`,
+    ...messages.map((message) => `MUTATION:${message}`),
+    `${EVENT}${JSON.stringify({ type: errors ? "testFailed" : "testPassed", test: TEST_A, errors })}`,
+    `FACTORIO-TEST-RESULT:${errors ? "failed" : "passed"}`,
+    SUCCESS,
+  ];
+  for (const line of lines) reader.add(line);
+  return { reading: reader.reading, stuck: false, output: "" };
+}
+
+const STARTED = { status: 0, stdout: "", stderr: "" };
+
+/**
+ * A mod with two modules of one change each, and stand-ins for all other programs. No test notices the change in b.ts.
+ * It notes what each program got.
+ */
+function createRun(t: TestContext, { programs = {} }: { programs?: Partial<Programs> } = {}) {
+  const root = createFolder(t);
+  for (const file of ["tsconfig.base.json", "src/tsconfig.json"]) {
+    write(path.join(root, file), fs.readFileSync(path.join(ROOT, file), "utf8"));
+  }
+  write(path.join(root, "squirrel_madness/info.json"), "{}");
+  write(path.join(root, "src/scripts/a.ts"), "export const isOn = (a: boolean) =>\r\n  !a;\r\n");
+  write(path.join(root, "src/scripts/b.ts"), "export const isOff = (b: boolean) => !b;\n");
+
+  const runs: { run: Run; code: Record<string, string> }[] = [];
+  const starts: string[][] = [];
+  const results = new Map<string, Measured | Error>();
+  const output: string[] = [];
+  let folder = "";
+  const stop = new AbortController();
+  const all: Programs = {
+    build: ({ source, mod, output: normal }) => {
+      folder = path.dirname(normal);
+      // The other programs read copies, so a change during the run does not matter.
+      for (const copy of [source, mod]) assert.equal(path.dirname(copy), folder);
+      write(path.join(normal, "control.lua"), "-- control");
+      write(path.join(normal, "lualib_bundle.lua"), "-- few functions");
+      for (const name of ["a", "b"]) write(path.join(normal, `scripts/${name}.lua`), "-- normal");
+      return 0;
+    },
+    factorioTest: (args) => {
+      starts.push(args);
+      fs.symlinkSync(folder, path.join(folder, "data/mods/squirrel_madness"), "junction");
+      return STARTED;
+    },
+    play: async (_setup, run) => {
+      const read = (file: string) => fs.readFileSync(path.join(run.mod, file), "utf8");
+      const files = ["control.lua", "lualib_bundle.lua", "scripts/a.lua", "scripts/b.lua"];
+      runs.push({ run, code: Object.fromEntries(files.map((file) => [file, read(file)])) });
+      const isFound = run.switch !== undefined && "active" in run.switch && run.switch.active.startsWith("0:");
+      if (run.switch === undefined) return gameOf([]);
+      if ("record" in run.switch) return gameOf(["steps 8", ...idsIn(run.mod).map((id) => `reached ${id}`)]);
+      return gameOf(["active"], isFound ? ["Expected true"] : undefined);
+    },
+    ...programs,
+  };
+  const measure = (files: string[]) =>
+    measureModules(
+      files,
+      {
+        factorio: "/games/factorio",
+        workers: 2,
+        signal: stop.signal,
+        log: (message) => output.push(message),
+        report: (file, result) => results.set(file, result),
+      },
+      root,
+      all,
+    );
+  return { root, stop, runs, starts, results, output, measure, folder: () => folder };
+}
+
+/** The changes in a built mod. */
+const idsIn = (mod: string) =>
+  ["a", "b"].flatMap((name) => {
+    const code = fs.readFileSync(path.join(mod, `scripts/${name}.lua`), "utf8");
+    return [...code.matchAll(/mutation_active\("([^"]+)"\)/g)].map((match) => match[1]!);
+  });
+
+const [A, B] = ["src/scripts/a.ts", "src/scripts/b.ts"];
+const mutantsOf = (result: Measured | Error | undefined) => {
+  if (!result || result instanceof Error) throw result ?? new Error("no result");
+  return result.mutants;
+};
+const messageOf = (result: Measured | Error | undefined) => (result instanceof Error ? result.message : "no error");
+
+test("each change gets a game of its own, and each module its result", async (t) => {
+  const { runs, starts, results, output, measure, folder } = createRun(t);
+  await measure([A, B]);
+
+  assert.deepEqual(
+    [A, B].map((file) => [...new Set(mutantsOf(results.get(file)).map(({ status }) => status))]),
+    [["Killed"], ["Survived"]],
+  );
+  assert.equal(mutantsOf(results.get(A))[0]!.statusReason, "A > 1: Expected true");
+  const count = [A, B].flatMap((file) => mutantsOf(results.get(file))).length;
+  assert.deepEqual(output, [
+    `${count} changes in 2 modules. All tests run without a change first.`,
+    "1 tests passed. Now each change runs in its own game.",
+  ]);
+
+  const normal = runs.find(({ run }) => run.switch === undefined);
+  assert.equal(normal?.code["scripts/a.lua"], "-- normal");
+  assert.equal(normal.code["control.lua"], "-- control");
+  assert.equal(runs.filter(({ run }) => run.switch && "record" in run.switch).length, 1);
+  for (const { code } of runs.filter((game) => game !== normal)) {
+    assert.match(code["control.lua"]!, /^require\("scripts\.mutation_switch"\)\n-- control$/);
+    assert.match(code["scripts/a.lua"]!, /mutation_active\("0:/);
+    assert.match(code["scripts/b.lua"]!, /mutation_active\("1:/);
+    assert.match(code["lualib_bundle.lua"]!, /__TS__ArraySort/);
+  }
+  const single = runs.flatMap(({ run }) => (run.switch && "active" in run.switch ? [{ ...run, ...run.switch }] : []));
+  const ids = [A, B].flatMap((file) => mutantsOf(results.get(file)).map(({ id }) => id));
+  // One more game without a change proves that the test of a.ts also passes alone.
+  assert.deepEqual(single.map(({ active }) => active).toSorted(), [...ids, "none"].toSorted());
+  for (const { limit, depth, tests, seconds } of single) {
+    // The switch prints 8 steps for up to 10, and ten times more is an endless loop.
+    assert.deepEqual([limit, depth, tests, seconds], [100, 10_000, ["A > 1"], 60]);
+  }
+
+  assert.equal(starts.length, 1);
+  const args = starts[0]!;
+  assert.equal(args[args.indexOf("--factorio-path") + 1], "/games/factorio");
+  assert.equal(args[args.indexOf("--mod-path") + 1], path.join(folder(), "normal"));
+  assert.equal(fs.existsSync(folder()), false);
+});
+
+test("the games start from a data directory with FactorioTest and without our mod", async (t) => {
+  let mods: string[] = [];
+  const run = createRun(t, {
+    programs: {
+      play: async ({ data }) => {
+        mods = fs.readdirSync(path.join(data, "mods"));
+        return gameOf([], ["stop here"]);
+      },
+    },
+  });
+  await assert.rejects(run.measure([A]), /1 tests failed on the normal build/);
+  assert.equal(mods.length, 1);
+  assert.match(mods[0]!, /^factorio-test_.*\.zip$/);
+});
+
+test("the source of a result has the line breaks of Unix, as the positions of the changes", async (t) => {
+  const { results, measure } = createRun(t);
+  await measure([A]);
+  const result = results.get(A);
+  assert.ok(result && !(result instanceof Error));
+  assert.equal(result.source, "export const isOn = (a: boolean) =>\n  !a;\n");
+  assert.ok(result.mutants.some(({ location }) => location.start.line === 2));
+});
+
+test("a module that cannot be translated gets no result, and the others do", async (t) => {
+  const { root, results, measure } = createRun(t);
+  write(path.join(root, A), "export const a = /x/;");
+  await measure([A, B]);
+  assert.match(messageOf(results.get(A)), /not because of a single change/);
+  assert.equal(mutantsOf(results.get(B))[0]!.status, "Survived");
+});
+
+test("no game starts when no module can be translated", async (t) => {
+  const { starts, runs, results, measure } = createRun(t);
+  await measure(["src/scripts/missing.ts"]);
+  assert.match(messageOf(results.get("src/scripts/missing.ts")), /ENOENT/);
+  assert.deepEqual([starts, runs], [[], []]);
+});
+
+test("a build that fails stops the command", async (t) => {
+  const { starts, measure } = createRun(t, { programs: { build: () => 1 } });
+  await assert.rejects(measure([A]), /The build of the mod failed/);
+  assert.deepEqual(starts, []);
+});
+
+test("a stopped build is reported as stopped, and not as a build that failed", async (t) => {
+  const run = createRun(t, {
+    programs: {
+      build: () => {
+        run.stop.abort(new Error("Stopped by SIGINT"));
+        return 1;
+      },
+    },
+  });
+  await assert.rejects(run.measure([A]), /Stopped by SIGINT/);
+});
+
+test("FactorioTest gets several attempts to start, and then the command fails with its output", async (t) => {
+  let attempts = 0;
+  const factorioTest = () => ({ status: 1, stdout: "too slow\n", stderr: `attempt ${++attempts}` });
+  const { runs, measure } = createRun(t, { programs: { factorioTest } });
+  await assert.rejects(measure([A]), /FactorioTest does not start:\ntoo slow\nattempt 5$/);
+  assert.deepEqual(runs, []);
+});
+
+test("a stopped FactorioTest does not start again", async (t) => {
+  let attempts = 0;
+  const run = createRun(t, {
+    programs: {
+      factorioTest: () => {
+        attempts++;
+        run.stop.abort(new Error("Stopped by SIGINT"));
+        return { status: null, stdout: "", stderr: "" };
+      },
+    },
+  });
+  await assert.rejects(run.measure([A]), /Stopped by SIGINT/);
+  assert.equal(attempts, 1);
+});
+
+test("a FactorioTest that cannot run at all is an error at once", async (t) => {
+  let attempts = 0;
+  const factorioTest = () => {
+    attempts++;
+    return { ...STARTED, error: new Error("spawn ENOENT") };
+  };
+  await assert.rejects(createRun(t, { programs: { factorioTest } }).measure([A]), /spawn ENOENT/);
+  assert.equal(attempts, 1);
+});
+
+test("a change that TypeScriptToLua cannot translate is in the output and in the result, but does not count", async (t) => {
+  const folder = createFolder(t);
+  write(path.join(folder, A), "export const isOn = (a: boolean) =>\n  !a;\n");
+  const output: string[] = [];
+  const files: string[] = [];
+  const { changes, leftOut } = await translateModule(
+    folder,
+    A,
+    "0:",
+    (file, all) => {
+      files.push(file);
+      return new Map(all.filter(({ replacement }) => replacement === "a").map(({ id }) => [id, "Unsupported"]));
+    },
+    (message) => output.push(message),
+  );
+  assert.deepEqual(files, ["scripts/a.ts"]);
+  assert.deepEqual(
+    leftOut.map(({ replacement, reason }) => [replacement, reason]),
+    [["a", "Unsupported"]],
+  );
+  assert.ok(changes.length > 0 && changes.every(({ replacement }) => replacement !== "a"));
+  assert.deepEqual(output, [
+    `1 of ${changes.length + 1} changes do not count, because TypeScriptToLua cannot translate them:`,
+    `  ${A}:2 "a": Unsupported`,
+  ]);
+});
+
 test("only the names of the given tests match the patterns", () => {
   assert.deepEqual(toPatterns(["a > it's 50% (of b-c)"]), ["^a %> it%'s 50%% %(of b%-c%)$"]);
 });
@@ -328,7 +584,6 @@ const isRunning = (pid: number) => {
 };
 // A script with `#!` does not start on Windows.
 const posix = { skip: process.platform === "win32" };
-const SUCCESS = "  36.268 Info RunTest.cpp:105: Test passed at tick 78686";
 const FAILED = 'FACTORIO-TEST-EVENT:{"type":"testFailed","test":{"path":"a"},"errors":["wrong"]}';
 
 test("a game gets the tests and the change, and leaves no files", posix, async (t) => {
