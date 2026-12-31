@@ -2,7 +2,7 @@
 
 Two gates go beyond `pnpm test`. The **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. Both measure the mod in `src/scripts/` and our tools in `tooling/`. [AGENTS.md](../AGENTS.md#checks) says which change needs which gate, and the [README](../README.md#setup) has the setup. In WSL, mutation tests of the mod also need [a Factorio for Linux](../README.md#mutation-tests-in-wsl).
 
-**All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. So nothing measures a push, and you run the gates before it.
+**All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. So nothing measures a push, and you run the gates yourself, [once for the whole work](../AGENTS.md#slow-checks), before its last push.
 
 ## CRAP check
 
@@ -92,7 +92,7 @@ The start condition `isStarted(import.meta)`, from [is-started.ts](../tooling/is
 
 ## Mutation check
 
-`pnpm run check:mutation` runs the mutation tests of each module and tool that changed since your branch left `main`, also when only its test changed. Uncommitted changes count too. Run it once, when your change is finished and all other checks pass. Most modules need a few minutes, the largest about 15.
+`pnpm run check:mutation` runs the mutation tests of each module and tool that changed since your branch left `main`, also when only its test changed. Uncommitted changes count too. Run it [once for the whole work](../AGENTS.md#slow-checks), when all other checks pass. Most modules need a few minutes, the largest about 15.
 
 **Work with several pushes:** run the check once, on the last commit and before its push. It compares with `origin/main`, which already contains the earlier pushes, so name the last commit before the work:
 
@@ -110,7 +110,13 @@ The check fails in these cases, and prints the survivors:
 - **The whole file scores below 80 %.**
 - **A file has no result**, or the file or one of its tests changed while the check ran.
 
-**Only a last line with `0 failed` counts as passed**, because pnpm can report a stopped check as a success. Add tests for the survivors, and run the check again until it passes. Never change the target, and never change code only to raise the score.
+**Only a last line with `0 failed` counts as passed**, because pnpm can report a stopped check as a success. Add tests for the survivors, and run the check again for only the files that failed, until they pass:
+
+```bash
+pnpm run check:mutation --since <commit before the work> <file>...
+```
+
+The files that passed need no second run, unless you changed them or their tests since. If you changed code for this, run the other checks of that change again too. Never change the target, and never change code only to raise the score.
 
 ### Harmless survivors
 
@@ -123,7 +129,7 @@ When the remaining survivors leave the behavior unchanged, no test can bring the
   "reason": "The survivors change only the color of an effect."
   ```
 
-A person must approve each new `harmless` text and each new `reason`, so ask the user in the chat before you commit it. Then run the check again until it passes. In a pull request, for example from another contributor, the job `Excuses for weak tests` asks for the label `harmless-approved`. Agents never set this label.
+A person must approve each new `harmless` text and each new `reason`, so ask the user in the chat before you commit it. Then run the check again for these files until it passes. In a pull request, for example from another contributor, the job `Excuses for weak tests` asks for the label `harmless-approved`. Agents never set this label.
 
 ### Baseline of the mutation scores
 

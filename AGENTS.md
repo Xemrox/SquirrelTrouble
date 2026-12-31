@@ -32,31 +32,37 @@
 
 ### Checks
 
-While you work, run the smallest command that covers the change. Before a push, run all checks of each row that fits:
+While you work, run the smallest command that covers the change. Before a push, and before you hand a part of the work back, run the checks under "Each push" in each row that fits. Run those under "Once, at the end" only when [the whole work is complete](#slow-checks):
 
-| You changed | Run |
-|---|---|
-| `src/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test` |
-| `src/scripts/` | the row above, `pnpm run check:crap`, and at the end `pnpm run check:mutation` |
-| only the tests of a module in `src/scripts/` | the row for `src/`, and at the end `pnpm run check:mutation` |
-| `tooling/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
-| `tools/tests/` | `pnpm run check:ts`, `pnpm run test:node` |
-| sprites or locale | `pnpm run test:node` |
-| other files in `squirrel_madness/` | `pnpm test` |
-| a sprite or sound added, renamed, or removed | also `pnpm run test:tooling`, which checks the files in the release zip |
-| only documentation | none, but try each command and link that you changed |
+| You changed | Each push | Once, at the end |
+|---|---|---|
+| `src/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test` | |
+| `src/scripts/` | the row above | `pnpm run check:crap`, then `pnpm run check:mutation` |
+| only the tests of a module in `src/scripts/` | the row for `src/` | `pnpm run check:mutation` |
+| `tooling/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test` | `pnpm run check:crap:node`, or `check:crap` if a row above asks for it, then `pnpm run check:mutation` |
+| `tools/tests/` | `pnpm run check:ts`, `pnpm run test:node` | |
+| sprites or locale | `pnpm run test:node` | |
+| other files in `squirrel_madness/` | `pnpm test` | |
+| a sprite or sound added, renamed, or removed | also `pnpm run test:tooling`, which checks the files in the release zip | |
+| only documentation | none, but try each command and link that you changed | |
 
 - **One group of tests:** `node tooling/test-factorio.ts run "incidents"`. All commands are in [docs/typescript.md](docs/typescript.md#commands).
 - **Start Factorio only through these commands**, also for a quick experiment: write a temporary test, run it, and delete it. Pass extra game options with `--factorio-args`.
 - **`check:crap`** finds complex functions that are badly tested, and includes `check:crap:node`. It passes only when its last line says `0 above 15`. When it fails, add tests or split the function: [docs/quality-gates.md](docs/quality-gates.md#crap-check).
-- **`check:mutation`** measures whether the tests notice wrong code, in your changed lines and in the whole file. Run it in the background, once the implementation is complete and all other checks pass. Only a last line with `0 failed` counts as passed.
-  - **Several pushes for one package or spec:** run it [once for all of them](docs/quality-gates.md#mutation-check), before the last push, with `--since <commit before the work>`.
-  - **A score below 80 %**, in your changed lines or in the whole file: add tests for the survivors that it prints, and run it again. [`pnpm run test:mutation <file>`](docs/quality-gates.md#mutation-tests) measures one file. Never change the target, and never change code only to raise the score.
+- **`check:mutation`** measures whether the tests notice wrong code, in your changed lines and in the whole file. Run it in the background. Only a last line with `0 failed` counts as passed.
+  - **A score below 80 %**, in your changed lines or in the whole file: add tests for the survivors that it prints, and run it again [for only the files that failed](docs/quality-gates.md#mutation-check). [`pnpm run test:mutation <file>`](docs/quality-gates.md#mutation-tests) measures one file. Never change the target, and never change code only to raise the score.
   - **Only harmless survivors are left:** [write the reason](docs/quality-gates.md#harmless-survivors) and tell it to the user. Commit it only after the user approved it in the chat.
-- **Work directly on `main`**, without pull requests. Push only when every check of the change is green for the code that you push: the check has ended, and you have read its result. Only `check:mutation` can wait for the last push. When a check cannot run on this machine, tell the user before you push.
+- **Work directly on `main`**, without pull requests. Push only when every check of the change is green for the code that you push: the check has ended, and you have read its result. Only the [slow checks](#slow-checks) can wait for the last push. When a check cannot run on this machine, tell the user before you push.
 - **All GitHub Actions are off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done, so no check runs after a push. Do not move their files back without the user.
 - Keep the zip in `tools/factorio-test/`: [its README](tools/factorio-test/README.md) says why it is committed.
 - On WSL with a Windows `factorio.exe`, Factorio logs and errors show Windows paths (`C:\…`). Convert them with `wslpath -u` before reading the files.
+
+### Slow checks
+
+`check:crap`, `check:crap:node` and `check:mutation` run once for the whole work, such as a package or a spec, and not for each ticket, commit or push:
+
+- **When:** after the last ticket is merged and the findings of the review are fixed, before the last push. First CRAP, then mutation with [`--since <commit before the work>`](docs/quality-gates.md#mutation-check).
+- **Who:** with several agents, only the one that finishes the whole work. An agent with one ticket, or one that merges, does not run them, and says so in its report. Work without tickets is finished by the agent that does it.
 
 ### Tests
 
