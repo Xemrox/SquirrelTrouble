@@ -7,6 +7,7 @@ import type {
   MapPosition,
   uint32,
 } from "factorio:runtime";
+import { handle, type Handlers } from "../event_binding";
 import type { TrackedTree } from "../storage";
 import * as lifecycle from "./lifecycle";
 import * as seeding from "./seeding";
@@ -80,3 +81,14 @@ export const maybe_show_harvest_hint: (this: void, player_index: uint32 | undefi
   tutorials.maybe_show_harvest_hint;
 export const on_research_finished: (this: void, research: LuaTechnology | undefined) => void =
   tutorials.on_research_finished;
+
+export const handlers: Handlers = {
+  events: [
+    handle([defines.events.on_chunk_generated], (event) => {
+      seeding.seed_chunk(event.surface, event.position, event.area);
+    }),
+    handle([defines.events.on_research_finished], (event) => {
+      tutorials.on_research_finished(event.research);
+    }),
+  ],
+};

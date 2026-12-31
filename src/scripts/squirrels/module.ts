@@ -12,6 +12,7 @@ import type {
   uint32,
 } from "factorio:runtime";
 import * as constants from "../constants";
+import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
 import type { SquirrelRecord, SquirrelState, StorageBeforeEnsure } from "../storage";
 import * as belt_ops from "./belt";
@@ -190,6 +191,14 @@ export const selection_overlay_state: (
   entity: LuaEntity | undefined,
   tick?: uint32,
 ) => SquirrelOverlayState | undefined = view_ops.selection_overlay_state;
+
+export const handlers: Handlers = {
+  events: [
+    handle([defines.events.on_chunk_generated], (event) => {
+      population_ops.seed_chunk_population(event.surface, event.position, event.area, game.tick);
+    }),
+  ],
+};
 
 /** Calls `on_tick` for each tick of the time, without the game loop. It begins after the start tick. */
 export function debug_advance_runtime(duration: uint32, start_tick?: uint32): SquirrelDebugReport {

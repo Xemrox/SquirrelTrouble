@@ -18,8 +18,12 @@ A module that several stages load, such as [constants.ts](../src/scripts/constan
 
 - Before you handle an event that the mod does not use yet, look it up in `events.html`, which also names its filter.
 - Prefer event-driven bookkeeping and scheduled region updates over broad scans on every tick.
-- [runtime.ts](../src/scripts/runtime.ts) registers each event, custom input and `on_nth_tick` interval once. A handler there is a dispatcher: it validates the event, filters by entity, input or context, and calls the package. Extend the existing dispatcher for a new reaction.
-- Extend the event filter too. For example, `on_entity_damaged` fires only for calm and sitting squirrels, so a reaction to damage on another entity never runs until that entity is in the filter.
+- For a new reaction, add a handler to the `handlers` that your package exports, with `handle()` from [event_binding.ts](../src/scripts/event_binding.ts). A custom input goes to `inputs`, by its name. When the package is new, also add it to the list in [runtime.ts](../src/scripts/runtime.ts), or its events never arrive. Importing a file registers nothing.
+- Several packages can handle the same event. Their handlers run in the order of the list in `runtime.ts`. When the order matters, write the reason beside the package there.
+- `handle_entities()` also takes filters, by the name or the type of the entity. A handler gets only what its own filters allow, and the binding builds the filter of the event from all handlers. So a filter saves time only when each handler of the event has one.
+- When a built, removed, cloned, moved or damaged entity matters to several packages, its reaction is in [entity_events.ts](../src/scripts/entity_events.ts). Add the entity to the filters there too. For example, `on_entity_damaged` arrives only for calm and sitting squirrels.
+- The steps of `on_init` and `on_configuration_changed` are in `runtime.ts`, because their order goes back and forth between the packages.
+- A handler must be the same for all players, or a joining player desyncs. So never choose handlers by the state of the game. [ADR 0001](adr/0001-own-event-binding.md) has the reasons for our own binding.
 
 ## Entities, players and surfaces
 

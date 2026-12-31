@@ -1,5 +1,6 @@
-import type { LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+import type { CustomInputEvent, LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
+import type { Handlers } from "../event_binding";
 import * as regions from "../regions/module";
 import * as relocation from "../relocation";
 import * as retaliation from "../retaliation/module";
@@ -208,3 +209,12 @@ export function relocate_selected_squirrel(player: LuaPlayer, tick: uint32): Inc
 
   return relocate(squirrel_id, player, tick);
 }
+
+function on_relocation_input(event: CustomInputEvent): void {
+  const player = game.get_player(event.player_index);
+  if (player) relocate_selected_squirrel(player, event.tick);
+}
+
+export const handlers: Handlers = {
+  inputs: { [constants.names.relocation_input]: on_relocation_input },
+};

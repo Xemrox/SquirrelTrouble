@@ -16,6 +16,7 @@ import type {
   uint32,
   uint64,
 } from "factorio:runtime";
+import { handle, type Handlers } from "./event_binding";
 
 // From scripts/regions/: factors, events, store, and queue.
 
@@ -707,6 +708,21 @@ export function ensure(): void {
 function drop_entries<Name extends keyof StoredTables>(name: Name, is_gone: IsGone): void {
   TABLES[name](name, is_gone);
 }
+
+/** These events can come before the first periodic refresh of an old save, so a key can still be missing. */
+export const handlers: Handlers = {
+  events: [
+    handle<object>(
+      [
+        defines.events.on_chunk_generated,
+        defines.events.on_surface_deleted,
+        defines.events.on_surface_cleared,
+        defines.events.on_research_finished,
+      ],
+      ensure,
+    ),
+  ],
+};
 
 export function drop_surfaces(is_gone: IsGone): void {
   for (const [name] of pairs(TABLES)) drop_entries(name, is_gone);

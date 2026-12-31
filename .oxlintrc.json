@@ -83,23 +83,23 @@
           "error",
           {
             "property": "on_event",
-            "message": "Register the event in the module scripts/runtime and call your function from there. A second registration for the same event silently replaces the first one."
+            "message": "Add the function to the `handlers` that your package exports, and list the package in scripts/runtime. Only scripts/event_binding registers events: a second registration for the same event silently replaces the first one."
           },
           {
             "property": "on_nth_tick",
-            "message": "Register the function in the module scripts/runtime. A second registration for the same interval silently replaces the first one."
+            "message": "Add the function to the `handlers` that your package exports, and list the package in scripts/runtime. Only scripts/event_binding registers functions: a second registration for the same interval silently replaces the first one."
           },
           {
             "property": "on_init",
-            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+            "message": "Add the function to the `handlers` that your package exports, and list the package in scripts/runtime. Only scripts/event_binding registers functions: a second registration silently replaces the first one."
           },
           {
             "property": "on_load",
-            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+            "message": "The mod needs no on_load, because it registers the same handlers in each game. When that changes, add on_load to `Handlers` in scripts/event_binding: a second registration silently replaces the first one."
           },
           {
             "property": "on_configuration_changed",
-            "message": "Register the function in the module scripts/runtime. A second registration silently replaces the first one."
+            "message": "Add the function to the `handlers` that your package exports, and list the package in scripts/runtime. Only scripts/event_binding registers functions: a second registration silently replaces the first one."
           },
           {
             "property": "get_entity_by_unit_number",
@@ -131,7 +131,7 @@
     },
     {
       // The one place that registers events. The other entry of the list above still applies.
-      "files": ["src/scripts/runtime.ts"],
+      "files": ["src/scripts/event_binding.ts"],
       "rules": {
         "no-restricted-properties": [
           "error",

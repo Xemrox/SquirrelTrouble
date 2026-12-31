@@ -70,9 +70,9 @@ function lint(t: TestContext, files: Record<string, string>): string[] {
 // Each line of `bad` breaks the rule once, and no line of `good` does. The advice is in the message or the help of the rule.
 const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: string[]; good: string[] }[] = [
   {
-    name: "events are registered only in the runtime module",
+    name: "events are registered only in the module event_binding",
     rule: "eslint(no-restricted-properties)",
-    advice: /Register the (event|function) in the module scripts\/runtime/,
+    advice: /scripts\/event_binding/,
     bad: [
       "script.on_event(defines.events.on_tick, f);",
       "script.on_nth_tick(60, f);",
@@ -96,7 +96,7 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     rule: "eslint(no-restricted-properties)",
     advice: /Store the LuaEntity itself/,
     // This file may register events, but the other entry of the rule still applies.
-    file: "src/scripts/runtime.ts",
+    file: "src/scripts/event_binding.ts",
     bad: ["f(() => game.get_entity_by_unit_number(1));", "f(() => { const { get_entity_by_unit_number } = game; });"],
     good: [
       "script.on_event(defines.events.on_tick, f);",
@@ -480,9 +480,15 @@ test("modules can use the types of each other in a circle, because only types di
   assert.deepEqual(lint(t, files), []);
 });
 
-test("an event that another file registers is found in each folder, also without the runtime module", (t) => {
+test("an event that another file registers is found in each folder, also in the runtime module", (t) => {
   const code = "script.on_event(defines.events.on_tick, () => {});\n";
-  const files = ["src/control.ts", "src/scripts/a/b.ts", "src/migrations/a.ts", "src/tests/a_test.ts"];
+  const files = [
+    "src/control.ts",
+    "src/scripts/runtime.ts",
+    "src/scripts/a/b.ts",
+    "src/migrations/a.ts",
+    "src/tests/a_test.ts",
+  ];
 
   assert.deepEqual(
     lint(t, Object.fromEntries(files.map((file) => [file, code]))),

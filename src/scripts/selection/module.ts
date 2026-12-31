@@ -1,5 +1,6 @@
-import type { LuaPlayer, uint32 } from "factorio:runtime";
+import type { CustomInputEvent, LuaPlayer, OnSelectedEntityChangedEvent, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
+import { handle, type Handlers } from "../event_binding";
 import * as feeder from "./feeder";
 import type { SelectionView } from "./lifecycle";
 import * as squirrel from "./squirrel";
@@ -36,3 +37,17 @@ export function refresh_overlays(tick: uint32): void {
 
   for (const view of views) view.refresh_all(tick);
 }
+
+function on_selected_entity_changed(event: OnSelectedEntityChangedEvent): void {
+  update_for_player(game.get_player(event.player_index), event.tick);
+}
+
+function on_survey_input(event: CustomInputEvent): void {
+  const player = game.get_player(event.player_index);
+  if (player) survey.run_for_player(player);
+}
+
+export const handlers: Handlers = {
+  events: [handle([defines.events.on_selected_entity_changed], on_selected_entity_changed)],
+  inputs: { [constants.names.survey_input]: on_survey_input },
+};

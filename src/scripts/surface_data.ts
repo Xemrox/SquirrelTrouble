@@ -1,4 +1,5 @@
 import type { uint32 } from "factorio:runtime";
+import { handle, type Handlers } from "./event_binding";
 import * as squirrels from "./squirrels/module";
 import * as storage_lib from "./storage";
 
@@ -16,3 +17,11 @@ export function remove(surface_index: uint32): void {
 export function remove_of_missing_surfaces(): void {
   remove_data((index) => game.surfaces[index] === undefined);
 }
+
+export const handlers: Handlers = {
+  events: [
+    handle([defines.events.on_surface_deleted, defines.events.on_surface_cleared], (event) => {
+      remove(event.surface_index);
+    }),
+  ],
+};

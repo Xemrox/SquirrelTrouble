@@ -6,7 +6,7 @@ The mod does not handle the events marked with ✗. Note in the commit message w
 
 ## Players can place it
 
-- Does each way to build it create the record? Events: `on_built_entity`, `on_robot_built_entity`, `script_raised_built`, `script_raised_revive`, `on_space_platform_built_entity` ✗, `on_entity_cloned`. For the last one, add the entity to its filter in `src/scripts/runtime.ts`.
+- Does each way to build it create the record? Events: `on_built_entity`, `on_robot_built_entity`, `script_raised_built`, `script_raised_revive`, `on_space_platform_built_entity` ✗, `on_entity_cloned`. For the last one, add the entity to its filter in `src/scripts/entity_events.ts`.
 - Does it keep its quality from item to entity and back?
 - Do the pipette, undo after mining, and the ghost after destruction work?
 - Does a blueprint contain it, with its wires, also to neighbors that are still ghosts?
@@ -40,7 +40,7 @@ The old entity goes away without an event. Does anything still point to it: reco
 
 - Does old state go away: fear, target, goal, ride?
 - Does it change from the index of the old region to that of the new one?
-- What if another mod moves it? Event: `script_raised_teleported`. Add the entity to its filter in `src/scripts/runtime.ts` when its record holds a position.
+- What if another mod moves it? Event: `script_raised_teleported`. Add the entity to its filter in `src/scripts/entity_events.ts` when its record holds a position.
 - Squirrels only: does it stay when no player is near? `remove_distant_squirrels` skips only records with `relocated`.
 
 ## It is removed or disappears, or you store data about it
