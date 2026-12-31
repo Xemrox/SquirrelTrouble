@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findHarmless, listModScripts, updateBaseline, type Entry } from "../mutation-baseline.ts";
+import { findHarmless, listModScripts, main, updateBaseline, type Entry } from "../mutation-baseline.ts";
 import type { Results } from "../mutation-results.ts";
 
 const A = "src/scripts/a.ts";
@@ -36,7 +36,7 @@ function inFolder(t: TestContext) {
   return {
     baselineFile,
     read: (): Record<string, Entry> => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
-    update: (list: Partial<Results>[], scripts = [A, B], tools?: string[]) => {
+    update: (list: Partial<Results>[], scripts = [A, B], tools: string[] = []) => {
       const run = path.join(folder, `run-${(runs += 1)}`);
       fs.mkdirSync(run);
       list.forEach((result, index) => {
@@ -95,7 +95,7 @@ test("the results of a single script change only the entry of that script", (t) 
 
   const file = path.join(path.dirname(baselineFile), "a.json");
   fs.writeFileSync(file, JSON.stringify(results(A, 95, { commit: LATER, survivors: [] })));
-  updateBaseline(baselineFile, [A, B], [file]);
+  updateBaseline(baselineFile, [A, B], [file], []);
 
   assert.deepEqual(read()[A], { commit: LATER, score: 95, mutants: 1000, noticed: 950, timedOut: 0, survivors: [] });
   assert.deepEqual(read()[B], before[B]);
@@ -281,4 +281,25 @@ test("the weakest script comes first, and so does the one with the largest share
       `  20 of 1000 changes, score between 68 % and 70 %  ${TOOL_A}`,
     ].join("\n"),
   );
+});
+
+test("the command stores the results and prints one line for each message, lists the modules, or explains its use", (t) => {
+  const { baselineFile, read } = inFolder(t);
+  const file = path.join(path.dirname(baselineFile), "result.json");
+  fs.writeFileSync(file, JSON.stringify(results(TOOL_A, 70)));
+  const log: string[] = [];
+  const errors: string[] = [];
+  const out = { log: (text: string) => log.push(text), error: (text: string) => errors.push(text) };
+  const run = (...args: string[]) => main(args, { baseline: baselineFile, scripts: [A], tools: [TOOL_A], out });
+
+  assert.equal(run("--list"), 0);
+  assert.equal(run(), 1);
+  assert.equal(fs.existsSync(baselineFile), false);
+  assert.equal(run(file), 0);
+  assert.deepEqual(Object.keys(read()), [TOOL_A]);
+  assert.deepEqual(log, [
+    JSON.stringify([A]),
+    `Updated 1 of 2 scripts\nNot in the baseline yet:\n  ${A}\nBelow 80 % without a reason:\n  70.0 %  ${TOOL_A}`,
+  ]);
+  assert.deepEqual(errors, ["Usage: node tooling/mutation-baseline.ts <JSON file or folder>... | --list"]);
 });

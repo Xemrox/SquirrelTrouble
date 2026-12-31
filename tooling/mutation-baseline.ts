@@ -92,12 +92,7 @@ function format(baseline: Baseline): string {
 }
 
 /** Returns the lines to print. The baseline must hold all `scripts`, and can hold `tools`. */
-export function updateBaseline(
-  baselineFile: string,
-  scripts: string[],
-  inputs: string[],
-  tools: string[] = [],
-): string[] {
+export function updateBaseline(baselineFile: string, scripts: string[], inputs: string[], tools: string[]): string[] {
   const known = [...scripts, ...tools];
   const results = readResults(inputs, known);
   const baseline: Baseline = fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {};
@@ -149,14 +144,26 @@ export function updateBaseline(
   return output;
 }
 
-if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-  const args = process.argv.slice(2);
-  if (args.length === 0) {
-    console.error("Usage: node tooling/mutation-baseline.ts <JSON file or folder>... | --list");
-    process.exitCode = 1;
-  } else if (args[0] === "--list") {
-    console.log(JSON.stringify(listModScripts()));
-  } else {
-    console.log(updateBaseline(BASELINE, listModScripts(), args, listTools()).join("\n"));
-  }
+/** The tests replace them. */
+export interface Options {
+  baseline?: string;
+  scripts?: string[];
+  tools?: string[];
+  out?: Pick<Console, "log" | "error">;
 }
+
+/** Returns the exit code. */
+export function main(
+  args: string[],
+  { baseline = BASELINE, scripts = listModScripts(), tools = listTools(), out = console }: Options = {},
+): number {
+  if (args.length === 0) {
+    out.error("Usage: node tooling/mutation-baseline.ts <JSON file or folder>... | --list");
+    return 1;
+  }
+  if (args[0] === "--list") out.log(JSON.stringify(scripts));
+  else out.log(updateBaseline(baseline, scripts, args, tools).join("\n"));
+  return 0;
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));
