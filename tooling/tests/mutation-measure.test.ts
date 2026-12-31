@@ -129,6 +129,34 @@ test("a change without a clear result is an error of its module only, which is r
   ]);
 });
 
+test("after an error of a module, none of its other changes starts a game", async () => {
+  const started: string[] = [];
+  const group = {
+    modules: [moduleOf("a", 20)],
+    mod: "1",
+    first: { reading: new OutputReader().reading, stuck: false, output: "" },
+  };
+  const createTest = () => async (change: string) => {
+    started.push(change);
+    throw new Error("no memory");
+  };
+  const options = { workers: 1, log: () => {}, report: () => {} };
+  await testChanges([group], createTest, options, new AbortController());
+  assert.deepEqual(started, ["a:0"]);
+});
+
+test("a long run says after each 50 changes how far it is", async () => {
+  const group = {
+    modules: [moduleOf("a", 60), moduleOf("b", 45)],
+    mod: "1",
+    first: { reading: new OutputReader().reading, stuck: false, output: "" },
+  };
+  const output: string[] = [];
+  const options = { workers: 4, log: (message: string) => output.push(message), report: () => {} };
+  await testChanges([group], () => async () => ({ status: "Survived", reason: "" }), options, new AbortController());
+  assert.deepEqual(output, ["50 of 105 changes tested", "100 of 105 changes tested"]);
+});
+
 test("a signal stops the changes, and is not an error of a module", async () => {
   const stop = new AbortController();
   const run = testAll(async () => {
@@ -299,6 +327,7 @@ function gameOf(messages: string[], errors?: string[]): Game {
   return { reading: reader.reading, stuck: false, output: "" };
 }
 
+const STAGES = ["settings.lua", "settings-final-fixes.lua", "data.lua", "data-updates.lua", "control.lua"];
 const STARTED = { status: 0, stdout: "", stderr: "" };
 
 /**
@@ -325,7 +354,7 @@ function createRun(t: TestContext, { programs = {} }: { programs?: Partial<Progr
       folder = path.dirname(normal);
       // The other programs read copies, so a change during the run does not matter.
       for (const copy of [source, mod]) assert.equal(path.dirname(copy), folder);
-      write(path.join(normal, "control.lua"), "-- control");
+      for (const stage of STAGES) write(path.join(normal, stage), `-- ${stage}`);
       write(path.join(normal, "lualib_bundle.lua"), "-- few functions");
       for (const name of ["a", "b"]) write(path.join(normal, `scripts/${name}.lua`), "-- normal");
       return 0;
@@ -337,7 +366,7 @@ function createRun(t: TestContext, { programs = {} }: { programs?: Partial<Progr
     },
     play: async (_setup, run) => {
       const read = (file: string) => fs.readFileSync(path.join(run.mod, file), "utf8");
-      const files = ["control.lua", "lualib_bundle.lua", "scripts/a.lua", "scripts/b.lua"];
+      const files = [...STAGES, "lualib_bundle.lua", "scripts/a.lua", "scripts/b.lua"];
       runs.push({ run, code: Object.fromEntries(files.map((file) => [file, read(file)])) });
       const isFound = run.switch !== undefined && "active" in run.switch && run.switch.active.startsWith("0:");
       if (run.switch === undefined) return gameOf([]);
@@ -393,10 +422,10 @@ test("each change gets a game of its own, and each module its result", async (t)
 
   const normal = runs.find(({ run }) => run.switch === undefined);
   assert.equal(normal?.code["scripts/a.lua"], "-- normal");
-  assert.equal(normal.code["control.lua"], "-- control");
+  for (const stage of STAGES) assert.equal(normal.code[stage], `-- ${stage}`);
   assert.equal(runs.filter(({ run }) => run.switch && "record" in run.switch).length, 1);
   for (const { code } of runs.filter((game) => game !== normal)) {
-    assert.match(code["control.lua"]!, /^require\("scripts\.mutation_switch"\)\n-- control$/);
+    for (const stage of STAGES) assert.equal(code[stage], `require("scripts.mutation_switch")\n-- ${stage}`);
     assert.match(code["scripts/a.lua"]!, /mutation_active\("0:/);
     assert.match(code["scripts/b.lua"]!, /mutation_active\("1:/);
     assert.match(code["lualib_bundle.lua"]!, /__TS__ArraySort/);
@@ -411,8 +440,10 @@ test("each change gets a game of its own, and each module its result", async (t)
   }
 
   assert.equal(starts.length, 1);
-  const args = starts[0]!;
+  const [command, ...args] = starts[0]!;
+  assert.equal(command, "run");
   assert.equal(args[args.indexOf("--factorio-path") + 1], "/games/factorio");
+  assert.equal(args[args.indexOf("--data-directory") + 1], path.join(folder(), "data"));
   assert.equal(args[args.indexOf("--mod-path") + 1], path.join(folder(), "normal"));
   assert.equal(fs.existsSync(folder()), false);
 });
