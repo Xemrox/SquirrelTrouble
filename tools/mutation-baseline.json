@@ -318,7 +318,7 @@
       {"line":212,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"LogicalOperator","original":"incident.destination_region_x !== undefined && incident.destination_region_y !== undefined","replacement":"incident.destination_region_x !== undefined || incident.destination_region_y !== undefined"},
       {"line":212,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_x !== undefined","replacement":"true"},
       {"line":212,"column":53,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_y !== undefined","replacement":"true"},
-      {"line":241,"column":6,"code":"if (author) tag.last_user = author;","operator":"ConditionalExpression","original":"author","replacement":"true"},
+      {"line":241,"column":6,"code":"if (author) tag.last_user = author;","operator":"ConditionalExpression","original":"author","replacement":"true","harmless":"Without an author, the changed code sets the field to nil, which in Lua is the same as leaving it out."},
       {"line":297,"column":8,"code":"if (incident.revenge_source) alert_revenge_source(player, surface, incident, message);","operator":"ConditionalExpression","original":"incident.revenge_source","replacement":"true"}
     ]
   },
@@ -696,7 +696,7 @@
     "survivors": [
       {"line":17,"column":6,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"ConditionalExpression","original":"!commandable","replacement":"false"},
       {"line":17,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""},
-      {"line":25,"column":6,"code":"if (target) command.destination_entity = target;","operator":"ConditionalExpression","original":"target","replacement":"true"},
+      {"line":25,"column":6,"code":"if (target) command.destination_entity = target;","operator":"ConditionalExpression","original":"target","replacement":"true","harmless":"Without a target, the changed code sets the field to nil, which in Lua is the same as leaving it out."},
       {"line":35,"column":6,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"ConditionalExpression","original":"!commandable","replacement":"false"},
       {"line":35,"column":40,"code":"if (!commandable) error(string.format(\"Expected squirrel entity '%s' to be commandable\", entity.name));","operator":"StringLiteral","original":"\"Expected squirrel entity '%s' to be commandable\"","replacement":"\"\""}
     ]
