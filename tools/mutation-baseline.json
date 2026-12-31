@@ -1,6 +1,6 @@
 {
   "src/scripts/debug/module.ts": {
-    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
     "score": 98.7,
     "mutants": 241,
     "noticed": 238,
@@ -12,16 +12,15 @@
     ]
   },
   "src/scripts/entity_events.ts": {
-    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
-    "score": 98.1,
-    "mutants": 218,
-    "noticed": 214,
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
+    "score": 98.4,
+    "mutants": 199,
+    "noticed": 196,
     "timedOut": 0,
     "survivors": [
-      {"line":63,"column":8,"code":"if (event.name === defines.events.on_entity_died) {","operator":"ConditionalExpression","original":"event.name === defines.events.on_entity_died","replacement":"true"},
-      {"line":76,"column":10,"code":"if (event.player_index !== undefined) habitat.maybe_show_harvest_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
-      {"line":108,"column":8,"code":"if (event.player_index !== undefined) habitat.maybe_show_sapling_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
-      {"line":164,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
+      {"line":64,"column":8,"code":"if (event.name === defines.events.on_entity_died) {","operator":"ConditionalExpression","original":"event.name === defines.events.on_entity_died","replacement":"true"},
+      {"line":91,"column":8,"code":"if (event.player_index !== undefined) habitat.maybe_show_sapling_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
+      {"line":147,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
     ]
   },
   "src/scripts/event_binding.ts": {
@@ -88,7 +87,7 @@
     ]
   },
   "src/scripts/habitat/lifecycle.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
     "score": 97.4,
     "mutants": 235,
     "noticed": 229,
@@ -103,12 +102,22 @@
     ]
   },
   "src/scripts/habitat/module.ts": {
-    "commit": "351b57e35c40378f25d02f74907727ba53589fab",
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
     "score": 100,
     "mutants": 8,
     "noticed": 8,
     "timedOut": 0,
     "survivors": []
+  },
+  "src/scripts/habitat/removal.ts": {
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
+    "score": 95,
+    "mutants": 20,
+    "noticed": 19,
+    "timedOut": 0,
+    "survivors": [
+      {"line":28,"column":6,"code":"if (name === names.nut_tree_harvested) lifecycle.unregister_harvested_nut_tree(surface.index, position);","operator":"ConditionalExpression","original":"name === names.nut_tree_harvested","replacement":"true"}
+    ]
   },
   "src/scripts/habitat/seeding.ts": {
     "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
@@ -149,7 +158,7 @@
     ]
   },
   "src/scripts/habitat/tutorials.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
     "score": 100,
     "mutants": 88,
     "noticed": 88,
