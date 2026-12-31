@@ -142,9 +142,9 @@ describe("regions.recompute submodule", () => {
     region.last_updated_tick = 1000;
 
     // still fresh: just before the interval elapses
-    assert.is_false(recompute.region_needs_recompute(region, 1000 + constants.region_update_interval - 1));
+    assert.is_false(recompute.region_needs_recompute(region, 1000 + constants.region_max_age - 1));
     // exactly at the interval it goes stale
-    assert.is_true(recompute.region_needs_recompute(region, 1000 + constants.region_update_interval));
+    assert.is_true(recompute.region_needs_recompute(region, 1000 + constants.region_max_age));
   });
 
   it("recomputes and clears the dirty flag, stamping the update tick", () => {
@@ -172,11 +172,11 @@ describe("regions.recompute submodule", () => {
       surface(),
       REGION_X,
       REGION_Y,
-      5000 + constants.region_update_interval,
+      5000 + constants.region_max_age,
     );
     // the empty region has no real trees, so the recompute overwrites the poke
     assert.equal(0, refreshed.tree_count);
-    assert.equal(5000 + constants.region_update_interval, refreshed.last_updated_tick);
+    assert.equal(5000 + constants.region_max_age, refreshed.last_updated_tick);
   });
 
   it("drops tree-loss events older than the recent window during recompute", () => {
@@ -292,7 +292,7 @@ describe("regions.recompute submodule", () => {
 
     for (const index of $range(1, limit + 5)) {
       region.dirty = true;
-      recompute.recompute_region(surface(), REGION_X, REGION_Y, index * constants.region_update_interval);
+      recompute.recompute_region(surface(), REGION_X, REGION_Y, index * constants.pollution_sample_interval);
     }
 
     assert.equal(limit, region.pollution_samples.length);
@@ -321,13 +321,13 @@ describe("regions.recompute submodule", () => {
     // for example, the engineer fells one tree after another
     surface().clear_pollution();
     let region = polluted;
-    for (const tick of $range(9001, 9000 + constants.region_update_interval - 1, 20)) {
+    for (const tick of $range(9001, 9000 + constants.pollution_sample_interval - 1, 20)) {
       region = recompute.recompute_region(surface(), REGION_X, REGION_Y, tick);
     }
     assert.equal(pollution, region.pollution);
     assert.equal(0, region.instant_pollution);
 
-    region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000 + constants.region_update_interval);
+    region = recompute.recompute_region(surface(), REGION_X, REGION_Y, 9000 + constants.pollution_sample_interval);
     assert.is_true(region.pollution < pollution);
   });
 
@@ -410,7 +410,7 @@ describe("regions.recompute submodule", () => {
     const { pollution } = recompute.ensure_region_recomputed(surface(), REGION_X, REGION_Y, TICK);
     surface().clear_pollution();
 
-    const later = TICK + constants.region_update_interval + 1;
+    const later = TICK + constants.region_max_age + 1;
     const region = recompute.ensure_region_recomputed(surface(), REGION_X, REGION_Y, later);
 
     assert.equal(later, region.last_updated_tick);

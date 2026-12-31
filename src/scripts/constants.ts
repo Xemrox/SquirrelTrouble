@@ -6,7 +6,8 @@ export const primary_surface_name = "nauvis";
 export const region_chunk_span = 2;
 export const chunk_size = 32;
 export const region_tile_span = region_chunk_span * chunk_size;
-export const region_update_interval = 60 * 10;
+/** The values of a region are calculated again when they are this old. */
+export const region_max_age = 60 * 10;
 export const active_region_radius = 2;
 export const region_refresh_batch_size = 3;
 export const metric_min = 0;
@@ -15,6 +16,8 @@ export const stocked_feeder_threshold = 20;
 export const feeder_visual_stock_threshold = 1;
 export const feeder_visual_update_interval = 15;
 export const recent_tree_loss_window = 60 * 60 * 5;
+/** At most one sample of the pollution of a region enters its average in this time. */
+export const pollution_sample_interval = 60 * 10;
 export const pollution_sample_limit = 18;
 export const full_canopy_tree_count = 72;
 export const nut_tree_bonus_per_tree = 4;
@@ -49,7 +52,10 @@ export const survey_cluster_min_tree_count = 6;
 export const survey_cluster_seed_search_radius = 1;
 export const survey_cluster_search_radius = 1;
 export const survey_overlay_refresh_interval = 60;
+/** How often the mod forgets what is over, and lets the trees grow whose time has come. */
+export const cleanup_interval = 60 * 10;
 export const squirrel_update_interval = 20;
+/** How often the mod looks for squirrels that vanished without an event. */
 export const squirrel_cleanup_interval = 60 * 5;
 export const squirrel_active_region_radius = 1;
 export const squirrel_spawn_batch_per_update = 1;

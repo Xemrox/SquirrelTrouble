@@ -25,15 +25,15 @@ function sample_region_pollution(surface: LuaSurface, area: BoundingBox): number
 }
 
 // A region is recomputed whenever it changes, for example for every felled tree.
-// Only one sample per update interval enters the average, so that the average
-// covers a fixed time.
+// Only one sample per pollution_sample_interval enters the average, so that the
+// average covers a fixed time.
 function note_pollution(region: Region, pollution: number, tick: uint32): number {
   const samples = region.pollution_samples;
   region.instant_pollution = math_ops.round_tenths(pollution);
 
   if (
     region.last_pollution_sample_tick !== undefined &&
-    tick - region.last_pollution_sample_tick < constants.region_update_interval
+    tick - region.last_pollution_sample_tick < constants.pollution_sample_interval
   ) {
     return region.pollution;
   }
@@ -226,7 +226,7 @@ export function region_needs_recompute(region: Partial<Region>, tick?: uint32): 
 
   if (region.last_updated_tick === undefined || region.last_updated_tick <= 0) return true;
 
-  return current_tick - region.last_updated_tick >= constants.region_update_interval;
+  return current_tick - region.last_updated_tick >= constants.region_max_age;
 }
 
 export function ensure_region_recomputed(surface: LuaSurface, region_x: int32, region_y: int32, tick?: uint32): Region {

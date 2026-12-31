@@ -308,7 +308,7 @@ describe("choice of the relocation destination", () => {
   });
 
   it("calculates regions again that are too old at the given tick", () => {
-    const tick = game.tick + constants.region_update_interval;
+    const tick = game.tick + constants.region_max_age;
 
     relocation.find_destination(surface(), ORIGIN, tick);
 

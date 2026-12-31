@@ -239,7 +239,7 @@ describe("regions refresh queue", () => {
 
   it("uses the given tick to decide which regions are due", () => {
     const { tick } = game;
-    const later = tick + constants.region_update_interval;
+    const later = tick + constants.region_max_age;
     regions.get_region_report_at_position(surface(), POSITION, { fresh: true, tick });
 
     assert.is_true(queue.enqueue_if_active(surface().index, POSITION, later));

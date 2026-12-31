@@ -9,7 +9,7 @@ const SPAN = constants.region_tile_span;
 // The center of the region 23,23.
 const ORIGIN = { x: 23.5 * SPAN, y: 23.5 * SPAN };
 const TICK = 900000;
-const LATER = TICK + constants.region_update_interval;
+const LATER = TICK + constants.region_max_age;
 
 function build(name: string, dx: number, dy: number, nuts = 0): void {
   const entity = surface().create_entity({

@@ -158,10 +158,10 @@ describe("region ecology metrics", () => {
   it("uses a rolling pollution average in exact reports", () => {
     surface().clear_pollution();
 
-    // A region takes one pollution sample per update interval.
+    // A region takes one pollution sample per pollution_sample_interval.
     let { tick } = game;
     function report_after_interval(): RegionReport {
-      tick += constants.region_update_interval;
+      tick += constants.pollution_sample_interval;
       return regions.get_region_report_at_position(surface(), FOREST_ORIGIN, { fresh: true, tick });
     }
 

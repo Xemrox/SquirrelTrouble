@@ -190,11 +190,11 @@ describe("order of the region refresh", () => {
     old_regions.set(`${REGION},${REGION - 1}`, { dirty: false });
     old_regions.set(`${REGION},${REGION + 1}`, {
       dirty: false,
-      last_updated_tick: tick - constants.region_update_interval + 1,
+      last_updated_tick: tick - constants.region_max_age + 1,
     });
     old_regions.set(`${REGION + 1},${REGION}`, {
       dirty: false,
-      last_updated_tick: tick - constants.region_update_interval,
+      last_updated_tick: tick - constants.region_max_age,
     });
     storage.regions.set(surface().index, old_regions);
 

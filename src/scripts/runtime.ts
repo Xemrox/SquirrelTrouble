@@ -86,7 +86,7 @@ function on_tick(event: OnTickEvent): void {
 const game_loop: Handlers = {
   on_init,
   on_configuration_changed,
-  on_nth_tick: { interval: constants.region_update_interval, run: on_periodic_refresh },
+  on_nth_tick: { interval: constants.cleanup_interval, run: on_periodic_refresh },
   events: [handle([defines.events.on_tick], on_tick)],
 };
 

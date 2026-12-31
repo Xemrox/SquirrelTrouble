@@ -150,7 +150,7 @@ export function fill_region_with_forest(region_x: int32, region_y: int32, spacin
 /**
  * Sets the values of a region, so that a test of a decision needs no trees. Every value that is not named
  * gets its default. The region counts as just calculated, so the mod uses the values as they are for
- * constants.region_update_interval ticks, or until something changes the region.
+ * constants.region_max_age ticks, or until something changes the region.
  */
 export function set_region_values(region_x: int32, region_y: int32, values: Partial<Region>): void {
   const surface_index = surface().index;
