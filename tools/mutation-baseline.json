@@ -1,14 +1,25 @@
 {
   "src/scripts/debug/module.ts": {
-    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
-    "score": 98.7,
-    "mutants": 241,
-    "noticed": 238,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 98.4,
+    "mutants": 262,
+    "noticed": 258,
     "timedOut": 0,
     "survivors": [
-      {"line":172,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
-      {"line":183,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
-      {"line":189,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"}
+      {"line":46,"column":2,"code":"delayed_tasks.run_due(tick);","operator":"CallExpression","original":"delayed_tasks.run_due(tick);","replacement":";"},
+      {"line":196,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":207,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
+      {"line":213,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"}
+    ]
+  },
+  "src/scripts/delayed_tasks.ts": {
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 98,
+    "mutants": 51,
+    "noticed": 50,
+    "timedOut": 0,
+    "survivors": [
+      {"line":46,"column":6,"code":"if (!stored.delayed_tasks) ensure();","operator":"ConditionalExpression","original":"!stored.delayed_tasks","replacement":"true"}
     ]
   },
   "src/scripts/entity_kinds.ts": {
@@ -83,32 +94,31 @@
     ]
   },
   "src/scripts/habitat/lifecycle.ts": {
-    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
-    "score": 97.4,
-    "mutants": 235,
-    "noticed": 229,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 96.8,
+    "mutants": 224,
+    "noticed": 217,
     "timedOut": 0,
     "survivors": [
-      {"line":43,"column":33,"code":"(first_id === undefined || entry_id < first_id)","operator":"EqualityOperator","original":"entry_id < first_id","replacement":"entry_id <= first_id"},
-      {"line":124,"column":6,"code":"if (replacements.length === 0) return 0;","operator":"ConditionalExpression","original":"replacements.length === 0","replacement":"false"},
-      {"line":143,"column":14,"code":"if (replacement.name === constants.names.nut_tree_harvested) {","operator":"ConditionalExpression","original":"replacement.name === constants.names.nut_tree_harvested","replacement":"true"},
-      {"line":157,"column":42,"code":"for (const index of $range(write_index, replacements.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"replacements.length - 1","replacement":"replacements.length + 1"},
-      {"line":281,"column":16,"code":"const known = source_id !== undefined ? entries.get(source_id) : undefined;","operator":"ConditionalExpression","original":"source_id !== undefined","replacement":"true"},
-      {"line":294,"column":16,"code":"const known = old_id !== undefined ? entries.get(old_id) : undefined;","operator":"ConditionalExpression","original":"old_id !== undefined","replacement":"true"}
+      {"line":84,"column":33,"code":"(first_id === undefined || entry_id < first_id)","operator":"EqualityOperator","original":"entry_id < first_id","replacement":"entry_id <= first_id"},
+      {"line":97,"column":16,"code":"const entry = tree_id !== undefined ? entries.get(tree_id) : undefined;","operator":"ConditionalExpression","original":"tree_id !== undefined","replacement":"true"},
+      {"line":98,"column":6,"code":"if (tree_id !== undefined && entry) remove_entry(kind, tree_id, entry);","operator":"LogicalOperator","original":"tree_id !== undefined && entry","replacement":"tree_id !== undefined || entry"},
+      {"line":98,"column":6,"code":"if (tree_id !== undefined && entry) remove_entry(kind, tree_id, entry);","operator":"ConditionalExpression","original":"tree_id !== undefined","replacement":"true"},
+      {"line":125,"column":21,"code":"if (!entry) return false;","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":212,"column":16,"code":"const known = source_id !== undefined ? entries.get(source_id) : undefined;","operator":"ConditionalExpression","original":"source_id !== undefined","replacement":"true"},
+      {"line":260,"column":90,"code":"replacement.task_id = schedule_replacement(replacement.surface_index, replacement_id, tick + 1);","operator":"ArithmeticOperator","original":"tick + 1","replacement":"tick - 1"}
     ]
   },
   "src/scripts/habitat/module.ts": {
-    "commit": "0d7abaf6e82471420eedff0eb7a2f91c3ae1f67f",
-    "score": 97.2,
-    "mutants": 36,
-    "noticed": 35,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 100,
+    "mutants": 44,
+    "noticed": 44,
     "timedOut": 0,
-    "survivors": [
-      {"line":65,"column":8,"code":"if (tree.name !== names.nut_sapling) return;","operator":"ConditionalExpression","original":"tree.name !== names.nut_sapling","replacement":"false"}
-    ]
+    "survivors": []
   },
   "src/scripts/habitat/removal.ts": {
-    "commit": "ef7c0b4680ed6a5c27824997518bcc110e270ecb",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 95,
     "mutants": 20,
     "noticed": 19,
@@ -277,7 +287,7 @@
     "survivors": []
   },
   "src/scripts/regions/queue.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 91.3,
     "mutants": 162,
     "noticed": 148,
@@ -300,7 +310,7 @@
     ]
   },
   "src/scripts/regions/recompute.ts": {
-    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 97.8,
     "mutants": 138,
     "noticed": 135,
@@ -320,7 +330,7 @@
     "survivors": []
   },
   "src/scripts/relocation.ts": {
-    "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 93.6,
     "mutants": 79,
     "noticed": 74,
@@ -333,85 +343,90 @@
       {"line":62,"column":49,"code":"if (left.region_x !== right.region_x) return left.region_x < right.region_x;","operator":"EqualityOperator","original":"left.region_x < right.region_x","replacement":"left.region_x <= right.region_x"}
     ]
   },
+  "src/scripts/repeating_jobs.ts": {
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 100,
+    "mutants": 9,
+    "noticed": 9,
+    "timedOut": 0,
+    "survivors": []
+  },
   "src/scripts/retaliation/feedback.ts": {
-    "commit": "89c261175609eea3bd2acc9248348df8cc9ad0c4",
-    "score": 90.3,
-    "mutants": 229,
-    "noticed": 207,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 91.3,
+    "mutants": 255,
+    "noticed": 233,
     "timedOut": 0,
     "survivors": [
-      {"line":28,"column":43,"code":"stored.squirrel_retaliation_feedback ??= [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
-      {"line":63,"column":6,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"!(surface && surface.valid && revenge_source)","replacement":"false"},
-      {"line":63,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"surface && surface.valid && revenge_source","replacement":"true"},
-      {"line":63,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"LogicalOperator","original":"surface && surface.valid && revenge_source","replacement":"surface && surface.valid || revenge_source"},
-      {"line":63,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"surface && surface.valid","replacement":"true"},
-      {"line":63,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"LogicalOperator","original":"surface && surface.valid","replacement":"surface || surface.valid"},
-      {"line":72,"column":8,"code":"if (entity.valid) return entity;","operator":"ConditionalExpression","original":"entity.valid","replacement":"true"},
-      {"line":80,"column":8,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"ConditionalExpression","original":"candidate.valid && tag_number !== undefined","replacement":"true"},
-      {"line":80,"column":8,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"LogicalOperator","original":"candidate.valid && tag_number !== undefined","replacement":"candidate.valid || tag_number !== undefined"},
-      {"line":80,"column":27,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"ConditionalExpression","original":"tag_number !== undefined","replacement":"true"},
-      {"line":94,"column":18,"code":"let destroyed = false;","operator":"BooleanLiteral","original":"false","replacement":"true"},
-      {"line":97,"column":8,"code":"if (candidate.valid) {","operator":"ConditionalExpression","original":"candidate.valid","replacement":"true"},
-      {"line":101,"column":27,"code":"const matches_text = expected_text === undefined || candidate.text === expected_text;","operator":"ConditionalExpression","original":"expected_text === undefined","replacement":"false"},
-      {"line":104,"column":20,"code":"destroyed = true;","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":128,"column":22,"code":"const surface = entry.surface_index === undefined ? undefined : game.surfaces[entry.surface_index];","operator":"ConditionalExpression","original":"entry.surface_index === undefined","replacement":"false"},
-      {"line":151,"column":10,"code":"if (player && player.valid) REMOVE[entry.kind](entry, player);","operator":"ConditionalExpression","original":"player && player.valid","replacement":"true"},
-      {"line":158,"column":42,"code":"for (const index of $range(write_index, feedback.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"feedback.length - 1","replacement":"feedback.length + 1"},
-      {"line":212,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"LogicalOperator","original":"incident.destination_region_x !== undefined && incident.destination_region_y !== undefined","replacement":"incident.destination_region_x !== undefined || incident.destination_region_y !== undefined"},
-      {"line":212,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_x !== undefined","replacement":"true"},
-      {"line":212,"column":53,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_y !== undefined","replacement":"true"},
-      {"line":241,"column":6,"code":"if (author) tag.last_user = author;","operator":"ConditionalExpression","original":"author","replacement":"true","harmless":"Without an author, the changed code sets the field to nil, which in Lua is the same as leaving it out."},
-      {"line":297,"column":8,"code":"if (incident.revenge_source) alert_revenge_source(player, surface, incident, message);","operator":"ConditionalExpression","original":"incident.revenge_source","replacement":"true"}
+      {"line":29,"column":43,"code":"stored.squirrel_retaliation_feedback ??= [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":73,"column":6,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"!(surface && surface.valid && revenge_source)","replacement":"false"},
+      {"line":73,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"surface && surface.valid && revenge_source","replacement":"true"},
+      {"line":73,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"LogicalOperator","original":"surface && surface.valid && revenge_source","replacement":"surface && surface.valid || revenge_source"},
+      {"line":73,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"ConditionalExpression","original":"surface && surface.valid","replacement":"true"},
+      {"line":73,"column":8,"code":"if (!(surface && surface.valid && revenge_source)) return undefined;","operator":"LogicalOperator","original":"surface && surface.valid","replacement":"surface || surface.valid"},
+      {"line":82,"column":8,"code":"if (entity.valid) return entity;","operator":"ConditionalExpression","original":"entity.valid","replacement":"true"},
+      {"line":90,"column":8,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"ConditionalExpression","original":"candidate.valid && tag_number !== undefined","replacement":"true"},
+      {"line":90,"column":8,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"LogicalOperator","original":"candidate.valid && tag_number !== undefined","replacement":"candidate.valid || tag_number !== undefined"},
+      {"line":90,"column":27,"code":"if (candidate.valid && tag_number !== undefined && candidate.tag_number === tag_number) {","operator":"ConditionalExpression","original":"tag_number !== undefined","replacement":"true"},
+      {"line":104,"column":18,"code":"let destroyed = false;","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":107,"column":8,"code":"if (candidate.valid) {","operator":"ConditionalExpression","original":"candidate.valid","replacement":"true"},
+      {"line":111,"column":27,"code":"const matches_text = expected_text === undefined || candidate.text === expected_text;","operator":"ConditionalExpression","original":"expected_text === undefined","replacement":"false"},
+      {"line":114,"column":20,"code":"destroyed = true;","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":138,"column":22,"code":"const surface = entry.surface_index === undefined ? undefined : game.surfaces[entry.surface_index];","operator":"ConditionalExpression","original":"entry.surface_index === undefined","replacement":"false"},
+      {"line":163,"column":10,"code":"if (player && player.valid) REMOVE[entry.kind](entry, player);","operator":"ConditionalExpression","original":"player && player.valid","replacement":"true"},
+      {"line":170,"column":42,"code":"for (const index of $range(write_index, feedback.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"feedback.length - 1","replacement":"feedback.length + 1"},
+      {"line":242,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"LogicalOperator","original":"incident.destination_region_x !== undefined && incident.destination_region_y !== undefined","replacement":"incident.destination_region_x !== undefined || incident.destination_region_y !== undefined"},
+      {"line":242,"column":6,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_x !== undefined","replacement":"true"},
+      {"line":242,"column":53,"code":"if (incident.destination_region_x !== undefined && incident.destination_region_y !== undefined) {","operator":"ConditionalExpression","original":"incident.destination_region_y !== undefined","replacement":"true"},
+      {"line":272,"column":6,"code":"if (author) tag.last_user = author;","operator":"ConditionalExpression","original":"author","replacement":"true","harmless":"Without an author, the changed code sets the field to nil, which in Lua is the same as leaving it out."},
+      {"line":329,"column":8,"code":"if (incident.revenge_source) alert_revenge_source(player, surface, incident, message);","operator":"ConditionalExpression","original":"incident.revenge_source","replacement":"true"}
     ]
   },
   "src/scripts/retaliation/module.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 100,
-    "mutants": 0,
-    "noticed": 0,
+    "mutants": 4,
+    "noticed": 4,
     "timedOut": 0,
     "survivors": []
   },
   "src/scripts/retaliation/waves.ts": {
-    "commit": "1a4baee3927ba1b1f28293528542d5d921a0e031",
-    "score": 88,
-    "mutants": 175,
-    "noticed": 154,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 88.7,
+    "mutants": 178,
+    "noticed": 158,
     "timedOut": 0,
     "survivors": [
-      {"line":59,"column":42,"code":"for (const index of $range(write_index, kept.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"kept.length - 1","replacement":"kept.length + 1"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid && surface && surface.valid","replacement":"true"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid && surface && surface.valid","replacement":"enemy_force && enemy_force.valid && surface || surface.valid"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid && surface","replacement":"true"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid && surface","replacement":"enemy_force && enemy_force.valid || surface"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid","replacement":"true"},
-      {"line":124,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid","replacement":"enemy_force || enemy_force.valid"},
-      {"line":166,"column":112,"code":"surface.find_non_colliding_position(unit_name, anchor, constants.retaliation_wave_spawn_search_radius, 0.5, true) ??","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":172,"column":6,"code":"true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":197,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
-      {"line":198,"column":17,"code":"raise_built: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
-      {"line":201,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"ConditionalExpression","original":"unit && unit.valid && unit.commandable","replacement":"true"},
-      {"line":201,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"LogicalOperator","original":"unit && unit.valid && unit.commandable","replacement":"unit && unit.valid || unit.commandable"},
-      {"line":201,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"true"},
-      {"line":201,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"LogicalOperator","original":"unit && unit.valid","replacement":"unit || unit.valid"},
-      {"line":204,"column":13,"code":"} else if (unit && unit.valid) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"true"},
-      {"line":204,"column":13,"code":"} else if (unit && unit.valid) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"false"},
-      {"line":204,"column":13,"code":"} else if (unit && unit.valid) {","operator":"LogicalOperator","original":"unit && unit.valid","replacement":"unit || unit.valid"},
-      {"line":204,"column":33,"code":"} else if (unit && unit.valid) {","operator":"BlockStatement","original":"{ … } #c6150056","replacement":"{}"},
-      {"line":205,"column":4,"code":"unit.destroy();","operator":"CallExpression","original":"unit.destroy();","replacement":";"},
-      {"line":213,"column":6,"code":"if (!wave) return undefined;","operator":"ConditionalExpression","original":"!wave","replacement":"false"}
+      {"line":72,"column":42,"code":"for (const index of $range(write_index, kept.length - 1)) kept[index] = undefined;","operator":"ArithmeticOperator","original":"kept.length - 1","replacement":"kept.length + 1"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid && surface && surface.valid","replacement":"true"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid && surface && surface.valid","replacement":"enemy_force && enemy_force.valid && surface || surface.valid"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid && surface","replacement":"true"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid && surface","replacement":"enemy_force && enemy_force.valid || surface"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"ConditionalExpression","original":"enemy_force && enemy_force.valid","replacement":"true"},
+      {"line":140,"column":6,"code":"if (enemy_force && enemy_force.valid && surface && surface.valid) {","operator":"LogicalOperator","original":"enemy_force && enemy_force.valid","replacement":"enemy_force || enemy_force.valid"},
+      {"line":182,"column":112,"code":"surface.find_non_colliding_position(unit_name, anchor, constants.retaliation_wave_spawn_search_radius, 0.5, true) ??","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":188,"column":6,"code":"true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":213,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":214,"column":17,"code":"raise_built: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":217,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"ConditionalExpression","original":"unit && unit.valid && unit.commandable","replacement":"true"},
+      {"line":217,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"LogicalOperator","original":"unit && unit.valid && unit.commandable","replacement":"unit && unit.valid || unit.commandable"},
+      {"line":217,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"true"},
+      {"line":217,"column":6,"code":"if (unit && unit.valid && unit.commandable) {","operator":"LogicalOperator","original":"unit && unit.valid","replacement":"unit || unit.valid"},
+      {"line":220,"column":13,"code":"} else if (unit && unit.valid) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"true"},
+      {"line":220,"column":13,"code":"} else if (unit && unit.valid) {","operator":"ConditionalExpression","original":"unit && unit.valid","replacement":"false"},
+      {"line":220,"column":13,"code":"} else if (unit && unit.valid) {","operator":"LogicalOperator","original":"unit && unit.valid","replacement":"unit || unit.valid"},
+      {"line":220,"column":33,"code":"} else if (unit && unit.valid) {","operator":"BlockStatement","original":"{ … } #c6150056","replacement":"{}"},
+      {"line":221,"column":4,"code":"unit.destroy();","operator":"CallExpression","original":"unit.destroy();","replacement":";"}
     ]
   },
   "src/scripts/runtime.ts": {
-    "commit": "0d7abaf6e82471420eedff0eb7a2f91c3ae1f67f",
-    "score": 94.8,
-    "mutants": 58,
-    "noticed": 55,
-    "timedOut": 0,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 98.1,
+    "mutants": 55,
+    "noticed": 54,
+    "timedOut": 2,
     "survivors": [
-      {"line":33,"column":6,"code":"if (nauvis) habitat.ensure_starting_grove(nauvis);","operator":"ConditionalExpression","original":"nauvis","replacement":"true"},
-      {"line":67,"column":54,"code":"if (stored && stored.pending_entity_replacements && stored.pending_entity_replacements.length > 0) {","operator":"ConditionalExpression","original":"stored.pending_entity_replacements.length > 0","replacement":"true"},
-      {"line":67,"column":54,"code":"if (stored && stored.pending_entity_replacements && stored.pending_entity_replacements.length > 0) {","operator":"EqualityOperator","original":"stored.pending_entity_replacements.length > 0","replacement":"stored.pending_entity_replacements.length >= 0"}
+      {"line":36,"column":6,"code":"if (nauvis) habitat.ensure_starting_grove(nauvis);","operator":"ConditionalExpression","original":"nauvis","replacement":"true"}
     ]
   },
   "src/scripts/selection/feeder.ts": {
@@ -449,14 +464,14 @@
     ]
   },
   "src/scripts/selection/module.ts": {
-    "commit": "0d7abaf6e82471420eedff0eb7a2f91c3ae1f67f",
-    "score": 94.4,
-    "mutants": 36,
-    "noticed": 34,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 93.7,
+    "mutants": 32,
+    "noticed": 30,
     "timedOut": 0,
     "survivors": [
       {"line":28,"column":9,"code":"else view.clear(player.index);","operator":"CallExpression","original":"view.clear(player.index);","replacement":";"},
-      {"line":48,"column":6,"code":"if (player) survey.run_for_player(player);","operator":"ConditionalExpression","original":"player","replacement":"true"}
+      {"line":46,"column":6,"code":"if (player) survey.run_for_player(player);","operator":"ConditionalExpression","original":"player","replacement":"true"}
     ]
   },
   "src/scripts/selection/squirrel.ts": {
@@ -503,14 +518,14 @@
     ]
   },
   "src/scripts/squirrel_kind.ts": {
-    "commit": "0d7abaf6e82471420eedff0eb7a2f91c3ae1f67f",
-    "score": 96,
-    "mutants": 51,
-    "noticed": 49,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 95.9,
+    "mutants": 49,
+    "noticed": 47,
     "timedOut": 0,
     "survivors": [
       {"line":26,"column":8,"code":"if (event.name === defines.events.on_entity_died) {","operator":"ConditionalExpression","original":"event.name === defines.events.on_entity_died","replacement":"true"},
-      {"line":42,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
+      {"line":46,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
     ]
   },
   "src/scripts/squirrel_steps.ts": {
@@ -552,7 +567,7 @@
     ]
   },
   "src/scripts/squirrels/belt_theft.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 97,
     "mutants": 238,
     "noticed": 231,
@@ -588,7 +603,7 @@
     ]
   },
   "src/scripts/squirrels/chest_theft.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 97.2,
     "mutants": 37,
     "noticed": 36,
@@ -606,7 +621,7 @@
     "survivors": []
   },
   "src/scripts/squirrels/debug.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 97.7,
     "mutants": 136,
     "noticed": 133,
@@ -618,7 +633,7 @@
     ]
   },
   "src/scripts/squirrels/decisions.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 98.7,
     "mutants": 157,
     "noticed": 155,
@@ -720,15 +735,16 @@
     ]
   },
   "src/scripts/squirrels/module.ts": {
-    "commit": "0d7abaf6e82471420eedff0eb7a2f91c3ae1f67f",
-    "score": 97.1,
-    "mutants": 105,
-    "noticed": 102,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 96.3,
+    "mutants": 109,
+    "noticed": 105,
     "timedOut": 0,
     "survivors": [
-      {"line":133,"column":6,"code":"if (!record_ops.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!record_ops.is_squirrel_entity(entity)","replacement":"false"},
-      {"line":140,"column":5,"code":"(tick ?? game.tick) + constants.squirrel_grief_duration;","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
-      {"line":149,"column":6,"code":"if (record) flee.scare(record, entity, player, tick ?? game.tick);","operator":"ConditionalExpression","original":"record","replacement":"true"}
+      {"line":144,"column":6,"code":"if (!record_ops.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!record_ops.is_squirrel_entity(entity)","replacement":"false"},
+      {"line":151,"column":5,"code":"(tick ?? game.tick) + constants.squirrel_grief_duration;","operator":"LogicalOperator","original":"tick ?? game.tick","replacement":"tick && game.tick"},
+      {"line":160,"column":6,"code":"if (record) flee.scare(record, entity, player, tick ?? game.tick);","operator":"ConditionalExpression","original":"record","replacement":"true"},
+      {"line":209,"column":8,"code":"if (stash_id !== undefined) redirect_squirrels(stash_id, event.tick);","operator":"ConditionalExpression","original":"stash_id !== undefined","replacement":"true"}
     ]
   },
   "src/scripts/squirrels/movement.ts": {
@@ -839,29 +855,29 @@
     ]
   },
   "src/scripts/squirrels/stash.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
-    "score": 91.7,
-    "mutants": 207,
-    "noticed": 190,
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 92.4,
+    "mutants": 225,
+    "noticed": 208,
     "timedOut": 0,
     "survivors": [
       {"line":10,"column":17,"code":"if (!record || record.stash_id === stash_id) return;","operator":"ConditionalExpression","original":"record.stash_id === stash_id","replacement":"false"},
       {"line":40,"column":8,"code":"if (stash) {","operator":"ConditionalExpression","original":"stash","replacement":"true"},
       {"line":57,"column":39,"code":"table.sort(matches, (left, right) => left.stash_id < right.stash_id);","operator":"EqualityOperator","original":"left.stash_id < right.stash_id","replacement":"left.stash_id <= right.stash_id"},
-      {"line":74,"column":97,"code":"storage_ops.get_region_stash_entry(entity.surface.index, region_x, region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":82,"column":106,"code":"storage_ops.get_region_stash_entry(surface_index, stash.region_x, stash.region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":91,"column":8,"code":"if (record.stash_id !== undefined) {","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
-      {"line":120,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
-      {"line":120,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"},
-      {"line":179,"column":6,"code":"true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
-      {"line":192,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
-      {"line":193,"column":23,"code":"spawn_decorations: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
-      {"line":196,"column":6,"code":"if (created && created.valid) {","operator":"ConditionalExpression","original":"created && created.valid","replacement":"true"},
-      {"line":196,"column":6,"code":"if (created && created.valid) {","operator":"LogicalOperator","original":"created && created.valid","replacement":"created || created.valid"},
-      {"line":213,"column":4,"code":"record.stash_id !== undefined","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
-      {"line":230,"column":8,"code":"if (oldest) {","operator":"ConditionalExpression","original":"oldest","replacement":"true"},
-      {"line":251,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
-      {"line":251,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"}
+      {"line":72,"column":90,"code":"storage_ops.get_region_stash_entry(surface_index, region_x, region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":87,"column":106,"code":"storage_ops.get_region_stash_entry(surface_index, stash.region_x, stash.region_y).ids.set(stash_id, true);","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":96,"column":8,"code":"if (record.stash_id !== undefined) {","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
+      {"line":151,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
+      {"line":151,"column":9,"code":"return inventory && inventory.valid && inventory.can_insert(stack);","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"},
+      {"line":210,"column":6,"code":"true,","operator":"BooleanLiteral","original":"true","replacement":"false"},
+      {"line":223,"column":31,"code":"create_build_effect_smoke: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":224,"column":23,"code":"spawn_decorations: false,","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":227,"column":6,"code":"if (created && created.valid) {","operator":"ConditionalExpression","original":"created && created.valid","replacement":"true"},
+      {"line":227,"column":6,"code":"if (created && created.valid) {","operator":"LogicalOperator","original":"created && created.valid","replacement":"created || created.valid"},
+      {"line":244,"column":4,"code":"record.stash_id !== undefined","operator":"ConditionalExpression","original":"record.stash_id !== undefined","replacement":"true"},
+      {"line":263,"column":8,"code":"if (oldest) {","operator":"ConditionalExpression","original":"oldest","replacement":"true"},
+      {"line":284,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"ConditionalExpression","original":"inventory && inventory.valid","replacement":"true"},
+      {"line":284,"column":14,"code":"if (inventory && inventory.valid && inventory.is_empty()) {","operator":"LogicalOperator","original":"inventory && inventory.valid","replacement":"inventory || inventory.valid"}
     ]
   },
   "src/scripts/squirrels/state.ts": {
@@ -935,20 +951,31 @@
     "survivors": []
   },
   "src/scripts/storage.ts": {
-    "commit": "eb068f8bf88977af592f7a99dd2807b2088a04c3",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 100,
-    "mutants": 45,
-    "noticed": 45,
+    "mutants": 51,
+    "noticed": 51,
     "timedOut": 0,
     "survivors": []
   },
   "src/scripts/surface_data.ts": {
-    "commit": "eb068f8bf88977af592f7a99dd2807b2088a04c3",
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
     "score": 100,
     "mutants": 18,
     "noticed": 18,
     "timedOut": 0,
     "survivors": []
+  },
+  "src/scripts/util/due_queue.ts": {
+    "commit": "05dd5215160f353c5bc6408c1e1b9606d6d5b385",
+    "score": 95.8,
+    "mutants": 48,
+    "noticed": 46,
+    "timedOut": 10,
+    "survivors": [
+      {"line":15,"column":36,"code":"return left.tick === right.tick ? left.id < right.id : left.tick < right.tick;","operator":"EqualityOperator","original":"left.id < right.id","replacement":"left.id <= right.id"},
+      {"line":15,"column":57,"code":"return left.tick === right.tick ? left.id < right.id : left.tick < right.tick;","operator":"EqualityOperator","original":"left.tick < right.tick","replacement":"left.tick <= right.tick"}
+    ]
   },
   "src/scripts/util/nearest.ts": {
     "commit": "a9ea6e1163bc8edff6f756f857cda239c9fb1f38",
