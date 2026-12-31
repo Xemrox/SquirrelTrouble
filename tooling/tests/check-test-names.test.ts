@@ -201,7 +201,7 @@ test("the command refuses the filter of `pnpm test`, because it needs all tests"
 test("the started tool passes only the arguments of the user on", () => {
   const tool = path.join(import.meta.dirname, "../check-test-names.ts");
   const start = (...args: string[]) => spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
-  const refused = /^Error: this needs all tests\./;
+  const refused = /^Error: this needs all tests\./m;
   const filtered = start("nuts");
   assert.equal(filtered.status, 1);
   assert.match(filtered.stderr, refused);

@@ -293,8 +293,10 @@ test("the script runs in a new checkout without packages, and reads the version 
     });
 
   const usage = start();
-  assert.deepEqual([usage.status, usage.stderr], [1, "Usage: node tooling/install-factorio.ts <target dir>\n"]);
+  assert.equal(usage.status, 1);
+  // Some versions of Node print a warning about TypeScript before it.
+  assert.match(usage.stderr, /^Usage: node tooling\/install-factorio\.ts <target dir>$/m);
   const noCurl = start("games");
   assert.equal(noCurl.status, 1);
-  assert.match(noCurl.stderr, process.platform === "linux" ? /^Error: cannot start curl\./ : /only on Linux/);
+  assert.match(noCurl.stderr, process.platform === "linux" ? /^Error: cannot start curl\./m : /only on Linux/);
 });

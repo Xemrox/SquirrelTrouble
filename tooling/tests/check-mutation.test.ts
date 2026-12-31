@@ -826,8 +826,12 @@ test("a file that no run can measure fails the check, and the output says why", 
   assert.match(output, /\nscripts\/a\.sh is no TypeScript module or tool\nERROR no result, .*: scripts\/a\.sh\nPASS /);
 });
 
-test("the started tool passes its arguments on, and fails for wrong ones", () => {
+test("the started tool passes only the arguments of the user on", () => {
   const tool = path.join(import.meta.dirname, "../check-mutation.ts");
-  const { status, stderr } = spawnSync(process.execPath, [tool, "--since", "a", "--since", "b"], { encoding: "utf8" });
-  assert.deepEqual([status, stderr], [1, "Error: Give --since only once\n"]);
+  const { status, stderr } = spawnSync(process.execPath, [tool, "--list", "--since", "no-commit"], {
+    encoding: "utf8",
+  });
+  assert.equal(status, 1);
+  // With more arguments, the error would be that --list takes no script.
+  assert.match(stderr, /^Error: --since no-commit: this repository has no such commit$/m);
 });

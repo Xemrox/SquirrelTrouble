@@ -226,5 +226,5 @@ test("the started tool says that it did not change the record", (t) => {
     fs.writeFileSync(path.join(parent, ".lua-version"), ""),
   );
   assert.equal(status, 1);
-  assert.match(stderr, /^Error: the record was not changed\. .*\.lua-version/);
+  assert.match(stderr, /^Error: the record was not changed\. .*\.lua-version/m);
 });
