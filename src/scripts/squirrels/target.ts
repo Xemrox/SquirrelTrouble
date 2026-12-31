@@ -1,4 +1,5 @@
 import type { LuaEntity, uint32 } from "factorio:runtime";
+import type { EntityType } from "../event_binding";
 import type { SquirrelTarget, SquirrelTargetType } from "../storage";
 import * as position_ops from "./position";
 
@@ -6,7 +7,7 @@ import * as position_ops from "./position";
 declare const concat: LuaConcat<number | string, number | string, string>;
 
 /** For the filter of a search. */
-export const BELT_TYPE_LIST: string[] = ["transport-belt", "underground-belt", "splitter"];
+export const BELT_TYPE_LIST: EntityType[] = ["transport-belt", "underground-belt", "splitter"];
 
 export const BELT_TYPES: Record<string, true> = {};
 for (const belt_type of BELT_TYPE_LIST) BELT_TYPES[belt_type] = true;

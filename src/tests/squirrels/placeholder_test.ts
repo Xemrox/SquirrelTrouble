@@ -217,6 +217,19 @@ describe("squirrels.placeholder", () => {
     player.remove_item({ name: "transport-belt", count: 1 });
   });
 
+  it("does not go to a player who mines an inserter that has just grabbed it", () => {
+    const inserter = place_inserter(2, 1);
+    inserter.held_stack.set_stack({ name: PLACEHOLDER, count: 1 });
+    const player = game.players[1]!;
+    player.teleport(at(-3, 0), surface());
+
+    assert.is_true(player.mine_entity(inserter, true));
+
+    assert.equal(0, player.get_item_count(PLACEHOLDER));
+    assert.equal(1, player.remove_item({ name: "burner-inserter", count: 1 }));
+    player.remove_item({ name: "coal", count: 5 });
+  });
+
   it("does not lie on the ground when the belt is destroyed", () => {
     const line = place_line();
     line.insert_at(0.3, { name: "iron-plate", count: 1 });

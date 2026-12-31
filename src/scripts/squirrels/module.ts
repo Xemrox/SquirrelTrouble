@@ -5,13 +5,13 @@ import type {
   ChunkPosition,
   int32,
   LuaEntity,
-  LuaInventory,
   LuaPlayer,
   LuaSurface,
   MapPosition,
   uint32,
 } from "factorio:runtime";
 import * as constants from "../constants";
+import { handlers_of, named, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
 import type { SquirrelRecord, SquirrelState, StorageBeforeEnsure } from "../storage";
@@ -38,31 +38,14 @@ const HURT_SOUND = "squirrel-madness-angry-squeak";
 
 export const is_squirrel_entity: (this: void, entity: LuaEntity | undefined) => boolean = record_ops.is_squirrel_entity;
 
-/** Whether a squirrel can block a place on the entity. */
-export function is_belt(entity: LuaEntity): boolean {
-  return target_ops.BELT_TYPES[entity.type] === true;
-}
-
 export const squirrel_id_for_entity: (this: void, entity: LuaEntity | undefined) => uint32 | undefined =
   record_ops.id_for_entity;
-
-/** For a stash that another mod cloned. It belongs to the region where it stands. */
-export function register_cloned_stash(entity: LuaEntity): void {
-  const coord = regions.position_to_region_coord(entity.position);
-  stash_ops.register_stash(entity, coord.x, coord.y);
-}
 
 /** Returns how many stashes it removed. */
 export const cleanup_empty_stashes: (this: void, surface_index?: uint32) => uint32 = stash_ops.cleanup_empty_stashes;
 
 export const forget_expired_targets: (this: void, tick: uint32) => void = cooldowns.forget_expired_targets;
 
-/** Without it, the player or the robot who mines a belt gets the placeholder of a squirrel there. */
-export const remove_placeholder_from_mined: (this: void, buffer: LuaInventory | undefined) => void =
-  placeholder_ops.remove_from_mined;
-
-/** For a belt that another mod cloned. */
-export const remove_placeholder_from_clone: (this: void, belt: LuaEntity) => void = placeholder_ops.remove_from_clone;
 /** For a migration. */
 export const end_old_belt_rides: (this: void) => void = belt_ops.end_old_rides;
 
@@ -192,8 +175,45 @@ export const selection_overlay_state: (
   tick?: uint32,
 ) => SquirrelOverlayState | undefined = view_ops.selection_overlay_state;
 
+export const stash_kind: EntityKind = {
+  matches: named([constants.names.stash]),
+  built: { nothing_because: "The squirrel that creates a stash registers it. The mod does not use other stashes." },
+  removed: { nothing_because: "The next cleanup of the empty stashes also forgets those that are gone." },
+  cloned(clone) {
+    // It belongs to the region where it stands.
+    const coord = regions.position_to_region_coord(clone.position);
+    stash_ops.register_stash(clone, coord.x, coord.y);
+  },
+  moved: { nothing_because: "A gap: the record keeps the old position and region, #119." },
+};
+
+/** The belts on which squirrels sit. The placeholder that holds their place must not go to anybody. */
+export const belt_kind: EntityKind = {
+  matches: of_type(target_ops.BELT_TYPE_LIST),
+  built: { nothing_because: "A new belt is empty." },
+  removed(_, event) {
+    placeholder_ops.remove_from_mined(event.buffer);
+  },
+  cloned: placeholder_ops.remove_from_clone,
+  moved: { nothing_because: "The game cannot move a belt." },
+};
+
+/** An inserter can hold a placeholder, until the squirrel takes it back in the next tick. */
+export const inserter_kind: EntityKind = {
+  matches: of_type(["inserter"]),
+  built: { nothing_because: "A new inserter is empty." },
+  removed(_, event) {
+    placeholder_ops.remove_from_mined(event.buffer);
+  },
+  cloned: { nothing_because: "A gap: a clone that is made in this one tick keeps the placeholder." },
+  moved: { nothing_because: "The squirrel takes the placeholder back from the inserters near it." },
+};
+
 export const handlers: Handlers = {
   events: [
+    ...handlers_of(stash_kind),
+    ...handlers_of(belt_kind),
+    ...handlers_of(inserter_kind),
     handle([defines.events.on_chunk_generated], (event) => {
       population_ops.seed_chunk_population(event.surface, event.position, event.area, game.tick);
     }),

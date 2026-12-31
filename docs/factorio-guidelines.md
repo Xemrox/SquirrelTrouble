@@ -21,9 +21,18 @@ A module that several stages load, such as [constants.ts](../src/scripts/constan
 - For a new reaction, add a handler to the `handlers` that your package exports, with `handle()` from [event_binding.ts](../src/scripts/event_binding.ts). A custom input goes to `inputs`, by its name. When the package is new, also add it to the list in [runtime.ts](../src/scripts/runtime.ts), or its events never arrive. Importing a file registers nothing.
 - Several packages can handle the same event. Their handlers run in the order of the list in `runtime.ts`. When the order matters, write the reason beside the package there.
 - `handle_entities()` also takes filters, by the name or the type of the entity. A handler gets only what its own filters allow, and the binding builds the filter of the event from all handlers. So a filter saves time only when each handler of the event has one.
-- When a built, removed, cloned, moved or damaged entity matters to several packages, its reaction is in [entity_events.ts](../src/scripts/entity_events.ts). Add the entity to the filters there too. For example, `on_entity_damaged` arrives only for calm and sitting squirrels.
+- What happens when an entity is built, removed, cloned or moved stands in the [description of its kind](#kinds-of-entities), and the filters come from it. `on_entity_damaged` arrives only for calm and sitting squirrels.
 - The steps of `on_init` and `on_configuration_changed` are in `runtime.ts`, because their order goes back and forth between the packages.
 - A handler must be the same for all players, or a joining player desyncs. So never choose handlers by the state of the game. [ADR 0001](adr/0001-own-event-binding.md) has the reasons for our own binding.
+
+### Kinds of entities
+
+Each kind of entity that the mod reacts to has one description, an `EntityKind` from [entity_kinds.ts](../src/scripts/entity_kinds.ts). It says which names or types match, and what happens when such an entity is `built`, `removed`, `cloned` and `moved`. A missing answer is a type error. When nothing happens, the answer is `{ nothing_because: "<reason>" }`, and the game does not raise the event for this kind.
+
+- The description stands in the package that owns the entity, for example in [feeders/module.ts](../src/scripts/feeders/module.ts), and the package adds `handlers_of(kind)` to its `handlers`. Only the description of the squirrels stands outside, in [squirrel_kind.ts](../src/scripts/squirrel_kind.ts), because other packages react too and import the package of the squirrels.
+- No entity may match two kinds, or both react.
+- A new name of a known kind, such as another feeder, goes into the list of names in [constants.ts](../src/scripts/constants.ts), which the description and the lookups use.
+- Add a new kind to the test of the reasons in [runtime_test.ts](../src/tests/runtime_test.ts), and its names or types to the expected filters there.
 
 ## Entities, players and surfaces
 

@@ -6,7 +6,7 @@ The mod does not handle the events marked with ✗. Note in the commit message w
 
 ## Players can place it
 
-- Does each way to build it create the record? Events: `on_built_entity`, `on_robot_built_entity`, `script_raised_built`, `script_raised_revive`, `on_space_platform_built_entity` ✗, `on_entity_cloned`. For the last one, add the entity to its filter in `src/scripts/entity_events.ts`.
+- Does each way to build it create the record? Events: `on_built_entity`, `on_robot_built_entity`, `script_raised_built`, `script_raised_revive`, `on_space_platform_built_entity` ✗, `on_entity_cloned`. Answer `built` and `cloned` in its [description](factorio-guidelines.md#kinds-of-entities).
 - Does it keep its quality from item to entity and back?
 - Do the pipette, undo after mining, and the ghost after destruction work?
 - Does a blueprint contain it, with its wires, also to neighbors that are still ghosts?
@@ -40,12 +40,12 @@ The old entity goes away without an event. Does anything still point to it: reco
 
 - Does old state go away: fear, target, goal, ride?
 - Does it change from the index of the old region to that of the new one?
-- What if another mod moves it? Event: `script_raised_teleported`. Add the entity to its filter in `src/scripts/entity_events.ts` when its record holds a position.
+- What if another mod moves it? Event: `script_raised_teleported`. Answer `moved` in its [description](factorio-guidelines.md#kinds-of-entities). It needs a reaction when its record holds a position.
 - Squirrels only: does it stay when no player is near? `remove_distant_squirrels` skips only records with `relocated`.
 
 ## It is removed or disappears, or you store data about it
 
-- Does each way clean up? Events: `on_player_mined_entity`, `on_robot_mined_entity`, `on_entity_died`, `script_raised_destroy`, `on_space_platform_mined_entity` ✗.
+- Does each way clean up? Events: `on_player_mined_entity`, `on_robot_mined_entity`, `on_entity_died`, `script_raised_destroy`, `on_space_platform_mined_entity` ✗. Answer `removed` in its [description](factorio-guidelines.md#kinds-of-entities).
 - What cleans up when it vanishes without an event, through another mod, a command, or a deleted chunk?
 - Does its loot land somewhere? On a surface without chunks, `spill_item_stack` without `max_radius` freezes the game.
 - Is its data gone when its surface is deleted or cleared? A new surface can get the same index. Each new table needs a line in `TABLES` in `src/scripts/storage.ts`, which says how the entries of the surface leave it. Use `keep` only for entries without a surface, or when another module removes them; nothing reports a wrong `keep`.

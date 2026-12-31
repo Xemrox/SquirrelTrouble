@@ -5,7 +5,6 @@
 import type { OnTickEvent } from "factorio:runtime";
 import * as constants from "./constants";
 import * as debug from "./debug/module";
-import * as entity_events from "./entity_events";
 import { bind, handle, type Handlers } from "./event_binding";
 import * as feeders from "./feeders/module";
 import * as habitat from "./habitat/module";
@@ -13,6 +12,7 @@ import * as incidents from "./incidents/module";
 import * as regions from "./regions/module";
 import * as retaliation from "./retaliation/module";
 import * as selection from "./selection/module";
+import * as squirrel_kind from "./squirrel_kind";
 import * as squirrel_steps from "./squirrel_steps";
 import * as squirrels from "./squirrels/module";
 import * as storage_lib from "./storage";
@@ -98,12 +98,12 @@ export function register(): void {
     game_loop,
     // Before the others, because it adds missing tables, which they need.
     storage_lib.handlers,
-    entity_events.handlers,
-    feeders.handlers,
     surface_data.handlers,
+    feeders.handlers,
     // Before the squirrels: in a new chunk, they count the trees, and the habitat adds nut trees.
     habitat.handlers,
     squirrels.handlers,
+    squirrel_kind.handlers,
     squirrel_steps.handlers,
     selection.handlers,
     incidents.handlers,

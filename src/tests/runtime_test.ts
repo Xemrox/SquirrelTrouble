@@ -6,11 +6,13 @@
 import type { EventId, ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
 import * as util from "util";
 import * as constants from "../scripts/constants";
+import type { EntityKind } from "../scripts/entity_kinds";
 import * as feeders from "../scripts/feeders/module";
 import * as habitat from "../scripts/habitat/module";
 import * as regions from "../scripts/regions/module";
 import * as runtime from "../scripts/runtime";
 import * as selection from "../scripts/selection/module";
+import * as squirrel_kind from "../scripts/squirrel_kind";
 import * as squirrels from "../scripts/squirrels/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as squirrel_storage from "../scripts/squirrels/storage";
@@ -1160,36 +1162,176 @@ describe("runtime player events", () => {
 });
 
 describe("runtime event filters", () => {
+  const { events } = defines;
   const { names } = constants;
-  const trees_and_feeders = [names.nut_sapling, names.nut_tree_harvested, names.feeder, names.steel_feeder];
-  const cases: [event: string, id: EventId<object, { filter: string; name?: string }>, names: string[]][] = [
-    ["on_entity_damaged", defines.events.on_entity_damaged, [names.squirrel, names.squirrel_sitting]],
-    ["script_raised_teleported", defines.events.script_raised_teleported, trees_and_feeders],
+  const belts = ["type transport-belt", "type underground-belt", "type splitter"];
+  const feeder_names = [`name ${names.feeder}`, `name ${names.steel_feeder}`];
+  const hurt_squirrels = [`name ${names.squirrel}`, `name ${names.squirrel_sitting}`];
+  const all_squirrels = [...hurt_squirrels, `name ${names.squirrel_panicked}`];
+  const station = `name ${names.survey_station}`;
+
+  type Filtered = EventId<object, { filter: string; name?: string; type?: string }>;
+  const on_built = ["type tree", ...feeder_names, station];
+  const on_removed = ["type tree", ...belts, "type inserter", ...feeder_names, station, ...all_squirrels];
+  const cases: [event: string, id: Filtered, expected: string[]][] = [
+    ["on_built_entity", events.on_built_entity, on_built],
+    ["on_robot_built_entity", events.on_robot_built_entity, on_built],
+    ["script_raised_built", events.script_raised_built, on_built],
+    ["script_raised_revive", events.script_raised_revive, on_built],
+    ["on_player_mined_entity", events.on_player_mined_entity, on_removed],
+    ["on_robot_mined_entity", events.on_robot_mined_entity, on_removed],
+    ["on_entity_died", events.on_entity_died, on_removed],
+    ["script_raised_destroy", events.script_raised_destroy, on_removed],
+    [
+      "on_entity_cloned",
+      events.on_entity_cloned,
+      ["type tree", ...belts, ...feeder_names, `name ${names.stash}`, ...all_squirrels],
+    ],
+    ["script_raised_teleported", events.script_raised_teleported, ["type tree", ...feeder_names]],
+    ["on_entity_damaged", events.on_entity_damaged, hurt_squirrels],
   ];
 
   for (const [event, id, expected] of cases) {
-    it(`lets only entities of the mod raise ${event}`, () => {
+    it(`lets only entities that matter to the mod raise ${event}`, () => {
       const filtered: string[] = [];
-      for (const filter of script.get_event_filter(id)!) {
-        assert.equal("name", filter.filter);
-        filtered.push(filter.name!);
-      }
+      for (const { filter, name, type } of script.get_event_filter(id)!) filtered.push(`${filter} ${name ?? type}`);
 
       assert.same(expected.toSorted(), filtered.toSorted());
     });
   }
 
-  it("lets only entities of the mod and belts raise on_entity_cloned", () => {
-    const id: EventId<object, { filter: string; name?: string; type?: string }> = defines.events.on_entity_cloned;
-    const filtered: string[] = [];
-    for (const { filter, name, type } of script.get_event_filter(id)!) {
-      filtered.push(`${filter} ${name ?? type}`);
+  it("has a reason for each event that does nothing to a kind of entity", () => {
+    const kinds: Record<string, EntityKind> = {
+      tree: habitat.kind,
+      feeder: feeders.kind,
+      station: selection.survey.kind,
+      stash: squirrels.stash_kind,
+      belt: squirrels.belt_kind,
+      inserter: squirrels.inserter_kind,
+      squirrel: squirrel_kind.kind,
+    };
+    for (const [name, { built, removed, cloned, moved }] of pairs(kinds)) {
+      for (const [event, answer] of pairs({ built, removed, cloned, moved })) {
+        if (typeof answer !== "function") assert.is_true(answer.nothing_because.length > 0, `${name} ${event}`);
+      }
     }
+  });
+});
 
-    const { stash, squirrel, squirrel_panicked, squirrel_sitting } = names;
-    const own_names = [...trees_and_feeders, stash, squirrel, squirrel_panicked, squirrel_sitting];
-    const belts = ["type transport-belt", "type underground-belt", "type splitter"];
-    assert.same([...belts, ...own_names.map((name) => `name ${name}`)].toSorted(), filtered.toSorted());
+/** Creates the entity from its ghost, and takes it away again. */
+function revive(name: string): void {
+  const ghost = surface().create_entity({
+    name: "entity-ghost",
+    inner_name: name,
+    position: at(3, 0),
+    force: player().force,
+  });
+  const [, revived] = ghost!.revive({ raise_revive: true });
+  revived!.destroy();
+}
+
+/** Lets the game raise each of the events for the entity. */
+function build_and_remove(name: string): void {
+  build_as_player(name, at(3, 0));
+  assert.is_true(player().mine_entity(surface().find_entities_filtered({ name })[0]!, true));
+  revive(name);
+  const entity = spawn(name, at(3, 0), { raise_built: true });
+  entity.damage(1, "enemy");
+  entity.clone({ position: at(8, 0) })!.destroy({ raise_destroy: true });
+  move(entity, at(6, 0));
+  entity.die();
+}
+
+describe("runtime events of entities that do not belong to the mod", () => {
+  const { events } = defines;
+  const EVENTS = {
+    on_built_entity: events.on_built_entity,
+    on_player_mined_entity: events.on_player_mined_entity,
+    on_entity_died: events.on_entity_died,
+    script_raised_built: events.script_raised_built,
+    script_raised_revive: events.script_raised_revive,
+    script_raised_destroy: events.script_raised_destroy,
+    on_entity_cloned: events.on_entity_cloned,
+    script_raised_teleported: events.script_raised_teleported,
+    on_entity_damaged: events.on_entity_damaged,
+  };
+  /** The events that reached the mod. */
+  let calls: string[];
+  let restore_handlers: Action[];
+
+  before_each(() => {
+    prepare();
+    calls = [];
+    restore_handlers = [];
+    for (const [name, id] of pairs(EVENTS)) {
+      const event = id as EventId<object, object>;
+      const handler = handler_of(id);
+      const filters = script.get_event_filter(event);
+      const register = (run: Handler) => {
+        // oxlint-disable-next-line no-restricted-properties -- the real filters must decide what arrives
+        script.on_event(event, run);
+        // During a test run, FactorioTest replaces on_event() and drops the filters.
+        script.set_event_filter(event, filters);
+      };
+      register((data) => {
+        calls.push(name);
+        handler(data);
+      });
+      restore_handlers.push(() => {
+        register(handler);
+      });
+    }
+  });
+  after_each(() => {
+    for (const restore_handler of restore_handlers) restore_handler();
+    restore();
+  });
+
+  it("runs no handler", () => {
+    build_and_remove("wooden-chest");
+
+    assert.same([], calls);
+  });
+
+  it("runs the handlers for a feeder", () => {
+    build_and_remove(constants.names.feeder);
+
+    assert.same(
+      [
+        "on_built_entity",
+        "on_player_mined_entity",
+        "script_raised_revive",
+        "script_raised_built",
+        "on_entity_cloned",
+        "script_raised_destroy",
+        "script_raised_teleported",
+        "on_entity_died",
+      ],
+      calls,
+    );
+  });
+
+  it("runs the handlers for a vanilla tree, which match by the type", () => {
+    const tree = spawn("tree-01", at(3, 0), { force: "neutral", raise_built: true });
+    tree.die();
+
+    assert.same(["script_raised_built", "on_entity_died"], calls);
+    assert.equal(1, report_at(ORIGIN).recent_tree_loss);
+  });
+
+  it("changes no region when a script moves or clones a vanilla tree", () => {
+    const tree = spawn("tree-01", at(3, 0), { force: "neutral" });
+
+    assert.is_false(
+      dirties_region(() => {
+        tree.clone({ position: at(8, 0) });
+        move(tree, at(6, 0));
+      }),
+    );
+
+    assert.same(["on_entity_cloned", "script_raised_teleported"], calls);
+    assert.equal(0, table_size(storage.saplings));
+    assert.equal(0, table_size(storage.harvested_nut_trees));
   });
 });
 

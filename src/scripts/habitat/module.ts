@@ -1,13 +1,8 @@
-import type {
-  BoundingBox,
-  ChunkPosition,
-  LuaEntity,
-  LuaSurface,
-  LuaTechnology,
-  MapPosition,
-  uint32,
-} from "factorio:runtime";
+import type { BoundingBox, ChunkPosition, LuaEntity, LuaSurface, LuaTechnology, uint32 } from "factorio:runtime";
+import { names } from "../constants";
+import { handlers_of, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
+import * as regions from "../regions/module";
 import type { TrackedTree } from "../storage";
 import * as lifecycle from "./lifecycle";
 import * as removal from "./removal";
@@ -35,17 +30,6 @@ export const force_recover_all_harvested_nut_trees: (
   current_tick: uint32,
   surface_index?: uint32,
 ) => uint32 = lifecycle.force_recover_all_harvested_nut_trees;
-export const is_tracked_tree: (this: void, entity: LuaEntity | undefined) => boolean | undefined =
-  lifecycle.is_tracked_tree;
-export const register_cloned_tree: (this: void, source: LuaEntity, clone: LuaEntity, tick: uint32) => void =
-  lifecycle.register_cloned_tree;
-export const move_tracked_tree: (
-  this: void,
-  entity: LuaEntity,
-  old_surface_index: uint32,
-  old_position: MapPosition,
-  tick: uint32,
-) => void = lifecycle.move_tracked_tree;
 export const on_tree_removed: (
   this: void,
   tree: LuaEntity,
@@ -70,13 +54,38 @@ export const seed_chunk: (
 export const ensure_starting_grove: (this: void, surface: LuaSurface | undefined) => uint32 =
   seeding.ensure_starting_grove;
 
-export const maybe_show_sapling_hint: (this: void, player_index: uint32 | undefined) => void =
-  tutorials.maybe_show_sapling_hint;
 export const on_research_finished: (this: void, research: LuaTechnology | undefined) => void =
   tutorials.on_research_finished;
 
+/** All entities of the type "tree", also saplings and dead trunks. The mod notes the loss of each living tree. */
+export const kind: EntityKind = {
+  matches: of_type(["tree"]),
+  built(tree, event) {
+    // A picked nut tree that a script places does not grow back yet: #118. The regions count the other trees themselves.
+    if (tree.name !== names.nut_sapling) return;
+
+    lifecycle.register_sapling(tree, game.tick);
+    tutorials.maybe_show_sapling_hint(event.player_index);
+  },
+  removed(tree, event) {
+    const mined =
+      event.name === defines.events.on_player_mined_entity || event.name === defines.events.on_robot_mined_entity;
+    removal.on_tree_removed(tree, mined, event.player_index, game.tick);
+  },
+  cloned(clone, event) {
+    if (lifecycle.is_tracked_tree(clone)) lifecycle.register_cloned_tree(event.source, clone, event.tick);
+  },
+  moved(tree, event) {
+    if (!lifecycle.is_tracked_tree(tree)) return;
+
+    lifecycle.move_tracked_tree(tree, event.old_surface_index, event.old_position, event.tick);
+    regions.mark_dirty(event.old_surface_index, event.old_position);
+  },
+};
+
 export const handlers: Handlers = {
   events: [
+    ...handlers_of(kind),
     handle([defines.events.on_chunk_generated], (event) => {
       seeding.seed_chunk(event.surface, event.position, event.area);
     }),
