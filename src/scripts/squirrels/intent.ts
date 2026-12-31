@@ -5,31 +5,29 @@ import * as constants from "../constants";
 import type { RegionReport } from "../regions/module";
 import type { SquirrelIntent, SquirrelState, SquirrelTargetType } from "../storage";
 
+const WANDER_DISTANCES: Record<SquirrelState, number> = {
+  calm: constants.squirrel_home_wander_distance,
+  curious: constants.squirrel_curious_wander_distance,
+  mischievous: constants.squirrel_mischievous_wander_distance,
+  agitated: constants.squirrel_agitated_wander_distance,
+  grieving: constants.squirrel_grieving_wander_distance,
+};
+
+const LOCAL_TARGET_RADII: Record<SquirrelState, number> = {
+  calm: constants.squirrel_calm_local_target_radius,
+  curious: constants.squirrel_curious_local_target_radius,
+  mischievous: constants.squirrel_mischievous_local_target_radius,
+  agitated: constants.squirrel_agitated_local_target_radius,
+  grieving: constants.squirrel_grieving_local_target_radius,
+};
+
 export function state_wander_distance(state: SquirrelState, report: RegionReport | undefined): number {
-  let base: number = constants.squirrel_home_wander_distance;
-
-  if (state === "curious") {
-    base = constants.squirrel_curious_wander_distance;
-  } else if (state === "mischievous") {
-    base = constants.squirrel_mischievous_wander_distance;
-  } else if (state === "agitated") {
-    base = constants.squirrel_agitated_wander_distance;
-  } else if (state === "grieving") {
-    base = constants.squirrel_grieving_wander_distance;
-  }
-
-  if (report) base += math.min(report.habitat_pressure / 30, 6);
-
-  return base;
+  const base = WANDER_DISTANCES[state];
+  return report ? base + math.min(report.habitat_pressure / 30, 6) : base;
 }
 
-export function state_local_target_radius(state: SquirrelState): number | undefined {
-  if (state === "calm") return constants.squirrel_calm_local_target_radius;
-  if (state === "curious") return constants.squirrel_curious_local_target_radius;
-  if (state === "mischievous") return constants.squirrel_mischievous_local_target_radius;
-  if (state === "agitated") return constants.squirrel_agitated_local_target_radius;
-  if (state === "grieving") return constants.squirrel_grieving_local_target_radius;
-  return undefined;
+export function state_local_target_radius(state: SquirrelState): number {
+  return LOCAL_TARGET_RADII[state];
 }
 
 /**

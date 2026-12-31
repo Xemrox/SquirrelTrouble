@@ -562,9 +562,9 @@ describe("squirrels.debug", () => {
     };
     // The debug command does not read the entity of a target.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the line above
-    const LOCAL_TARGET = { ...LOCAL_REPORT, score: 9 } as SquirrelTarget;
+    const LOCAL_TARGET = { ...LOCAL_REPORT, line_index: 2 } as SquirrelTarget;
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the first target
-    const EXCURSION_TARGET = { ...EXCURSION_REPORT, score: 8 } as SquirrelTarget;
+    const EXCURSION_TARGET = { ...EXCURSION_REPORT, line_index: 1 } as SquirrelTarget;
 
     it("prefers the nearby target over the excursion target", () => {
       assert.same(

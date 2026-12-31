@@ -124,7 +124,7 @@ export function inventory_total_count(inventory: LuaInventory | undefined): uint
   if (!(inventory && inventory.valid)) return 0;
 
   let total = 0;
-  for (const item of inventory.get_contents()) total += item.count ?? 0;
+  for (const item of inventory.get_contents()) total += item.count;
 
   return total;
 }
@@ -240,7 +240,7 @@ export function ensure_stash(
 export function cleanup_empty_stashes(surface_index?: uint32): uint32 {
   let destroyed = 0;
 
-  for (const [current_surface_index, stashes] of storage.squirrel_stashes ?? new LuaMap()) {
+  for (const [current_surface_index, stashes] of storage_ops.get_stashes()) {
     if (surface_index === undefined || current_surface_index === surface_index) {
       for (const [stash_id, stash] of stashes) {
         const entity = target_ops.resolve_entity_reference(stash.entity);

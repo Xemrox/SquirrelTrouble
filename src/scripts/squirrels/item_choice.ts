@@ -19,9 +19,18 @@ const NAME_BONUSES: { bonus: number; words: string[] }[] = [
   { bonus: 20, words: ["wood", "gear", "stick", "coal"] },
 ];
 
+// The types of Lua say that string.find always returns a number first, but it returns nothing for a text without the word.
+const find: (
+  this: void,
+  text: string,
+  word: string,
+  init: number,
+  plain: boolean,
+) => LuaMultiReturn<(number | string | undefined)[]> = string.find;
+
 function contains_any(text: string, words: string[]): boolean {
   for (const word of words) {
-    const [start] = string.find(text, word, 1, true);
+    const [start] = find(text, word, 1, true);
     if (start !== undefined) return true;
   }
 
@@ -45,7 +54,7 @@ export function item_desirability(item_name: string): number {
 
   if (prototype.subgroup.name === "science-pack") score += 30;
 
-  score += math.min((prototype.stack_size ?? 1) / 20, 10);
+  score += math.min(prototype.stack_size / 20, 10);
   return score;
 }
 
@@ -81,7 +90,7 @@ export function choose_belt_item(
           const score = item_score(item_name, preferred_item_name);
 
           if (!best || score > best_score) {
-            best = target_ops.serialize_target(entity, "belt", item_name, 1)!;
+            best = target_ops.target_of(entity, "belt", item_name, 1);
             best.line_index = line_index;
             best_score = score;
           }
@@ -91,7 +100,7 @@ export function choose_belt_item(
   }
 
   if (!best && allow_empty) {
-    best = target_ops.serialize_target(entity, "belt", undefined, 1)!;
+    best = target_ops.target_of(entity, "belt", undefined, 1);
     best.line_index = 1;
   }
 
@@ -120,7 +129,7 @@ function choose_chest_item(entity: LuaEntity, preferred_item_name: string | unde
     if (!best || score > best_score) {
       const prototype = prototypes.item[item.name];
       const stack_size = (prototype && prototype.stack_size) ?? 1;
-      best = target_ops.serialize_target(entity, "chest", item.name, math.min(item.count ?? 1, stack_size));
+      best = target_ops.serialize_target(entity, "chest", item.name, math.min(item.count, stack_size));
       best_score = score;
     }
   }

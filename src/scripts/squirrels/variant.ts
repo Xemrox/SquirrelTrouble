@@ -16,7 +16,7 @@ function create_variant_entity(entity: LuaEntity, name: string, orientation: num
   });
   if (!(replacement && replacement.valid)) return undefined;
 
-  replacement.health = math.min(entity.health ?? replacement.health!, replacement.max_health ?? replacement.health!);
+  replacement.health = math.min(entity.health ?? replacement.max_health, replacement.max_health);
   replacement.orientation = orientation;
   return replacement;
 }

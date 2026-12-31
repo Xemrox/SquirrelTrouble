@@ -94,8 +94,6 @@ export function selection_overlay_state(
     tick ?? game.tick,
   );
   const local_radius = intent_ops.state_local_target_radius(state);
-  if (local_radius === undefined) return undefined;
-
   const belt_interest_radius = intent_ops.state_wander_distance(state, report) + local_radius;
 
   return {

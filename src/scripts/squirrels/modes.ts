@@ -59,7 +59,8 @@ function walk_to(
   target?: LuaEntity,
   radius?: number,
 ): void {
-  const straight_run = math.ceil(position_math.distance(entity.position, destination) / entity.speed!);
+  // Every unit has a speed. The type does not say so, because it is the same for all entities.
+  const straight_run = math.ceil(position_math.distance(entity.position, destination) / assert(entity.speed));
   record.destination = position_ops.clone(destination);
   record.arrival_distance = arrival_distance;
   record.action_due_tick = tick + constants.squirrel_move_timeout + straight_run;
@@ -77,9 +78,10 @@ const WALK = { radius: 0.8, reach: 1.6 };
 export function has_arrived(record: SquirrelRecord, entity: LuaEntity): boolean {
   if (!record.destination) return false;
 
-  const target =
-    record.mode === "approach" ? target_ops.resolve_target_reference(record.surface_index, record.target) : undefined;
-  if (target) return position_ops.distance_to_edge(entity, target) <= record.arrival_distance!;
+  if (record.mode === "approach") {
+    const target = target_ops.resolve_target_reference(record.surface_index, record.target);
+    if (target) return position_ops.distance_to_edge(entity, target) <= record.arrival_distance;
+  }
 
   return position_ops.reached_position(entity, record.destination, record.arrival_distance);
 }

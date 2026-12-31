@@ -123,7 +123,7 @@
       // `!` says that a value is never missing, and nobody checks it. A needless condition can protect an old save: then
       // the type must say what can be missing.
       "files": ["src/**/*.ts"],
-      "excludeFiles": ["src/tests/**", "src/scripts/squirrels/**", "src/scripts/squirrel_steps.ts"],
+      "excludeFiles": ["src/tests/**"],
       "rules": {
         "typescript/no-non-null-assertion": "error",
         "typescript/no-unnecessary-condition": "error"

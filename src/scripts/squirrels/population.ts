@@ -141,8 +141,8 @@ function select_spawn_tree(
       };
       let inserted = false;
 
-      for (const index of $range(1, best.length)) {
-        if (entry.distance > best[index - 1]!.distance) {
+      for (const [index, other] of ipairs(best)) {
+        if (entry.distance > other.distance) {
           table.insert(best, index, entry);
           inserted = true;
           break;
@@ -159,7 +159,7 @@ function select_spawn_tree(
 
   if (best.length === 0) return undefined;
 
-  return best[(existing_count ?? 0) % best.length]!.tree;
+  return assert(best[(existing_count ?? 0) % best.length]).tree;
 }
 
 function eligible_spawn_position_in_area(
@@ -171,8 +171,8 @@ function eligible_spawn_position_in_area(
   const trees = living_trees.find(surface, area);
   const minimum_distances = [constants.squirrel_spawn_player_buffer, constants.squirrel_spawn_relaxed_player_buffer];
 
-  if (trees.length > 0) {
-    const tree = select_spawn_tree(surface.index, trees, existing_count)!;
+  const tree = select_spawn_tree(surface.index, trees, existing_count);
+  if (tree) {
     const tree_anchors: MapPosition[] = [
       tree.position,
       { x: tree.position.x + 2.5, y: tree.position.y },
@@ -320,7 +320,7 @@ export function remove_distant_squirrels(active_coords: ActiveRegionCoord[]): vo
     is_active.add(active_region_key(coord.surface_index, coord.region_x, coord.region_y));
   }
 
-  for (const [surface_index, regions_with_squirrels] of storage.squirrel_region_index ?? new LuaMap()) {
+  for (const [surface_index, regions_with_squirrels] of storage_ops.get_region_index()) {
     for (const [current_region_key, region_entry] of regions_with_squirrels) {
       const [region_x, region_y] = storage_ops.parse_region_key(current_region_key);
       if (
@@ -330,7 +330,7 @@ export function remove_distant_squirrels(active_coords: ActiveRegionCoord[]): vo
       ) {
         const squirrel_ids: uint32[] = [];
 
-        for (const [squirrel_id] of region_entry.ids ?? new LuaMap()) squirrel_ids.push(squirrel_id);
+        for (const [squirrel_id] of region_entry.ids) squirrel_ids.push(squirrel_id);
 
         for (const squirrel_id of squirrel_ids) {
           const record = storage_ops.get_squirrel_store().get(squirrel_id);

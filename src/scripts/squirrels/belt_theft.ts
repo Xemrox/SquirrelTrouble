@@ -116,7 +116,7 @@ export function start_belt_block(
   tick: uint32,
 ): LuaEntity {
   const intent = record.intent ?? "steal";
-  const target = target_ops.serialize_target(belt_entity, "belt", record.target && record.target.item_name, 1)!;
+  const target = target_ops.target_of(belt_entity, "belt", record.target && record.target.item_name, 1);
   target.line_index = (record.target && record.target.line_index) ?? 1;
   entity = modes.begin(record, entity, "blocking", intent, target);
   const blocking_until_tick =
@@ -168,7 +168,13 @@ function leave_protected_belt(
  * beside it, or walks to another belt and continues there with the full time. With loot, it does not walk to another
  * belt when its time is over.
  */
-function look_for_item_nearby(record: SquirrelRecord, entity: LuaEntity, belt_entity: LuaEntity, tick: uint32): void {
+function look_for_item_nearby(
+  record: SquirrelRecord,
+  entity: LuaEntity,
+  belt_entity: LuaEntity,
+  item_name: string,
+  tick: uint32,
+): void {
   const report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick);
   const replacement = targeting.find_nearby_belt_target(
     record,
@@ -176,7 +182,7 @@ function look_for_item_nearby(record: SquirrelRecord, entity: LuaEntity, belt_en
     report,
     tick,
     entity.position,
-    record.target!.item_name!,
+    item_name,
     loot_quality(record),
   );
   if (replacement && replacement.entity.type === "underground-belt") {
@@ -243,7 +249,7 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
   }
 
   if (!grab_items(record, entity, belt_entity, item_name, capacity, tick)) {
-    look_for_item_nearby(record, entity, belt_entity, tick);
+    look_for_item_nearby(record, entity, belt_entity, item_name, tick);
     return;
   }
 

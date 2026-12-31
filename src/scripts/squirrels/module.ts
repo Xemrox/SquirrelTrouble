@@ -13,7 +13,7 @@ import type {
 } from "factorio:runtime";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
-import type { SquirrelRecord, SquirrelState } from "../storage";
+import type { SquirrelRecord, SquirrelState, StorageBeforeEnsure } from "../storage";
 import * as belt_ops from "./belt";
 import * as carrying_ops from "./carrying";
 import * as cooldowns from "./cooldowns";
@@ -101,10 +101,11 @@ export const relocate_squirrel: (
 ) => { position: MapPosition; region_x: int32; region_y: int32 } | undefined = population_ops.relocate;
 
 function remove_vanished_squirrels(tick: uint32): void {
-  storage.squirrel_last_cleanup_tick ??= 0;
-  if (tick < storage.squirrel_last_cleanup_tick + constants.squirrel_cleanup_interval) return;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_last_cleanup_tick ??= 0;
+  if (tick < stored.squirrel_last_cleanup_tick + constants.squirrel_cleanup_interval) return;
 
-  storage.squirrel_last_cleanup_tick = tick;
+  stored.squirrel_last_cleanup_tick = tick;
 
   for (const [, record] of storage_ops.get_squirrel_store()) {
     if (!target_ops.resolve_entity_reference(record.entity)) lifecycle.remove_vanished(record);

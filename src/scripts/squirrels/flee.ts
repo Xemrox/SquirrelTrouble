@@ -88,7 +88,7 @@ function compute_flight_goal_position(
   let preferred_direction = home_direction ?? player_away_direction;
 
   if (!preferred_direction) {
-    const angle = (((record.squirrel_id ?? 1) * 67 + (record.roam_step ?? 0) * 31) % 360) * (math.pi / 180);
+    const angle = ((record.squirrel_id * 67 + (record.roam_step ?? 0) * 31) % 360) * (math.pi / 180);
     preferred_direction = { x: math.cos(angle), y: math.sin(angle) };
   }
 
@@ -176,7 +176,8 @@ function detour_takes_too_long(record: SquirrelRecord, origin: MapPosition, goal
     return false;
   }
 
-  return tick >= record.flight_nearest_goal_tick! + constants.squirrel_flee_detour_ticks;
+  // It is there since the squirrel has a nearest distance.
+  return tick >= assert(record.flight_nearest_goal_tick) + constants.squirrel_flee_detour_ticks;
 }
 
 function flee_destination(
@@ -199,8 +200,9 @@ function flee_destination(
   if (destination || !away_direction) return destination;
 
   // Every step toward the goal is blocked or leads closer to the engineer.
-  set_flight_goal(record, flight_goal_in_direction(origin, away_direction));
-  return next_flee_step(record, origin, record.flight_goal_position!, avoid_position);
+  const away_goal = flight_goal_in_direction(origin, away_direction);
+  set_flight_goal(record, away_goal);
+  return next_flee_step(record, origin, away_goal, avoid_position);
 }
 
 /**
@@ -228,7 +230,7 @@ export function makes_no_progress(
     return false;
   }
 
-  return tick >= (record.flee_last_progress_tick ?? tick) + constants.squirrel_flee_no_progress_ticks;
+  return tick >= record.flee_last_progress_tick + constants.squirrel_flee_no_progress_ticks;
 }
 
 export function start_flee(record: SquirrelRecord, entity: LuaEntity, tick: uint32, avoid_position: MapPosition): void {
@@ -270,7 +272,8 @@ export function scare(record: SquirrelRecord, entity: LuaEntity, player: LuaPlay
 export function was_just_scared_by(record: SquirrelRecord, player: LuaPlayer, tick: uint32): boolean {
   if (record.feared_player_index !== player.index) return false;
 
-  const scared_tick = record.fear_until_tick! - constants.squirrel_fear_duration;
+  // The fear of a player always has an end.
+  const scared_tick = assert(record.fear_until_tick) - constants.squirrel_fear_duration;
   return tick < scared_tick + constants.squirrel_step_reaction_cooldown;
 }
 

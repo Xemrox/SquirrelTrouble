@@ -124,6 +124,11 @@ describe("squirrels.roam submodule", () => {
     assert.equal(roam_ops.idle_pause_duration(squirrel(4, 6, "calm")), roam_ops.idle_pause_duration(squirrel(4, 6)));
   });
 
+  it("rests like before its first step when an old save has not counted its steps", () => {
+    const old_record = record_with({ squirrel_id: 4, state: "calm" });
+    assert.equal(roam_ops.idle_pause_duration(squirrel(4, 0, "calm")), roam_ops.idle_pause_duration(old_record));
+  });
+
   it("mixes short and long roam steps within the limits", () => {
     assert_varied_distances(
       roam_distance,

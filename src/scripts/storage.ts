@@ -138,8 +138,6 @@ export interface SquirrelTarget {
   count: uint32;
   /** The transport line of the item on a belt. */
   line_index?: uint32 | undefined;
-  /** How much the squirrel likes the target, while it compares targets. */
-  score?: number;
 }
 
 /** The items that a squirrel carries: its loot, or the item that lay in its place on a belt. */

@@ -31,7 +31,7 @@ export function sync_render(record: SquirrelRecord, entity: LuaEntity | undefine
   });
 
   record.render_count_id = rendering.draw_text({
-    text: tostring(record.carrying.count ?? 0),
+    text: tostring(record.carrying.count),
     target: { entity, offset: [0.45, -0.95] },
     surface: entity.surface,
     color: { r: 1, g: 1, b: 1, a: 1 },

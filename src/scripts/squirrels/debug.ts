@@ -233,7 +233,7 @@ function report_squirrels(surface_index: uint32 | false | undefined): SquirrelRe
 function report_stashes(surface_index: uint32 | false | undefined): StashReportEntry[] {
   const entries: StashReportEntry[] = [];
 
-  for (const [current_surface_index, stashes] of storage.squirrel_stashes ?? new LuaMap()) {
+  for (const [current_surface_index, stashes] of storage_ops.get_stashes()) {
     if (is_wanted(surface_index, current_surface_index)) {
       for (const [stash_id, stash] of stashes) {
         const entity = target_ops.resolve_entity_reference(stash.entity);

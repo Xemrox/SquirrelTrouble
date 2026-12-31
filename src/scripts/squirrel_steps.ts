@@ -11,7 +11,8 @@ export function step(player: LuaPlayer, surface: LuaSurface, position: MapPositi
   const [squirrel, distance_squared] = nearest.find(surface, position, constants.squirrel_step_trigger_radius, {
     name: constants.squirrel_entity_name_list,
   });
-  if (squirrel && distance_squared! <= constants.squirrel_step_trigger_radius ** 2) {
+  // Without a squirrel, there is no distance.
+  if (squirrel && (distance_squared ?? math.huge) <= constants.squirrel_step_trigger_radius ** 2) {
     squirrels.on_step(squirrel, tick, player);
     selection.squirrel.clear_player(player);
   }

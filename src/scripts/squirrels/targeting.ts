@@ -50,6 +50,9 @@ export function intent_at(
   return intent_ops.local_target_intent(state, report, target_type, cooldowns.theft_is_available(record, tick));
 }
 
+/** Without a target, the score has no meaning. */
+type ScoredTarget = LuaMultiReturn<[target: SquirrelTarget | undefined, score: number]>;
+
 /** The caller checks first that squirrels do not leave the target alone. */
 function build_squirrel_target(
   record: SquirrelRecord,
@@ -57,14 +60,14 @@ function build_squirrel_target(
   origin_position: MapPosition,
   max_distance_from_origin: number | undefined,
   max_distance_from_home: number,
-): SquirrelTarget | undefined {
+): ScoredTarget {
   const entity = opportunity.entity;
   const current_distance_squared = position_math.distance_squared(origin_position, entity.position);
   if (
     max_distance_from_origin !== undefined &&
     current_distance_squared > max_distance_from_origin * max_distance_from_origin
   ) {
-    return undefined;
+    return $multi(undefined, 0);
   }
 
   let target_radius: number =
@@ -72,29 +75,24 @@ function build_squirrel_target(
   target_radius = math.min(target_radius, max_distance_from_home);
 
   if (position_math.distance_squared(record.home_position, entity.position) > target_radius * target_radius) {
-    return undefined;
+    return $multi(undefined, 0);
   }
 
-  const candidate = target_ops.serialize_target(
-    entity,
-    opportunity.target_type,
-    opportunity.item_name,
-    opportunity.count,
-  )!;
+  const candidate = target_ops.target_of(entity, opportunity.target_type, opportunity.item_name, opportunity.count);
   candidate.line_index = opportunity.line_index;
-  candidate.score = 0;
+  let score = 0;
   if (candidate.item_name !== undefined && record.last_loot_name === candidate.item_name) {
-    candidate.score += constants.squirrel_repeat_item_bonus;
+    score += constants.squirrel_repeat_item_bonus;
   }
 
-  candidate.score -= current_distance_squared * 0.015;
+  score -= current_distance_squared * 0.015;
   if (candidate.target_type === "belt") {
-    candidate.score += 6;
+    score += 6;
   } else if (candidate.target_type === "feeder") {
-    candidate.score += 10;
+    score += 10;
   }
 
-  return candidate;
+  return $multi(candidate, score);
 }
 
 /**
@@ -122,28 +120,28 @@ function consider_scanned_target(
   search: TargetSearch,
   entity: LuaEntity,
   target_type: SquirrelTargetType,
-): FoundTarget {
+): LuaMultiReturn<[target: SquirrelTarget | undefined, intent: SquirrelIntent | undefined, score: number]> {
   const record = search.record;
 
   const intent = intent_at(record, search.state, search.report, entity, target_type, search.tick);
-  if (intent === undefined) return $multi(undefined, undefined);
+  if (intent === undefined) return $multi(undefined, undefined, 0);
 
   const opportunity = item_choice.choose_item(entity, target_type, record.last_loot_name, intent === "inspect");
-  if (!opportunity) return $multi(undefined, undefined);
+  if (!opportunity) return $multi(undefined, undefined, 0);
 
-  const candidate = build_squirrel_target(
+  const [candidate, base_score] = build_squirrel_target(
     record,
     opportunity,
     search.origin_position,
     search.max_distance_from_origin,
     search.max_distance_from_home,
   );
-  if (!candidate) return $multi(undefined, undefined);
+  if (!candidate) return $multi(undefined, undefined, 0);
 
-  candidate.score = candidate.score! + target_desirability(target_type, candidate.item_name, search.report);
-  if (intent === "inspect") candidate.score += search.inspect_bonus;
+  let score = base_score + target_desirability(target_type, candidate.item_name, search.report);
+  if (intent === "inspect") score += search.inspect_bonus;
 
-  return $multi(candidate, intent);
+  return $multi(candidate, intent, score);
 }
 
 function scan_targets(search: TargetSearch): FoundTarget {
@@ -153,13 +151,15 @@ function scan_targets(search: TargetSearch): FoundTarget {
   const area = position_util.square_around(search.origin_position, search.radius);
   let best: SquirrelTarget | undefined;
   let best_intent: SquirrelIntent | undefined;
+  let best_score = -math.huge;
 
   function consider_all(entities: LuaEntity[], target_type: SquirrelTargetType): void {
     for (const entity of entities) {
-      const [candidate, intent] = consider_scanned_target(search, entity, target_type);
-      if (candidate && (!best || candidate.score! > best.score!)) {
+      const [candidate, intent, score] = consider_scanned_target(search, entity, target_type);
+      if (candidate && score > best_score) {
         best = candidate;
         best_intent = intent;
+        best_score = score;
       }
     }
   }
@@ -180,8 +180,6 @@ export function find_local_target(
   origin_position: MapPosition,
 ): LuaMultiReturn<[target: SquirrelTarget | undefined, intent: SquirrelIntent | undefined]> {
   const radius = intent_ops.state_local_target_radius(state);
-  if (radius === undefined) return $multi(undefined, undefined);
-
   return scan_targets({
     record,
     state,
@@ -202,7 +200,7 @@ export function find_excursion_target(
   tick: uint32,
   origin_position: MapPosition,
 ): LuaMultiReturn<[target: SquirrelTarget | undefined, intent: SquirrelIntent | undefined]> {
-  const home_limit = intent_ops.state_wander_distance(state, report) + intent_ops.state_local_target_radius(state)!;
+  const home_limit = intent_ops.state_wander_distance(state, report) + intent_ops.state_local_target_radius(state);
 
   return scan_targets({
     record,
@@ -231,6 +229,7 @@ export function find_nearby_belt_target(
 
   const home_limit = intent_ops.state_wander_distance(state, report) + constants.squirrel_belt_handoff_radius;
   let best: SquirrelTarget | undefined;
+  let best_score = -math.huge;
 
   function consider_all(entities: LuaEntity[]): void {
     for (const entity of entities) {
@@ -238,14 +237,17 @@ export function find_nearby_belt_target(
         ? item_choice.choose_belt_item(entity, item_name, false, quality)
         : undefined;
       if (opportunity && opportunity.item_name === item_name) {
-        const candidate = build_squirrel_target(
+        const [candidate, score] = build_squirrel_target(
           record,
           opportunity,
           origin_position,
           constants.squirrel_belt_handoff_radius,
           home_limit,
         );
-        if (candidate && (!best || candidate.score! > best.score!)) best = candidate;
+        if (candidate && score > best_score) {
+          best = candidate;
+          best_score = score;
+        }
       }
     }
   }

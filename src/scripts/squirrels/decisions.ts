@@ -78,22 +78,26 @@ function give_up_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32)
  * squirrels leave the target alone for a while, because there may be no way to it.
  */
 function arrive_at_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
-  const target_entity = target_ops.resolve_target_reference(record.surface_index, record.target);
-  const target_type = target_entity && record.target!.target_type;
+  const target = record.target;
+  const target_entity = target_ops.resolve_target_reference(record.surface_index, target);
+  if (!target || !target_entity) {
+    give_up_target(record, entity, tick);
+    return;
+  }
 
-  if (target_entity && !modes.has_arrived(record, entity)) {
+  if (!modes.has_arrived(record, entity)) {
     cooldowns.note_target_cooldown(target_entity, tick);
     give_up_target(record, entity, tick);
     return;
   }
 
-  if (target_type === "belt") {
-    belt_theft.start_belt_block(record, entity, target_entity!, tick);
-  } else if (target_type === "feeder") {
-    feeder_visit.start_feeder_visit(record, entity, target_entity!, tick);
-  } else if (target_type === "chest" && record.intent === "steal") {
+  if (target.target_type === "belt") {
+    belt_theft.start_belt_block(record, entity, target_entity, tick);
+  } else if (target.target_type === "feeder") {
+    feeder_visit.start_feeder_visit(record, entity, target_entity, tick);
+  } else if (target.target_type === "chest" && record.intent === "steal") {
     chest_theft.perform_chest_theft(record, entity, tick);
-  } else if (target_type === "chest") {
+  } else if (target.target_type === "chest") {
     modes.start_inspection(record, entity, tick);
   } else {
     give_up_target(record, entity, tick);

@@ -63,6 +63,11 @@ function leads_on(line: LuaTransportLine): boolean {
   return nearest_type === "transport-belt" || nearest_type === "splitter";
 }
 
+/** Every kind of belt has a speed. The type does not say so, because it is the same for the prototypes of all entities. */
+function speed_of(belt_entity: LuaEntity): number {
+  return assert(belt_entity.prototype.belt_speed);
+}
+
 /**
  * Whether a squirrel at this distance to the end of the line must hop off now: at the end of the belts, or because robots
  * come to mine the belt. They first carry its items away, and would take the placeholder again and again.
@@ -72,7 +77,7 @@ function must_hop_off(line: LuaTransportLine, remaining: number): boolean {
   if (belt_entity.to_be_deconstructed()) return true;
 
   // On a very fast belt, the squirrel would be behind the end in the next tick.
-  const speed = belt_entity.prototype.belt_speed!;
+  const speed = speed_of(belt_entity);
   return remaining < math.max(constants.squirrel_belt_ride_edge_distance, speed) && !leads_on(line);
 }
 
@@ -85,9 +90,14 @@ export interface BeltPlace {
   stack?: LuaItemStack;
 }
 
-/** The lines of a belt where a squirrel can sit, and first the given one. It does not sit in a tunnel. */
+/** On how many lines of a belt a squirrel can sit. They are the first ones. It does not sit in a tunnel. */
+function count_of_lines_to_sit_on(belt_entity: LuaEntity): uint32 {
+  return belt_entity.type === "splitter" ? 8 : 2;
+}
+
+/** The lines of a belt where a squirrel can sit, and first the given one. */
 function lines_to_sit_on(belt_entity: LuaEntity, first_index: uint32): LuaTransportLine[] {
-  const count = belt_entity.type === "splitter" ? 8 : 2;
+  const count = count_of_lines_to_sit_on(belt_entity);
   const lines: LuaTransportLine[] = [];
   for (const offset of $range(0, count - 1)) {
     lines.push(belt_entity.get_transport_line(((first_index - 1 + offset) % count) + 1));
@@ -159,7 +169,7 @@ export function clear_belt_ride(record: SquirrelRecord): void {
 
 function refresh_belt_target_from_ride(record: SquirrelRecord, belt_entity: LuaEntity): void {
   const current_target: Partial<SquirrelTarget> = record.target ?? {};
-  const target = target_ops.serialize_target(belt_entity, "belt", current_target.item_name, current_target.count ?? 1)!;
+  const target = target_ops.target_of(belt_entity, "belt", current_target.item_name, current_target.count ?? 1);
   record.target = target;
   target.line_index = current_target.line_index ?? 1;
 }
@@ -189,7 +199,9 @@ export function begin_belt_ride(
   clear_belt_ride(record);
 
   const line_index = (record.target && record.target.line_index) ?? 1;
-  let line = place ? place.line : lines_to_sit_on(belt_entity, line_index)[0]!;
+  // The target can be a line in a tunnel, where no squirrel sits.
+  const line_to_sit_on = ((line_index - 1) % count_of_lines_to_sit_on(belt_entity)) + 1;
+  let line = place ? place.line : belt_entity.get_transport_line(line_to_sit_on);
   let remaining = place ? place.remaining : line.line_length - constants.squirrel_belt_ride_edge_distance;
   let placeholder_id: uint32 | undefined;
   if (place && !must_hop_off(line, remaining)) {
@@ -204,7 +216,7 @@ export function begin_belt_ride(
   const belt_under_squirrel = line.owner;
   const position = line.get_line_item_position(remaining);
   record.belt_ride = {
-    belt: target_ops.serialize_target(belt_under_squirrel, "belt", undefined, 1)!,
+    belt: target_ops.target_of(belt_under_squirrel, "belt", undefined, 1),
     line_index: line.index,
     remaining,
     position,
@@ -287,14 +299,13 @@ export function advance_belt_ride(record: SquirrelRecord, entity: LuaEntity, tic
   ride.remaining = remaining;
   ride.position = line.get_line_item_position(remaining);
   if (belt_entity !== ride.belt.entity) {
-    ride.belt = target_ops.serialize_target(belt_entity, "belt", undefined, 1)!;
+    ride.belt = target_ops.target_of(belt_entity, "belt", undefined, 1);
     refresh_belt_target_from_ride(record, belt_entity);
   }
 
   entity.direction = belt_entity.direction;
   entity.orientation = render_ops.direction_to_orientation(belt_entity.direction);
-  const speed = belt_entity.prototype.belt_speed!;
-  glide_to(entity, ride.position, speed * constants.squirrel_belt_ride_catch_up);
+  glide_to(entity, ride.position, speed_of(belt_entity) * constants.squirrel_belt_ride_catch_up);
 
   if (must_hop_off(line, remaining)) {
     // The visit ends at the next update. A thief grabs once more.

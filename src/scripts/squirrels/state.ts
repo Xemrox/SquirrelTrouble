@@ -8,8 +8,12 @@ import * as storage_ops from "./storage";
 export function get_region_activity(surface_index: uint32, region_x: int32, region_y: int32): RegionActivity {
   const activities = storage_ops.get_surface_region_activity(surface_index);
   const key = storage_ops.region_key(region_x, region_y);
-  activities.set(key, activities.get(key) ?? { last_theft_tick: 0, grief_until_tick: 0, last_spawn_tick: 0 });
-  return activities.get(key)!;
+  let activity = activities.get(key);
+  if (!activity) {
+    activity = { last_theft_tick: 0, grief_until_tick: 0, last_spawn_tick: 0 };
+    activities.set(key, activity);
+  }
+  return activity;
 }
 
 export function region_report(

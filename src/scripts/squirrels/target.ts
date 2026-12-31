@@ -25,14 +25,13 @@ export function resolve_entity_reference(entity: LuaEntity | undefined): LuaEnti
   return entity;
 }
 
-export function serialize_target(
-  entity: LuaEntity | undefined,
+/** The entity must be valid. */
+export function target_of(
+  entity: LuaEntity,
   target_type: SquirrelTargetType,
   item_name?: string,
   count?: uint32,
-): SquirrelTarget | undefined {
-  if (!(entity && entity.valid)) return undefined;
-
+): SquirrelTarget {
   return {
     target_type,
     entity,
@@ -42,6 +41,18 @@ export function serialize_target(
     item_name,
     count: count ?? 1,
   };
+}
+
+/** Returns nil when the entity is gone. */
+export function serialize_target(
+  entity: LuaEntity | undefined,
+  target_type: SquirrelTargetType,
+  item_name?: string,
+  count?: uint32,
+): SquirrelTarget | undefined {
+  if (!(entity && entity.valid)) return undefined;
+
+  return target_of(entity, target_type, item_name, count);
 }
 
 export function resolve_target_reference(

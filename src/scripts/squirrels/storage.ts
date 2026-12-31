@@ -1,5 +1,14 @@
 import type { int32, LuaEntity, uint32, uint64 } from "factorio:runtime";
-import type { ForestStash, RegionActivity, RegionSquirrels, RegionStashes, SquirrelRecord } from "../storage";
+import type {
+  ForestStash,
+  RegionActivity,
+  RegionSquirrels,
+  RegionStashes,
+  SquirrelRecord,
+  StorageBeforeEnsure,
+} from "../storage";
+
+// Squirrels can move before ensure() has completed an old save, so each function adds what is missing.
 
 // Joins texts and numbers with `..`. A template such as `${region_x},` also calls tostring() for each number.
 declare const concat: LuaConcat<int32 | string, int32 | string, string>;
@@ -16,8 +25,9 @@ export function parse_region_key(
 }
 
 export function get_squirrel_store(): LuaMap<uint32, SquirrelRecord> {
-  storage.squirrels ??= new LuaMap();
-  return storage.squirrels;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrels ??= new LuaMap();
+  return stored.squirrels;
 }
 
 /** The record stays while its entity is gone, until the next cleanup. Then the entity is nil. */
@@ -30,79 +40,106 @@ export function find_squirrel(
 }
 
 export function next_squirrel_id(): uint32 {
-  storage.next_squirrel_id ??= 1;
-  const squirrel_id = storage.next_squirrel_id;
-  storage.next_squirrel_id = squirrel_id + 1;
+  const stored: StorageBeforeEnsure = storage;
+  const squirrel_id = stored.next_squirrel_id ?? 1;
+  stored.next_squirrel_id = squirrel_id + 1;
   return squirrel_id;
 }
 
+/** The table of the surface. It is added when it is missing. */
+function table_of_surface<Key extends string | uint32, Value>(
+  tables: LuaMap<uint32, LuaMap<Key, Value>>,
+  surface_index: uint32,
+): LuaMap<Key, Value> {
+  let of_surface = tables.get(surface_index);
+  if (!of_surface) {
+    of_surface = new LuaMap();
+    tables.set(surface_index, of_surface);
+  }
+  return of_surface;
+}
+
+export function get_stashes(): LuaMap<uint32, LuaMap<uint32, ForestStash>> {
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_stashes ??= new LuaMap();
+  return stored.squirrel_stashes;
+}
+
 export function get_surface_stashes(surface_index: uint32): LuaMap<uint32, ForestStash> {
-  storage.squirrel_stashes ??= new LuaMap();
-  storage.squirrel_stashes.set(surface_index, storage.squirrel_stashes.get(surface_index) ?? new LuaMap());
-  return storage.squirrel_stashes.get(surface_index)!;
+  return table_of_surface(get_stashes(), surface_index);
 }
 
 export function next_stash_id(): uint32 {
-  storage.next_squirrel_stash_id ??= 1;
-  const stash_id = storage.next_squirrel_stash_id;
-  storage.next_squirrel_stash_id = stash_id + 1;
+  const stored: StorageBeforeEnsure = storage;
+  const stash_id = stored.next_squirrel_stash_id ?? 1;
+  stored.next_squirrel_stash_id = stash_id + 1;
   return stash_id;
 }
 
 export function get_surface_region_activity(surface_index: uint32): LuaMap<string, RegionActivity> {
-  storage.squirrel_region_activity ??= new LuaMap();
-  storage.squirrel_region_activity.set(
-    surface_index,
-    storage.squirrel_region_activity.get(surface_index) ?? new LuaMap(),
-  );
-  return storage.squirrel_region_activity.get(surface_index)!;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_region_activity ??= new LuaMap();
+  return table_of_surface(stored.squirrel_region_activity, surface_index);
+}
+
+export function get_region_index(): LuaMap<uint32, LuaMap<string, RegionSquirrels>> {
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_region_index ??= new LuaMap();
+  return stored.squirrel_region_index;
 }
 
 export function get_surface_region_index(surface_index: uint32): LuaMap<string, RegionSquirrels> {
-  storage.squirrel_region_index ??= new LuaMap();
-  storage.squirrel_region_index.set(surface_index, storage.squirrel_region_index.get(surface_index) ?? new LuaMap());
-  return storage.squirrel_region_index.get(surface_index)!;
+  return table_of_surface(get_region_index(), surface_index);
 }
 
 export function get_region_squirrel_entry(surface_index: uint32, region_x: int32, region_y: int32): RegionSquirrels {
   const index = get_surface_region_index(surface_index);
   const key = region_key(region_x, region_y);
-  index.set(key, index.get(key) ?? { ids: new LuaMap(), count: 0 });
-  return index.get(key)!;
+  let entry = index.get(key);
+  if (!entry) {
+    entry = { ids: new LuaMap(), count: 0 };
+    index.set(key, entry);
+  }
+  return entry;
 }
 
 export function get_entity_squirrel_index(): LuaMap<uint64, uint32> {
-  storage.squirrel_entity_index ??= new LuaMap();
-  return storage.squirrel_entity_index;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_entity_index ??= new LuaMap();
+  return stored.squirrel_entity_index;
 }
 
 export function get_surface_stashes_by_region(surface_index: uint32): LuaMap<string, RegionStashes> {
-  storage.squirrel_stashes_by_region ??= new LuaMap();
-  storage.squirrel_stashes_by_region.set(
-    surface_index,
-    storage.squirrel_stashes_by_region.get(surface_index) ?? new LuaMap(),
-  );
-  return storage.squirrel_stashes_by_region.get(surface_index)!;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_stashes_by_region ??= new LuaMap();
+  return table_of_surface(stored.squirrel_stashes_by_region, surface_index);
 }
 
 export function get_region_stash_entry(surface_index: uint32, region_x: int32, region_y: int32): RegionStashes {
   const index = get_surface_stashes_by_region(surface_index);
   const key = region_key(region_x, region_y);
-  index.set(key, index.get(key) ?? { ids: new LuaMap() });
-  return index.get(key)!;
+  let entry = index.get(key);
+  if (!entry) {
+    entry = { ids: new LuaMap() };
+    index.set(key, entry);
+  }
+  return entry;
 }
 
 export function get_stash_target_counts(): LuaMap<uint32, uint32> {
-  storage.squirrel_stash_target_counts ??= new LuaMap();
-  return storage.squirrel_stash_target_counts;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_stash_target_counts ??= new LuaMap();
+  return stored.squirrel_stash_target_counts;
 }
 
 export function get_target_cooldowns(): LuaMap<string, uint32> {
-  storage.squirrel_target_cooldowns ??= new LuaMap();
-  return storage.squirrel_target_cooldowns;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_target_cooldowns ??= new LuaMap();
+  return stored.squirrel_target_cooldowns;
 }
 
 export function get_active_belt_riders(): LuaMap<uint32, true> {
-  storage.squirrel_active_belt_riders ??= new LuaMap();
-  return storage.squirrel_active_belt_riders;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_active_belt_riders ??= new LuaMap();
+  return stored.squirrel_active_belt_riders;
 }

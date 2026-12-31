@@ -16,7 +16,7 @@ export function carrying_stack_size(item_name: string): uint32 {
 }
 
 export function carrying_count(record: SquirrelRecord, item_name: string): uint32 {
-  if (record.carrying && record.carrying.name === item_name) return record.carrying.count ?? 0;
+  if (record.carrying && record.carrying.name === item_name) return record.carrying.count;
 
   return 0;
 }
