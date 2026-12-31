@@ -316,6 +316,14 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     good: ['import c from "../scripts/regions/store";', 'import d from "../scripts/regions/module";'],
   },
   {
+    name: "a library is not a package of ours, also when its name looks like one",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/regions\/module instead/,
+    file: "src/control.ts",
+    bad: ['import a from "./scripts/regions/queue";'],
+    good: ['import b from "scripts/regions/queue";', 'import c from "nuts/../scripts/regions/queue";'],
+  },
+  {
     name: "the regions use the coverage of the feeders, as #6 says",
     rule: "mod(package-interface)",
     advice: /Import scripts\/feeders\/module instead/,
