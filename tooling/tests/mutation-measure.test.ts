@@ -571,7 +571,7 @@ test("a change that TypeScriptToLua cannot translate is in the output and in the
     },
     (message) => output.push(message),
   );
-  assert.deepEqual(files, ["scripts/a.ts"]);
+  assert.deepEqual(files, [path.normalize("scripts/a.ts")]);
   assert.deepEqual(
     leftOut.map(({ replacement, reason }) => [replacement, reason]),
     [["a", "Unsupported"]],

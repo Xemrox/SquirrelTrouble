@@ -100,6 +100,8 @@ async function install(target: string, options: Options): Promise<void> {
     if (fs.existsSync(folder)) {
       // The game writes its saves and mods into its own folder, so nothing deletes the old version.
       const old = fs.mkdtempSync(path.join(target, "factorio-old-"));
+      // Windows cannot rename a folder to one that exists, not even to an empty one.
+      fs.rmdirSync(old);
       fs.renameSync(folder, old);
       out.log(`Moved the old installation to ${old}`);
     }

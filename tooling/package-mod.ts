@@ -27,7 +27,8 @@ export function packageMod(folders: Folders = FOLDERS, start: (folders: Folders)
       console.error("Error: the build failed, so there is no zip.");
       return built;
     }
-    const args = [FMTK, "package", "--outdir", draft];
+    // Relative, because FMTK does not know a path with a drive letter as absolute.
+    const args = [FMTK, "package", "--outdir", path.relative(output, draft)];
     const { status, error, stdout, stderr } = spawnSync(process.execPath, args, { cwd: output, encoding: "utf8" });
     if (error) throw error;
     if (status !== 0) {

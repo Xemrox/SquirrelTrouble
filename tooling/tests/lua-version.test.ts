@@ -204,7 +204,7 @@ test("reads the path to Factorio from .env.local, which wins over the system", (
 
   const env = readEnv(file);
 
-  assert.equal(env["FACTORIO_PATH"], "/game");
+  assert.equal(env["FACTORIO_PATH"], path.resolve("/game"));
   assert.equal(env["PATH"], "/own");
   assert.equal(env["FACTORIO_PLAYER_DATA"], undefined);
   assert.equal(readEnv(path.join(root, "missing"))["PATH"], process.env["PATH"]);
