@@ -120,7 +120,7 @@ const MUTATION_TARGET = 80;
 // The steps are the lower limits of the colors 1 to 4.
 const uncovered = { steps: [5, 10, 20, 40], legend: ["95–100 %", "90–95 %", "80–90 %", "60–80 %", "below 60 %"] };
 const MEASURES = [
-  { title: "Line coverage", ...uncovered, value: (n) => share(n.hit, n.lines), heat: (n) => 100 * (1 - n.hit / n.lines) },
+  { title: "Line coverage", ...uncovered, value: (n) => share(n.hit, n.lines), heat: (n) => 100 * (1 - covered(n.hit, n.lines)) },
   { title: "Branch coverage", ...uncovered, value: (n) => n.branches ? share(n.taken, n.branches) : "no branches",
     heat: (n) => n.branches ? 100 * (1 - n.taken / n.branches) : undefined },
   { title: "Highest CRAP score", steps: [5.1, 10.1, 15.1, 30.1], legend: ["up to 5", "up to 10", "up to 15", "up to 30", "above 30"],
@@ -134,7 +134,9 @@ const MUTATION_MEASURE = { title: MUTATION.title, ...uncovered,
 const byId = (id) => document.getElementById(id);
 const day = (point) => new Date(point.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const round = (value) => Math.round(value * 10) / 10;
-const share = (part, whole) => `${round((part / whole) * 100)} %`;
+// An empty function has no counted lines, so nothing in it is missing.
+const covered = (part, whole) => whole === 0 ? 1 : part / whole;
+const share = (part, whole) => `${round(covered(part, whole) * 100)} %`;
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -223,20 +225,23 @@ function drawChart(plot, points, metric) {
   plot.replaceChildren(chart, tip);
 }
 
+// Without counted lines, a tile would have no area.
+const sizeOf = (node) => Math.max(1, node.lines);
+
 // Splits a rectangle into tiles whose areas follow `lines` and whose shapes stay close to squares.
 function layOut(nodes, x, y, width, height) {
   const tiles = [];
-  let rest = [...nodes].sort((a, b) => b.lines - a.lines);
-  let area = rest.reduce((sum, node) => sum + node.lines, 0);
+  let rest = [...nodes].sort((a, b) => sizeOf(b) - sizeOf(a));
+  let area = rest.reduce((sum, node) => sum + sizeOf(node), 0);
   while (rest.length > 0) {
     const side = Math.min(width, height);
     const scale = (width * height) / area;
     let count = 0, row = 0, worst = Infinity;
     while (count < rest.length) {
-      const sum = row + rest[count].lines;
+      const sum = row + sizeOf(rest[count]);
       const depth = (sum * scale) / side;
       const ratio = Math.max(...[rest[0], rest[count]].map((node) => {
-        const length = (node.lines * scale) / depth;
+        const length = (sizeOf(node) * scale) / depth;
         return Math.max(length / depth, depth / length);
       }));
       if (ratio > worst) break;
@@ -247,7 +252,7 @@ function layOut(nodes, x, y, width, height) {
     const depth = (row * scale) / side;
     let offset = 0;
     for (const node of rest.slice(0, count)) {
-      const length = (node.lines * scale) / depth;
+      const length = (sizeOf(node) * scale) / depth;
       tiles.push(width >= height
         ? { node, x, y: y + offset, width: depth, height: length }
         : { node, x: x + offset, y, width: length, height: depth });
@@ -342,11 +347,11 @@ function drawRisk(functions, limit, github) {
     svg("text", { x: x(0) + 8, y: y((Math.sqrt(1 + 4 * limit) - 1) / 2) - 10 }, `CRAP limit ${limit}`)
   );
 
-  const groups = Object.values(Object.groupBy(functions, (fn) => `${Math.round((fn.hit / fn.lines) * 100)}/${fn.complexity}`));
+  const groups = Object.values(Object.groupBy(functions, (fn) => `${Math.round(covered(fn.hit, fn.lines) * 100)}/${fn.complexity}`));
   // Large dots first, so that small ones stay visible.
   const dots = groups.sort((a, b) => b.length - a.length).map((group) => {
     const risky = group.some((fn) => fn.crap > limit);
-    const dot = { group, x: x(Math.round((group[0].hit / group[0].lines) * 100) / 100), y: y(group[0].complexity) };
+    const dot = { group, x: x(Math.round(covered(group[0].hit, group[0].lines) * 100) / 100), y: y(group[0].complexity) };
     dot.mark = svg("circle", { cx: dot.x, cy: dot.y, r: 3.5 + Math.sqrt(group.length), "stroke-width": 1.5, stroke: "var(--surface)",
       fill: risky ? "var(--series)" : "var(--muted)" });
     chart.append(dot.mark);
