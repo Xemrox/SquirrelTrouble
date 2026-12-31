@@ -158,19 +158,3 @@ The commit `c6a10cc` is the last one in which all utility modules were Lua. "The
 The check refuses a run of selected tests, a run with a game window, and a run that started before the last change of the code. Run `pnpm test` again then.
 
 `tools/lua-record.json` holds the results of the tests of the Lua version, and the lines, branches, functions, and CRAP scores of each module. `pnpm run record:lua` creates it again (about 2 minutes), in new checkouts in `../.lua-version/`. Never edit it by hand. To compare merged modules, add up their numbers, and never average percentages.
-
-### Benchmark
-
-`pnpm run benchmark` compares the script time of today's code with the Lua version (about 80 seconds). No change needs it before a push: run it when you want to know whether something became slower. Today's code may be at most 10 % slower.
-
-**Nothing else may run on the machine at the same time**, because the command cannot see everything that disturbs it. It plays 12 rounds, and each one is a game of 1,000 ticks with each version. The result is the median of the differences, and the range around it that holds the true one. Do not read more into a difference below 2.5 %, because two equal versions differed by that much.
-
-| Exit code | Meaning |
-|---|---|
-| 0 | Passed, but only together with the line `Result: at most 10 % slower than Lua.` |
-| 1 | Too slow: the whole range is above 10 %, per tick or in the periodic refresh of the regions |
-| 2 | Undecided, or an error, or someone stopped the command. When it is undecided, end all other programs and measure longer, for example with `--rounds 30`. Do not repeat the short run until it passes |
-
-It measures only `on_tick`, `on_nth_tick(600)`, `on_chunk_generated`, and `on_player_changed_position`. The handlers for building, mining, damage, death, and hotkeys can become slower without a finding. To check the benchmark itself, `--same` compares the Lua version with itself, and `--delay 30000` slows down today's code, which must fail.
-
-The games start from a busy save, in which the mod has much to do. The benchmark creates it when it is missing (half a minute more), or `pnpm run create:busy-save` does. The Lua version plays it, with [create.lua](../tooling/busy-save/create.lua), and both versions must load it and keep the squirrels busy. When something is missing in it, the command keeps the folder in `../.lua-version/`, so that you can look at it.

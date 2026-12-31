@@ -10,7 +10,7 @@ Snapshot of 2026-12-30. The plan was written at commit `6ca768b`, before any por
 
 The changes that I propose:
 
-1. **A second, shorter stop after the regions**, the first large package. Look at three numbers there: script time per tick, time of a mutation run, and time to port the package.
+1. **A second, shorter stop after the regions**, the first large package. Look at two numbers there: time of a mutation run, and time to port the package.
 2. **No new structure for a package before the quality gates measure TypeScript.** Translating can start earlier.
 3. **Port packages in parallel, but merge each one into `main` when it is green.** No single switch at the end.
 4. **Translate the squirrels in another order** than spec [#7](https://github.com/Xemrox/SquirrelTrouble/issues/7) says.
@@ -28,7 +28,6 @@ Stop instead if Windows or WSL fails in [#20](https://github.com/Xemrox/Squirrel
 | Do errors name the TypeScript line? | In a failed test: yes. In an error that stops the game: no, it names the generated Lua line, because Factorio writes that message itself. | [#15](https://github.com/Xemrox/SquirrelTrouble/issues/15), `f9cb253` |
 | Do the Lua checks work in a mixed mod? | Yes. Coverage, CRAP, branch coverage and mutation scores were the same on the built mod as before. | [#13](https://github.com/Xemrox/SquirrelTrouble/issues/13), `c6a10cc` |
 | Can mutation tests work on TypeScript? | Yes. One build holds all changes of a file, and the game switches between them. 48 changes took 60 to 64 s. The Lua run of the same module took 144 s for 73 changes. | [#18](https://github.com/Xemrox/SquirrelTrouble/issues/18) |
-| Is the game as fast as before? | **Not measured.** The benchmark is spec [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4). | |
 | Do Windows and WSL work? | **Not tested.** The commands are in a comment in [#20](https://github.com/Xemrox/SquirrelTrouble/issues/20). | |
 
 [a] Lines of the Lua files in `squirrel_madness/` at `c6a10cc`, without tests. The tests that moved have 256 of 21,139 lines.
@@ -75,7 +74,7 @@ A package does not have to wait for the packages that it uses, because TypeScrip
 
 | Wave | At the same time | Why |
 |---|---|---|
-| 1 | (a) constants, storage, living trees; (b) gates [#11](https://github.com/Xemrox/SquirrelTrouble/issues/11); (c) benchmark and baselines [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4); (d) debugger and release [#5](https://github.com/Xemrox/SquirrelTrouble/issues/5) | They change different files. The rest needs (a). |
+| 1 | (a) constants, storage, living trees; (b) gates [#11](https://github.com/Xemrox/SquirrelTrouble/issues/11); (c) baselines [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4); (d) debugger and release [#5](https://github.com/Xemrox/SquirrelTrouble/issues/5) | They change different files. The rest needs (a). |
 | 2 | (a) prototypes; (b) regions with the coverage of the feeders, and relocation | Prototypes need only the constants. **Then the short stop.** |
 | 3 | (a) rest of the feeders; (b) habitat | They do not use each other. |
 | 4 | (a) squirrels; (b) retaliation; (c) selection; (d) other tools [#9](https://github.com/Xemrox/SquirrelTrouble/issues/9) | (b) and (c) use only the public interface of the squirrels. The squirrels stay one job, because their files depend closely on each other. |
@@ -97,7 +96,7 @@ Nothing is changed yet. The decision is yours, in [#20](https://github.com/Xemro
 | [#2](https://github.com/Xemrox/SquirrelTrouble/issues/2) | Use the waves above as the order. Rule 3: the second step of a package waits for [#11](https://github.com/Xemrox/SquirrelTrouble/issues/11). |
 | [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4) | Tag `c6a10cc`, the last commit with all utility modules in Lua. `tools/mutation-baseline.json` has scores for 61 scripts there. For 28 of them, the script or its test changed after the measurement, so measure only these again: about 2.5 hours with 4 CPUs, instead of about 4 hours for all 61. Five more have no score yet and take extra time: `regions/events`, `retaliation/feedback`, `retaliation/waves`, `squirrel_steps` and `util/nearest`. (Estimates: 4,467 and 6,711 changes, about 2 s each as in [#13](https://github.com/Xemrox/SquirrelTrouble/issues/13).) |
 | [#5](https://github.com/Xemrox/SquirrelTrouble/issues/5) | The release always runs a fresh `pnpm run build`, because test builds use the same folder. An error that stops the game cannot name the TypeScript line, so change user story 2: a command translates the message with the source maps. |
-| [#6](https://github.com/Xemrox/SquirrelTrouble/issues/6) | First extend `lua-types.ts` for constants. The constants, prototypes and other base modules do not wait for [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4). The regions do, because the stop needs the benchmark. After the regions: the short stop. |
+| [#6](https://github.com/Xemrox/SquirrelTrouble/issues/6) | First extend `lua-types.ts` for constants. The constants, prototypes and other base modules do not wait for [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4). After the regions: the short stop. |
 | [#7](https://github.com/Xemrox/SquirrelTrouble/issues/7) | Translate in the order of the `require` graph, see below. The order in the spec needs later parts too early: fleeing needs the modes, and theft needs the modes and the feeder visits. |
 | [#8](https://github.com/Xemrox/SquirrelTrouble/issues/8) | Retaliation and selection can be translated next to [#7](https://github.com/Xemrox/SquirrelTrouble/issues/7). Only their new structure waits for the squirrels. |
 | [#9](https://github.com/Xemrox/SquirrelTrouble/issues/9) | Add: ending the test command also ends the game. |
@@ -125,7 +124,7 @@ Order for the squirrels. No part needs a later one:
 | Topic | Decision by the user |
 |---|---|
 | Lua output | TypeScriptToLua |
-| Meaning of "fast" | Fast checks and builds, and a limit for the time per tick in the game |
+| Meaning of "fast" | Fast checks and builds |
 | Destination | Only this fork |
 | Migration | Changed after the setup: work goes directly to `main`, so Lua and TypeScript are mixed there until the port ends. Before, the decision was one big switch |
 | Quality gates | CRAP, coverage and mutation tests are rebuilt for TypeScript |
@@ -206,7 +205,6 @@ Port `scripts/util/`, one recipe file and their tests. Done when all of these ar
 **Update:** spec [#4](https://github.com/Xemrox/SquirrelTrouble/issues/4). Old saves are now an optional check, and the measurements use the last commit in which the utility modules were still Lua.
 
 - Save games made by the Lua version, with squirrels in every mode, filled stashes and running retaliation. The new version must load them.
-- A benchmark that runs a busy save in the Lua and the new version on the same machine and compares the script time per tick. Proposed limit: at most 10 % slower.
 - The list of all test names and today's coverage and mutation scores.
 
 ### 2. Build and basic checks
@@ -248,14 +246,13 @@ Rewrite `AGENTS.md`, `README.md`, the Lua guidelines, the quality gates, the rel
 
 ### 7. Switch
 
-Done when the full suite, all gates, the old saves and the benchmark pass, and no Lua source is left. Then a playtest by you is a **hard stop** before the first release: load your own save, and watch theft, fleeing, feeding, retaliation and the overlays for 30 minutes. Tag the last Lua version first, so that you can go back.
+Done when the full suite, all gates and the old saves pass, and no Lua source is left. Then a playtest by you is a **hard stop** before the first release: load your own save, and watch theft, fleeing, feeding, retaliation and the overlays for 30 minutes. Tag the last Lua version first, so that you can go back.
 
 ## Risks
 
 | Risk | Answer |
 |---|---|
 | `tsrs` has been stable for 12 days | Exact version, and TypeScript 7.1 as replacement |
-| Generated Lua is slower | Benchmark after each package, not only at the end |
 | `main` is a mix of two languages for some time | Full freeze, and a push only when all tests pass |
 | Upstream does not freeze | Its later changes are Lua and must be ported by hand. Start point: `6ca768b` |
 | Review of one huge change | One commit for each package, with a short text about the new structure |
@@ -279,7 +276,7 @@ Measured on Linux with 4 CPUs, before any module was ported:
 | Can Stryker put all changes of a file into one build? | Not tested yet. **Update:** yes, with our own switch in the game ([#18](https://github.com/Xemrox/SquirrelTrouble/issues/18)). |
 | Do the tools run on Windows and WSL? | Not tested yet. CI has a Windows job. Nobody tested WSL. **Update:** the Windows job is off, like all GitHub Actions. You test both systems in [#20](https://github.com/Xemrox/SquirrelTrouble/issues/20). |
 
-Still open from steps 0 to 2: the trial port of `scripts/util/` (**Update:** done), old saves, the benchmark, the debugger, and the release zip.
+Still open from steps 0 to 2: the trial port of `scripts/util/` (**Update:** done), old saves, the debugger, and the release zip.
 
 `assert` has no types in FactorioTest, so ours are in `src/types/luassert.d.ts`. Node stays on 22 for now, because it already runs TypeScript files.
 

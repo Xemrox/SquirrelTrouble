@@ -55,7 +55,7 @@ test("a changed tool and a changed, deleted or renamed test of it both select th
   assert.deepEqual(toolsToTest(["tooling/tests/mutation-b.test.ts", TOOL_B], [TOOL_A, TOOL_B]).selected, [TOOL_B]);
   assert.deepEqual(
     toolsToTest(
-      ["scripts/a.sh", T, "tooling/busy-save/a.lua", "tooling/tsconfig.json", "docs/tooling/a.ts"],
+      ["scripts/a.sh", T, "tooling/mutation/a.lua", "tooling/tsconfig.json", "docs/tooling/a.ts"],
       [TOOL_A, TOOL_B],
     ),
     { selected: [], notes: [] },

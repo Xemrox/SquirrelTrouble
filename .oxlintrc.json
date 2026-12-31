@@ -48,7 +48,7 @@
     {
       // Only until #77 is done, which gives these tools the tests that a change to them needs. Then name the type in their
       // calls of JSON.parse, and delete this entry.
-      "files": ["tooling/busy-save.ts", "tooling/mutation/output.ts", "tooling/tests/mutation-measure.test.ts"],
+      "files": ["tooling/mutation/output.ts", "tooling/tests/mutation-measure.test.ts"],
       "rules": { "typescript/no-unsafe-assignment": "off", "typescript/no-unsafe-return": "off" }
     },
     {
