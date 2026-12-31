@@ -919,5 +919,41 @@
     "noticed": 17,
     "timedOut": 0,
     "survivors": []
+  },
+  "tooling/typescript-coverage.ts": {
+    "commit": "70874fb4f99f01c1dd989d0f52f501a7a846053f",
+    "score": 86.2,
+    "mutants": 196,
+    "noticed": 169,
+    "timedOut": 0,
+    "survivors": [
+      {"line":57,"column":29,"code":"let current: LuaCoverage = { hits: new Map(), called: new Set() };","operator":"ObjectLiteral","original":"{ hits: new Map(), called: new Set() }","replacement":"{}"},
+      {"line":59,"column":27,"code":"const [, kind, value = \"\"] = /^(SF|DA|FNDA):(.*)$/.exec(row) ?? [];","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""},
+      {"line":59,"column":33,"code":"const [, kind, value = \"\"] = /^(SF|DA|FNDA):(.*)$/.exec(row) ?? [];","operator":"Regex","original":"/^(SF|DA|FNDA):(.*)$/","replacement":"/(SF|DA|FNDA):(.*)$/"},
+      {"line":59,"column":33,"code":"const [, kind, value = \"\"] = /^(SF|DA|FNDA):(.*)$/.exec(row) ?? [];","operator":"Regex","original":"/^(SF|DA|FNDA):(.*)$/","replacement":"/^(SF|DA|FNDA):(.*)/"},
+      {"line":59,"column":68,"code":"const [, kind, value = \"\"] = /^(SF|DA|FNDA):(.*)$/.exec(row) ?? [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":60,"column":19,"code":"const [first = \"\", second = \"\"] = value.split(\",\");","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""},
+      {"line":60,"column":32,"code":"const [first = \"\", second = \"\"] = value.split(\",\");","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""},
+      {"line":81,"column":22,"code":".filter((item) => rangeOf(item).start <= position && position < rangeOf(item).end)","operator":"EqualityOperator","original":"rangeOf(item).start <= position","replacement":"rangeOf(item).start < position"},
+      {"line":82,"column":52,"code":".reduce<T | undefined>((best, item) => (best && size(best) <= size(item) ? best : item), undefined);","operator":"EqualityOperator","original":"size(best) <= size(item)","replacement":"size(best) < size(item)"},
+      {"line":93,"column":6,"code":"if (!around) return { runs: hits.get(line) ?? 0, shared: false };","operator":"ConditionalExpression","original":"!around","replacement":"false"},
+      {"line":93,"column":22,"code":"if (!around) return { runs: hits.get(line) ?? 0, shared: false };","operator":"ObjectLiteral","original":"{ runs: hits.get(line) ?? 0, shared: false }","replacement":"{}"},
+      {"line":93,"column":30,"code":"if (!around) return { runs: hits.get(line) ?? 0, shared: false };","operator":"LogicalOperator","original":"hits.get(line) ?? 0","replacement":"hits.get(line) && 0"},
+      {"line":93,"column":59,"code":"if (!around) return { runs: hits.get(line) ?? 0, shared: false };","operator":"BooleanLiteral","original":"false","replacement":"true"},
+      {"line":102,"column":19,"code":"const withCode = parameters.filter(({ name, initializer }) => initializer ?? !ts.isIdentifier(name));","operator":"MethodExpression","original":"parameters.filter(({ name, initializer }) => initializer ?? !ts.isIdentifier(name))","replacement":"parameters"},
+      {"line":102,"column":79,"code":"const withCode = parameters.filter(({ name, initializer }) => initializer ?? !ts.isIdentifier(name));","operator":"BooleanLiteral","original":"!ts.isIdentifier(name)","replacement":"ts.isIdentifier(name)"},
+      {"line":103,"column":30,"code":"return [...(body ? [body] : []), ...withCode].map((node) => ({ start: node.getStart(), end: node.end }));","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
+      {"line":126,"column":8,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"ConditionalExpression","original":"luaFunctions.some(({ start, body }) => start < offset && offset < body.start)","replacement":"false"},
+      {"line":126,"column":8,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"MethodExpression","original":"luaFunctions.some(({ start, body }) => start < offset && offset < body.start)","replacement":"luaFunctions.every(({ … }) => start < offset && offset < body.start) #22d54e37"},
+      {"line":126,"column":26,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"ArrowFunction","original":"({ start, body }) => start < offset && offset < body.start","replacement":"() => undefined"},
+      {"line":126,"column":47,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"ConditionalExpression","original":"start < offset && offset < body.start","replacement":"false"},
+      {"line":126,"column":47,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"EqualityOperator","original":"start < offset","replacement":"start <= offset"},
+      {"line":126,"column":65,"code":"if (luaFunctions.some(({ start, body }) => start < offset && offset < body.start)) continue;","operator":"EqualityOperator","original":"offset < body.start","replacement":"offset <= body.start"},
+      {"line":144,"column":76,"code":"lcov: rows.length > 0 ? `SF:${file}\\n${rows.join(\"\")}end_of_record\\n` : \"\",","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""},
+      {"line":156,"column":57,"code":"const lua = path.join(built, \"scripts\", name.replace(/\\.ts$/, \".lua\"));","operator":"Regex","original":"/\\.ts$/","replacement":"/\\.ts/"},
+      {"line":170,"column":36,"code":"const lua = module.file.replace(/^src\\/(.*)\\.ts$/, \"$1.lua\");","operator":"Regex","original":"/^src\\/(.*)\\.ts$/","replacement":"/src\\/(.*)\\.ts$/","harmless":"Every module is named src/scripts/….ts, so the pattern finds the same text without its ^ or $."},
+      {"line":170,"column":36,"code":"const lua = module.file.replace(/^src\\/(.*)\\.ts$/, \"$1.lua\");","operator":"Regex","original":"/^src\\/(.*)\\.ts$/","replacement":"/^src\\/(.*)\\.ts/","harmless":"Every module is named src/scripts/….ts, so the pattern finds the same text without its ^ or $."},
+      {"line":179,"column":53,"code":"lcov: measured.map((module) => module.lcov).join(\"\"),","operator":"StringLiteral","original":"\"\"","replacement":"\"Stryker was here!\""}
+    ]
   }
 }
