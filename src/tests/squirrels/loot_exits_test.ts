@@ -101,7 +101,6 @@ describe("stolen loot", () => {
     const home = storage.squirrels.get(squirrel_id)!.home_position;
 
     // destroy() raises no event, so nothing has spilled the loot yet.
-    storage.squirrel_last_cleanup_tick = game.tick;
     squirrel_entity.destroy();
     assert.equal(0, count_on_ground(home));
 
@@ -113,8 +112,6 @@ describe("stolen loot", () => {
 
   it("spills when the squirrel vanishes and the player then leaves", () => {
     const home = storage.squirrels.get(squirrel_id)!.home_position;
-    // The next search for vanished squirrels comes after the player has left.
-    storage.squirrel_last_cleanup_tick = game.tick;
     squirrel_entity.destroy();
     player().teleport({ x: 0, y: 0 }, surface());
 
@@ -161,7 +158,6 @@ describe("stolen loot", () => {
       const id = squirrels.debug_spawn_squirrel(island.index, { x: 5, y: 5 }, game.tick)!;
       carry_loot(id);
       if (prepare) prepare(id);
-      storage.squirrel_last_cleanup_tick = game.tick;
       if (kept_chunk) generate(kept_chunk);
       for (const chunk of island.get_chunks()) {
         if (!(kept_chunk && chunk.x === kept_chunk.x && chunk.y === kept_chunk.y)) {
@@ -222,7 +218,6 @@ describe("stolen loot", () => {
     const doomed_id = squirrels.debug_spawn_squirrel(doomed_surface.index, { x: 0, y: 0 }, game.tick);
     assert.is_not_nil(doomed_id);
     carry_loot(doomed_id!);
-    storage.squirrel_last_cleanup_tick = game.tick;
     // The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the loot before that.
     squirrels.entity_for_squirrel_id(doomed_id)!.destroy();
     game.delete_surface(doomed_surface);

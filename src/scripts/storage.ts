@@ -596,7 +596,6 @@ type StoredNumbers = {
   next_squirrel_id: uint32;
   next_squirrel_stash_id: uint32;
   next_squirrel_incident_id: uint32;
-  squirrel_last_cleanup_tick: uint32;
 };
 
 declare global {
@@ -691,7 +690,6 @@ const NUMBERS: StoredNumbers = {
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
-  squirrel_last_cleanup_tick: 0,
 };
 
 // Old saves still have these keys.
@@ -702,6 +700,7 @@ const REMOVED = [
   "squirrel_step_feedback",
   "squirrel_ignored_removals",
   "squirrel_belt_block_counts",
+  "squirrel_last_cleanup_tick",
 ];
 
 export function ensure(): void {

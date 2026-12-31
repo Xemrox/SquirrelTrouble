@@ -14,6 +14,8 @@ import { change_mode } from "./records";
 import * as theft_scene from "./theft_scene";
 
 const BELT_ORIGIN = theft_scene.BELT_ORIGIN;
+/** The mod looks for vanished squirrels in this tick. */
+const CLEANUP_TICK = constants.squirrel_cleanup_interval * 1000;
 const spawn_forest = scene.spawn_forest;
 const surface = scene.surface;
 
@@ -139,23 +141,19 @@ describe("squirrels.module game loop", () => {
     assert.is_number(squirrel_id);
     assert.is_not_nil(entity);
 
-    const baseline_tick = game.tick;
     entity!.destroy();
-    storage.squirrel_last_cleanup_tick = baseline_tick;
 
     assert.is_not_nil(storage.squirrels.get(squirrel_id));
-    advance_runtime(constants.squirrel_update_interval);
-    assert.equal(baseline_tick, storage.squirrel_last_cleanup_tick);
+    squirrels.debug_advance_runtime(constants.squirrel_cleanup_interval - 1, CLEANUP_TICK);
     assert.is_not_nil(storage.squirrels.get(squirrel_id));
 
-    advance_runtime(constants.squirrel_cleanup_interval);
+    squirrels.debug_advance_runtime(1, CLEANUP_TICK + constants.squirrel_cleanup_interval - 1);
 
-    assert.is_true(storage.squirrel_last_cleanup_tick > baseline_tick);
     assert.is_nil(storage.squirrels.get(squirrel_id));
   });
 
   it("removes every vanished squirrel in one sweep, and keeps the others", () => {
-    const tick = theft_scene.TICK - 1;
+    const tick = CLEANUP_TICK;
     const vanished: number[] = [];
     const kept: number[] = [];
     for (const index of $range(1, 8)) {
@@ -168,7 +166,6 @@ describe("squirrels.module game loop", () => {
         record.entity.destroy();
       }
     }
-    storage.squirrel_last_cleanup_tick = tick - constants.squirrel_cleanup_interval;
 
     squirrels.on_tick(tick);
 

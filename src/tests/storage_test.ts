@@ -143,7 +143,6 @@ const new_game = (): Raw => ({
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
-  squirrel_last_cleanup_tick: 0,
 });
 
 const position = { x: 3.5, y: -7.5 };
@@ -208,7 +207,6 @@ const save_of_lua_version = (surface_index: uint32): Raw => ({
   next_squirrel_id: 0,
   next_squirrel_stash_id: 7,
   next_squirrel_incident_id: 10,
-  squirrel_last_cleanup_tick: 30,
 });
 
 const REMOVED_KEYS = {
@@ -218,6 +216,7 @@ const REMOVED_KEYS = {
   squirrel_step_feedback: { player_index: 1, tick: 42 },
   squirrel_ignored_removals: { 42: true },
   squirrel_belt_block_counts: { "504": 1 },
+  squirrel_last_cleanup_tick: 30,
 };
 
 const is_table = (value: unknown): value is Raw => type(value) === "table";

@@ -2055,7 +2055,7 @@ describe("runtime load of a save without squirrel indexes", () => {
 
     load_save();
     assert.equal(1, counted_squirrels());
-    run_tick(game.tick + constants.squirrel_cleanup_interval);
+    run_tick(math.ceil(game.tick / constants.squirrel_cleanup_interval) * constants.squirrel_cleanup_interval);
 
     assert.same({}, storage.squirrels);
     assert.equal(0, counted_squirrels());

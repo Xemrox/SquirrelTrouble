@@ -14,7 +14,7 @@ import * as constants from "../constants";
 import { handlers_of, named, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
-import type { SquirrelRecord, SquirrelState, StorageBeforeEnsure } from "../storage";
+import type { SquirrelRecord, SquirrelState } from "../storage";
 import * as belt_ops from "./belt";
 import * as carrying_ops from "./carrying";
 import * as cooldowns from "./cooldowns";
@@ -85,13 +85,7 @@ export const relocate_squirrel: (
   tick?: uint32,
 ) => { position: MapPosition; region_x: int32; region_y: int32 } | undefined = population_ops.relocate;
 
-function remove_vanished_squirrels(tick: uint32): void {
-  const stored: StorageBeforeEnsure = storage;
-  stored.squirrel_last_cleanup_tick ??= 0;
-  if (tick < stored.squirrel_last_cleanup_tick + constants.squirrel_cleanup_interval) return;
-
-  stored.squirrel_last_cleanup_tick = tick;
-
+function remove_vanished_squirrels(): void {
   for (const [, record] of storage_ops.get_squirrel_store()) {
     if (!target_ops.resolve_entity_reference(record.entity)) lifecycle.remove_vanished(record);
   }
@@ -120,7 +114,7 @@ function update_each_squirrel(
  */
 export function on_tick(tick: uint32): void {
   belt_ops.advance_active_belt_riders(tick);
-  remove_vanished_squirrels(tick);
+  if (tick % constants.squirrel_cleanup_interval === 0) remove_vanished_squirrels();
   update_each_squirrel(decisions.update_fleeing_squirrel, tick);
 
   if (tick % constants.squirrel_update_interval === 0) {
