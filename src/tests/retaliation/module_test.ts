@@ -14,6 +14,7 @@ import {
   expire_feedback_at,
   launched_wave_units,
   move_expiry,
+  new_incident,
   ORIGIN,
   player,
   process_waves as process_waves_at,
@@ -283,5 +284,22 @@ describe("retaliation", () => {
 
     assert.equal(0, second_launch.launched);
     assert.equal(wave.unit_count, get_state().last_wave!.unit_count);
+  });
+
+  it("forgets old waves as well as expired pins in the cleanup", () => {
+    const [squirrel_entity] = spawn_squirrel_near_nest();
+    assert.is_true(squirrel_entity.die(player().force, player().character));
+    retaliation.escalate(new_incident({ player_index: 2, tick: game.tick - constants.retaliation_window - 1 }));
+    const old = storage.squirrel_retaliation.get(`${surface().index}:2`)!;
+    assert.is_not_nil(old.pending_wave);
+
+    retaliation.forget_expired(game.tick);
+    assert.is_nil(old.pending_wave);
+    assert.same([], old.recent_incidents);
+    assert.is_not_nil(get_state().pending_wave);
+    assert.is_true(get_feedback().length > 0);
+
+    retaliation.forget_expired(game.tick + constants.retaliation_feedback_duration);
+    assert.same([], get_feedback());
   });
 });
