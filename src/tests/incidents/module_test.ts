@@ -11,6 +11,7 @@ import * as regions from "../../scripts/regions/module";
 import * as relocation from "../../scripts/relocation";
 import * as selection from "../../scripts/selection/module";
 import type { Incident, RelocationCandidate, RetaliationFeedback, RetaliationState } from "../../scripts/storage";
+import * as theft_scene from "../squirrels/theft_scene";
 
 /** What `debug_get_squirrel_snapshot` returns, as far as these tests read it. */
 interface Snapshot {
@@ -122,6 +123,46 @@ function research_relocation(researched: boolean): void {
   player().force.technologies[constants.technologies.wildlife_relocation]!.researched = researched;
 }
 
+/** A calm squirrel sits down on a belt by itself. Then the engineer hits it twice. */
+function hit_twice_from_belt(wait: uint32, expected: uint32): void {
+  async(1200);
+  player().teleport({ x: ORIGIN.x, y: ORIGIN.y - 12 }, surface());
+  spawn_forest(18, ORIGIN);
+  theft_scene.create_belt_line({ x: ORIGIN.x + 4, y: ORIGIN.y + 14 }, 8, "iron-plate", 0);
+  const place = { x: ORIGIN.x + 6, y: ORIGIN.y + 12 };
+  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, place, game.tick)!;
+  let first_hit: uint32 | undefined;
+
+  on_tick(() => {
+    const entity = squirrels.entity_for_squirrel_id(squirrel_id)!;
+    if (first_hit === undefined) {
+      if (entity.name !== constants.names.squirrel_sitting) return true;
+
+      assert.is_true(hit(entity) > 0);
+      first_hit = game.tick;
+      assert.equal(1, recorded_incidents().length);
+      // The squirrel flees, so it has another entity now.
+      assert.is_false(entity.valid);
+      assert.equal(constants.names.squirrel, squirrels.entity_for_squirrel_id(squirrel_id)!.name);
+      return true;
+    }
+    if (game.tick < first_hit + wait) return true;
+
+    assert.is_true(hit(entity) > 0);
+    assert.equal(expected, recorded_incidents().length);
+    assert.equal(expected, fresh_region_report(place).recent_rough_handling);
+    done();
+    return false;
+  });
+}
+
+/** Such a squirrel comes from another mod or a command. */
+function create_squirrel_without_record(): LuaEntity {
+  const entity = surface().create_entity({ name: constants.names.squirrel, position: ORIGIN, force: "neutral" })!;
+  assert.is_nil(squirrels.squirrel_id_for_entity(entity));
+  return entity;
+}
+
 function build_nest(position: MapPosition): LuaEntity {
   const nest = track_entity(surface().create_entity({ name: "biter-spawner", position, force: "enemy" }));
   assert.is_not_nil(nest);
@@ -145,6 +186,7 @@ describe("incidents", () => {
     remove_field(player(), "selected");
     clear_chart_tags();
     tear_down();
+    player().teleport({ x: 0, y: 0 }, surface());
     research_relocation(relocation_researched);
   });
 
@@ -172,6 +214,49 @@ describe("incidents", () => {
 
     assert.equal(1, recorded_incidents().length);
     assert.equal(1, fresh_region_report(position).recent_rough_handling);
+  });
+
+  it("records no second rough-handling incident for a squirrel that sat on a belt at the first hit", () => {
+    hit_twice_from_belt(60, 1);
+  });
+
+  it("records a second rough-handling incident after the cooldown for a squirrel that sat on a belt", () => {
+    hit_twice_from_belt(constants.squirrel_damage_attribution_cooldown, 2);
+  });
+
+  it("gives a squirrel without a record its own cooldown, also when its unit number is the id of another", () => {
+    const without_record = create_squirrel_without_record();
+    const other_without_record = create_squirrel_without_record();
+    storage.next_squirrel_id = without_record.unit_number!;
+    const [squirrel_id, squirrel_entity] = spawn_squirrel();
+    assert.equal(without_record.unit_number, squirrel_id);
+    assert.is_nil(squirrels.squirrel_id_for_entity(without_record));
+
+    for (const [index, entity] of ipairs([without_record, other_without_record, squirrel_entity])) {
+      assert.is_true(hit(entity) > 0);
+      assert.equal(index, recorded_incidents().length);
+      assert.is_true(hit(entity) > 0);
+      assert.equal(index, recorded_incidents().length);
+    }
+  });
+
+  it("keeps an own cooldown for each player", () => {
+    const [, squirrel_entity] = spawn_squirrel();
+    const original = player();
+    const read_player = {
+      __index(this: object, key: keyof LuaPlayer): unknown {
+        return original[key];
+      },
+    };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it reads all other fields from the real player
+    const other_player = setmetatable({ index: original.index + 1 }, read_player) as unknown as LuaPlayer;
+    const is_reported = (by: LuaPlayer): boolean =>
+      incidents.report_rough_handling(squirrel_entity, by, game.tick) !== undefined;
+
+    assert.is_true(is_reported(original));
+    assert.is_true(is_reported(other_player));
+    assert.is_false(is_reported(original));
+    assert.is_false(is_reported(other_player));
   });
 
   it("forgets the rough handling of a squirrel when the cooldown window is over", () => {
@@ -509,7 +594,6 @@ describe("incidents", () => {
 
     incidents.report_death(surface(), place, player(), tick);
     incidents.report_rough_handling(squirrel, player(), tick);
-    const { unit_number } = squirrels.entity_for_squirrel_id(squirrel_id)!;
     const [best] = relocation.find_destination(surface(), place, tick);
     incidents.relocate(squirrel_id, player(), tick);
     track_relocated_squirrel(squirrel_id);
@@ -556,7 +640,7 @@ describe("incidents", () => {
       stored.get("squirrel_incidents"),
     );
     assert.equal(4, stored.get("next_squirrel_incident_id"));
-    assert.same({ [`${unit_number}:${player().index}`]: tick }, stored.get("squirrel_damage_attribution"));
+    assert.same({ [`squirrel:${squirrel_id}:${player().index}`]: tick }, stored.get("squirrel_damage_attribution"));
   });
 
   it("marks the place of a kill when no nest is near", () => {

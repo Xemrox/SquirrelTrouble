@@ -562,7 +562,10 @@ type StoredTables = {
   squirrel_stashes_by_region: BySurface<ByPlace<RegionStashes>>;
   /** How many squirrels are on their way to a stash, by stash id. */
   squirrel_stash_target_counts: LuaMap<uint32, uint32>;
-  /** The tick of the last rough handling. The key is `unit number of the squirrel:player`. */
+  /**
+   * The tick of the last rough handling. The key is `squirrel:id:player`, or `entity:unit number:player` for a squirrel
+   * without a record. In old saves it is `unit number:player`, until such an entry expires.
+   */
   squirrel_damage_attribution: LuaMap<string, uint32>;
   /** By incident id. */
   squirrel_incidents: LuaMap<uint32, Incident>;

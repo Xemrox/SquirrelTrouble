@@ -47,13 +47,24 @@ function record<Values extends KindValues>(
 }
 
 /**
- * Returns true when the player handled the entity roughly inside the cooldown window. Otherwise starts a new window and
+ * Names the squirrel, because its entity changes with the variant. A squirrel without a record has no id, but keeps its
+ * entity.
+ */
+function rough_handling_key(entity: LuaEntity, player_index: uint32): string {
+  const squirrel_id = squirrels.squirrel_id_for_entity(entity);
+  if (squirrel_id !== undefined) return `squirrel:${squirrel_id}:${player_index}`;
+
+  // The game gives each squirrel a unit number.
+  return `entity:${tostring(entity.unit_number)}:${player_index}`;
+}
+
+/**
+ * Returns true when the player handled the squirrel roughly inside the cooldown window. Otherwise starts a new window and
  * returns false.
  */
 function rough_handling_on_cooldown(entity: LuaEntity, player_index: uint32, tick: uint32): boolean {
   const { squirrel_damage_attribution } = storage;
-  // The game gives each squirrel a unit number.
-  const cooldown_key = `${tostring(entity.unit_number)}:${player_index}`;
+  const cooldown_key = rough_handling_key(entity, player_index);
   const last_tick = squirrel_damage_attribution.get(cooldown_key) ?? 0;
   if (tick < last_tick + constants.squirrel_damage_attribution_cooldown) return true;
 
