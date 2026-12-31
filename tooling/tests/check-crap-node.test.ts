@@ -347,3 +347,13 @@ test("a function inside a function that no test calls is not covered, although N
     short: 0,
   });
 });
+
+test("the started tool fails when it cannot create its temporary folder", () => {
+  const tool = path.join(import.meta.dirname, "../check-crap-node.ts");
+  // It fails there before it starts all tests, which would also start this one again.
+  const missing = path.join(import.meta.dirname, "missing");
+  const env = { ...process.env, TMPDIR: missing, TEMP: missing, TMP: missing };
+  const { status, stderr } = spawnSync(process.execPath, [tool], { env, encoding: "utf8" });
+  assert.equal(status, 1);
+  assert.match(stderr, /ENOENT.*crap-node-/);
+});

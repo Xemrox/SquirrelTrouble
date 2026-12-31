@@ -7,6 +7,7 @@ import { test, type TestContext } from "node:test";
 import { type TestRun } from "../check-test-names.ts";
 import { createRecord, format, main, type Metrics } from "../lua-record.ts";
 import { type Checkout } from "../lua-version.ts";
+import { startCopy } from "./start-copy.ts";
 
 const RUN: TestRun = {
   factorio: "2.1.28",
@@ -217,4 +218,13 @@ test("keeps the old record when something is wrong", async (t) => {
     await assert.rejects(main({ ...options, ...spoil(options) }), message);
     assert.equal(fs.readFileSync(options.output, "utf8"), "old record");
   }
+});
+
+test("the started tool says that it did not change the record", (t) => {
+  // The file has the name of the folder that the tool needs for its checkouts.
+  const { status, stderr } = startCopy(t, "tooling/lua-record.ts", (parent) =>
+    fs.writeFileSync(path.join(parent, ".lua-version"), ""),
+  );
+  assert.equal(status, 1);
+  assert.match(stderr, /^Error: the record was not changed\. .*\.lua-version/);
 });

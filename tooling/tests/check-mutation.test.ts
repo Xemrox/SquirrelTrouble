@@ -1,6 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -824,4 +824,10 @@ test("a file that no run can measure fails the check, and the output says why", 
   const { exitCode, measured, output } = await runCheck(["scripts/a.sh", T], {}, { [T]: moduleResult });
   assert.deepEqual([exitCode, measured], [1, [[T]]]);
   assert.match(output, /\nscripts\/a\.sh is no TypeScript module or tool\nERROR no result, .*: scripts\/a\.sh\nPASS /);
+});
+
+test("the started tool passes its arguments on, and fails for wrong ones", () => {
+  const tool = path.join(import.meta.dirname, "../check-mutation.ts");
+  const { status, stderr } = spawnSync(process.execPath, [tool, "--since", "a", "--since", "b"], { encoding: "utf8" });
+  assert.deepEqual([status, stderr], [1, "Error: Give --since only once\n"]);
 });

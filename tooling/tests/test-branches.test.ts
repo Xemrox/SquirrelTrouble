@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { main } from "../test-branches.ts";
+import { startCopy } from "./start-copy.ts";
 
 const SOURCE = "src/scripts/squirrels/a.ts";
 const TYPESCRIPT = { [SOURCE]: "export const a = 1;\nif (near) run();\nexport const b = left ?? right;\n" };
@@ -185,4 +186,10 @@ test("the branch coverage run keeps the exit code of failed tests, and leaves no
 test("the signal reaches the build and the game", async (t) => {
   const { signal } = new AbortController();
   assert.deepEqual((await measure(t, { outcomes: OUTCOME, signal })).signals, [signal, signal]);
+});
+
+test("the started tool fails in a checkout without the code of the mod", (t) => {
+  const { status, stderr } = startCopy(t, "tooling/test-branches.ts");
+  assert.equal(status, 1);
+  assert.match(stderr, /ENOENT.*scripts/);
 });

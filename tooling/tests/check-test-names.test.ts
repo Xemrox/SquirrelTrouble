@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -195,4 +196,15 @@ test("the command refuses the filter of `pnpm test`, because it needs all tests"
   const { status, lines } = command(["nuts"], []);
   assert.deepEqual([status, lines.length], [1, 1]);
   assert.match(String(lines[0]), /^error Error: this needs all tests\./);
+});
+
+test("the started tool passes only the arguments of the user on", () => {
+  const tool = path.join(import.meta.dirname, "../check-test-names.ts");
+  const start = (...args: string[]) => spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
+  const refused = /^Error: this needs all tests\./;
+  const filtered = start("nuts");
+  assert.equal(filtered.status, 1);
+  assert.match(filtered.stderr, refused);
+  // The result depends on the last run on this computer.
+  assert.doesNotMatch(start().stderr, refused);
 });

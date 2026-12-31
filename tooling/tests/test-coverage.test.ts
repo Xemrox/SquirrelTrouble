@@ -5,6 +5,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { main, type Options } from "../test-coverage.ts";
 import type { Module, TypeScriptCoverage } from "../typescript-coverage.ts";
+import { startCopy } from "./start-copy.ts";
 
 const NOTHING: TypeScriptCoverage = { hashes: {}, unused: [], functions: [] };
 
@@ -158,4 +159,10 @@ test("the signal reaches the build and the game", async (t) => {
     signal,
   });
   assert.deepEqual(signals, [signal, signal]);
+});
+
+test("the started tool fails when the build fails, here without the code of the mod", (t) => {
+  const { status, stderr } = startCopy(t, "tooling/test-coverage.ts");
+  assert.equal(status, 1);
+  assert.match(stderr, /Error: no test started, because the build of the mod failed/);
 });

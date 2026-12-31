@@ -287,7 +287,8 @@ test("the script runs in a new checkout without packages, and reads the version 
   const start = (...args: string[]) =>
     spawnSync(process.execPath, ["tooling/install-factorio.ts", ...args], {
       cwd: root,
-      env: { PATH: "" },
+      // The copies write no coverage, which counts only for the original files.
+      env: { ...process.env, NODE_V8_COVERAGE: undefined, PATH: "" },
       encoding: "utf8",
     });
 
