@@ -236,7 +236,6 @@ function configure_squirrel(prototype: UnitPrototype, animation: RotatedAnimatio
   prototype.ai_settings = prototype.ai_settings ?? {};
   prototype.ai_settings.destroy_when_commands_fail = false;
   prototype.run_animation = animation;
-  prototype.attack_parameters = prototype.attack_parameters ?? {};
   remove_field(prototype.attack_parameters, "sound");
   prototype.attack_parameters.range = 0.01;
   prototype.attack_parameters.animation = table.deepcopy(animation);
@@ -271,7 +270,7 @@ function repeated_filename(filename: string, count: number): string[] {
 }
 
 function create_survey_station(): RadarPrototype {
-  const source = data.raw.radar?.["radar"];
+  const source = data.raw.radar["radar"];
   if (!source) {
     error("Expected base radar prototype to exist");
   }
@@ -350,7 +349,7 @@ function create_survey_station(): RadarPrototype {
 }
 
 function clone_tree(source_name: string, new_name: string): TreePrototype {
-  const source = data.raw.tree?.[source_name];
+  const source = data.raw.tree[source_name];
   if (!source) {
     error("Expected base tree prototype " + source_name + " to exist");
   }
@@ -365,7 +364,7 @@ function clone_tree(source_name: string, new_name: string): TreePrototype {
 }
 
 function clone_corpse(source_name: string, new_name: string): CorpsePrototype {
-  const source = data.raw.corpse?.[source_name];
+  const source = data.raw.corpse[source_name];
   if (!source) {
     error("Expected base corpse prototype " + source_name + " to exist");
   }
@@ -378,7 +377,7 @@ function clone_corpse(source_name: string, new_name: string): CorpsePrototype {
 }
 
 function clone_unit(source_name: string, new_name: string): UnitPrototype {
-  const source = data.raw.unit?.[source_name];
+  const source = data.raw.unit[source_name];
   if (!source) {
     error("Expected base unit prototype " + source_name + " to exist");
   }
@@ -524,7 +523,7 @@ function scale_box(box: BoundingBox, multiplier: number): BoundingBox {
 }
 
 function nut_tree_variation(): TreeVariation {
-  const source_tree = data.raw.tree?.["tree-05"];
+  const source_tree = data.raw.tree["tree-05"];
   if (!source_tree || !source_tree.variations || !source_tree.variations[9]) {
     error("Expected base tree-05 variation j to exist");
   }

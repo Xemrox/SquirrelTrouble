@@ -6,8 +6,12 @@ import * as position_ops from "../util/position";
 import * as world from "./world";
 
 function get_seeded_chunks(surface_index: uint32): LuaSet<string> {
-  storage.seeded_chunks.set(surface_index, storage.seeded_chunks.get(surface_index) ?? new LuaSet());
-  return storage.seeded_chunks.get(surface_index)!;
+  const known = storage.seeded_chunks.get(surface_index);
+  if (known) return known;
+
+  const created = new LuaSet<string>();
+  storage.seeded_chunks.set(surface_index, created);
+  return created;
 }
 
 function collect_seed_candidates(surface: LuaSurface, area: BoundingBox): LuaEntity[] {
@@ -43,9 +47,10 @@ function select_spread_candidates(candidates: LuaEntity[], desired_count: uint32
 
     while (used.has(candidate_index) && candidate_index > 1) candidate_index -= 1;
 
-    if (!used.has(candidate_index)) {
+    const candidate = used.has(candidate_index) ? undefined : candidates[candidate_index - 1];
+    if (candidate) {
       used.add(candidate_index);
-      selected.push(candidates[candidate_index - 1]!);
+      selected.push(candidate);
     }
   }
 

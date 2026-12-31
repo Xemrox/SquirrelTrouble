@@ -226,6 +226,16 @@ describe("selection lifecycle", () => {
     assert.equal(station.surface.index, record.surface_index);
   });
 
+  it("has no state for what a player saw in an old save, and removes it", () => {
+    select(spawn(constants.names.steel_feeder, 0));
+    const record = storage.feeder_selection_overlays.get(player().index)!;
+    remove_field(record, "content");
+
+    assert.is_nil(selection.feeder.state(player().index));
+    assert.is_true(selection.feeder.clear(player().index));
+    assert.is_true(none_drawn(record.render_ids));
+  });
+
   it("keeps the feeder circles in storage, so that a loaded save can remove them", () => {
     select(spawn(constants.names.steel_feeder, 0));
 

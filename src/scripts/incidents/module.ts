@@ -18,17 +18,17 @@ function next_squirrel_incident_id(): uint32 {
   return incident_id;
 }
 
-function record(
+function record<Values extends KindValues>(
   kind: IncidentKind,
   surface: LuaSurface,
   position: MapPosition,
   player: LuaPlayer,
   tick: uint32,
-  values: KindValues,
-): Incident {
+  values: Values,
+): Incident & Values {
   const incident_id = next_squirrel_incident_id();
   const coord = regions.position_to_region_coord(position);
-  const incident: Incident = {
+  const incident: Incident & Values = {
     incident_id,
     surface_index: surface.index,
     player_index: player.index,
@@ -51,7 +51,8 @@ function record(
  */
 function rough_handling_on_cooldown(entity: LuaEntity, player_index: uint32, tick: uint32): boolean {
   const { squirrel_damage_attribution } = storage;
-  const cooldown_key = `${entity.unit_number!}:${player_index}`;
+  // The game gives each squirrel a unit number.
+  const cooldown_key = `${tostring(entity.unit_number)}:${player_index}`;
   const last_tick = squirrel_damage_attribution.get(cooldown_key) ?? 0;
   if (tick < last_tick + constants.squirrel_damage_attribution_cooldown) return true;
 
@@ -124,12 +125,11 @@ export function report_rough_handling(
   player: LuaPlayer,
   tick: uint32,
 ): Incident | undefined {
-  if (!squirrels.is_squirrel_entity(squirrel) || rough_handling_on_cooldown(squirrel!, player.index, tick)) {
-    return undefined;
-  }
+  if (!(squirrel && squirrels.is_squirrel_entity(squirrel))) return undefined;
+  if (rough_handling_on_cooldown(squirrel, player.index, tick)) return undefined;
 
-  regions.note_rough_handling(squirrel!.surface.index, squirrel!.position, 1, tick);
-  const active_entity = squirrels.on_hurt(squirrel!, tick, player);
+  regions.note_rough_handling(squirrel.surface.index, squirrel.position, 1, tick);
+  const active_entity = squirrels.on_hurt(squirrel, tick, player);
   selection.squirrel.clear_player(player);
 
   const { surface } = active_entity;
@@ -151,6 +151,8 @@ export function relocate(
   player: LuaPlayer | undefined,
   tick: uint32,
 ): Incident | undefined {
+  if (squirrel_id === undefined) return undefined;
+
   const squirrel = squirrels.entity_for_squirrel_id(squirrel_id);
   if (!(squirrel && player && player.valid)) return undefined;
 
@@ -158,7 +160,7 @@ export function relocate(
   const origin = position_util.clone(squirrel.position);
   const [destination, candidates] = relocation.find_destination(surface, origin, tick);
   const result =
-    destination && squirrels.relocate_squirrel(squirrel_id!, destination.region_x, destination.region_y, tick);
+    destination && squirrels.relocate_squirrel(squirrel_id, destination.region_x, destination.region_y, tick);
   if (!(destination && result)) {
     player.print(["message.squirrel-madness-relocation-no-destination"]);
     return undefined;

@@ -23,8 +23,11 @@ export function sync(record: FeederRecord, entity: LuaEntity, has_nuts: boolean)
 
   remove(record);
   if (has_nuts) {
+    const sprite = SPRITE_BY_NAME[entity.name];
+    if (sprite === undefined) error(`No picture of the nuts for ${entity.name}`);
+
     record.nuts_drawing = rendering.draw_sprite({
-      sprite: SPRITE_BY_NAME[entity.name]!,
+      sprite,
       // No offset: the sprite has the shift of the feeder picture, and an offset would change the sorting.
       target: entity,
       surface: entity.surface,

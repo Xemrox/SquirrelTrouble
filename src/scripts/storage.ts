@@ -524,7 +524,8 @@ export interface SquirrelSelectionLock {
   squirrel_unit_number?: uint64 | undefined;
   surface_index: uint32;
   expires_tick: uint32;
-  next_refresh_tick: uint32;
+  /** Locks from before 2026-05-16 have none. */
+  next_refresh_tick?: uint32;
   clear_candidate_tick?: uint32 | undefined;
   skip_extend_until_tick?: uint32;
 }
@@ -597,6 +598,9 @@ type StoredNumbers = {
 declare global {
   const storage: StoredTables & StoredNumbers;
 }
+
+/** The storage of a save from before a key existed. The key is missing until `ensure()` runs. */
+export type StorageBeforeEnsure = Partial<StoredTables & StoredNumbers>;
 
 // What happens to the entries of a surface that is gone. A new surface can get the same index.
 

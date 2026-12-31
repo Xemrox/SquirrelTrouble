@@ -46,8 +46,12 @@ export function region_intersects_circle(
 
 /** A region of an old save has only some fields, until get_or_create() adds the others. */
 export function get_surface_regions(surface_index: uint32): LuaMap<string, Partial<Region>> {
-  storage.regions.set(surface_index, storage.regions.get(surface_index) ?? new LuaMap());
-  return storage.regions.get(surface_index)!;
+  const known = storage.regions.get(surface_index);
+  if (known) return known;
+
+  const created = new LuaMap<string, Partial<Region>>();
+  storage.regions.set(surface_index, created);
+  return created;
 }
 
 export function region_cluster_weight(region: TreeCounts): number {
@@ -84,6 +88,10 @@ export function default_region(surface_index: uint32, region_x: int32, region_y:
 export function get_or_create(surface_index: uint32, region_x: int32, region_y: int32): Region {
   const surface_regions = get_surface_regions(surface_index);
   const key = math_ops.region_key(region_x, region_y);
-  surface_regions.set(key, surface_regions.get(key) ?? default_region(surface_index, region_x, region_y));
-  return ensure_region_shape(surface_regions.get(key)!, surface_index, region_x, region_y);
+  const known = surface_regions.get(key);
+  if (known) return ensure_region_shape(known, surface_index, region_x, region_y);
+
+  const created = default_region(surface_index, region_x, region_y);
+  surface_regions.set(key, created);
+  return created;
 }

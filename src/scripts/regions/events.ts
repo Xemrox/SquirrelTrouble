@@ -28,12 +28,11 @@ function prune(events: RegionEvent[], cutoff_tick: uint32): number {
   let total = 0;
   let write_index = 0;
 
-  for (const read_index of $range(0, events.length - 1)) {
-    const entry = events[read_index]!;
+  for (const entry of events) {
     if (entry.tick >= cutoff_tick) {
       kept[write_index] = entry;
       write_index += 1;
-      total += entry.amount ?? 0;
+      total += entry.amount;
     }
   }
 

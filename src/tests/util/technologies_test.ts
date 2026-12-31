@@ -8,7 +8,7 @@ import * as technologies from "../../scripts/util/technologies";
 const RELOCATION = names.wildlife_relocation;
 
 /** Stands in for a force that the game would not return. */
-function fake(fields: { valid: boolean; technologies?: object }): LuaForce {
+function fake(fields: { valid: boolean; technologies: object }): LuaForce {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the fields that the test needs
   return fields as LuaForce;
 }
@@ -44,6 +44,5 @@ describe("util.technologies submodule", () => {
     assert.is_true(technologies.force_has_technology(fake({ valid: true, technologies: researched }), RELOCATION));
     assert.is_false(technologies.force_has_technology(undefined, RELOCATION));
     assert.is_false(technologies.force_has_technology(fake({ valid: false, technologies: researched }), RELOCATION));
-    assert.is_false(technologies.force_has_technology(fake({ valid: true }), RELOCATION));
   });
 });

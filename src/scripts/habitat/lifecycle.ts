@@ -63,12 +63,13 @@ function register_tracked_entry(
 ): TrackedTree {
   const entry_id = storage[next_id_key];
   storage[next_id_key] = entry_id + 1;
-  entries.set(entry_id, {
+  const entry: TrackedTree = {
     surface_index,
     position: position_util.clone(position),
     mature_tick,
-  });
-  return entries.get(entry_id)!;
+  };
+  entries.set(entry_id, entry);
+  return entry;
 }
 
 function mature_tracked_entries(
@@ -127,8 +128,7 @@ export function resolve_pending_replacements(current_tick: uint32, surface_index
   let write_index = 0;
   let created = 0;
 
-  for (const read_index of $range(0, replacements.length - 1)) {
-    const replacement = replacements[read_index]!;
+  for (const replacement of replacements) {
     if (
       replacement.due_tick <= current_tick &&
       (surface_index === undefined || replacement.surface_index === surface_index)

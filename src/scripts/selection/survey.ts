@@ -13,7 +13,7 @@ import type { SurveyState } from "../storage";
 import * as nearest from "../util/nearest";
 import * as technologies from "../util/technologies";
 import * as lifecycle from "./lifecycle";
-import type { SelectionContent, SelectionShape, SelectionState, SelectionView } from "./lifecycle";
+import type { DescribedSelection, SelectionShape, SelectionState, SelectionView } from "./lifecycle";
 
 type RegionReport = ReturnType<typeof regions.get_region_report_at_position>;
 type ClusterReport = ReturnType<typeof regions.get_forest_cluster_report_at_position>;
@@ -32,19 +32,17 @@ function localized_driver(driver: string): LocalisedString {
 }
 
 function join_localized_labels(labels: LocalisedString[]): LocalisedString {
-  if (labels.length === 0) return ["message.squirrel-madness-no-dominant-forces"];
+  let joined: LocalisedString;
 
-  let joined = labels[0]!;
+  for (const label of labels) joined = joined === undefined ? label : ["", joined, ", ", label];
 
-  for (const index of $range(1, labels.length - 1)) joined = ["", joined, ", ", labels[index]!];
-
-  return joined;
+  return joined ?? ["message.squirrel-madness-no-dominant-forces"];
 }
 
 function print_broad_region_report(player: LuaPlayer, region: RegionReport): void {
   const driver_labels: LocalisedString[] = [];
 
-  for (const driver of region.drivers ?? []) driver_labels.push(localized_driver(driver));
+  for (const driver of region.drivers) driver_labels.push(localized_driver(driver));
 
   player.print([
     "message.squirrel-madness-region-broad-report",
@@ -96,7 +94,7 @@ function print_cluster_report(player: LuaPlayer, cluster: ClusterReport): void {
 function survey_panel_driver_labels(cluster: ClusterReport): LocalisedString {
   const labels: LocalisedString[] = [];
 
-  for (const driver of cluster.drivers ?? []) labels.push(localized_driver(driver));
+  for (const driver of cluster.drivers) labels.push(localized_driver(driver));
 
   return join_localized_labels(labels);
 }
@@ -105,7 +103,7 @@ export function is_powered_station(entity: LuaEntity | undefined): boolean | und
   return entity && entity.valid && entity.name === constants.names.survey_station && entity.energy > 0;
 }
 
-function describe_station(_: LuaPlayer, station: LuaEntity, tick: uint32): SelectionContent {
+function describe_station(_: LuaPlayer, station: LuaEntity, tick: uint32): DescribedSelection {
   const cluster = regions.get_forest_cluster_report_at_position(station.surface, station.position, tick);
   const powered = is_powered_station(station);
   const shapes: SelectionShape[] = [];
@@ -114,7 +112,7 @@ function describe_station(_: LuaPlayer, station: LuaEntity, tick: uint32): Selec
   // which is the range within which a player can trigger a survey, not the area being surveyed: a region is
   // region_tile_span (64) tiles square and the report sums a whole cluster of them. Players could not tell which area the
   // numbers described.
-  for (const member of cluster.member_regions ?? []) {
+  for (const member of cluster.member_regions) {
     const area = regions.region_area(member.region_x, member.region_y);
 
     shapes.push({
@@ -241,7 +239,7 @@ export function find_nearest_station(
 }
 
 export function resolve_request(
-  force: LuaForce,
+  force: LuaForce | undefined,
   surface: LuaSurface,
   position: MapPosition,
   selected_entity: LuaEntity | undefined,

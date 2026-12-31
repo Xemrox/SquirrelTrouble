@@ -67,6 +67,16 @@ describe("feeders.inventory submodule", () => {
     assert.equal(0, inventory_ops.get_nut_count(feeder));
   });
 
+  it("takes no nut from an entity without a nut or without an inventory", () => {
+    const feeder = new_feeder();
+    inventory_ops.get_inventory(feeder)!.insert({ name: "wood", count: 2 });
+    const pole = new_feeder("small-electric-pole", { x: ORIGIN.x + 4, y: ORIGIN.y });
+
+    assert.is_false(inventory_ops.remove_nut(feeder));
+    assert.is_false(inventory_ops.remove_nut(pole));
+    assert.equal(2, feeder.get_item_count("wood"));
+  });
+
   describe("with an inventory that is gone", () => {
     const changeable: { get_inventory: (this: void, entity: LuaEntity) => LuaInventory | undefined } = inventory_ops;
     const real_get_inventory = changeable.get_inventory;

@@ -847,6 +847,16 @@ describe("selection squirrel hold", () => {
     assert.equal(squirrel, player().selected);
   });
 
+  it("goes back at once with a lock from an old save, which has no next time", () => {
+    click(squirrel, start);
+    remove_field(current_lock(), "next_refresh_tick");
+    move_cursor_to(spawn_chest(6));
+
+    selection.refresh_locked_squirrel_selections(start + 1);
+
+    assert.equal(squirrel, player().selected);
+  });
+
   it("goes back at once when the squirrel was still selected in the tick before", () => {
     click(squirrel, start);
     selection.refresh_locked_squirrel_selections(start + 1);

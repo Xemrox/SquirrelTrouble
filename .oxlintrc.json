@@ -120,6 +120,16 @@
       }
     },
     {
+      // `!` says that a value is never missing, and nobody checks it. A needless condition can protect an old save: then
+      // the type must say what can be missing.
+      "files": ["src/**/*.ts"],
+      "excludeFiles": ["src/tests/**", "src/scripts/squirrels/**", "src/scripts/squirrel_steps.ts"],
+      "rules": {
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-unnecessary-condition": "error"
+      }
+    },
+    {
       // The one place that registers events. The other entry of the list above still applies.
       "files": ["src/scripts/runtime.ts"],
       "rules": {

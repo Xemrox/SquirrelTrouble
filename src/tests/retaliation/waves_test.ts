@@ -220,6 +220,18 @@ describe("retaliation nests", () => {
     assert.same({ name: "biter-spawner", position: nest.position }, waves.escalate(new_incident()).revenge_source);
   });
 
+  it("finds no nest for an incident on a surface that is gone", () => {
+    build_nest(from_origin(18, 0));
+
+    const { retaliation_level, revenge_source } = waves.escalate(new_incident({ surface_index: 9999 }));
+
+    assert.equal(constants.retaliation_death_severity, retaliation_level);
+    assert.is_nil(revenge_source);
+    const state = waves.state(9999, player().index);
+    assert.same(ORIGIN, state.pending_wave!.source_position);
+    storage.squirrel_retaliation.delete(`9999:${player().index}`);
+  });
+
   it("starts no wave without a nest, and does not try again", () => {
     waves.escalate(new_incident());
 

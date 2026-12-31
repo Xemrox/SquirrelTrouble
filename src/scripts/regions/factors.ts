@@ -69,7 +69,7 @@ export type RegionResults = {
   habitat_pressure_band?: string;
 };
 
-export interface RegionFactor {
+interface MeasuredFactor {
   /** The field of the region. */
   name: RegionFactorName;
   /** The field of the reports, if it differs from the name. */
@@ -78,10 +78,15 @@ export interface RegionFactor {
   cluster: "sum" | "average";
   /** Rounds the average to tenths instead of whole numbers. */
   tenths?: boolean;
-  /** The survey names this driver when the value is at least driver_at. */
-  driver?: string;
-  driver_at?: number;
 }
+
+/** The survey names this driver when the value is at least driver_at. */
+interface DrivingFactor extends MeasuredFactor {
+  driver: string;
+  driver_at: number;
+}
+
+export type RegionFactor = DrivingFactor | (MeasuredFactor & { driver?: undefined });
 
 export const list: RegionFactor[] = [
   { name: "tree_count", cluster: "sum" },
@@ -149,7 +154,7 @@ export function copy_to_report(region: Region, report: Partial<RegionReportBase>
 export function drivers(region: Region): string[] {
   const names: string[] = [];
   for (const factor of list) {
-    if (factor.driver !== undefined && region[factor.name] >= factor.driver_at!) names.push(factor.driver);
+    if (factor.driver !== undefined && region[factor.name] >= factor.driver_at) names.push(factor.driver);
   }
   return names;
 }

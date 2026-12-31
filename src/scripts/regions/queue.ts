@@ -1,6 +1,6 @@
 import type { int32, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
-import type { PlayerRegionCenter, QueuedRegion } from "../storage";
+import type { PlayerRegionCenter, QueuedRegion, StorageBeforeEnsure } from "../storage";
 import * as player_places from "../util/player_places";
 import * as recompute from "./recompute";
 import * as store from "./store";
@@ -23,18 +23,21 @@ function refresh_region_key(surface_index: uint32, region_x: int32, region_y: in
 }
 
 function get_region_refresh_queue(): QueuedRegion[] {
-  storage.region_refresh_queue = storage.region_refresh_queue ?? [];
-  return storage.region_refresh_queue;
+  const stored: StorageBeforeEnsure = storage;
+  stored.region_refresh_queue ??= [];
+  return stored.region_refresh_queue;
 }
 
 function get_region_refresh_enqueued(): LuaMap<string, true> {
-  storage.region_refresh_enqueued = storage.region_refresh_enqueued ?? new LuaMap();
-  return storage.region_refresh_enqueued;
+  const stored: StorageBeforeEnsure = storage;
+  stored.region_refresh_enqueued ??= new LuaMap();
+  return stored.region_refresh_enqueued;
 }
 
 function get_player_region_centers(): LuaMap<uint32 | string, PlayerRegionCenter> {
-  storage.player_region_centers = storage.player_region_centers ?? new LuaMap();
-  return storage.player_region_centers;
+  const stored: StorageBeforeEnsure = storage;
+  stored.player_region_centers ??= new LuaMap();
+  return stored.player_region_centers;
 }
 
 function active_region_offsets(): RegionOffset[] {
@@ -138,8 +141,10 @@ export function process(limit?: uint32, tick?: uint32): { processed: uint32; que
   const current_tick = tick ?? game.tick;
   const batch_limit = limit ?? constants.region_refresh_batch_size;
 
-  while (processed < batch_limit && queue.length > 0) {
-    const entry = table.remove(queue, 1)!;
+  while (processed < batch_limit) {
+    const entry = table.remove(queue, 1);
+    if (!entry) break;
+
     const key = refresh_region_key(entry.surface_index, entry.region_x, entry.region_y);
     enqueued.delete(key);
 

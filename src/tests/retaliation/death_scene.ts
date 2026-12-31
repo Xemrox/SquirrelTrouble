@@ -5,6 +5,7 @@ import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";
 import type { Incident, RetaliationState } from "../../scripts/storage";
+import type { SevereIncident } from "../../scripts/retaliation/waves";
 
 export const ORIGIN: MapPosition = { x: 2400, y: 2400 };
 
@@ -29,7 +30,7 @@ export function from_origin(dx: number, dy: number): MapPosition {
 }
 
 /** The death of a squirrel at ORIGIN in this tick, except for the given values. */
-export function new_incident(values?: Partial<Incident>): Incident {
+export function new_incident(values?: Partial<Incident>): SevereIncident {
   return {
     incident_id: 1,
     surface_index: scene.surface().index,

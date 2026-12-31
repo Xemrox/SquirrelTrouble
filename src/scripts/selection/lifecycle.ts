@@ -49,9 +49,12 @@ export type SelectionShape =
  * again as `previous`.
  */
 export interface SelectionContent extends StoredSelectionContent {
-  /** Always there in the result of `describe`. */
+  /** It is missing after they are drawn. */
   shapes?: SelectionShape[] | undefined;
 }
+
+/** What a kind returns to show. */
+export type DescribedSelection = SelectionContent & { shapes: SelectionShape[] };
 
 export interface SelectionKind {
   /** The key in `storage` for what each player sees now. */
@@ -69,7 +72,7 @@ export interface SelectionKind {
     entity: LuaEntity,
     tick: uint32,
     previous: SelectionContent | undefined,
-  ) => SelectionContent | undefined;
+  ) => DescribedSelection | undefined;
 }
 
 /** What every kind has in its state. Each kind adds its own values. */
@@ -93,7 +96,7 @@ export interface SelectionView {
 }
 
 function destroy_shapes(record: SelectionRecord): void {
-  for (const render_id of record.render_ids ?? []) {
+  for (const render_id of record.render_ids) {
     const render_object = rendering.get_object_by_id(render_id);
     if (render_object && render_object.valid) render_object.destroy();
   }
@@ -126,9 +129,14 @@ type ShownByKind = Record<SelectionKind["storage_key"], Shown>;
 function create(kind: SelectionKind): SelectionView {
   function get_shown(): Shown {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each kind stores only content of its own
-    const tables = storage as ShownByKind;
-    tables[kind.storage_key] ??= new LuaMap();
-    return tables[kind.storage_key];
+    const tables = storage as Partial<ShownByKind>;
+    const known = tables[kind.storage_key];
+    if (known) return known;
+
+    // A save from before this table existed lacks it until ensure() runs.
+    const created: Shown = new LuaMap();
+    tables[kind.storage_key] = created;
+    return created;
   }
 
   function find_frame(player: LuaPlayer): LuaGuiElement | undefined {
@@ -181,15 +189,16 @@ function create(kind: SelectionKind): SelectionView {
       const same_entity =
         record && record.unit_number === entity.unit_number && record.surface_index === entity.surface.index;
       const previous = same_entity ? record.content : undefined;
-      const content = kind.describe(player, entity, tick, previous);
+      const described = kind.describe(player, entity, tick, previous);
 
-      if (!content) {
+      if (!described) {
         view.clear(player.index);
         return undefined;
       }
 
       if (record) destroy_shapes(record);
-      const render_ids = draw_shapes(player, entity, content.shapes!);
+      const render_ids = draw_shapes(player, entity, described.shapes);
+      const content: SelectionContent = described;
       content.shapes = undefined;
       if (content.panel && kind.panel_name !== undefined) draw_panel(player, kind.panel_name, content.panel);
 
@@ -210,7 +219,7 @@ function create(kind: SelectionKind): SelectionView {
       for (const player_index of player_indices) {
         const player = find_player(player_index);
         const entity = view.current(player);
-        if (entity) view.show(player!, entity, tick);
+        if (player && entity) view.show(player, entity, tick);
         else view.clear(player_index);
       }
     },
@@ -233,7 +242,7 @@ function create(kind: SelectionKind): SelectionView {
 
     state(player_index) {
       const record = get_shown().get(player_index);
-      if (!record) return undefined;
+      if (!(record && record.content)) return undefined;
 
       const state: SelectionState = {
         unit_number: record.unit_number,
@@ -241,7 +250,7 @@ function create(kind: SelectionKind): SelectionView {
         render_ids: record.render_ids,
         render_count: record.render_ids.length,
       };
-      for (const [key, value] of pairs(record.content!.state)) state[key] = value;
+      for (const [key, value] of pairs(record.content.state)) state[key] = value;
       return state;
     },
   };

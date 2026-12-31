@@ -228,7 +228,7 @@ describe("selection survey mode and station overlay", () => {
   }
 
   function resolve_at_corner(selected_entity?: LuaEntity): SurveyRequest {
-    return selection.survey.resolve_request(game.forces.player!, surface(), CORNER, selected_entity);
+    return selection.survey.resolve_request(game.forces.player, surface(), CORNER, selected_entity);
   }
 
   /** An engineer at the corner who presses the survey key. Returns the messages in their order. */

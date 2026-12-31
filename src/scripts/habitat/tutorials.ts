@@ -5,8 +5,12 @@ import type { ForceTutorials } from "../storage";
 import * as world from "./world";
 
 function get_force_tutorials(force_index: uint32): ForceTutorials {
-  storage.force_tutorials.set(force_index, storage.force_tutorials.get(force_index) ?? {});
-  return storage.force_tutorials.get(force_index)!;
+  const known = storage.force_tutorials.get(force_index);
+  if (known) return known;
+
+  const created: ForceTutorials = {};
+  storage.force_tutorials.set(force_index, created);
+  return created;
 }
 
 function find_player(player_index: uint32): LuaPlayer | undefined {

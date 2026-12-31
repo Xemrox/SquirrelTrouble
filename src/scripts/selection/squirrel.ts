@@ -9,10 +9,11 @@ import type {
   SelectionPanel,
   SquirrelPanelState,
   SquirrelSelectionLock,
+  StorageBeforeEnsure,
 } from "../storage";
 import * as technologies from "../util/technologies";
 import * as lifecycle from "./lifecycle";
-import type { SelectionContent, SelectionShape, SelectionState, SelectionView } from "./lifecycle";
+import type { DescribedSelection, SelectionContent, SelectionShape, SelectionState, SelectionView } from "./lifecycle";
 
 const LOCK_REFRESH_INTERVAL_TICKS = 10;
 const LOCK_CLEAR_GRACE_TICKS = 20;
@@ -21,13 +22,16 @@ interface SquirrelContent extends SelectionContent {
   found?: FoundRelocation | undefined;
 }
 
+type DescribedSquirrel = DescribedSelection & SquirrelContent;
+
 type SquirrelOverlayState = NonNullable<ReturnType<typeof squirrels.selection_overlay_state>>;
 
 export interface SquirrelSelectionState extends SelectionState, SquirrelPanelState {}
 
 function get_locks(): LuaMap<uint32, SquirrelSelectionLock> {
-  storage.squirrel_selection_locks ??= new LuaMap();
-  return storage.squirrel_selection_locks;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_selection_locks ??= new LuaMap();
+  return stored.squirrel_selection_locks;
 }
 
 function localized_squirrel_state(state: SquirrelPanelState["state"] | undefined): LocalisedString {
@@ -147,7 +151,7 @@ const view = lifecycle.new({
   storage_key: "squirrel_selection_overlays",
   panel_name: "squirrel_madness_selected_squirrel_panel",
   matches: squirrels.is_squirrel_entity,
-  describe(player, squirrel, tick, previous: SquirrelContent | undefined): SquirrelContent | undefined {
+  describe(player, squirrel, tick, previous: SquirrelContent | undefined): DescribedSquirrel | undefined {
     const view_state = squirrels.selection_overlay_state(squirrel, tick);
     if (!view_state) return undefined;
 

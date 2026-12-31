@@ -22,15 +22,19 @@ export function get_nut_count(entity: LuaEntity): uint32 {
   return count;
 }
 
-/** Removes one nut of the first quality that it finds. Call it only for a feeder that has nuts. */
-export function remove_nut(entity: LuaEntity): void {
-  const inventory = get_inventory(entity)!;
+/** Removes one nut of the first quality that it finds. Returns false when there is no nut. */
+export function remove_nut(entity: LuaEntity): boolean {
+  const inventory = get_inventory(entity);
+  if (!inventory) return false;
+
   for (const item of inventory.get_contents()) {
     if (item.name === constants.names.nut) {
       inventory.remove({ name: item.name, count: 1, quality: item.quality });
-      return;
+      return true;
     }
   }
+
+  return false;
 }
 
 export function is_stocked(nut_count: uint32): boolean {

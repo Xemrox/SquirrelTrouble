@@ -4,6 +4,7 @@ import type { LuaEntity, uint32 } from "factorio:runtime";
 import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as feeders from "../../scripts/feeders/module";
+import * as nut_overlay from "../../scripts/feeders/nut_overlay";
 
 const ORIGIN = { x: 1200.5, y: 1200.5 };
 
@@ -100,4 +101,15 @@ describe("feeder nut overlay", () => {
       assert.equal(before, drawings());
     });
   }
+
+  it("names an entity that has no picture of the nuts", () => {
+    const chest = scene.surface().create_entity({ name: "wooden-chest", position: ORIGIN, force: "player" })!;
+    const record = { surface_index: chest.surface.index, position: ORIGIN, nut_count: 1, stocked: false };
+
+    const [ok, message] = pcall(nut_overlay.sync, record, chest, true);
+
+    assert.is_false(ok);
+    assert.is_not_nil(string.find(tostring(message), "No picture of the nuts for wooden-chest", 1, true)[0]);
+    assert.equal(before, drawings());
+  });
 });

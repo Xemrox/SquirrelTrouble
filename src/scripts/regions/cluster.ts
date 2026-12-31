@@ -65,19 +65,20 @@ function aggregate_cluster_report(
     drivers: [],
   };
   const unique_drivers = new LuaSet<string>();
-  let min_region_x: int32 | undefined;
-  let max_region_x: int32 | undefined;
-  let min_region_y: int32 | undefined;
-  let max_region_y: int32 | undefined;
+  // The seed is always a member.
+  let min_region_x = seed_region.region_x;
+  let max_region_x = seed_region.region_x;
+  let min_region_y = seed_region.region_y;
+  let max_region_y = seed_region.region_y;
 
   for (const region of members) {
     report.member_regions.push({ region_x: region.region_x, region_y: region.region_y });
-    min_region_x = min_region_x === undefined ? region.region_x : math.min(min_region_x, region.region_x);
-    max_region_x = max_region_x === undefined ? region.region_x : math.max(max_region_x, region.region_x);
-    min_region_y = min_region_y === undefined ? region.region_y : math.min(min_region_y, region.region_y);
-    max_region_y = max_region_y === undefined ? region.region_y : math.max(max_region_y, region.region_y);
+    min_region_x = math.min(min_region_x, region.region_x);
+    max_region_x = math.max(max_region_x, region.region_x);
+    min_region_y = math.min(min_region_y, region.region_y);
+    max_region_y = math.max(max_region_y, region.region_y);
 
-    for (const driver of region.drivers ?? []) unique_drivers.add(driver);
+    for (const driver of region.drivers) unique_drivers.add(driver);
   }
 
   sort_cluster_members(report.member_regions);
@@ -86,13 +87,7 @@ function aggregate_cluster_report(
   table.sort(report.drivers);
 
   factors.combine(members, store.region_cluster_weight, report);
-  // There is always at least one member.
-  report.bounds = {
-    min_region_x: min_region_x!,
-    max_region_x: max_region_x!,
-    min_region_y: min_region_y!,
-    max_region_y: max_region_y!,
-  };
+  report.bounds = { min_region_x, max_region_x, min_region_y, max_region_y };
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- combine() has just set all other fields
   return report as ClusterReport;
@@ -104,12 +99,10 @@ export function build_forest_cluster(surface: LuaSurface, anchor_position: MapPo
 
   const members: Region[] = [];
   const queue: ClusterMember[] = [{ region_x: seed_region.region_x, region_y: seed_region.region_y }];
-  let read_index = 0;
   const visited = new LuaSet<string>();
 
-  while (read_index < queue.length) {
-    const entry = queue[read_index]!;
-    read_index += 1;
+  // The loop also reaches the neighbors that it adds.
+  for (const entry of queue) {
     const key = math_ops.region_key(entry.region_x, entry.region_y);
 
     if (!visited.has(key)) {

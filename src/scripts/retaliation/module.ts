@@ -5,11 +5,11 @@ import type { LuaForce, LuaPlayer, LuaSurface, uint32 } from "factorio:runtime";
 import type { Incident, RetaliationFeedback, RetaliationState } from "../storage";
 import * as feedback from "./feedback";
 import * as waves from "./waves";
-import type { Escalation } from "./waves";
+import type { Escalation, SevereIncident } from "./waves";
 
 // The functions themselves, so that a call through this module costs nothing more.
 export const state: (this: void, surface_index: uint32, player_index: uint32) => RetaliationState = waves.state;
-export const escalate: (this: void, incident: Incident) => Escalation = waves.escalate;
+export const escalate: (this: void, incident: SevereIncident) => Escalation = waves.escalate;
 export const process_waves: (this: void, tick: uint32) => { launched: uint32 } = waves.process_waves;
 export const notify: (
   this: void,

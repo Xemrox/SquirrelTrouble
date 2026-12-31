@@ -26,40 +26,45 @@ function find_feeder_at(surface: LuaSurface, position: MapPosition): LuaEntity |
   })[0];
 }
 
-function upsert_record(entity: LuaEntity | undefined, nuts: uint32): FeederRecord | undefined {
-  if (!(entity && entity.valid && entity.unit_number !== undefined)) return undefined;
+function upsert_record(entity: LuaEntity, nuts: uint32): FeederRecord | undefined {
+  if (entity.unit_number === undefined) return undefined;
 
   const previous = storage.feeders.get(entity.unit_number);
-  storage.feeders.set(entity.unit_number, {
+  const record: FeederRecord = {
     surface_index: entity.surface.index,
     position: position_util.clone(entity.position),
     nut_count: nuts,
     stocked: inventory_ops.is_stocked(nuts),
     nuts_drawing: previous && previous.nuts_drawing,
-  });
+  };
+  storage.feeders.set(entity.unit_number, record);
+  return record;
+}
 
-  return storage.feeders.get(entity.unit_number);
+function is_feeder(entity: LuaEntity): boolean {
+  return entity.valid && inventory_ops.is_feeder_name(entity.name);
 }
 
 export function is_feeder_entity(entity: LuaEntity | undefined): boolean | undefined {
-  return entity && entity.valid && inventory_ops.is_feeder_name(entity.name);
+  return entity && is_feeder(entity);
 }
 
 export function register(entity: LuaEntity | undefined): FeederRecord | undefined {
-  if (!is_feeder_entity(entity)) return undefined;
+  if (!(entity && is_feeder(entity))) return undefined;
 
-  regions.mark_dirty(entity!.surface.index, entity!.position);
-  return upsert_record(entity, inventory_ops.get_nut_count(entity!));
+  regions.mark_dirty(entity.surface.index, entity.position);
+  return upsert_record(entity, inventory_ops.get_nut_count(entity));
 }
 
 /** Takes the feeder or its unit number. */
 export function unregister(entity: LuaEntity | uint64 | undefined): void {
   const unit_number = typeof entity === "number" ? entity : entity && entity.unit_number;
+  if (unit_number === undefined) return;
 
-  const record = unit_number !== undefined ? storage.feeders.get(unit_number) : undefined;
+  const record = storage.feeders.get(unit_number);
   if (record) {
     nut_overlay.remove(record);
-    storage.feeders.delete(unit_number!);
+    storage.feeders.delete(unit_number);
     regions.mark_dirty(record.surface_index, record.position);
   }
 }
@@ -70,9 +75,8 @@ export function nut_count(entity: LuaEntity): uint32 {
 
 /** A squirrel eats one nut. Returns false when the feeder has no nut. */
 export function take_nut(entity: LuaEntity): boolean {
-  if (inventory_ops.get_nut_count(entity) <= 0) return false;
+  if (!inventory_ops.remove_nut(entity)) return false;
 
-  inventory_ops.remove_nut(entity);
   regions.mark_dirty(entity.surface.index, entity.position);
   return true;
 }
@@ -105,18 +109,18 @@ export function rebuild_tracking(surface_index?: uint32): void {
 export function sync_entity(
   entity: LuaEntity | undefined,
 ): LuaMultiReturn<[entity: LuaEntity | undefined, changed_visual: boolean, changed_stocked: boolean]> {
-  if (!is_feeder_entity(entity)) return $multi(undefined, false, false);
+  if (!(entity && is_feeder(entity))) return $multi(undefined, false, false);
 
-  const record = entity!.unit_number !== undefined ? storage.feeders.get(entity!.unit_number) : undefined;
-  const nuts = inventory_ops.get_nut_count(entity!);
+  const record = entity.unit_number !== undefined ? storage.feeders.get(entity.unit_number) : undefined;
+  const nuts = inventory_ops.get_nut_count(entity);
   let stocked_before = inventory_ops.is_stocked(nuts);
   if (record) stocked_before = record.stocked;
 
   const stocked_after = inventory_ops.is_stocked(nuts);
   const current = upsert_record(entity, nuts);
-  const changed_visual = current !== undefined && nut_overlay.sync(current, entity!, inventory_ops.shows_nuts(nuts));
+  const changed_visual = current !== undefined && nut_overlay.sync(current, entity, inventory_ops.shows_nuts(nuts));
 
-  if (stocked_before !== stocked_after) regions.mark_dirty(entity!.surface.index, entity!.position);
+  if (stocked_before !== stocked_after) regions.mark_dirty(entity.surface.index, entity.position);
 
   return $multi(entity, changed_visual, stocked_before !== stocked_after);
 }

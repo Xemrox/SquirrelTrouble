@@ -17,15 +17,16 @@ import type {
 } from "factorio:runtime";
 import * as constants from "../constants";
 import * as squirrels from "../squirrels/module";
-import type { Incident, RetaliationFeedback, RevengeSource } from "../storage";
+import type { Incident, RetaliationFeedback, RevengeSource, StorageBeforeEnsure } from "../storage";
 import * as position_util from "../util/position";
 
 const DEATH_SITE_TEXT = "Squirrel death site";
 const ALERT_ICON: SignalID = { type: "item", name: constants.names.nut };
 
 function get_squirrel_retaliation_feedback(): RetaliationFeedback[] {
-  storage.squirrel_retaliation_feedback ??= [];
-  return storage.squirrel_retaliation_feedback;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_retaliation_feedback ??= [];
+  return stored.squirrel_retaliation_feedback;
 }
 
 /** The caller adds the fields that belong to this kind of feedback. */
@@ -144,8 +145,7 @@ export function process_feedback_expiry(tick: uint32): uint32 {
   const kept: (RetaliationFeedback | undefined)[] = feedback;
   let write_index = 0;
 
-  for (const read_index of $range(0, feedback.length - 1)) {
-    const entry = feedback[read_index]!;
+  for (const entry of feedback) {
     if (tick >= entry.expires_tick) {
       const player = player_by_index(entry.player_index);
       if (player && player.valid) REMOVE[entry.kind](entry, player);
@@ -287,7 +287,7 @@ export function notify(
   for (const player of players) {
     const message: LocalisedString =
       incident.kind === "death"
-        ? [incident.message_key, incident.retaliation_level ?? incident.severity!]
+        ? [incident.message_key, incident.retaliation_level ?? incident.severity]
         : [incident.message_key];
 
     if (incident.kind !== "rough-handling") player.print(message);

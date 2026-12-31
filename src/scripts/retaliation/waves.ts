@@ -9,15 +9,20 @@ import type {
   RetaliationState,
   RetaliationWave,
   RevengeSource,
+  StorageBeforeEnsure,
 } from "../storage";
 import * as nearest from "../util/nearest";
 import * as position_util from "../util/position";
 
+/** An incident that calls for revenge. */
+export type SevereIncident = Incident & { severity: number };
+
 export type Escalation = { retaliation_level: number; revenge_source?: RevengeSource | undefined };
 
 function get_squirrel_retaliation(): typeof storage.squirrel_retaliation {
-  storage.squirrel_retaliation ??= new LuaMap();
-  return storage.squirrel_retaliation;
+  const stored: StorageBeforeEnsure = storage;
+  stored.squirrel_retaliation ??= new LuaMap();
+  return stored.squirrel_retaliation;
 }
 
 function retaliation_state_key(surface_index: uint32, player_index: uint32): string {
@@ -38,16 +43,16 @@ function get_state(surface_index: uint32, player_index: uint32): RetaliationStat
 function prune_state(retaliation: RetaliationState, tick: uint32): void {
   const cutoff_tick = tick - constants.retaliation_window;
   // Without the incidents that no longer count, the end of the list is empty.
-  const kept: (RetaliationIncident | undefined)[] = retaliation.recent_incidents;
+  const { recent_incidents } = retaliation;
+  const kept: (RetaliationIncident | undefined)[] = recent_incidents;
   let total_severity = 0;
   let write_index = 0;
 
-  for (const read_index of $range(0, kept.length - 1)) {
-    const incident = kept[read_index]!;
+  for (const incident of recent_incidents) {
     if (incident.tick >= cutoff_tick) {
       kept[write_index] = incident;
       write_index += 1;
-      total_severity += incident.severity ?? 0;
+      total_severity += incident.severity;
     }
   }
 
@@ -78,12 +83,11 @@ export function state(surface_index: uint32, player_index: uint32): RetaliationS
   return found;
 }
 
-export function escalate(incident: Incident): Escalation {
-  const surface = game.surfaces[incident.surface_index]!;
+export function escalate(incident: SevereIncident): Escalation {
+  const surface = game.surfaces[incident.surface_index];
   const retaliation = get_state(incident.surface_index, incident.player_index);
   prune_state(retaliation, incident.tick);
-  // Only a death is escalated, and a death has a severity.
-  const severity = incident.severity!;
+  const { severity } = incident;
   retaliation.recent_incidents.push({
     incident_id: incident.incident_id,
     tick: incident.tick,
@@ -92,7 +96,7 @@ export function escalate(incident: Incident): Escalation {
   });
   retaliation.total_severity += severity;
 
-  const spawner = find_revenge_spawner(surface, incident.position);
+  const spawner = surface && find_revenge_spawner(surface, incident.position);
   retaliation.pending_wave = {
     incident_id: incident.incident_id,
     trigger: incident.kind,
@@ -129,15 +133,13 @@ function retaliation_wave_unit_name(
 }
 
 function retaliation_wave_member_count(wave: RetaliationWave): number {
-  const severity = wave.severity ?? 0;
-  const retaliation_level = wave.retaliation_level ?? severity;
-  const count = severity + math.floor(retaliation_level / 2);
+  const count = wave.severity + math.floor(wave.retaliation_level / 2);
 
   return math.max(1, math.min(constants.retaliation_wave_max_members, count));
 }
 
 function resolve_retaliation_spawner(surface: LuaSurface, wave: RetaliationWave): LuaEntity | undefined {
-  return find_revenge_spawner(surface, wave.source_position ?? wave.target_position);
+  return find_revenge_spawner(surface, wave.source_position);
 }
 
 function create_retaliation_command(target_position: MapPosition): Command {
@@ -189,7 +191,7 @@ function spawn_wave_member(
   const unit = surface.create_entity({
     name: unit_name,
     position: spawn_position,
-    force: game.forces["enemy"]!,
+    force: "enemy",
     source: spawner,
     target: target_position,
     create_build_effect_smoke: false,

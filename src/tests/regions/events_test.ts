@@ -5,7 +5,7 @@ import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as events from "../../scripts/regions/events";
 import * as store from "../../scripts/regions/store";
-import type { Region, RegionEvent } from "../../scripts/storage";
+import type { Region } from "../../scripts/storage";
 
 const TICK = 900000;
 
@@ -81,14 +81,6 @@ describe("regions.events submodule", () => {
     for (const [field, window] of pairs(WINDOWS)) {
       assert.same([{ tick: TICK - window, amount: 1 }], region()[field], field);
     }
-  });
-
-  it("adds nothing for an event without an amount", () => {
-    const stored: Partial<RegionEvent>[] = region().tree_loss_events;
-    stored.push({ tick: TICK });
-    events.note(region(), "tree_loss_events", 2, TICK);
-
-    assert.equal(2, events.recent_total(region(), "tree_loss_events", TICK));
   });
 
   it("forgets the expired events of a region from an old save that lacks a list", () => {

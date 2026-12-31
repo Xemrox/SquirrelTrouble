@@ -41,7 +41,7 @@ function create_commands() {
         selected_entity = surface.find_entity(constants.names.survey_station, { x: selected_x, y: selected_y });
       }
 
-      const result = selection.survey.resolve_request(game.forces.player!, surface, { x, y }, selected_entity);
+      const result = selection.survey.resolve_request(game.forces.player, surface, { x, y }, selected_entity);
       return {
         mode: result.mode,
         source: result.source,
