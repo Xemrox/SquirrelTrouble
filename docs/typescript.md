@@ -35,7 +35,7 @@ When the build fails, no test starts. In the watch modes, the built mod keeps th
 
 ### Stop a test run
 
-Press Ctrl+C. On Linux, `kill <pid>` of the command is enough: the build, FactorioTest, and the game end with it. Nothing can pass on `kill -9`, and on Windows, and maybe in WSL, ending only the command does not end the game. Nobody tried a stop on these two systems yet. When a game stays, look for a process with the name `factorio`, and end it.
+Press Ctrl+C. On Linux, `kill <pid>` of the process `node tooling/...` also works: the build, FactorioTest, and the game end with it. A `kill` of `pnpm` can do nothing, because some installations of pnpm do not pass it on. Nothing can pass on `kill -9`, and on Windows, and maybe in WSL, ending only the command does not end the game. Nobody tried a stop on these two systems yet. When a game stays, look for a process with the name `factorio`, and end it.
 
 ## Folders and imports
 
