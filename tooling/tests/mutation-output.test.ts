@@ -65,9 +65,11 @@ test("a change that is reached only after the last test belongs to all tests", (
 });
 
 test("skipped tests do not hide which tests come before and after the tick", () => {
-  const skip = event("testSkipped", testOf("A > skipped"));
-  const { reached } = read(enter("A"), start("A > 1"), pass("A > 1"), reach("x"), skip, start("A > 2"));
-  assert.deepEqual([...reached.get("x")!], ["A > 1", "A > 2"]);
+  for (const type of ["testSkipped", "testTodo"]) {
+    const skip = event(type, testOf("A > skipped"));
+    const { reached } = read(enter("A"), start("A > 1"), pass("A > 1"), reach("x"), skip, start("A > 2"));
+    assert.deepEqual([...reached.get("x")!], ["A > 1", "A > 2"], type);
+  }
 });
 
 test("each passed test has its file, its time, and its largest number of steps", () => {
@@ -130,6 +132,15 @@ test("the messages of the switch are found", () => {
   assert.deepEqual([read().active, read().endless], [false, false]);
   const { active, endless } = read("MUTATION:active", "MUTATION:endless");
   assert.deepEqual([active, endless], [true, true]);
+  for (const [message, expected] of [
+    ["MUTATION:active", [true, false]],
+    ["MUTATION:endless", [false, true]],
+    [reach("1"), [false, false]],
+    [steps(1), [false, false]],
+  ] as const) {
+    const reading = read(message);
+    assert.deepEqual([reading.active, reading.endless], expected, message);
+  }
 });
 
 // Real output of Factorio 2.1.28.
