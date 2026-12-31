@@ -392,7 +392,7 @@ export interface RetaliationState {
   last_wave?: LaunchedWave;
 }
 
-/** A pin or an alert that a player sees until it expires. */
+/** A pin that a player sees until it expires, or an alert, which the game drops earlier. */
 export interface RetaliationFeedback {
   kind: "death-site-pin" | "relocation-destination-pin" | "revenge-source-alert";
   player_index: uint32;

@@ -103,15 +103,27 @@ describe("retaliation", () => {
     assert.is_true(kept_pin.valid);
   });
 
-  it("removes the revenge-source alert when its entry expires", () => {
+  it("keeps the alert of a later death and those of other mods when a revenge-source entry expires", () => {
     player().remove_alert({ type: defines.alert_type.custom });
-    const [squirrel_entity] = spawn_squirrel_near_nest();
+    const [first_squirrel, position] = spawn_squirrel_near_nest();
+    const second_squirrel = squirrel_entity_at(position.x + 6, position.y);
 
-    assert.is_true(squirrel_entity.die(player().force, player().character));
-    assert.equal(1, custom_alert_count());
+    assert.is_true(first_squirrel.die(player().force, player().character));
+    const expires_tick = game.tick + constants.retaliation_feedback_duration;
+    // The game removes the alert of the first death long before its entry expires.
+    player().remove_alert({ type: defines.alert_type.custom });
+    assert.is_true(second_squirrel.die(player().force, player().character));
+    const entries = storage.squirrel_retaliation_feedback;
+    assert.equal(4, entries.length);
+    entries[2]!.expires_tick += 1;
+    entries[3]!.expires_tick += 1;
+    const chest = track_entity(surface().create_entity({ name: "wooden-chest", position: ORIGIN, force: "player" }))!;
+    player().add_custom_alert(chest, { type: "item", name: constants.names.nut }, "An alert of another mod", true);
+    assert.equal(2, custom_alert_count());
 
-    retaliation.process_feedback_expiry(game.tick + constants.retaliation_feedback_duration);
-    assert.equal(0, custom_alert_count());
+    assert.equal(2, retaliation.process_feedback_expiry(expires_tick));
+
+    assert.equal(2, custom_alert_count());
   });
 
   it("keeps the player's own map tags when an expiring relocation pin handle is stale", () => {

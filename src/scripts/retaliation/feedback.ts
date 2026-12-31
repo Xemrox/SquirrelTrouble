@@ -1,4 +1,5 @@
-// What the players see of an incident: messages, pins on the map, and alerts. Pins and alerts go away after a while.
+// What the players see of an incident: messages, pins on the map, and alerts. Pins go away after a while, and the
+// game drops the alerts.
 
 import type {
   LocalisedString,
@@ -19,7 +20,6 @@ import type { Incident, RetaliationFeedback, RevengeSource } from "../storage";
 import * as position_util from "../util/position";
 
 const DEATH_SITE_TEXT = "Squirrel death site";
-// The game removes an alert only when it gets the same icon and message again.
 const ALERT_ICON: SignalID = { type: "item", name: constants.names.nut };
 
 function get_squirrel_retaliation_feedback(): RetaliationFeedback[] {
@@ -27,7 +27,7 @@ function get_squirrel_retaliation_feedback(): RetaliationFeedback[] {
   return storage.squirrel_retaliation_feedback;
 }
 
-/** The caller adds what the removal of this kind of feedback needs. */
+/** The caller adds the fields that belong to this kind of feedback. */
 function remember(kind: RetaliationFeedback["kind"], player: LuaPlayer, incident: Incident): RetaliationFeedback {
   const entry: RetaliationFeedback = {
     kind,
@@ -132,15 +132,9 @@ const REMOVE: Record<RetaliationFeedback["kind"], (this: void, entry: Retaliatio
       }
     },
 
-    "revenge-source-alert": (entry, player) => {
-      if (entry.entity && entry.entity.valid) {
-        player.remove_alert({
-          entity: entry.entity,
-          icon: ALERT_ICON,
-          message: entry.message,
-        });
-      }
-    },
+    // The game drops the alert by itself after about 10 seconds. LuaPlayer.remove_alert would also remove each other alert
+    // with the same nest, icon, or message, such as that of a later death.
+    "revenge-source-alert": () => {},
   };
 
 export function process_feedback_expiry(tick: uint32): uint32 {
