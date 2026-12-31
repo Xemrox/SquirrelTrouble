@@ -70,7 +70,7 @@ A localised string takes at most **20 parameters**, without the key. For more, n
 
 ## Other mods
 
-- Guard Space Age content with `mods["space-age"] !== undefined` in the data stage and `script.active_mods["space-age"] !== undefined` at runtime.
+- Guard Space Age content with `mods["space-age"] !== undefined` in the data stage and `script.active_mods["space-age"] !== undefined` at runtime. Players need not load Space Age, but the mod may require that they own it: [ADR 0002](adr/0002-own-space-age-but-do-not-load-it.md).
 - Guard changes to prototypes of optional dependencies as described in [prototype-guidelines.md](prototype-guidelines.md#data-stage).
 - Before a remote call, check that `remote.interfaces["ModName"]?.["function_name"]` exists.
 

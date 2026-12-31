@@ -5,7 +5,7 @@ built yet. The open milestones and their order are in the epic [#44](https://git
 
 Version: v1
 Status: Working vision
-Target: Vanilla Factorio scenario on Nauvis, no Space Age
+Target: Vanilla Factorio scenario on Nauvis. Space Age need not be loaded, but [players may have to own it](adr/0002-own-space-age-but-do-not-load-it.md)
 
 ## Premise
 
