@@ -10,7 +10,7 @@ import type { RegionReport } from "../../scripts/regions/module";
 import * as retaliation from "../../scripts/retaliation/module";
 import type { RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import * as death_scene from "./death_scene";
-import { launched_wave_units, ORIGIN, player } from "./death_scene";
+import { launched_wave_units, ORIGIN, player, process_waves as process_waves_at } from "./death_scene";
 
 function custom_alert_count(): uint32 {
   let count = 0;
@@ -59,10 +59,6 @@ function get_feedback(): RetaliationFeedback[] {
 /** Returns how many entries remain. */
 function expire_feedback_at(tick: uint32): uint32 {
   return remote.call(constants.mod_name, "debug_process_retaliation_feedback_expiry", tick);
-}
-
-function process_waves_at(tick: uint32): { launched: uint32 } {
-  return remote.call(constants.mod_name, "debug_process_retaliation_waves", tick);
 }
 
 describe("retaliation", () => {
@@ -213,6 +209,36 @@ describe("retaliation", () => {
 
     assert.equal(0, remaining_after_expiry);
     assert.equal(0, player().force.find_chart_tags(surface()).length);
+  });
+
+  it("launches one wave after two kills within the delay, three seconds after the second kill", () => {
+    async(600);
+    const { retaliation_wave_delay } = constants;
+    const between = 100;
+    const [first_squirrel, position] = spawn_squirrel_near_nest();
+    const first_tick = game.tick;
+    assert.is_true(first_squirrel.die(player().force, player().character));
+
+    after_ticks(between, () => {
+      assert.is_true(squirrel_entity_at(position.x + 2, position.y).die(player().force, player().character));
+      // For the second kill, the delay ends in the tick after this one.
+      after_ticks(retaliation_wave_delay - 1, () => {
+        const state = get_state();
+        assert.equal(2, state.recent_incidents.length);
+        assert.is_not_nil(state.pending_wave);
+        assert.is_nil(state.last_wave);
+        const { incident_id } = state.pending_wave!;
+
+        after_ticks(retaliation_wave_delay, () => {
+          const { pending_wave, last_wave } = get_state();
+          assert.is_nil(pending_wave);
+          assert.equal(incident_id, last_wave!.incident_id);
+          assert.equal(first_tick + between + retaliation_wave_delay, last_wave!.launched_tick);
+          assert.equal("launched", last_wave!.status);
+          done();
+        });
+      });
+    });
   });
 
   it("launches a bounded revenge wave at the incident hotspot", () => {

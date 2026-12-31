@@ -1,5 +1,6 @@
 import type { int32, LuaEntity, LuaRemote, LuaSurface, PlayerIndex, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
+import * as delayed_tasks from "../delayed_tasks";
 import * as feeders from "../feeders/module";
 import * as habitat from "../habitat/module";
 import * as incidents from "../incidents/module";
@@ -11,7 +12,7 @@ import * as selection from "../selection/module";
 import * as squirrel_steps from "../squirrel_steps";
 import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
-import type { RetaliationFeedback } from "../storage";
+import type { LaunchedWave, RetaliationFeedback } from "../storage";
 
 /** What the game accepts as an interface. The type calls the results void, but the caller gets them. */
 type Commands = Parameters<LuaRemote["add_interface"]>[1];
@@ -22,6 +23,22 @@ function find_squirrel(surface: LuaSurface, x: number, y: number): LuaEntity | u
     name: constants.squirrel_entity_name_list,
     limit: 1,
   })[0];
+}
+
+/** Runs all delayed tasks that are due in the tick, and counts the waves that biters started. */
+function launch_waves(tick: uint32): { launched: uint32 } {
+  const earlier = new LuaSet<LaunchedWave>();
+  for (const [, { last_wave }] of storage.squirrel_retaliation) {
+    if (last_wave) earlier.add(last_wave);
+  }
+
+  delayed_tasks.run_due(tick);
+
+  let launched = 0;
+  for (const [, { last_wave }] of storage.squirrel_retaliation) {
+    if (last_wave && !earlier.has(last_wave) && last_wave.status === "launched") launched += 1;
+  }
+  return { launched };
 }
 
 function create_commands() {
@@ -318,7 +335,7 @@ function create_commands() {
       return retaliation.process_feedback_expiry(tick ?? game.tick);
     },
     debug_process_retaliation_waves(tick?: uint32) {
-      return retaliation.process_waves(tick ?? game.tick);
+      return launch_waves(tick ?? game.tick);
     },
   } satisfies Commands;
 }

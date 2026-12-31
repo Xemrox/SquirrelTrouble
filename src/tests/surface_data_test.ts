@@ -3,6 +3,7 @@
 
 import type { LuaEntity, LuaSurface, uint32 } from "factorio:runtime";
 import * as constants from "../scripts/constants";
+import * as delayed_tasks from "../scripts/delayed_tasks";
 import * as feeders from "../scripts/feeders/module";
 import * as regions from "../scripts/regions/module";
 import * as retaliation from "../scripts/retaliation/module";
@@ -29,6 +30,7 @@ function add_history(surface_index: uint32): void {
   activities.set("0,0", { grief_until_tick: game.tick + 5000 });
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tested code does not read the other fields
   storage.squirrel_region_activity.set(surface_index, activities as never);
+  delayed_tasks.run_after(5000, "retaliation.wave", { surface_index, player_index: 1 });
   storage.squirrel_target_cooldowns.set(`${surface_index}:chest:5,5`, game.tick + 5000);
   storage.region_refresh_enqueued.set(`${surface_index}:0:0`, true);
   storage.region_refresh_queue.push({ surface_index, region_x: 0, region_y: 0 });
@@ -61,10 +63,12 @@ function add_stocked_feeder(surface: LuaSurface): LuaEntity {
   return feeder;
 }
 
-/** The surface index of an entry, when it is a table that has one. */
+/** The surface index of an entry, when it is a table that has one. A delayed task has it in its data. */
 function surface_index_of(entry: unknown): unknown {
+  if (type(entry) !== "table") return undefined;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- any field of a table can be read in Lua
-  return type(entry) === "table" ? (entry as { surface_index?: unknown }).surface_index : undefined;
+  const { surface_index, data } = entry as { surface_index?: unknown; data?: unknown };
+  return surface_index ?? surface_index_of(data);
 }
 
 function has_data(name: string, value: LuaTable<AnyNotNil, unknown>, surface_index: uint32): boolean {
@@ -158,7 +162,7 @@ describe("surface data", () => {
 
         assert.is_not_nil(storage.squirrels.get(kept_id));
         assert.is_true(noted_deaths(kept.index) > 0);
-        assert.equal(5, storage.squirrel_retaliation.get(`${kept.index}:1`)!.total_severity);
+        assert.equal(5, retaliation.state(kept.index, 1).total_severity);
         assert.is_not_nil(storage.seeded_chunks.get(kept.index));
 
         after_ticks(constants.squirrel_cleanup_interval + 100, () => {

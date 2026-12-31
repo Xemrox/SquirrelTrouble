@@ -384,6 +384,11 @@ export interface RetaliationWave {
   source_position: MapPosition;
 }
 
+export interface PendingWave extends RetaliationWave {
+  /** The delayed task that launches it. */
+  task_id: uint32;
+}
+
 export interface LaunchedWave extends RetaliationWave {
   launched_tick: uint32;
   unit_name?: string;
@@ -398,7 +403,7 @@ export interface RetaliationState {
   player_index: uint32;
   recent_incidents: RetaliationIncident[];
   total_severity: number;
-  pending_wave?: RetaliationWave | undefined;
+  pending_wave?: PendingWave | undefined;
   last_wave?: LaunchedWave | undefined;
 }
 

@@ -86,9 +86,6 @@ export const jobs: readonly Job[] = [
   every(1, (tick) => {
     delayed_tasks.run_due(tick);
   }),
-  every(1, (tick) => {
-    retaliation.process_waves(tick);
-  }),
   // The package has the reasons for their order.
   ...squirrels.jobs,
 
@@ -116,6 +113,9 @@ export const jobs: readonly Job[] = [
     incidents.forget_expired_incidents(tick);
   }),
   every(constants.cleanup_interval, (tick) => {
+    retaliation.forget_expired(tick);
+  }),
+  every(constants.cleanup_interval, (tick) => {
     regions.forget_expired_events(tick);
   }),
   // Last, after everything that can mark a region.
@@ -125,7 +125,7 @@ export const jobs: readonly Job[] = [
 ];
 
 /** The handlers of all delayed tasks. Their order does not count. */
-export const tasks: readonly delayed_tasks.TaskHandler[] = [];
+export const tasks: readonly delayed_tasks.TaskHandler[] = [...retaliation.tasks];
 
 function on_tick(event: OnTickEvent): void {
   run_due(jobs, event.tick);

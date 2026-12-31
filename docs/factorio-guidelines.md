@@ -21,10 +21,23 @@ A module that several stages load, such as [constants.ts](../src/scripts/constan
 - For a new reaction, add a handler to the `handlers` that your package exports, with `handle()` from [event_binding.ts](../src/scripts/event_binding.ts). A custom input goes to `inputs`, by its name. When the package is new, also add it to the list in [runtime.ts](../src/scripts/runtime.ts), or its events never arrive. Importing a file registers nothing.
 - Several packages can handle the same event. Their handlers run in the order of the list in `runtime.ts`. When the order matters, write the reason beside the package there.
 - Repeated work is a job in the ordered list `jobs` in `runtime.ts`: `every(interval, run)` from [repeating_jobs.ts](../src/scripts/repeating_jobs.ts). It runs in each tick that is a multiple of the interval. So a package never handles `on_tick` or `on_nth_tick`, and never compares the tick with an interval to start such work. When the order matters, write the reason beside the job, and add each new job to the test of the order in [runtime_test.ts](../src/tests/runtime_test.ts). Jobs are not saved, so a changed interval needs no migration. A time that belongs to one record or player, such as the lock of the selected squirrel, stays with it.
+- Work for a fixed moment is a [delayed task](#delayed-tasks), and not a job that searches for what is due.
 - `handle_entities()` also takes filters, by the name or the type of the entity. A handler gets only what its own filters allow, and the binding builds the filter of the event from all handlers. So a filter saves time only when each handler of the event has one.
 - What happens when an entity is built, removed, cloned or moved stands in the [description of its kind](#kinds-of-entities), and the filters come from it. `on_entity_damaged` arrives only for calm and sitting squirrels.
 - The steps of `on_init` and `on_configuration_changed` are in `runtime.ts`, because their order goes back and forth between the packages.
 - A handler must be the same for all players, or a joining player desyncs. So never choose handlers by the state of the game. [ADR 0001](adr/0001-own-event-binding.md) has the reasons for our own binding.
+
+### Delayed tasks
+
+A delayed task runs a named handler once, at a tick. Saves keep it. [delayed_tasks.ts](../src/scripts/delayed_tasks.ts) has the functions, and the example is the revenge wave in [waves.ts](../src/scripts/retaliation/waves.ts). For a new task:
+
+1. Add its name and the type of its data to `TaskData` in [storage.ts](../src/scripts/storage.ts). The data only says which record the task belongs to. It needs a `surface_index`, because the tasks of a deleted surface go away.
+2. Write the handler with `on_due(name, run)`, and export it in the `tasks` of the package. When the package is new there, add its `tasks` to the list in `runtime.ts`. A task without a handler is logged and dropped.
+3. Create the task with `run_at(tick, name, data)` or `run_after(delay, name, data)`, and store the id that it returns in the record. The tick must be a whole number after the current one. When the work can be overdue already, use `not_too_early(tick)`.
+4. When the record goes away or gets another tick, call `cancel(id)`. The handler must also do nothing when the record is gone.
+5. For the records in old saves, add a [migration](old-saves.md) that creates their tasks.
+
+Tasks for the same tick run in the order in which they were created. They all run at one place in the list of the jobs.
 
 ### Kinds of entities
 

@@ -51,6 +51,11 @@ export function expire_feedback(tick_offset?: number): uint32 {
   return retaliation.process_feedback_expiry(game.tick + constants.retaliation_feedback_duration + (tick_offset ?? 0));
 }
 
+/** Runs the delayed tasks that are due in the tick, and returns how many waves started. */
+export function process_waves(tick: uint32): { launched: uint32 } {
+  return remote.call(constants.mod_name, "debug_process_retaliation_waves", tick);
+}
+
 export function launched_wave_units(state: RetaliationState | undefined): LuaEntity[] {
   const units: LuaEntity[] = [];
   const wave = state && state.last_wave;

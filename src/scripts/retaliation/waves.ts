@@ -2,9 +2,11 @@
 
 import type { Command, LuaEntity, LuaForce, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
+import * as delayed_tasks from "../delayed_tasks";
 import type {
   Incident,
   LaunchedWave,
+  PendingWave,
   RetaliationIncident,
   RetaliationState,
   RetaliationWave,
@@ -40,6 +42,17 @@ function get_state(surface_index: uint32, player_index: uint32): RetaliationStat
   return created;
 }
 
+/** Creates the task that launches the wave of an incident. When that is overdue already, it launches at the next tick. */
+function schedule_wave({ surface_index, player_index }: RetaliationState, incident_tick: uint32): uint32 {
+  const due_tick = delayed_tasks.not_too_early(incident_tick + constants.retaliation_wave_delay);
+  return delayed_tasks.run_at(due_tick, "retaliation.wave", { surface_index, player_index });
+}
+
+function drop_pending_wave(retaliation: RetaliationState): void {
+  if (retaliation.pending_wave) delayed_tasks.cancel(retaliation.pending_wave.task_id);
+  retaliation.pending_wave = undefined;
+}
+
 function prune_state(retaliation: RetaliationState, tick: uint32): void {
   const cutoff_tick = tick - constants.retaliation_window;
   // Without the incidents that no longer count, the end of the list is empty.
@@ -60,7 +73,7 @@ function prune_state(retaliation: RetaliationState, tick: uint32): void {
 
   retaliation.total_severity = total_severity;
 
-  if (retaliation.pending_wave && retaliation.pending_wave.tick < cutoff_tick) retaliation.pending_wave = undefined;
+  if (retaliation.pending_wave && retaliation.pending_wave.tick < cutoff_tick) drop_pending_wave(retaliation);
 
   if (retaliation.last_wave && retaliation.last_wave.tick < cutoff_tick) retaliation.last_wave = undefined;
 }
@@ -97,7 +110,10 @@ export function escalate(incident: SevereIncident): Escalation {
   retaliation.total_severity += severity;
 
   const spawner = surface && find_revenge_spawner(surface, incident.position);
+  // The new wave replaces it, and the delay starts again.
+  drop_pending_wave(retaliation);
   retaliation.pending_wave = {
+    task_id: schedule_wave(retaliation, incident.tick),
     incident_id: incident.incident_id,
     trigger: incident.kind,
     tick: incident.tick,
@@ -208,10 +224,7 @@ function spawn_wave_member(
   return undefined;
 }
 
-function launch_retaliation_wave(retaliation: RetaliationState, tick: uint32): LaunchedWave | undefined {
-  const wave = retaliation.pending_wave;
-  if (!wave) return undefined;
-
+function launch_retaliation_wave(retaliation: RetaliationState, wave: PendingWave, tick: uint32): void {
   const surface = game.surfaces[retaliation.surface_index];
   const target_position = wave.target_position;
   const spawner = surface && resolve_retaliation_spawner(surface, wave);
@@ -233,7 +246,7 @@ function launch_retaliation_wave(retaliation: RetaliationState, tick: uint32): L
   if (!(surface && spawner && spawner.valid)) {
     retaliation.pending_wave = undefined;
     retaliation.last_wave = launched_wave;
-    return launched_wave;
+    return;
   }
 
   const enemy_force = game.forces["enemy"];
@@ -255,21 +268,27 @@ function launch_retaliation_wave(retaliation: RetaliationState, tick: uint32): L
 
   retaliation.pending_wave = undefined;
   retaliation.last_wave = launched_wave;
-  return launched_wave;
 }
 
-export function process_waves(tick: uint32): { launched: uint32 } {
-  let launched = 0;
+/** Launches the pending wave of a player on a surface, when there still is one. */
+export const launch_wave = delayed_tasks.on_due("retaliation.wave", ({ surface_index, player_index }, tick) => {
+  const retaliation = get_squirrel_retaliation().get(retaliation_state_key(surface_index, player_index));
+  if (!retaliation) return;
 
+  // A wave that is much too late does not start any more.
+  prune_state(retaliation, tick);
+  if (retaliation.pending_wave) launch_retaliation_wave(retaliation, retaliation.pending_wave, tick);
+});
+
+/** Removes the incidents and waves that no longer count, also of players whose retaliation nobody reads. */
+export function forget_expired(tick: uint32): void {
+  for (const [, retaliation] of get_squirrel_retaliation()) prune_state(retaliation, tick);
+}
+
+/** For the migration: saves from before 2026-12-31 have no tasks. Each pending wave gets one, with its old due tick. */
+export function schedule_old_waves(): void {
   for (const [, retaliation] of get_squirrel_retaliation()) {
-    prune_state(retaliation, tick);
-
     const wave = retaliation.pending_wave;
-    if (wave && tick >= wave.tick + constants.retaliation_wave_delay) {
-      const launched_wave = launch_retaliation_wave(retaliation, tick);
-      if (launched_wave && launched_wave.status === "launched") launched += 1;
-    }
+    if (wave) wave.task_id = schedule_wave(retaliation, wave.tick);
   }
-
-  return { launched };
 }

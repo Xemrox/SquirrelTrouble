@@ -7,7 +7,7 @@ import { surface } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as retaliation from "../../scripts/retaliation/module";
 import * as death_scene from "./death_scene";
-import { build_nest, from_origin, new_incident, ORIGIN, player } from "./death_scene";
+import { build_nest, from_origin, new_incident, ORIGIN, player, process_waves } from "./death_scene";
 
 const MESSAGE = "message.squirrel-madness-squirrel-killed-warning";
 
@@ -43,6 +43,8 @@ describe("stored retaliation", () => {
         retaliation_level: 5,
         target_position: from_origin(1, 2),
         source_position: nest.position,
+        // The tasks of the first two waves had the ids before it.
+        task_id: 3,
       },
     };
     assert.same({ [key()]: state }, storage.squirrel_retaliation);
@@ -54,7 +56,7 @@ describe("stored retaliation", () => {
     // The level is higher than the severity of the last death, but still enough for only one biter.
     retaliation.escalate(new_incident({ incident_id: 1, severity: 0.5 }));
     retaliation.escalate(new_incident({ incident_id: 2, severity: 0.5 }));
-    retaliation.process_waves(tick + constants.retaliation_wave_delay);
+    process_waves(tick + constants.retaliation_wave_delay);
 
     const units = death_scene.launched_wave_units(storage.squirrel_retaliation.get(key()));
     const state = {
@@ -86,7 +88,7 @@ describe("stored retaliation", () => {
   it("keeps the keys and shapes of a wave without a nest, and of a new entry", () => {
     const { tick } = game;
     retaliation.escalate(new_incident());
-    retaliation.process_waves(tick + constants.retaliation_wave_delay);
+    process_waves(tick + constants.retaliation_wave_delay);
     retaliation.state(surface().index, 7);
 
     const state = {

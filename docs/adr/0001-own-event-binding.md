@@ -1,6 +1,6 @@
 # 0001: Our own event binding, repeating jobs and delayed tasks
 
-Accepted by the maintainer on 2026-12-31, in [#112](https://github.com/Xemrox/SquirrelTrouble/issues/112). The event binding and the repeating jobs ([#114](https://github.com/Xemrox/SquirrelTrouble/issues/114)) are built. The delayed tasks ([#115](https://github.com/Xemrox/SquirrelTrouble/issues/115)) are not built yet.
+Accepted by the maintainer on 2026-12-31, in [#112](https://github.com/Xemrox/SquirrelTrouble/issues/112). All three parts are built: the event binding, the repeating jobs ([#114](https://github.com/Xemrox/SquirrelTrouble/issues/114)) and the delayed tasks ([#115](https://github.com/Xemrox/SquirrelTrouble/issues/115)).
 
 ## Problem
 
@@ -19,9 +19,12 @@ We build three parts in our own code:
 - **All filters of an event are combined.** If only the filter of the first handler counted, the others would miss events, and nothing would report it.
 - **The order comes from an explicit list.** If it came from the imports, moving an import would change the behavior.
 - **Repeating jobs are not saved.** They are fixed in the code, so a changed interval needs no migration.
+- **A delayed task stores the name of its handler,** because a save cannot hold a function.
+- **A delayed task only names its record.** The record stays the single truth, so nothing can contradict it.
 
 ## Consequences
 
 - A package that is missing in the list of `runtime.ts` gets no events. The runtime tests raise the real events, so they notice it.
 - Handlers cannot change while the game runs. Nothing needs it, and all players must have the same handlers.
+- A new name for a delayed task needs a migration. Otherwise, the game logs the old name and drops the task.
 - The binding understands only filters by the name and the type of an entity, because it checks them itself when several handlers share an event.

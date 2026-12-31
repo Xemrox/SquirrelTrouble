@@ -47,6 +47,7 @@ The old entity goes away without an event. Does anything still point to it: reco
 
 - Does each way clean up? Events: `on_player_mined_entity`, `on_robot_mined_entity`, `on_entity_died`, `script_raised_destroy`, `on_space_platform_mined_entity` ✗. Answer `removed` in its [description](factorio-guidelines.md#kinds-of-entities).
 - What cleans up when it vanishes without an event, through another mod, a command, or a deleted chunk?
+- Is its delayed task cancelled? After a move, the task keeps its tick, but its data must name the right surface. A clone needs a task of its own.
 - Does its loot land somewhere? On a surface without chunks, `spill_item_stack` without `max_radius` freezes the game.
 - Is its data gone when its surface is deleted or cleared? A new surface can get the same index. Each new table needs a line in `TABLES` in `src/scripts/storage.ts`, which says how the entries of the surface leave it. Use `keep` only for entries without a surface, or when another module removes them; nothing reports a wrong `keep`.
-- Does every entry about it go away, also far from all players: cooldowns, counters, event lists? Store the entity, and also its unit number if a table uses it as a key.
+- Does every entry about it go away, also far from all players: cooldowns, counters, event lists, [delayed tasks](factorio-guidelines.md#delayed-tasks)? Store the entity, and also its unit number if a table uses it as a key.

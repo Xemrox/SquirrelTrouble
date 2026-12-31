@@ -7,7 +7,15 @@ import * as constants from "../../scripts/constants";
 import * as waves from "../../scripts/retaliation/waves";
 import type { LaunchedWave, RetaliationState } from "../../scripts/storage";
 import * as death_scene from "./death_scene";
-import { build_nest, from_origin, launched_wave_units, new_incident, ORIGIN, player } from "./death_scene";
+import {
+  build_nest,
+  from_origin,
+  launched_wave_units,
+  new_incident,
+  ORIGIN,
+  player,
+  process_waves,
+} from "./death_scene";
 
 const { surface } = scene;
 
@@ -18,7 +26,7 @@ function current_state(): RetaliationState {
 /** Reports one death for each severity, and returns the wave that answers the last one. */
 function wave_after(...severities: number[]): LaunchedWave {
   for (const severity of severities) waves.escalate(new_incident({ severity }));
-  waves.process_waves(game.tick + constants.retaliation_wave_delay);
+  process_waves(game.tick + constants.retaliation_wave_delay);
   const wave = current_state().last_wave;
   assert.is_not_nil(wave);
   return wave!;
@@ -52,14 +60,14 @@ describe("retaliation incidents", () => {
     build_nest(from_origin(18, 0));
     waves.escalate(new_incident());
 
-    assert.equal(1, waves.process_waves(game.tick + constants.retaliation_window).launched);
+    assert.equal(1, process_waves(game.tick + constants.retaliation_window).launched);
   });
 
   it("gives up a wave that did not start within the time window", () => {
     build_nest(from_origin(18, 0));
     waves.escalate(new_incident());
 
-    assert.equal(0, waves.process_waves(game.tick + constants.retaliation_window + 1).launched);
+    assert.equal(0, process_waves(game.tick + constants.retaliation_window + 1).launched);
     assert.is_nil(current_state().pending_wave);
     assert.is_nil(current_state().last_wave);
   });
@@ -68,11 +76,103 @@ describe("retaliation incidents", () => {
     build_nest(from_origin(18, 0));
     wave_after(constants.retaliation_death_severity);
 
-    waves.process_waves(game.tick + constants.retaliation_window);
+    waves.forget_expired(game.tick + constants.retaliation_window);
     assert.is_table(current_state().last_wave);
 
-    waves.process_waves(game.tick + constants.retaliation_window + 1);
+    waves.forget_expired(game.tick + constants.retaliation_window + 1);
     assert.is_nil(current_state().last_wave);
+  });
+});
+
+describe("retaliation cleanup", () => {
+  before_each(death_scene.set_up);
+  after_each(death_scene.tear_down);
+
+  it("forgets the old incidents and waves of all players, and keeps the recent ones", () => {
+    const oldest_tick = game.tick - constants.retaliation_window;
+    waves.escalate(new_incident({ player_index: 1, tick: oldest_tick - 1 }));
+    waves.escalate(new_incident({ player_index: 2, tick: oldest_tick - 1 }));
+    waves.escalate(new_incident({ player_index: 3, tick: oldest_tick, severity: 2 }));
+    const kept_wave = waves.state(surface().index, 3).pending_wave!;
+
+    waves.forget_expired(game.tick);
+
+    for (const player_index of [1, 2]) {
+      const stored = storage.squirrel_retaliation.get(`${surface().index}:${player_index}`)!;
+      assert.same([], stored.recent_incidents);
+      assert.equal(0, stored.total_severity);
+      assert.is_nil(stored.pending_wave);
+    }
+    const kept = storage.squirrel_retaliation.get(`${surface().index}:3`)!;
+    assert.equal(2, kept.total_severity);
+    assert.equal(kept_wave, kept.pending_wave);
+    // Only the kept wave still has its task.
+    assert.equal(1, table_size(storage.delayed_tasks));
+    assert.is_true(storage.delayed_tasks.has(kept_wave.task_id));
+  });
+});
+
+describe("retaliation tasks", () => {
+  before_each(() => {
+    death_scene.set_up();
+    build_nest(from_origin(18, 0));
+  });
+
+  after_each(death_scene.tear_down);
+
+  it("replace the task of the last death, so that only one is left", () => {
+    waves.escalate(new_incident({ incident_id: 1 }));
+    const first = current_state().pending_wave!.task_id;
+    waves.escalate(new_incident({ incident_id: 2 }));
+
+    const second = current_state().pending_wave!.task_id;
+    assert.is_false(storage.delayed_tasks.has(first));
+    assert.same(
+      {
+        [second]: { name: "retaliation.wave", data: { surface_index: surface().index, player_index: player().index } },
+      },
+      storage.delayed_tasks,
+    );
+  });
+
+  it("do nothing when the retaliation or its wave is gone", () => {
+    waves.escalate(new_incident({ player_index: 1 }));
+    waves.escalate(new_incident({ player_index: 2 }));
+    storage.squirrel_retaliation.delete(`${surface().index}:1`);
+    const other = waves.state(surface().index, 2);
+    other.pending_wave = undefined;
+
+    assert.equal(0, process_waves(game.tick + constants.retaliation_wave_delay).launched);
+
+    assert.equal(1, table_size(storage.squirrel_retaliation));
+    assert.is_nil(other.last_wave);
+  });
+
+  // The migration calls this. A runtime test cannot run the migration itself.
+  it("launch the pending waves of an old save at their old due tick, and overdue ones at the next tick", () => {
+    const { tick } = game;
+    waves.escalate(new_incident({ player_index: 1, tick: tick - 100 }));
+    waves.escalate(new_incident({ player_index: 2, tick: tick - constants.retaliation_wave_delay - 50 }));
+    waves.state(surface().index, 3);
+    for (const [, { pending_wave }] of storage.squirrel_retaliation) {
+      const old: { task_id?: uint32 } = pending_wave ?? {};
+      remove_field(old, "task_id");
+    }
+    const stored: Record<string, unknown> = storage;
+    for (const name of ["delayed_tasks", "delayed_task_queue", "next_delayed_task_id"]) stored[name] = undefined;
+
+    waves.schedule_old_waves();
+
+    const due = tick - 100 + constants.retaliation_wave_delay;
+    assert.same(
+      [
+        { tick: tick + 1, id: waves.state(surface().index, 2).pending_wave!.task_id },
+        { tick: due, id: waves.state(surface().index, 1).pending_wave!.task_id },
+      ],
+      storage.delayed_task_queue,
+    );
+    assert.equal(1, process_waves(due - 1).launched);
+    assert.equal(1, process_waves(due).launched);
   });
 });
 
@@ -105,7 +205,7 @@ describe("retaliation of several deaths", () => {
     assert.same(nest.position, other.revenge_source!.position);
     assert.equal(2, current_state().total_severity);
 
-    assert.equal(2, waves.process_waves(game.tick + retaliation_wave_delay).launched);
+    assert.equal(2, process_waves(game.tick + retaliation_wave_delay).launched);
     const wave = waves.state(second.index, player().index).last_wave!;
     const units = second.find_entities_filtered({ type: "unit", force: "enemy" });
     assert.is_true(units.length >= wave.unit_count);
@@ -118,9 +218,9 @@ describe("retaliation of several deaths", () => {
     waves.escalate(new_incident({ player_index: 2 }));
     waves.escalate(new_incident({ player_index: 3, tick: tick + 1 }));
 
-    assert.equal(2, waves.process_waves(tick + retaliation_wave_delay).launched);
+    assert.equal(2, process_waves(tick + retaliation_wave_delay).launched);
     assert.is_table(waves.state(surface().index, 3).pending_wave);
-    assert.equal(1, waves.process_waves(tick + retaliation_wave_delay + 1).launched);
+    assert.equal(1, process_waves(tick + retaliation_wave_delay + 1).launched);
   });
 
   it("sends one wave to the last death, three seconds after it", () => {
@@ -129,9 +229,9 @@ describe("retaliation of several deaths", () => {
     waves.escalate(new_incident({ incident_id: 1, tick: tick - 100 }));
     waves.escalate(new_incident({ incident_id: 2, tick, position: last_place }));
 
-    assert.equal(0, waves.process_waves(tick - 100 + retaliation_wave_delay).launched);
-    assert.equal(1, waves.process_waves(tick + retaliation_wave_delay).launched);
-    assert.equal(0, waves.process_waves(tick + retaliation_wave_delay).launched);
+    assert.equal(0, process_waves(tick - 100 + retaliation_wave_delay).launched);
+    assert.equal(1, process_waves(tick + retaliation_wave_delay).launched);
+    assert.equal(0, process_waves(tick + retaliation_wave_delay).launched);
 
     const state = current_state();
     assert.equal(2, state.last_wave!.incident_id);
@@ -144,7 +244,7 @@ describe("retaliation of several deaths", () => {
     const state = current_state();
     state.surface_index = 9999;
 
-    assert.equal(0, waves.process_waves(game.tick + retaliation_wave_delay).launched);
+    assert.equal(0, process_waves(game.tick + retaliation_wave_delay).launched);
     assert.equal("no-source", state.last_wave!.status);
     assert.is_nil(state.pending_wave);
   });
@@ -192,7 +292,7 @@ describe("retaliation nests", () => {
     waves.escalate(new_incident());
     build_nest(from_origin(-10, 0));
 
-    waves.process_waves(game.tick + constants.retaliation_wave_delay);
+    process_waves(game.tick + constants.retaliation_wave_delay);
 
     assert.same(chosen.position, current_state().last_wave!.source_position);
   });
@@ -203,7 +303,7 @@ describe("retaliation nests", () => {
     waves.escalate(new_incident());
     chosen.destroy();
 
-    assert.equal(1, waves.process_waves(game.tick + constants.retaliation_wave_delay).launched);
+    assert.equal(1, process_waves(game.tick + constants.retaliation_wave_delay).launched);
 
     assert.same(other.position, current_state().last_wave!.source_position);
   });
@@ -235,7 +335,7 @@ describe("retaliation nests", () => {
   it("starts no wave without a nest, and does not try again", () => {
     waves.escalate(new_incident());
 
-    assert.equal(0, waves.process_waves(game.tick + constants.retaliation_wave_delay).launched);
+    assert.equal(0, process_waves(game.tick + constants.retaliation_wave_delay).launched);
     assert.equal("no-source", current_state().last_wave!.status);
     assert.is_nil(current_state().pending_wave);
   });
@@ -419,7 +519,7 @@ describe("retaliation biters", () => {
     surface().set_tiles(tiles, false, false);
 
     waves.escalate(new_incident());
-    const result = waves.process_waves(game.tick + constants.retaliation_wave_delay);
+    const result = process_waves(game.tick + constants.retaliation_wave_delay);
     surface().set_tiles(names, false);
 
     assert.equal(0, result.launched);
