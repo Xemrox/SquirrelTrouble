@@ -17,6 +17,7 @@ import type {
   uint64,
 } from "factorio:runtime";
 import { handle, type Handlers } from "./event_binding";
+import type { QueueEntry } from "./util/due_queue";
 
 // From scripts/regions/: factors, events, store, and queue.
 
@@ -531,6 +532,23 @@ export interface SquirrelSelectionLock {
   skip_extend_until_tick?: uint32;
 }
 
+// From scripts/delayed_tasks.
+
+/**
+ * The data of each delayed task, by its name. It says which record the task belongs to, and `surface_index` lets the task go
+ * together with its surface. Saves hold the names and the data, so a change needs a migration.
+ */
+export interface TaskData {
+  "retaliation.wave": { surface_index: uint32; player_index: uint32 };
+}
+
+export type TaskName = keyof TaskData;
+
+export interface DelayedTask {
+  name: TaskName;
+  data: TaskData[TaskName];
+}
+
 // The tables. A LuaMap<uint32, …> has gaps, and its keys are the same numbers in Lua. A list has no gaps.
 
 /** The key is the surface index. */
@@ -586,6 +604,10 @@ type StoredTables = {
   squirrel_selection_locks: LuaMap<uint32, SquirrelSelectionLock>;
   /** The ids of the squirrels. */
   squirrel_active_belt_riders: LuaMap<uint32, true>;
+  /** By task id. */
+  delayed_tasks: LuaMap<uint32, DelayedTask>;
+  /** When each task is due. A task that was cancelled still has its entry until then. */
+  delayed_task_queue: QueueEntry[];
 };
 
 type StoredNumbers = {
@@ -596,6 +618,7 @@ type StoredNumbers = {
   next_squirrel_id: uint32;
   next_squirrel_stash_id: uint32;
   next_squirrel_incident_id: uint32;
+  next_delayed_task_id: uint32;
 };
 
 declare global {
@@ -634,6 +657,13 @@ function drop_by_key_start(name: NameOf<ReadonlyLuaMap<string, unknown>>, is_gon
 function drop_by_entry(name: "feeders", is_gone: IsGone): void {
   for (const [key, entry] of storage[name]) {
     if (is_gone(entry.surface_index)) storage[name].delete(key);
+  }
+}
+
+/** The key says nothing about the surface, and the data of each entry has a surface_index. */
+function drop_by_data(name: "delayed_tasks", is_gone: IsGone): void {
+  for (const [key, { data }] of storage[name]) {
+    if (is_gone(data.surface_index)) storage[name].delete(key);
   }
 }
 
@@ -680,6 +710,9 @@ const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   squirrel_selection_overlays: keep,
   squirrel_selection_locks: keep,
   squirrel_active_belt_riders: keep,
+  delayed_tasks: drop_by_data,
+  // An entry without its task does nothing, and goes away at its tick.
+  delayed_task_queue: keep,
 };
 
 const NUMBERS: StoredNumbers = {
@@ -690,6 +723,7 @@ const NUMBERS: StoredNumbers = {
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
+  next_delayed_task_id: 1,
 };
 
 // Old saves still have these keys.

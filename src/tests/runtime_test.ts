@@ -6,6 +6,7 @@
 import type { EventId, ForceID, LuaEntity, LuaPlayer, LuaRenderObject, MapPosition, uint32 } from "factorio:runtime";
 import * as util from "util";
 import * as constants from "../scripts/constants";
+import * as delayed_tasks from "../scripts/delayed_tasks";
 import type { EntityKind } from "../scripts/entity_kinds";
 import * as feeders from "../scripts/feeders/module";
 import * as habitat from "../scripts/habitat/module";
@@ -1677,6 +1678,7 @@ const JOB_FUNCTIONS: [module_name: string, module: object, functions: string[]][
   ["selection", selection, ["refresh_locked_squirrel_selections", "refresh_overlays"]],
   ["feeders", feeders, ["sync_registered"]],
   ["retaliation", retaliation, ["process_feedback_expiry", "process_waves"]],
+  ["delayed_tasks", delayed_tasks, ["run_due"]],
   ["storage", storage_lib, ["ensure"]],
   ["squirrels", squirrels, ["forget_expired_targets"]],
   ["incidents", incidents, ["forget_expired_rough_handling", "forget_expired_incidents"]],
@@ -1710,6 +1712,7 @@ describe("runtime order of the repeating jobs", () => {
         "feeders.sync_registered",
         "selection.refresh_overlays 1200",
         "retaliation.process_feedback_expiry 1200",
+        "delayed_tasks.run_due 1200",
         "retaliation.process_waves 1200",
         "squirrels.jobs[0] 1200",
         "squirrels.jobs[1] 1200",
@@ -1746,6 +1749,7 @@ describe("runtime order of the repeating jobs", () => {
         "feeders.sync_registered": 40,
         "selection.refresh_overlays": 10,
         "retaliation.process_feedback_expiry": 600,
+        "delayed_tasks.run_due": 600,
         "retaliation.process_waves": 600,
         "squirrels.jobs[0]": 600,
         "squirrels.jobs[1]": 2,

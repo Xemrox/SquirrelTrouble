@@ -1,11 +1,12 @@
 // The order in which the packages get the events of the game, and the list of all repeating jobs.
 //
 // A new reaction needs a handler in its package, and the package in the list at the end. Repeated work needs a job in
-// `jobs`. Importing a package registers nothing.
+// `jobs`, and work for a fixed moment a handler in `tasks`. Importing a package registers nothing.
 
 import type { OnTickEvent } from "factorio:runtime";
 import * as constants from "./constants";
 import * as debug from "./debug/module";
+import * as delayed_tasks from "./delayed_tasks";
 import { bind, handle, type Handlers } from "./event_binding";
 import * as feeders from "./feeders/module";
 import * as habitat from "./habitat/module";
@@ -81,6 +82,10 @@ export const jobs: readonly Job[] = [
   every(1, (tick) => {
     retaliation.process_feedback_expiry(tick);
   }),
+  // In an old save, this can run before the job that adds the missing tables.
+  every(1, (tick) => {
+    delayed_tasks.run_due(tick);
+  }),
   every(1, (tick) => {
     retaliation.process_waves(tick);
   }),
@@ -119,6 +124,9 @@ export const jobs: readonly Job[] = [
   }),
 ];
 
+/** The handlers of all delayed tasks. Their order does not count. */
+export const tasks: readonly delayed_tasks.TaskHandler[] = [];
+
 function on_tick(event: OnTickEvent): void {
   run_due(jobs, event.tick);
 }
@@ -132,6 +140,7 @@ const game_loop: Handlers = {
 
 export function register(): void {
   debug.install();
+  delayed_tasks.bind(tasks);
 
   // The handlers of one event run in this order.
   bind([

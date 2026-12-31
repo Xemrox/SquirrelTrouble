@@ -136,6 +136,8 @@ const new_game = (): Raw => ({
   squirrel_selection_overlays: {},
   squirrel_selection_locks: {},
   squirrel_active_belt_riders: {},
+  delayed_tasks: {},
+  delayed_task_queue: {},
   version: 8,
   last_refresh_tick: 0,
   next_sapling_id: 1,
@@ -143,11 +145,15 @@ const new_game = (): Raw => ({
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
+  next_delayed_task_id: 1,
 });
 
 const position = { x: 3.5, y: -7.5 };
 
-/** A save of the last Lua version, as raw data. The game objects in it are left out. All of it is on one surface. */
+/**
+ * A save of the last Lua version, as raw data, with the keys that came later. The game objects in it are left out. All of it
+ * is on one surface.
+ */
 const save_of_lua_version = (surface_index: uint32): Raw => ({
   regions: {
     [surface_index]: {
@@ -199,6 +205,9 @@ const save_of_lua_version = (surface_index: uint32): Raw => ({
   squirrel_selection_overlays: { 3: { surface_index, render_ids: [23], content: { state: { state: "calm" } } } },
   squirrel_selection_locks: { 3: { squirrel_id: 4, surface_index, expires_tick: 65, next_refresh_tick: 61 } },
   squirrel_active_belt_riders: { 4: true },
+  // Added after the Lua version.
+  delayed_tasks: { 5: { name: "retaliation.wave", data: { surface_index, player_index: 1 } } },
+  delayed_task_queue: [{ tick: 904, id: 5 }],
   // Different from the first values, and 0 is a value, too.
   version: 7,
   last_refresh_tick: 60,
@@ -207,6 +216,7 @@ const save_of_lua_version = (surface_index: uint32): Raw => ({
   next_squirrel_id: 0,
   next_squirrel_stash_id: 7,
   next_squirrel_incident_id: 10,
+  next_delayed_task_id: 6,
 });
 
 const REMOVED_KEYS = {
@@ -279,6 +289,7 @@ describe("storage of a save", () => {
         squirrel_retaliation: {},
         region_refresh_queue: {},
         region_refresh_enqueued: {},
+        delayed_tasks: {},
       },
       storage,
     );
