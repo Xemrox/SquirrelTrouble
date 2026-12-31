@@ -1,9 +1,9 @@
 {
   "src/scripts/debug/module.ts": {
-    "commit": "fab57bdb2ce55468e59f857801dbb1ce41c32dfe",
+    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
     "score": 98.7,
-    "mutants": 242,
-    "noticed": 239,
+    "mutants": 241,
+    "noticed": 238,
     "timedOut": 0,
     "survivors": [
       {"line":172,"column":10,"code":"if (!surface) return 0;","operator":"ConditionalExpression","original":"!surface","replacement":"false"},
@@ -12,16 +12,16 @@
     ]
   },
   "src/scripts/entity_events.ts": {
-    "commit": "351b57e35c40378f25d02f74907727ba53589fab",
-    "score": 98.2,
-    "mutants": 223,
-    "noticed": 219,
+    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
+    "score": 98.1,
+    "mutants": 218,
+    "noticed": 214,
     "timedOut": 0,
     "survivors": [
-      {"line":62,"column":8,"code":"if (event.name === defines.events.on_entity_died) {","operator":"ConditionalExpression","original":"event.name === defines.events.on_entity_died","replacement":"true"},
-      {"line":77,"column":10,"code":"if (event.player_index !== undefined) habitat.maybe_show_harvest_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
-      {"line":109,"column":8,"code":"if (event.player_index !== undefined) habitat.maybe_show_sapling_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
-      {"line":165,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
+      {"line":63,"column":8,"code":"if (event.name === defines.events.on_entity_died) {","operator":"ConditionalExpression","original":"event.name === defines.events.on_entity_died","replacement":"true"},
+      {"line":76,"column":10,"code":"if (event.player_index !== undefined) habitat.maybe_show_harvest_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
+      {"line":108,"column":8,"code":"if (event.player_index !== undefined) habitat.maybe_show_sapling_hint(event.player_index);","operator":"ConditionalExpression","original":"event.player_index !== undefined","replacement":"true"},
+      {"line":164,"column":6,"code":"if (!squirrels.is_squirrel_entity(entity)) return;","operator":"ConditionalExpression","original":"!squirrels.is_squirrel_entity(entity)","replacement":"false"}
     ]
   },
   "src/scripts/event_binding.ts": {
@@ -168,14 +168,14 @@
     ]
   },
   "src/scripts/incidents/module.ts": {
-    "commit": "351b57e35c40378f25d02f74907727ba53589fab",
-    "score": 98.4,
-    "mutants": 130,
-    "noticed": 128,
+    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
+    "score": 98.3,
+    "mutants": 124,
+    "noticed": 122,
     "timedOut": 0,
     "survivors": [
-      {"line":141,"column":2,"code":"retaliation.notify(surface, player.force, player.index, incident);","operator":"CallExpression","original":"retaliation.notify(surface, player.force, player.index, incident);","replacement":";"},
-      {"line":155,"column":6,"code":"if (squirrel_id === undefined) return undefined;","operator":"ConditionalExpression","original":"squirrel_id === undefined","replacement":"false"}
+      {"line":135,"column":2,"code":"retaliation.notify(surface, player.force, player.index, incident);","operator":"CallExpression","original":"retaliation.notify(surface, player.force, player.index, incident);","replacement":";"},
+      {"line":149,"column":6,"code":"if (squirrel_id === undefined) return undefined;","operator":"ConditionalExpression","original":"squirrel_id === undefined","replacement":"false"}
     ]
   },
   "src/scripts/living_trees.ts": {
@@ -745,7 +745,7 @@
     ]
   },
   "src/scripts/squirrels/population.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
     "score": 94.1,
     "mutants": 327,
     "noticed": 308,
@@ -846,7 +846,7 @@
     ]
   },
   "src/scripts/squirrels/state.ts": {
-    "commit": "8b16443247fefec785a71d6d38a3fd8222e7a016",
+    "commit": "3fc2245519c3048039355ba2b709c8413c0b2d0b",
     "score": 100,
     "mutants": 64,
     "noticed": 64,
