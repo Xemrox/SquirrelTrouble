@@ -1,6 +1,6 @@
 # Quality Gates — squirrel_madness
 
-Two gates go beyond `pnpm test`. The **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. Both measure the mod in `src/scripts/` and our tools: `tooling/`, and the Node scripts in `scripts/`. [AGENTS.md](../AGENTS.md#checks) says which change needs which gate, and the [README](../README.md#setup) has the setup. In WSL, mutation tests of the mod also need [a Factorio for Linux](../README.md#mutation-tests-in-wsl).
+Two gates go beyond `pnpm test`. The **CRAP check** finds complex functions with too few tests. **Mutation tests** find tests that do not notice wrong code. Both measure the mod in `src/scripts/` and our tools in `tooling/`. [AGENTS.md](../AGENTS.md#checks) says which change needs which gate, and the [README](../README.md#setup) has the setup. In WSL, mutation tests of the mod also need [a Factorio for Linux](../README.md#mutation-tests-in-wsl).
 
 **All GitHub Actions of this fork are turned off** until [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1) is done. So nothing measures a push, and you run the gates before it.
 
@@ -31,7 +31,6 @@ For the mod, the game counts the lines of the generated Lua code, and [typescrip
 For the tools, Node measures the coverage:
 
 - Code that a test runs in another Node process counts too, but not code in a copy of the file.
-- A TypeScript file that only a `.js` or `.cjs` file loads with `require` does not count.
 - When several functions start in one line and Node does not name them clearly, they count as covered only when the tests call all of them.
 - Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran.
 
@@ -79,16 +78,13 @@ One build contains the changes of all modules, and each change runs in its own g
 
 ```bash
 pnpm run test:mutation tooling/check-test-names.ts
-pnpm run test:mutation scripts/needs-tests.js
 ```
 
 This needs no Factorio, and the results go to `mutation-reports-node/`.
 
-For a tool in `tooling/`, **only the test with its name runs**: `tooling/tests/check-test-names.test.ts` for `tooling/check-test-names.ts`, and `tooling/tests/mutation-main.test.ts` for `tooling/mutation/main.ts`. A tool without such a test is an error. Each change runs the whole test file until its first failure, so a run takes between 10 seconds and 17 minutes, and longer for `lint-rules.ts` and `translate-error.ts`. Keep slow tests, such as those that compile, few. These tests cannot read the built mod.
+**Only the test with the name of the tool runs**: `tooling/tests/check-test-names.test.ts` for `tooling/check-test-names.ts`, and `tooling/tests/mutation-main.test.ts` for `tooling/mutation/main.ts`. A tool without such a test is an error. Each change runs the whole test file until its first failure, so a run takes between 10 seconds and 17 minutes, and longer for `lint-rules.ts` and `translate-error.ts`. Keep slow tests, such as those that compile, few. These tests cannot read the built mod.
 
-For a Node script in `scripts/`, the tests in `tools/tests/` that reach the change run. `pnpm run test:mutation scripts` measures all of them (a few minutes).
-
-The start condition does not count, `import.meta.main ?? process.argv[1] === import.meta.filename` in a tool and `require.main === module` in a Node script. So start a tool only behind it, and keep the code there short: no test reaches it.
+The start condition `import.meta.main ?? process.argv[1] === import.meta.filename` does not count. So start a tool only behind it, and keep the code there short: no test reaches it.
 
 - **`timedOut`** in the `.json` file counts changes that only ran into the time limit. They count as noticed, so the real score can be lower. When the number is high and the changes cannot cause an endless loop, measure again.
 - **Do not run these tests on macOS.** A changed copy of code that ends programs could end all programs on the computer. [mutation-guard.ts](../tooling/mutation-guard.ts) prevents this on Linux and WSL. Start the programs of a test with the variables of the test, or it cannot end them.
@@ -105,7 +101,7 @@ pnpm run check:mutation --since <commit before the work>
 
 When other work is in the same range, add the files of your work to the command. Then it measures only those. To see which modules changed, add `--list` instead.
 
-It measures all Node scripts when one of them or any file in `tools/tests/` changed. A changed test in `tooling/tests/` without a tool of its name selects nothing, and the output names it. When you change code that other tools import, only the changed file is measured.
+A changed test in `tooling/tests/` without a tool of its name selects nothing, and the output names it. When you change code that other tools import, only the changed file is measured.
 
 The check fails in these cases, and prints the survivors:
 
@@ -130,7 +126,7 @@ A person must approve each new `harmless` text and each new `reason`, so ask the
 
 ### Baseline of the mutation scores
 
-`tools/mutation-baseline.json` shows where tests are missing. For each module of the mod it holds the score, the survivors, and the commit that was measured. A tool or a Node script needs an entry only when you must excuse a survivor. `constants.ts` is not in it: the tests calculate with the constants, so they pass with other values too.
+`tools/mutation-baseline.json` shows where tests are missing. For each module of the mod it holds the score, the survivors, and the commit that was measured. A tool needs an entry only when you must excuse a survivor. `constants.ts` is not in it: the tests calculate with the constants, so they pass with other values too.
 
 After you changed a module or its tests, commit your work, run its mutation tests, and add the results:
 
@@ -144,4 +140,4 @@ If you rename a module, rename its key by hand before the next update. Otherwise
 
 ## GitHub Actions and dashboard
 
-They are off, see [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1). When they are on, the workflows in [.github/workflows-disabled/](../.github/workflows-disabled/) run all checks after every push to `main`, and the mutation tests of all files every night. The `metrics` branch then holds the only copy of the history for the [dashboard](../tools/dashboard/index.html), so do not delete it. How they worked for the Lua version is in `git show c6a10cc:docs/quality-gates.md`.
+They are off, see [issue 1](https://github.com/Xemrox/SquirrelTrouble/issues/1). When they are on, the workflows in [.github/workflows-disabled/](../.github/workflows-disabled/) run all checks after every push to `main`, and the mutation tests of all modules, and of the tools that only the workflows run, every night. The `metrics` branch then holds the only copy of the history for the [dashboard](../tools/dashboard/index.html), so do not delete it. How they worked for the Lua version is in `git show c6a10cc:docs/quality-gates.md`.

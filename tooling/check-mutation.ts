@@ -4,8 +4,7 @@
 //
 //   --since <commit>  Changes after this commit count, also when they are pushed already.
 //   --list            Only prints the changed modules of the mod as JSON, for GitHub Actions.
-//   --list-node       Only prints what needs no Factorio as JSON: all Node scripts, or none when the change does not need them,
-//                     and the changed tools in tooling/.
+//   --list-node       Only prints what needs no Factorio as JSON: the changed tools in tooling/.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,16 +12,7 @@ import { parseArgs } from "node:util";
 import { BASELINE, TARGET, findHarmless, listModScripts, type Entry } from "./mutation-baseline.ts";
 import type { Results, Survivor } from "./mutation-results.ts";
 import { runStoppable } from "./stoppable.ts";
-import {
-  listNodeScripts,
-  listTools,
-  measureNodeScripts,
-  measureTools,
-  measureTypeScript,
-  normalize,
-  runGit,
-  testOf,
-} from "./test-mutation.ts";
+import { listTools, measureTools, measureTypeScript, normalize, runGit, testOf } from "./test-mutation.ts";
 
 /** The results of a script. Only those of a TypeScript module of the mod say which changes nobody could translate. */
 export type Measured = Results & { untranslatable?: { line: number }[] };
@@ -36,9 +26,6 @@ export type Excuses = Partial<Entry> & Pick<Entry, "score">;
 export type Changes = Record<string, number[]>;
 
 const ROOT = path.join(import.meta.dirname, "..");
-// A change to one of these files selects all Node scripts, because the name of a Node test does not always say which scripts it tests.
-const NODE_CODE = /^(scripts\/[^/]+\.js$|tools\/tests\/)/;
-
 const TEST = /^src\/tests\/(.*)_test\.ts$/;
 
 export function scriptsToTest(changed: string[], scripts: string[]): string[] {
@@ -125,7 +112,7 @@ export function findChanges(since?: string, git = runGit, read = readFile): Chan
   // The diff has no new lines for a deleted or only renamed file, but the scripts that a deleted test covered can be weaker without it.
   for (const file of splitNames(git("diff", "--name-only", "--no-renames", "-z", base))) changes[file] ??= [];
   for (const file of splitNames(git("ls-files", "--others", "--exclude-standard", "-z"))) {
-    changes[file] = /\.(ts|js)$/.test(file)
+    changes[file] = file.endsWith(".ts")
       ? read(file)
           .split("\n")
           .map((_, i) => i + 1)
@@ -225,20 +212,13 @@ export function judge(result: Measured, entry?: Excuses, changedLines: number[] 
   return { passed, lines };
 }
 
-/** Returns the tests of a script. For a Node script, these are all Node tests. */
-function listTests(file: string, root: string): string[] {
-  if (file.startsWith("tooling/")) return [testOf(file)];
-  const name = /^src\/scripts\/(.*)\.ts$/.exec(file)?.[1];
-  if (name !== undefined) return [`src/tests/${name}_test.ts`];
-  return fs
-    .readdirSync(path.join(root, "tools/tests"), { recursive: true, encoding: "utf8" })
-    .map((test) => `tools/tests/${test}`);
-}
+/** Returns the test of a module or tool. */
+const findTest = (file: string) => testOf(file).replace(/^src\/scripts\/(.*)\.ts$/, "src/tests/$1_test.ts");
 
-/** Returns a hash of a script and of its tests. */
+/** Returns a hash of a script and of its test. */
 export function hashSources(file: string, root = ROOT): string {
   const hash = createHash("sha256");
-  for (const source of [file, ...listTests(file, root)]) {
+  for (const source of [file, findTest(file)]) {
     const isFile = fs.statSync(path.join(root, source), { throwIfNoEntry: false })?.isFile();
     hash.update(`${source} ${isFile}\n`);
     if (isFile) hash.update(fs.readFileSync(path.join(root, source)));
@@ -252,10 +232,8 @@ interface Output {
 }
 
 interface Runs {
-  nodeScripts: string[];
   tools: string[];
   measureTs: MeasureAll;
-  measureNode: MeasureAll;
   measureTool: MeasureAll;
   hash: (file: string) => string;
   signal: AbortSignal;
@@ -263,24 +241,22 @@ interface Runs {
 }
 
 /**
- * Returns the verdict of each script. One run measures all TypeScript modules, and one all Node scripts, because this is faster than
- * one run for each. Each tool in tooling/ has its own run, because each has its own tests.
+ * Returns the verdict of each script. One run measures all TypeScript modules, because this is faster than one run for each. Each tool
+ * in tooling/ has its own run, because each has its own tests.
  */
 async function judgeScripts(
   files: string[],
   changes: Changes,
   baseline: Record<string, Excuses>,
-  { nodeScripts, tools, measureTs, measureNode, measureTool, hash, signal, out }: Runs,
+  { tools, measureTs, measureTool, hash, signal, out }: Runs,
 ): Promise<Verdict[]> {
-  const nodeFiles = files.filter((file) => nodeScripts.includes(file));
   const modules = files.filter((file) => /^src\/.+\.ts$/.test(file));
   const toolFiles = files.filter((file) => tools.includes(file));
-  for (const file of files.filter((name) => ![...nodeFiles, ...modules, ...toolFiles].includes(name))) {
-    out.log(`${file} is no TypeScript module, Node script, or tool`);
+  for (const file of files.filter((name) => ![...modules, ...toolFiles].includes(name))) {
+    out.log(`${file} is no TypeScript module or tool`);
   }
   const runs = toolFiles.map((file) => () => measureTool([file], { signal }));
   if (modules.length > 0) runs.push(() => measureTs(modules, { signal }));
-  if (nodeFiles.length > 0) runs.push(() => measureNode(nodeFiles, { signal }));
 
   const hashes = new Map(files.map((file) => [file, hash(file)]));
   const changed = new Set<string>();
@@ -369,11 +345,9 @@ export async function main(
   {
     find = findChanges,
     modScripts = listModScripts(),
-    nodeScripts = listNodeScripts(),
     tools = listTools(),
     readBaseline = loadBaseline,
     measureTs = measureTypeScript,
-    measureNode = measureNodeScripts,
     measureTool = measureTools,
     hash = hashSources,
     signal = new AbortController().signal,
@@ -390,17 +364,15 @@ export async function main(
   }
   const { since, list, listNode, named } = options;
   const changedMod = scriptsToTest(Object.keys(changes), modScripts);
-  const changedNode = Object.keys(changes).some((file) => NODE_CODE.test(file)) ? nodeScripts : [];
   const changedTools = toolsToTest(Object.keys(changes), tools);
-  const withoutGame = [...changedNode, ...changedTools.selected];
   if (list || listNode) {
-    out.log(JSON.stringify(list ? changedMod : withoutGame));
+    out.log(JSON.stringify(list ? changedMod : changedTools.selected));
     return 0;
   }
   if (since !== undefined) out.log(`Changes after the commit ${since} count`);
   if (named.length === 0) for (const note of changedTools.notes) out.log(note);
-  const files = named.length > 0 ? named : [...changedMod, ...withoutGame];
-  const runs = { nodeScripts, tools, measureTs, measureNode, measureTool, hash, signal, out };
+  const files = named.length > 0 ? named : [...changedMod, ...changedTools.selected];
+  const runs = { tools, measureTs, measureTool, hash, signal, out };
   return check(files, changes, readBaseline(), runs);
 }
 

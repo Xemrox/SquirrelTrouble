@@ -12,7 +12,6 @@ interface StandIn extends Pick<Options, "env" | "find"> {
   report?: string;
   write?: boolean;
   status?: number | null;
-  buildStatus?: number;
   changed?: string[];
 }
 
@@ -23,33 +22,28 @@ interface Run {
   lcov: string;
 }
 
-const isTool = (file: string) => file.startsWith("tooling/");
-
-// Checks the given scripts. Stands in for the run of the Node tests: it returns `status`, and writes the coverage `report`.
-async function checkScripts(
+// Checks the given tools. Stands in for the run of the tests: it returns `status`, and writes the coverage `report`.
+async function checkTools(
   t: TestContext,
-  scripts: Record<string, string>,
+  tools: Record<string, string>,
   {
     report = "",
     write = true,
     status = 0,
-    buildStatus = 0,
     env = {},
-    changed = Object.keys(scripts),
+    changed = Object.keys(tools),
     find = () => Object.fromEntries(changed.map((file) => [file, []])),
   }: StandIn = {},
 ) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  for (const folder of ["scripts", "tooling/mutation"]) fs.mkdirSync(path.join(root, folder), { recursive: true });
-  for (const [file, code] of Object.entries(scripts)) fs.writeFileSync(path.join(root, file), code);
+  fs.mkdirSync(path.join(root, "tooling/mutation"), { recursive: true });
+  for (const [file, code] of Object.entries(tools)) fs.writeFileSync(path.join(root, file), code);
 
   const lines: string[] = [];
   const print = (text: string) => lines.push(...text.split("\n"));
-  const steps: string[] = [];
   const runs: Run[] = [];
   const start: Options["start"] = async (command, args, options) => {
-    steps.push("tests");
     const destinations = args
       .filter((arg) => arg.startsWith("--test-reporter-destination="))
       .map((arg) => arg.split("=")[1]!);
@@ -58,53 +52,46 @@ async function checkScripts(
     if (write) fs.writeFileSync(lcov, report);
     return { status };
   };
-  const build = async () => {
-    steps.push("build");
-    return buildStatus;
-  };
-  const names = Object.keys(scripts);
   const exitCode = await main({
     root,
-    scripts: names.filter((file) => !isTool(file)),
-    tools: names.filter(isTool),
+    tools: Object.keys(tools),
     find,
-    build,
     start,
     env,
     out: { log: print, error: print },
   });
-  return { exitCode, lines, steps, runs, root };
+  return { exitCode, lines, runs, root };
 }
 
-test("the check fails for a complex function without tests, and names the script, the line, and the function", async (t) => {
-  const { exitCode, lines } = await checkScripts(
+test("the check fails for a complex function without tests, and names the tool, the line, and the function", async (t) => {
+  const { exitCode, lines } = await checkTools(
     t,
-    { "scripts/a.js": COMPLEX },
-    { report: "SF:scripts\\a.js\nFN:1,run\nFNDA:0,run\nDA:1,1\nDA:2,0\nDA:3,0\n" },
+    { "tooling/a.ts": COMPLEX },
+    { report: "SF:tooling\\a.ts\nFN:1,run\nFNDA:0,run\nDA:1,1\nDA:2,0\nDA:3,0\n" },
   );
   assert.equal(exitCode, 1);
   assert.deepEqual(lines, [
     "  CRAP   CC   Cov  Function",
-    "  42.0    6    0%  run (scripts/a.js:1)",
-    "scripts/a.js:1: CRAP score of run is 42, limit 15. Add tests or make the function simpler.",
+    "  42.0    6    0%  run (tooling/a.ts:1)",
+    "tooling/a.ts:1: CRAP score of run is 42, limit 15. Add tests or make the function simpler.",
     "CRAP check: 1 functions, 1 above 15",
   ]);
 });
 
 test("GitHub Actions gets a message that it shows at the line of the function", async (t) => {
-  const { lines } = await checkScripts(t, { "scripts/a.js": COMPLEX }, { env: { GITHUB_ACTIONS: "true" } });
-  assert.match(lines.at(-2)!, /^::error file=scripts\/a\.js,line=1::CRAP score of run is 42, limit 15\./);
+  const { lines } = await checkTools(t, { "tooling/a.ts": COMPLEX }, { env: { GITHUB_ACTIONS: "true" } });
+  assert.match(lines.at(-2)!, /^::error file=tooling\/a\.ts,line=1::CRAP score of run is 42, limit 15\./);
 });
 
 test("the check passes when the tests cover the functions, and reports the highest score first", async (t) => {
-  const scripts = { "scripts/a.js": "const one = () => 1;\n", "scripts/b.js": COMPLEX };
+  const tools = { "tooling/a.ts": "const one = () => 1;\n", "tooling/b.ts": COMPLEX };
   const report = [
-    "SF:scripts/a.js",
+    "SF:tooling/a.ts",
     "FN:1,one",
     "FNDA:1,one",
     "DA:1,1",
     "end_of_record",
-    "SF:scripts/b.js",
+    "SF:tooling/b.ts",
     "FN:1,run",
     "FNDA:1,run",
     "DA:2,1",
@@ -112,18 +99,18 @@ test("the check passes when the tests cover the functions, and reports the highe
     "end_of_record",
     "",
   ].join("\n");
-  const { exitCode, lines } = await checkScripts(t, scripts, { report });
+  const { exitCode, lines } = await checkTools(t, tools, { report });
   assert.equal(exitCode, 0);
   assert.deepEqual(lines.slice(1), [
-    "   6.0    6  100%  run (scripts/b.js:1)",
-    "   1.0    1  100%  one (scripts/a.js:1)",
+    "   6.0    6  100%  run (tooling/b.ts:1)",
+    "   1.0    1  100%  one (tooling/a.ts:1)",
     "CRAP check: 2 functions, 0 above 15",
   ]);
 });
 
 const reportWith = (hits: number) =>
   [
-    "SF:scripts/a.js",
+    "SF:tooling/a.ts",
     "FN:1,one",
     "FNDA:1,one",
     "DA:1,1",
@@ -137,13 +124,13 @@ const reportWith = (hits: number) =>
     "",
   ].join("\n");
 
-test("a tool in TypeScript is measured like a script, with the same limit", async (t) => {
-  const scripts = {
-    "scripts/a.js": "const one = () => 1;\n",
+test("a tool with types in an inner folder is measured with the same limit", async (t) => {
+  const tools = {
+    "tooling/a.ts": "const one = () => 1;\n",
     "tooling/mutation/b.ts": COMPLEX.replace("run(a)", "run(a: Item | undefined): number"),
   };
-  assert.equal((await checkScripts(t, scripts, { report: reportWith(1) })).exitCode, 0);
-  const { exitCode, lines } = await checkScripts(t, scripts, { report: reportWith(0) });
+  assert.equal((await checkTools(t, tools, { report: reportWith(1) })).exitCode, 0);
+  const { exitCode, lines } = await checkTools(t, tools, { report: reportWith(0) });
   assert.equal(exitCode, 1);
   assert.equal(
     lines.at(-2),
@@ -151,18 +138,18 @@ test("a tool in TypeScript is measured like a script, with the same limit", asyn
   );
 });
 
-test("a bad function fails the check only in a script, in a changed tool, and in a tool whose test changed", async (t) => {
-  const scripts = {
-    "scripts/a.js": "const one = () => 1;\n",
+test("a bad function fails the check only in a changed tool, and in a tool whose test changed", async (t) => {
+  const tools = {
+    "tooling/a.ts": "const one = () => 1;\n",
     "tooling/mutation/b.ts": `${COMPLEX}const small = () => 1;\n`,
   };
-  const report = "SF:scripts/a.js\nFN:1,one\nFNDA:1,one\nDA:1,1\nend_of_record\n";
+  const report = "SF:tooling/a.ts\nFN:1,one\nFNDA:1,one\nDA:1,1\nend_of_record\n";
   for (const changed of [["tooling/mutation/b.ts"], ["tooling/tests/mutation-b.test.ts"]]) {
-    assert.equal((await checkScripts(t, scripts, { report, changed })).exitCode, 1, changed[0]);
+    assert.equal((await checkTools(t, tools, { report, changed })).exitCode, 1, changed[0]);
   }
-  const { exitCode, lines } = await checkScripts(t, scripts, {
+  const { exitCode, lines } = await checkTools(t, tools, {
     report,
-    changed: ["scripts/a.js", "tooling/tests/other.test.ts"],
+    changed: ["tooling/a.ts", "tooling/tests/other.test.ts"],
   });
   assert.equal(exitCode, 0);
   assert.deepEqual(lines, [
@@ -170,27 +157,22 @@ test("a bad function fails the check only in a script, in a changed tool, and in
     "Above 15, but in tools that did not change:",
     "  42.0  run (tooling/mutation/b.ts:1)",
     "  CRAP   CC   Cov  Function",
-    "   1.0    1  100%  one (scripts/a.js:1)",
+    "   1.0    1  100%  one (tooling/a.ts:1)",
     "CRAP check: 1 functions, 0 above 15",
   ]);
-  assert.equal(
-    (await checkScripts(t, { "scripts/a.js": COMPLEX }, { changed: [] })).exitCode,
-    1,
-    "a script counts without a change too",
-  );
 });
 
 test("the check fails before it runs a test when Git cannot say what changed", async (t) => {
-  const { exitCode, lines, steps } = await checkScripts(
+  const { exitCode, lines, runs } = await checkTools(
     t,
-    { "scripts/a.js": "" },
+    { "tooling/a.ts": "" },
     {
       find: () => {
         throw new Error("no origin/main");
       },
     },
   );
-  assert.deepEqual([exitCode, lines, steps], [1, ["Error: cannot find the changed tools: no origin/main"], []]);
+  assert.deepEqual([exitCode, lines, runs], [1, ["Error: cannot find the changed tools: no origin/main"], []]);
 });
 
 test("without Git, the command itself fails, so it asks Git what changed", async () => {
@@ -200,9 +182,8 @@ test("without Git, the command itself fails, so it asks Git what changed", async
   try {
     assert.equal(
       await main({
-        scripts: [],
         tools: [],
-        build: () => assert.fail("too late"),
+        start: () => assert.fail("too late"),
         out: { log: () => {}, error: (text) => lines.push(text) },
       }),
       1,
@@ -214,62 +195,51 @@ test("without Git, the command itself fails, so it asks Git what changed", async
   assert.match(lines.join("\n"), /^Error: cannot find the changed tools: /);
 });
 
-test("a stopped check is no pass, and the signal reaches the build and the tests", async () => {
+test("a stopped check is no pass, and the signal reaches the tests", async () => {
   const stop = new AbortController();
   const start: Options["start"] = async (_command, _args, _options, signal) => {
     assert.equal(signal, stop.signal);
     stop.abort();
     return { status: null };
   };
-  const build: Options["build"] = async ({ signal }) => {
-    assert.equal(signal, stop.signal);
-    return 0;
-  };
   const lines: string[] = [];
   const out = { log: (text) => lines.push(text), error: (text) => lines.push(text) } satisfies Options["out"];
-  assert.equal(await main({ scripts: [], tools: [], find: () => ({}), build, start, signal: stop.signal, out }), 1);
+  assert.equal(await main({ tools: [], find: () => ({}), start, signal: stop.signal, out }), 1);
   assert.deepEqual(lines, []);
 });
 
 test("a run that ended without an exit code or without a report is no pass", async (t) => {
-  assert.equal((await checkScripts(t, { "scripts/a.js": "" }, { status: null })).exitCode, 1);
-  await assert.rejects(() => checkScripts(t, { "scripts/a.js": "" }, { write: false }), /ENOENT/);
+  assert.equal((await checkTools(t, { "tooling/a.ts": "" }, { status: null })).exitCode, 1);
+  await assert.rejects(() => checkTools(t, { "tooling/a.ts": "" }, { write: false }), /ENOENT/);
 });
 
-test("a script that no test loads counts as not covered, and the report names it", async (t) => {
-  const scripts = { "scripts/a.js": "const one = () => 1;\n", "scripts/b.js": COMPLEX };
-  const { exitCode, lines } = await checkScripts(t, scripts, { report: "SF:scripts/a.js\nDA:1,1\n" });
+test("a tool that no test loads counts as not covered, and the report names it", async (t) => {
+  const tools = { "tooling/a.ts": "const one = () => 1;\n", "tooling/b.ts": COMPLEX };
+  const { exitCode, lines } = await checkTools(t, tools, { report: "SF:tooling/a.ts\nDA:1,1\n" });
   assert.equal(exitCode, 1);
-  assert.equal(lines[0], "No test loads scripts/b.js, so its functions count as not covered.");
-  assert.equal(lines[2], "  42.0    6    0%  run (scripts/b.js:1)");
+  assert.equal(lines[0], "No test loads tooling/b.ts, so its functions count as not covered.");
+  assert.equal(lines[2], "  42.0    6    0%  run (tooling/b.ts:1)");
 });
 
-test("the check fails without scores when a Node test fails, because the coverage is then not complete", async (t) => {
-  const { exitCode, lines } = await checkScripts(t, { "scripts/a.js": "" }, { status: 1, report: "SF:scripts/a.js\n" });
+test("the check fails without scores when a test fails, because the coverage is then not complete", async (t) => {
+  const { exitCode, lines } = await checkTools(t, { "tooling/a.ts": "" }, { status: 1, report: "SF:tooling/a.ts\n" });
   assert.equal(exitCode, 1);
   assert.deepEqual(lines, ["Error: the tests failed, so there is no coverage for the CRAP check"]);
 });
 
-test("no test runs after a build that failed, because some tests would read an old mod", async (t) => {
-  const { exitCode, steps, lines } = await checkScripts(t, { "scripts/a.js": "" }, { buildStatus: 2 });
-  assert.deepEqual([exitCode, steps, lines], [1, ["build"], []]);
-});
-
-test("the coverage comes from all Node tests and all tests of the tools in one run, and covers scripts named test-*.js too", async (t) => {
-  const { steps, runs, root } = await checkScripts(t, { "scripts/a.js": "" });
-  assert.deepEqual(steps, ["build", "tests"], "some tests read the built mod");
+test("the coverage comes from all tests of the tools in one run, and covers tools named test-*.ts too", async (t) => {
+  const { runs, root } = await checkTools(t, { "tooling/a.ts": "" });
+  assert.equal(runs.length, 1);
   const { command, args, options, lcov } = runs[0]!;
   assert.equal(command, process.execPath);
   assert.deepEqual(args, [
     "--test",
     "--experimental-test-coverage",
-    "--test-coverage-exclude=tools/tests/**",
     "--test-coverage-exclude=tooling/tests/**",
     "--test-reporter=lcov",
     `--test-reporter-destination=${lcov}`,
     "--test-reporter=dot",
     "--test-reporter-destination=stdout",
-    "tools/tests/*.test.{js,ts}",
     "tooling/tests/*.test.ts",
   ]);
   assert.deepEqual(options, { cwd: root, stdio: "inherit" });
@@ -283,14 +253,14 @@ async function coverageOf(t: TestContext, code: string, calls: Record<number, [n
     functions.map(([name, hits]) => ({ line, name, hits })),
   );
   const report = [
-    "SF:scripts/a.js",
+    "SF:tooling/a.ts",
     ...rows.map(({ line, name }) => `FN:${line},${name}`),
     ...rows.map(({ name, hits }) => `FNDA:${hits},${name}`),
     ...code.split("\n").map((_, index) => `DA:${index + 1},1`),
     "end_of_record",
     "",
   ].join("\n");
-  const { lines } = await checkScripts(t, { "scripts/a.js": code }, { report });
+  const { lines } = await checkTools(t, { "tooling/a.ts": code }, { report });
   return Object.fromEntries(
     lines
       .map((line) => / (\d+)%  (\S+) \(/.exec(line))

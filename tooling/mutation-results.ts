@@ -1,5 +1,5 @@
-// Turns the changes of a script, and what the tests did with them, into our results. The mutation tests of the TypeScript modules, of
-// the Node scripts and of the tools use it.
+// Turns the changes of a script, and what the tests did with them, into our results. The mutation tests of the TypeScript modules
+// and of the tools use it.
 
 export interface Report {
   results: {

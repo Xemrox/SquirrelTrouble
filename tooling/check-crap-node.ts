@@ -1,8 +1,8 @@
-// Fails when a function of a Node script, or of a tool in tooling/, is both complex and badly tested: `pnpm run check:crap:node`.
+// Fails when a function of a tool in tooling/ is both complex and badly tested: `pnpm run check:crap:node`.
 //
-// It runs the tests of both with coverage, and needs no Factorio. The formula and the limit are those of check-crap.ts.
-// No function of a script may be above the limit. The same is true for each tool that changed since
-// origin/main, or whose own test changed. Of the other tools, it only lists the functions above the limit.
+// It runs the tests of the tools with coverage, and needs no Factorio. The formula and the limit are those of check-crap.ts.
+// No function may be above the limit in a tool that changed since origin/main, or whose own test changed. Of the other tools, it only
+// lists the functions above the limit.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,8 +10,7 @@ import { LIMIT, check, parseLcov, scoreFunctions, type Output } from "./check-cr
 import { findChanges, toolsToTest } from "./check-mutation.ts";
 import { measureFunctions, type MeasuredFunction } from "./functions.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
-import { buildMod } from "./test-factorio.ts";
-import { listNodeScripts, listTools } from "./test-mutation.ts";
+import { listTools } from "./test-mutation.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 
@@ -51,10 +50,7 @@ function isCalled(fn: MeasuredFunction, functions: MeasuredFunction[], calls: Ca
   return own.length > 0 && own.every(({ hits }) => hits > 0);
 }
 
-/**
- * Runs all tests of the scripts and the tools together, because some of them use the code of the other folder. Returns their coverage
- * report, or undefined when a test fails or the signal stops them.
- */
+/** Runs all tests of the tools. Returns their coverage report, or undefined when a test fails or the signal stops them. */
 async function measureCoverage(
   root: string,
   start: typeof runChild,
@@ -66,14 +62,12 @@ async function measureCoverage(
     const args = [
       "--test",
       "--experimental-test-coverage",
-      // Without an own pattern, Node leaves out every file named test-*.js, also our scripts.
-      "--test-coverage-exclude=tools/tests/**",
+      // Without an own pattern, Node leaves out every file named test-*.ts, also our tools.
       "--test-coverage-exclude=tooling/tests/**",
       "--test-reporter=lcov",
       `--test-reporter-destination=${lcov}`,
       "--test-reporter=dot",
       "--test-reporter-destination=stdout",
-      "tools/tests/*.test.{js,ts}",
       "tooling/tests/*.test.ts",
     ];
     const { status } = await start(process.execPath, args, { cwd: root, stdio: "inherit" }, signal);
@@ -87,10 +81,8 @@ async function measureCoverage(
 /** The tests replace them. */
 export interface Options {
   root?: string;
-  scripts?: string[];
   tools?: string[];
   find?: typeof findChanges;
-  build?: (options: { signal?: AbortSignal }) => Promise<number>;
   start?: typeof runChild;
   env?: NodeJS.ProcessEnv;
   /** Stops the check. */
@@ -101,10 +93,8 @@ export interface Options {
 /** Returns the exit code. */
 export async function main({
   root = ROOT,
-  scripts = listNodeScripts(),
   tools = listTools(),
   find = findChanges,
-  build = buildMod,
   start = runChild,
   env = process.env,
   signal,
@@ -112,15 +102,12 @@ export async function main({
 }: Options = {}): Promise<number> {
   let judged: string[];
   try {
-    judged = [...scripts, ...toolsToTest(Object.keys(find()), tools).selected];
+    judged = toolsToTest(Object.keys(find()), tools).selected;
   } catch (error) {
     // Without the changes, a bad tool would look like an old one.
     out.error(`Error: cannot find the changed tools: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
-  const files = [...scripts, ...tools];
-  // Some of the Node tests read the built mod.
-  if ((await build({ signal })) !== 0) return 1;
   const report = await measureCoverage(root, start, signal);
   if (signal?.aborted) return 1;
   if (report === undefined) {
@@ -129,10 +116,10 @@ export async function main({
   }
   const coverage = parseLcov(report);
   const calls = parseCalls(report);
-  for (const file of files.filter((name) => !coverage[name]))
+  for (const file of tools.filter((name) => !coverage[name]))
     out.log(`No test loads ${file}, so its functions count as not covered.`);
 
-  const measured = files.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
+  const measured = tools.flatMap((file) => measureFunctions(file, fs.readFileSync(path.join(root, file), "utf8")));
   // Node says that lines of a function ran when they also hold other code, for example the `;` after an arrow function.
   // So a function that no test calls gets its score without the coverage.
   const covered = scoreFunctions(measured, coverage);

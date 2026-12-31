@@ -2,12 +2,12 @@
 //
 // It replaces the entry of each script that has new results, and keeps all others. It also keeps the reason that somebody
 // wrote into an entry, until the script reaches the target, and the text in `harmless` of a survivor.
-// Every TypeScript module of the mod belongs into the baseline. A Node script or a tool in tooling/ needs an entry only
-// when it holds an excuse for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
+// Every TypeScript module of the mod belongs into the baseline. A tool in tooling/ needs an entry only when it holds an
+// excuse for a survivor. `--list` prints every script that belongs into the baseline, as a JSON list.
 import fs from "node:fs";
 import path from "node:path";
 import type { Results, Survivor } from "./mutation-results.ts";
-import { listNodeScripts, listTools } from "./test-mutation.ts";
+import { listTools } from "./test-mutation.ts";
 
 /** A survivor in the baseline. */
 export interface KnownSurvivor extends Survivor {
@@ -37,9 +37,6 @@ export const listModScripts = (): string[] =>
     .map((name) => `src/scripts/${name.replaceAll("\\", "/")}`)
     .filter((file) => /(?<!\.d)\.ts$/.test(file) && !LEFT_OUT.includes(file))
     .toSorted();
-
-/** Everything that needs an entry only for an excuse. */
-export const listOthers = (): string[] => [...listNodeScripts(), ...listTools()];
 
 function findJsonFiles(input: string): string[] {
   if (!fs.statSync(input).isDirectory()) return [input];
@@ -94,14 +91,14 @@ function format(baseline: Baseline): string {
   return `{\n${entries.join(",\n")}\n}\n`;
 }
 
-/** Returns the lines to print. The baseline must hold all `scripts`, and can hold `nodeScripts`, which are also the tools. */
+/** Returns the lines to print. The baseline must hold all `scripts`, and can hold `tools`. */
 export function updateBaseline(
   baselineFile: string,
   scripts: string[],
   inputs: string[],
-  nodeScripts: string[] = [],
+  tools: string[] = [],
 ): string[] {
-  const known = [...scripts, ...nodeScripts];
+  const known = [...scripts, ...tools];
   const results = readResults(inputs, known);
   const baseline: Baseline = fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, "utf8")) : {};
   const output = [];
@@ -124,7 +121,7 @@ export function updateBaseline(
     else if (reason) output.push(`Removed the reason of ${file}, because it reached ${TARGET} %: ${reason}`);
   }
   fs.writeFileSync(baselineFile, format(baseline));
-  // A Node script or a tool normally has no entry, so it counts only when it has new results.
+  // A tool normally has no entry, so it counts only when it has new results.
   const expected = known.filter((file) => scripts.includes(file) || results.has(file));
   output.push(`Updated ${results.size} of ${expected.length} scripts`);
 
@@ -160,6 +157,6 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   } else if (args[0] === "--list") {
     console.log(JSON.stringify(listModScripts()));
   } else {
-    console.log(updateBaseline(BASELINE, listModScripts(), args, listOthers()).join("\n"));
+    console.log(updateBaseline(BASELINE, listModScripts(), args, listTools()).join("\n"));
   }
 }

@@ -32,13 +32,13 @@ jobs:
         with:
           # A push can have many commits, and the checks compare with the commit before the first one.
           fetch-depth: 0
-      # The scripts load TypeScript, so an older Node cannot run them.
+      # The tools are TypeScript, so an older Node cannot run them.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - id: find
         run: |
-          result="$(node scripts/needs-tests.js "$BASE")"
+          result="$(node tooling/needs-tests.ts "$BASE")"
           echo "needs-tests=$result" | tee -a "$GITHUB_OUTPUT"
       - id: mutation
         name: List the scripts for the mutation check
@@ -67,7 +67,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:node
       - run: git update-ref refs/remotes/origin/main "$BASE"
-      - name: Check complexity and coverage of the Node scripts (CRAP)
+      - name: Check complexity and coverage of the tools (CRAP)
         run: pnpm run check:crap:node
 
   runtime:
@@ -96,7 +96,7 @@ jobs:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - run: pnpm run check:test-names
       # A second run, because the coverage hook makes the tests slower and needs an unsafe option.
-      # The job `static` checks the Node scripts, so that a finding there does not hide the results for the mod.
+      # The job `static` checks the tools, so that a finding there does not hide the results for the mod.
       - name: Check complexity and coverage of the mod (CRAP)
         run: pnpm run test:coverage && node tooling/check-crap.ts
         env:
@@ -106,7 +106,7 @@ jobs:
         env:
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
       - name: Collect the metrics for the dashboard
-        run: node scripts/collect-metrics.js | tee "$RUNNER_TEMP/metrics.json"
+        run: node tooling/collect-metrics.ts | tee "$RUNNER_TEMP/metrics.json"
         shell: bash
       - uses: actions/upload-artifact@v6
         with:
@@ -187,13 +187,13 @@ jobs:
           FILE: ${{ matrix.file }}
           FACTORIO_PATH: ${{ runner.temp }}/factorio/bin/x64/factorio
 
-  # One job for all Node scripts, because one run measures them together in a few minutes. It needs no Factorio.
+  # One job for all changed tools. It needs no Factorio.
   mutation-node:
-    name: Mutation tests of the Node scripts
+    name: Mutation tests of the tools
     needs: changes
     if: ${{ needs.changes.outputs.mutation-node-files != '[]' }}
     runs-on: ubuntu-latest
-    # One job measures all scripts and the changed tools, and some tools take a quarter of an hour.
+    # Some tools take a quarter of an hour.
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7

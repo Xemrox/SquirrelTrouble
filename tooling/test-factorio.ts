@@ -194,7 +194,6 @@ export async function main([subcommand = "", ...args]: readonly string[], option
   }
 }
 
-// Not with `await`, because the scripts load this file with require().
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   void runStoppable((signal) => main(process.argv.slice(2), { signal }), "Tests: stopped, no result");
 }

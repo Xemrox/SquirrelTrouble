@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findHarmless, listModScripts, listOthers, updateBaseline, type Entry } from "../mutation-baseline.ts";
+import { findHarmless, listModScripts, updateBaseline, type Entry } from "../mutation-baseline.ts";
 import type { Results } from "../mutation-results.ts";
 
 const A = "src/scripts/a.ts";
@@ -36,7 +36,7 @@ function inFolder(t: TestContext) {
   return {
     baselineFile,
     read: (): Record<string, Entry> => JSON.parse(fs.readFileSync(baselineFile, "utf8")),
-    update: (list: Partial<Results>[], scripts = [A, B], nodeScripts?: string[]) => {
+    update: (list: Partial<Results>[], scripts = [A, B], tools?: string[]) => {
       const run = path.join(folder, `run-${(runs += 1)}`);
       fs.mkdirSync(run);
       list.forEach((result, index) => {
@@ -44,7 +44,7 @@ function inFolder(t: TestContext) {
         fs.writeFileSync(path.join(run, `mutation-${index}`, "script.json"), JSON.stringify(result));
         fs.writeFileSync(path.join(run, `mutation-${index}`, "script.html"), "<html>");
       });
-      return updateBaseline(baselineFile, scripts, [run], nodeScripts).join("\n");
+      return updateBaseline(baselineFile, scripts, [run], tools).join("\n");
     },
   };
 }
@@ -143,22 +143,22 @@ test("a script that no longer exists leaves the baseline", (t) => {
   assert.deepEqual(Object.keys(read()), [B]);
 });
 
-test("a Node script gets an entry only from its own results, and a later update of modules keeps its excuses", (t) => {
+test("a tool gets an entry only from its own results, and a later update of modules keeps its excuses", (t) => {
   const { baselineFile, update, read } = inFolder(t);
-  const nodeScripts = ["scripts/a.js", "scripts/b.js"];
-  assert.equal(update([results(A, 85), results(B, 90)], [A, B], nodeScripts), "Updated 2 of 2 scripts");
+  const tools = [TOOL_A, TOOL_B];
+  assert.equal(update([results(A, 85), results(B, 90)], [A, B], tools), "Updated 2 of 2 scripts");
 
   assert.match(
-    update([results("scripts/a.js", 70)], [A, B], nodeScripts),
-    /^Updated 1 of 3 scripts\nBelow 80 % without a reason:\n  70\.0 %  scripts\/a\.js$/,
+    update([results(TOOL_A, 70)], [A, B], tools),
+    /^Updated 1 of 3 scripts\nBelow 80 % without a reason:\n  70\.0 %  tooling\/a\.ts$/,
   );
   const baseline = read();
-  baseline["scripts/a.js"]!.reason = "Harmless.";
+  baseline[TOOL_A]!.reason = "Harmless.";
   fs.writeFileSync(baselineFile, JSON.stringify(baseline));
 
-  assert.equal(update([results(A, 95)], [A, B], nodeScripts), "Updated 1 of 2 scripts");
-  assert.deepEqual(read()["scripts/a.js"], baseline["scripts/a.js"]);
-  assert.match(update([results(A, 95)], [A, B], ["scripts/b.js"]), /Removed.*scripts\/a\.js/);
+  assert.equal(update([results(A, 95)], [A, B], tools), "Updated 1 of 2 scripts");
+  assert.deepEqual(read()[TOOL_A], baseline[TOOL_A]);
+  assert.match(update([results(A, 95)], [A, B], [TOOL_B]), /Removed.*tooling\/a\.ts/);
 });
 
 test("each survivor has its own line in the file, so that a diff shows which ones came and went", (t) => {
@@ -242,7 +242,7 @@ test("an endless loop in a TypeScript module does not make its score uncertain",
   assert.equal(inFolder(t).update([results(T, 85, { timedOut: 60 })], [T]), "Updated 1 of 1 scripts");
 });
 
-test("a tool in TypeScript keeps its excuses like a Node script, and its timeouts make its score uncertain", (t) => {
+test("a tool keeps its excuses, and its timeouts make its score uncertain", (t) => {
   const { baselineFile, update, read } = inFolder(t);
   const tool = "tooling/a.ts";
   update([results(A, 85), results(tool, 70)], [A], [tool]);
@@ -281,11 +281,4 @@ test("the weakest script comes first, and so does the one with the largest share
       `  20 of 1000 changes, score between 68 % and 70 %  ${TOOL_A}`,
     ].join("\n"),
   );
-});
-
-test("a Node script and a tool in TypeScript can have an excuse, but not a test", () => {
-  const others = listOthers();
-  assert.ok(others.includes("scripts/read-commit.js"));
-  assert.ok(others.includes("tooling/mutation/main.ts"));
-  assert.ok(!others.some((file) => file.includes("/tests/")));
 });

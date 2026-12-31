@@ -1,8 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
-  // These scripts move to tooling/ and become TypeScript: https://github.com/Xemrox/SquirrelTrouble/issues/98
-  "ignorePatterns": ["tools/tests/*.js"],
   // Our own rules, with the prefix `mod/`.
   "jsPlugins": ["./tooling/lint-rules.ts"],
   "categories": { "correctness": "error", "suspicious": "error" },

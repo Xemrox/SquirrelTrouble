@@ -8,7 +8,7 @@
 
 - `src/` holds the code of the mod and its tests, in TypeScript: [docs/typescript.md](docs/typescript.md). `squirrel_madness/` holds all files of the mod that are not code, such as graphics, sounds, and locale.
 - Factorio loads neither of them, but the built mod in `dist/squirrel_madness/`. `pnpm run build` and all commands that run tests create it, so never edit files there.
-- `tooling/` holds the tools in TypeScript, with their tests. `scripts/` holds the other scripts. `tools/tests/` holds the Node tests of these scripts and of the files of the mod.
+- `tooling/` holds the tools in TypeScript, with their tests. `scripts/` holds one Bash script, which only GitHub Actions runs. `tools/tests/` holds the Node tests of the files of the mod.
 - `manual testing/` (with a space) holds the milestone playtest checklists.
 - [docs/Roadmap.md](docs/Roadmap.md) is the vision for the mod: its rules and where it is heading, including parts that are not built yet. The epic [#44](https://github.com/yulivee/SquirrelTrouble/issues/44) holds the open milestones, one sub-issue each, and their order.
 - `planning/notes/` holds dated notes and long agent replies. They are snapshots; the code and `docs/` win over them.
@@ -40,7 +40,7 @@ While you work, run the smallest command that covers the change. Before a push, 
 | `src/scripts/` | the row above, `pnpm run check:crap`, and at the end `pnpm run check:mutation` |
 | only the tests of a module in `src/scripts/` | the row for `src/`, and at the end `pnpm run check:mutation` |
 | `tooling/` | `pnpm run check:ts`, `pnpm run test:tooling`, `pnpm test`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
-| Node scripts in `scripts/`, or `tools/tests/` | `pnpm run check:ts`, `pnpm run test:node`, `pnpm run check:crap:node`, and at the end `pnpm run check:mutation` |
+| `tools/tests/` | `pnpm run check:ts`, `pnpm run test:node` |
 | sprites or locale | `pnpm run test:node` |
 | other files in `squirrel_madness/` | `pnpm test` |
 | a sprite or sound added, renamed, or removed | also `pnpm run test:tooling`, which checks the files in the release zip |

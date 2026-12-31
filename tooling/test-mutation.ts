@@ -1,11 +1,9 @@
 // Mutation test: changes a script in many small ways and checks that the tests notice.
 //
 //   pnpm run test:mutation src/scripts/regions/math.ts...     one or several TypeScript modules of the mod: see tooling/mutation/
-//   pnpm run test:mutation scripts/check-excuses.js           a Node script, works on every system without Factorio
-//   pnpm run test:mutation scripts                            all Node scripts
-//   pnpm run test:mutation tooling/functions.ts               a tool in TypeScript, the same
+//   pnpm run test:mutation tooling/functions.ts               a tool, works on every system without Factorio
 //
-// For Node scripts and tools, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for the modules.
+// For tools, Stryker makes the changes. The results go to mutation-reports-node/ in the same format as for the modules.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -16,7 +14,6 @@ import { pathToFileURL } from "node:url";
 import type { Change, Position } from "./mutation/instrument.ts";
 import { scoreLine, summarize, type Report, type Results } from "./mutation-results.ts";
 import { runChild, runStoppable } from "./stoppable.ts";
-import { buildMod } from "./test-factorio.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const STRYKER = path.join(ROOT, "node_modules/@stryker-mutator/core/bin/stryker.js");
@@ -28,19 +25,14 @@ const INPUTS = [
   ".oxlintrc.json",
   "factorio-test.json",
   "package.json",
-  "scripts",
   "squirrel_madness",
   "src",
   "tooling",
   "tools",
   "tsconfig.base.json",
 ];
-// Only the tests of the Node scripts read it. Git ignores it, and the files that it is built from are above.
-const BUILT_MOD = "dist/squirrel_madness";
 const USAGE = `Usage: test-mutation.ts <script>
   src/scripts/<path of the TypeScript file>...  (several share the first run of all tests)
-  scripts/<name>.js
-  scripts  (all Node scripts)
   tooling/<path of the TypeScript file>`;
 
 // A change that crashes a test file while it loads is a RuntimeError, so the tests noticed it.
@@ -87,17 +79,15 @@ createToolRunner.inject = ["$injector"];
 /** The part of a node of the syntax tree that we read. */
 interface SyntaxNode {
   type?: string;
-  name?: string;
   property?: { name?: string };
-  object?: { type?: string; name?: string };
+  object?: { type?: string };
   left?: SyntaxNode;
 }
 
-// With a changed `require.main === module` or `import.meta.main ?? …`, a test that loads a file would also start it, and with it
-// Factorio or Stryker.
+// With a changed `import.meta.main ?? …`, a test that loads a file would also start it, and with it Factorio or Stryker.
 const START_CONDITION = "The condition of the start block";
 const isMain = (node: SyntaxNode | undefined) =>
-  node?.property?.name === "main" && (node.object?.name === "require" || node.object?.type === "MetaProperty");
+  node?.property?.name === "main" && node.object?.type === "MetaProperty";
 const startCondition = {
   kind: "Ignore",
   name: "start-condition",
@@ -109,31 +99,11 @@ const toolTests = { kind: "TestRunner", name: "tool-tests", factory: createToolR
 /** Stryker loads this file as a plugin, and reads this list. */
 export const strykerPlugins = [startCondition, toolTests] as const;
 
-/** The tests of a run, and what they need. */
-interface Tests {
-  testRunner: string;
-  testFiles: string[];
-  inputs: string[];
-}
-
-// The test of the asset paths needs an installed Factorio, and tests no script.
-const NODE_TESTS: Tests = {
-  testRunner: "tap",
-  testFiles: ["tools/tests/!(asset-paths).test.{js,ts}"],
-  inputs: [...INPUTS, BUILT_MOD],
-};
-
-function strykerConfig(
-  files: string[],
-  { testRunner, testFiles, inputs }: Tests,
-  folder: string,
-  webPage: string,
-  workers: number,
-) {
+function strykerConfig(file: string, folder: string, webPage: string, workers: number) {
   return {
-    mutate: files,
+    mutate: [file],
     concurrency: workers,
-    testRunner,
+    testRunner: toolTests.name,
     plugins: ["@stryker-mutator/tap-runner", import.meta.filename],
     ignorers: [startCondition.name],
     // Otherwise Stryker writes a comment into all TypeScript files, and the tests read some of them.
@@ -142,11 +112,11 @@ function strykerConfig(
     // its normal factor of 1.5, almost all changes of such a tool ran into the time limit, and counted as noticed.
     timeoutFactor: 5,
     tap: {
-      testFiles,
+      testFiles: [testOf(file)],
       // Newer versions of Node print another format by default.
       nodeArgs: ["--test-reporter=tap"],
     },
-    ignorePatterns: ["**", ...inputs.flatMap((input) => [`!${input}`, `!${input}/**`])],
+    ignorePatterns: ["**", ...INPUTS.flatMap((input) => [`!${input}`, `!${input}/**`])],
     // Not in the repository, because a stopped run leaves its copies, and other checks would read them there.
     tempDirName: path.join(folder, "copies"),
     reporters: ["json", "html"],
@@ -224,22 +194,10 @@ export function shorten(code: string): string {
   return `${rows[0]!.trimEnd()} … ${rows.at(-1)!.trim()} #${hash}`;
 }
 
-/** "check-excuses" for scripts/check-excuses.js, and "tooling-mutation-main" for tooling/mutation/main.ts. */
-const nameOf = (file: string) =>
-  file
-    .replace(/^scripts\//, "")
-    .replace(/\.[jt]s$/, "")
-    .replaceAll("/", "-");
-const webPageOf = (files: string[]) => `${RESULTS}/${files.length === 1 ? nameOf(files[0]!) : "index"}.html`;
+/** "tooling-mutation-main" for tooling/mutation/main.ts. */
+const nameOf = (file: string) => file.replace(/\.ts$/, "").replaceAll("/", "-");
 
-export const listNodeScripts = (): string[] =>
-  fs
-    .readdirSync(path.join(ROOT, "scripts"))
-    .filter((name) => name.endsWith(".js"))
-    .toSorted()
-    .map((name) => `scripts/${name}`);
-
-/** Every tool in TypeScript, but not its tests. */
+/** Every tool, but not its tests. */
 export const listTools = (): string[] =>
   fs
     .readdirSync(path.join(ROOT, "tooling"), { recursive: true, encoding: "utf8" })
@@ -302,13 +260,9 @@ export interface RunOptions {
   workers?: number;
 }
 
-/**
- * Measures the given files in one run of Stryker, and returns the results of each. It also stores them in mutation-reports-node/.
- * `tests` says which tests run, and what they need.
- */
+/** Measures the tool in one run of Stryker, and returns its results. It also stores them in mutation-reports-node/. */
 async function runStryker(
-  files: string[],
-  tests: Tests,
+  file: string,
   {
     root = ROOT,
     spawn = runChild,
@@ -316,11 +270,11 @@ async function runStryker(
     commit = currentCommit(),
     workers = Number(process.env["WORKERS"] ?? 4),
   }: RunOptions,
-): Promise<Results[]> {
-  const resultOf = (file: string) => path.join(root, RESULTS, `${nameOf(file)}.json`);
-  const webPage = path.join(root, webPageOf(files));
+): Promise<Results> {
+  const resultFile = path.join(root, RESULTS, `${nameOf(file)}.json`);
+  const webPage = path.join(root, RESULTS, `${nameOf(file)}.html`);
   // After a failed run, nobody must take older results for new ones.
-  for (const old of [webPage, ...files.map(resultOf)]) fs.rmSync(old, { force: true });
+  for (const old of [webPage, resultFile]) fs.rmSync(old, { force: true });
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "stryker-"));
   // Stryker stops a test file at its first failure, so its temporary files stay. Here, they are deleted with the others.
   const temp = path.join(folder, "temp");
@@ -328,7 +282,7 @@ async function runStryker(
   try {
     const report = path.join(folder, "report.json");
     const config = path.join(folder, "config.json");
-    fs.writeFileSync(config, JSON.stringify(strykerConfig(files, tests, folder, webPage, workers)));
+    fs.writeFileSync(config, JSON.stringify(strykerConfig(file, folder, webPage, workers)));
     // A changed script can start what its tests never start. So it finds no game, and the copy has no .env.local.
     const noGame = path.join(folder, "no-game");
     // An endless change can use up all memory. Then the system ends any process, and an innocent change would count as noticed.
@@ -349,38 +303,21 @@ async function runStryker(
     const { status, error } = await spawn(process.execPath, args, { cwd: root, env, stdio: "inherit" }, signal);
     if (status !== 0) throw new Error("Stryker failed, see the output above", { cause: error });
 
-    const { files: measured }: { files: Record<string, FileReport> } = JSON.parse(fs.readFileSync(report, "utf8"));
+    const { files }: { files: Record<string, FileReport> } = JSON.parse(fs.readFileSync(report, "utf8"));
+    const fileReport = files[file]!;
+    const results = summarize(toReport(fileReport), fileReport.source, file, commit);
+    results.survivors = results.survivors.map((survivor) => ({
+      ...survivor,
+      original: shorten(survivor.original),
+      replacement: shorten(survivor.replacement),
+    }));
     fs.mkdirSync(path.join(root, RESULTS), { recursive: true });
-    return files.map((file) => {
-      const fileReport = measured[file]!;
-      const results = summarize(toReport(fileReport), fileReport.source, file, commit);
-      results.survivors = results.survivors.map((survivor) => ({
-        ...survivor,
-        original: shorten(survivor.original),
-        replacement: shorten(survivor.replacement),
-      }));
-      fs.writeFileSync(resultOf(file), `${JSON.stringify(results, null, 2)}\n`);
-      return results;
-    });
+    fs.writeFileSync(resultFile, `${JSON.stringify(results, null, 2)}\n`);
+    return results;
   } finally {
     endLeftovers(temp);
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
-}
-
-/** Measures the given Node scripts together, for example ["scripts/check-excuses.js"], and returns the results of each. */
-export async function measureNodeScripts(
-  files: string[],
-  {
-    build = buildMod,
-    ...options
-  }: RunOptions & { build?: (options: { signal?: AbortSignal }) => Promise<number> } = {},
-): Promise<Results[]> {
-  const { signal } = options;
-  if ((await build(signal ? { signal } : {})) !== 0) {
-    throw new Error("The build of the mod failed, see the output above");
-  }
-  return runStryker(files, NODE_TESTS, options);
 }
 
 /**
@@ -393,8 +330,7 @@ export async function measureTools(files: string[], options: RunOptions = {}): P
   for (const file of files) {
     const test = testOf(file);
     if (!fs.existsSync(path.join(root, test))) throw new Error(`${file} has no test of its own. Write ${test}`);
-    const tests = { testRunner: toolTests.name, testFiles: [test], inputs: INPUTS };
-    results.push(...(await runStryker([file], tests, options)));
+    results.push(await runStryker(file, options));
   }
   return results;
 }
@@ -416,9 +352,7 @@ type Scored = Pick<Results, "file" | "score" | "mutants" | "noticed" | "timedOut
 
 /** The tests replace all of them except the signal, which stops the run. */
 export interface Options {
-  scripts?: string[];
   tools?: string[];
-  measure?: Measure<Scored>;
   measureTool?: Measure<Scored>;
   measureTs?: Measure<Pick<Results, "file">>;
   signal?: AbortSignal;
@@ -429,9 +363,7 @@ export interface Options {
 export async function main(
   args: string[],
   {
-    scripts = listNodeScripts(),
     tools = listTools(),
-    measure = measureNodeScripts,
     measureTool = measureTools,
     measureTs = measureTypeScript,
     signal = new AbortController().signal,
@@ -445,14 +377,13 @@ export async function main(
   }
 
   const [name = ""] = names;
-  const isTool = tools.includes(name);
-  const files = isTool ? [name] : scripts.filter((file) => name === "scripts" || file === name);
-  if (args.length !== 1 || files.length === 0) {
+  if (args.length !== 1 || !tools.includes(name)) {
     out.error(USAGE);
     return 1;
   }
-  for (const results of await (isTool ? measureTool : measure)(files, { signal })) {
-    out.log(`${scoreLine(results)}\nResults: ${RESULTS}/${nameOf(results.file)}.json, ${webPageOf(files)}`);
+  for (const results of await measureTool([name], { signal })) {
+    const report = `${RESULTS}/${nameOf(results.file)}`;
+    out.log(`${scoreLine(results)}\nResults: ${report}.json, ${report}.html`);
   }
   return 0;
 }
