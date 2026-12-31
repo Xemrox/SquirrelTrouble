@@ -523,7 +523,9 @@ async function stopCommand(
   });
   const child = spawn(process.execPath, ["tooling/test-factorio.ts", ...args], {
     cwd: repo,
-    env: { ...process.env, FACTORIO_PATH: FACTORIO, FACTORIO_PLAYER_DATA: "", ...env },
+    // The copies write no coverage, which counts only for the original files. A program that is ended while it writes leaves a damaged
+    // file, and then Node reports no coverage at all.
+    env: { ...process.env, NODE_V8_COVERAGE: undefined, FACTORIO_PATH: FACTORIO, FACTORIO_PLAYER_DATA: "", ...env },
     stdio: ["ignore", "pipe", "inherit"],
     detached: group,
   });

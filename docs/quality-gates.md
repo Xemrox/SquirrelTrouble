@@ -33,6 +33,7 @@ For the tools, Node measures the coverage:
 - Code that a test runs in another Node process counts too, but not code in a copy of the file.
 - When several functions start in one line and Node does not name them clearly, they count as covered only when the tests call all of them.
 - Node measures whole lines, so the coverage of a function in a single line does not show which of its branches ran.
+- **A program writes its coverage when it ends.** When a test kills it at this moment, the file is damaged, and Node reports `Could not report code coverage`, although all tests passed. So wait for the end of a program that you stopped. When its coverage does not matter, start it with `NODE_V8_COVERAGE: undefined` in its variables instead.
 
 ## Branch coverage
 

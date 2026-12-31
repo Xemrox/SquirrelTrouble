@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -257,9 +258,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
       const game = await readGame(root);
       assert.equal(isAlive(game), true);
 
+      const ended = once(program, "exit", { signal: AbortSignal.timeout(10_000) });
       program.kill(signal);
 
       await waitFor(() => !isAlive(game));
+      // It writes its coverage at its end. Ending it before would leave a damaged file, and then Node reports no coverage at all.
+      await ended;
     },
   );
 }

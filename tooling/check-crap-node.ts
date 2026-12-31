@@ -50,16 +50,28 @@ function isCalled(fn: MeasuredFunction, functions: MeasuredFunction[], calls: Ca
   return own.length > 0 && own.every(({ hits }) => hits > 0);
 }
 
-/** Runs all tests of the tools. Returns their coverage report, or undefined when a test fails or the signal stops them. */
+/**
+ * Returns what Node says about the whole run, for example that it could not read a coverage file. In its TAP report, this follows the
+ * number of the tests, before the table with the coverage.
+ */
+function findReason(tap: string): string {
+  const [, ending = ""] = tap.split(/^1\.\.\d+$/m);
+  return ending.split("# start of coverage report")[0]!.trim();
+}
+
+/** Runs all tests of the tools. Returns their coverage report, or the reason of Node when they end with an error. */
 async function measureCoverage(
   root: string,
   start: typeof runChild,
   signal?: AbortSignal,
-): Promise<string | undefined> {
+): Promise<{ report: string } | { reason: string }> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
   try {
     const lcov = path.join(folder, "lcov.info");
+    const tap = path.join(folder, "tests.tap");
     const args = [
+      // Node warns about a third reporter. This hides the same warning of the tests too, but `test:tooling` still shows it.
+      "--disable-warning=MaxListenersExceededWarning",
       "--test",
       "--experimental-test-coverage",
       // Without an own pattern, Node leaves out every file named test-*.ts, also our tools.
@@ -68,11 +80,17 @@ async function measureCoverage(
       `--test-reporter-destination=${lcov}`,
       "--test-reporter=dot",
       "--test-reporter-destination=stdout",
+      // The other two do not show why Node could not report the coverage.
+      "--test-reporter=tap",
+      `--test-reporter-destination=${tap}`,
       "tooling/tests/*.test.ts",
     ];
-    const { status } = await start(process.execPath, args, { cwd: root, stdio: "inherit" }, signal);
+    const { status, error } = await start(process.execPath, args, { cwd: root, stdio: "inherit" }, signal);
     // On Windows, the report has paths with backslashes.
-    return status === 0 ? fs.readFileSync(lcov, "utf8").replaceAll("\\", "/") : undefined;
+    if (status === 0) return { report: fs.readFileSync(lcov, "utf8").replaceAll("\\", "/") };
+    const reason = error ? String(error) : fs.existsSync(tap) ? findReason(fs.readFileSync(tap, "utf8")) : "";
+    const ending = status === null ? "a signal ended it" : `it ended with the exit code ${status}`;
+    return { reason: reason || `Node gave no reason, but ${ending}` };
   } finally {
     fs.rmSync(folder, { recursive: true });
   }
@@ -108,12 +126,14 @@ export async function main({
     out.error(`Error: cannot find the changed tools: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
-  const report = await measureCoverage(root, start, signal);
+  const result = await measureCoverage(root, start, signal);
   if (signal?.aborted) return 1;
-  if (report === undefined) {
-    out.error("Error: the tests failed, so there is no coverage for the CRAP check");
+  if ("reason" in result) {
+    out.error(result.reason);
+    out.error("Error: the tests ended with an error, so there is no coverage for the CRAP check");
     return 1;
   }
+  const { report } = result;
   const coverage = parseLcov(report);
   const calls = parseCalls(report);
   for (const file of tools.filter((name) => !coverage[name]))

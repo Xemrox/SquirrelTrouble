@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { SpawnOptions } from "node:child_process";
+import { spawnSync, type SpawnOptions } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +12,9 @@ interface StandIn extends Pick<Options, "env" | "find"> {
   report?: string;
   write?: boolean;
   status?: number | null;
+  error?: Error;
+  /** What Node writes to the TAP report. */
+  tap?: string;
   changed?: string[];
 }
 
@@ -30,6 +33,8 @@ async function checkTools(
     report = "",
     write = true,
     status = 0,
+    error,
+    tap,
     env = {},
     changed = Object.keys(tools),
     find = () => Object.fromEntries(changed.map((file) => [file, []])),
@@ -47,10 +52,11 @@ async function checkTools(
     const destinations = args
       .filter((arg) => arg.startsWith("--test-reporter-destination="))
       .map((arg) => arg.split("=")[1]!);
-    const [lcov = ""] = destinations;
+    const [lcov = "", , tapFile = ""] = destinations;
     runs.push({ command, args, options, lcov });
     if (write) fs.writeFileSync(lcov, report);
-    return { status };
+    if (tap !== undefined) fs.writeFileSync(tapFile, tap);
+    return error ? { status, error } : { status };
   };
   const exitCode = await main({
     root,
@@ -221,18 +227,74 @@ test("a tool that no test loads counts as not covered, and the report names it",
   assert.equal(lines[2], "  42.0    6    0%  run (tooling/b.ts:1)");
 });
 
+const FAILED = "Error: the tests ended with an error, so there is no coverage for the CRAP check";
+
 test("the check fails without scores when a test fails, because the coverage is then not complete", async (t) => {
-  const { exitCode, lines } = await checkTools(t, { "tooling/a.ts": "" }, { status: 1, report: "SF:tooling/a.ts\n" });
+  const { exitCode, lines, runs } = await checkTools(
+    t,
+    { "tooling/a.ts": "" },
+    {
+      status: 1,
+      report: "SF:tooling/a.ts\n",
+      tap: "TAP version 13\n# Subtest: a\nnot ok 1 - a\n1..1\n# tests 1\n# fail 1\n# start of coverage report\n# file | line %\n",
+    },
+  );
   assert.equal(exitCode, 1);
-  assert.deepEqual(lines, ["Error: the tests failed, so there is no coverage for the CRAP check"]);
+  assert.deepEqual(lines, ["# tests 1", "# fail 1", FAILED]);
+  // A second try would hide the error.
+  assert.equal(runs.length, 1);
+});
+
+test("the check says how Node ended when Node gives no reason", async (t) => {
+  const tools = { "tooling/a.ts": "" };
+  const failed = await checkTools(t, tools, { status: null, error: new Error("no memory") });
+  assert.deepEqual([failed.exitCode, failed.lines], [1, ["Error: no memory", FAILED]]);
+  const killed = await checkTools(t, tools, { status: null });
+  assert.deepEqual([killed.exitCode, killed.lines], [1, ["Node gave no reason, but a signal ended it", FAILED]]);
+  for (const tap of [undefined, "", "TAP version 13\n1..0\n", "TAP version 13\nok 1 - a\n"]) {
+    const { exitCode, lines } = await checkTools(t, tools, { status: 7, ...(tap !== undefined && { tap }) });
+    assert.deepEqual([exitCode, lines], [1, ["Node gave no reason, but it ended with the exit code 7", FAILED]]);
+  }
+});
+
+test("the check shows the reason of Node when all tests pass, but a coverage file is damaged", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-node-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  fs.mkdirSync(path.join(root, "tooling/tests"), { recursive: true });
+  // Like a program that was killed while it wrote its coverage.
+  fs.writeFileSync(
+    path.join(root, "tooling/tests/a.test.ts"),
+    `import fs from "node:fs";
+import { test } from "node:test";
+test("a", () => fs.writeFileSync(process.env.NODE_V8_COVERAGE + "/coverage-1-1767225600000-0.json", '{"result":['));
+`,
+  );
+  // A process of its own, because its tests print to the output.
+  const code = `import { main } from ${JSON.stringify(new URL("../check-crap-node.ts", import.meta.url).href)};
+process.exitCode = await main({ root: ${JSON.stringify(root)}, tools: [], find: () => ({}) });`;
+  // Node runs no tests inside of a test that has the first variable. The second would pass the damaged file on to our own coverage. Node
+  // adds it again unless it is here.
+  const env = { ...process.env, NODE_TEST_CONTEXT: undefined, NODE_V8_COVERAGE: undefined };
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(status, 1);
+  assert.equal(stdout.trim(), ".");
+  const lines = stderr.trim().split("\n");
+  assert.match(lines[0]!, /^# Warning: Could not report code coverage\. SyntaxError: .*JSON/);
+  assert.ok(lines.includes("# fail 0"));
+  assert.equal(lines.at(-1), FAILED);
 });
 
 test("the coverage comes from all tests of the tools in one run, and covers tools named test-*.ts too", async (t) => {
   const { runs, root } = await checkTools(t, { "tooling/a.ts": "" });
   assert.equal(runs.length, 1);
   const { command, args, options, lcov } = runs[0]!;
+  const tap = path.join(path.dirname(lcov), "tests.tap");
   assert.equal(command, process.execPath);
   assert.deepEqual(args, [
+    "--disable-warning=MaxListenersExceededWarning",
     "--test",
     "--experimental-test-coverage",
     "--test-coverage-exclude=tooling/tests/**",
@@ -240,6 +302,8 @@ test("the coverage comes from all tests of the tools in one run, and covers tool
     `--test-reporter-destination=${lcov}`,
     "--test-reporter=dot",
     "--test-reporter-destination=stdout",
+    "--test-reporter=tap",
+    `--test-reporter-destination=${tap}`,
     "tooling/tests/*.test.ts",
   ]);
   assert.deepEqual(options, { cwd: root, stdio: "inherit" });
