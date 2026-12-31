@@ -184,20 +184,19 @@ export const names = {
   relocation_input: "squirrel-madness-relocate-selected-squirrel",
 } as const;
 
+function lookup_of(listed_names: readonly string[]): Record<string, true> {
+  const lookup: Record<string, true> = {};
+  for (const name of listed_names) lookup[name] = true;
+  return lookup;
+}
+
 export const squirrel_entity_name_list = [names.squirrel, names.squirrel_panicked, names.squirrel_sitting] as const;
 
-export const squirrel_entity_names: Record<string, true> = {
-  [names.squirrel]: true,
-  [names.squirrel_panicked]: true,
-  [names.squirrel_sitting]: true,
-};
+export const squirrel_entity_names = lookup_of(squirrel_entity_name_list);
 
 export const feeder_entity_names = [names.feeder, names.steel_feeder] as const;
 
-export const is_feeder_name: Record<string, true> = {
-  [names.feeder]: true,
-  [names.steel_feeder]: true,
-};
+export const is_feeder_name = lookup_of(feeder_entity_names);
 
 export const feeder_item_names = [names.feeder, names.steel_feeder] as const;
 

@@ -99,6 +99,7 @@ export function register(): void {
     // Before the others, because it adds missing tables, which they need.
     storage_lib.handlers,
     entity_events.handlers,
+    feeders.handlers,
     surface_data.handlers,
     // Before the squirrels: in a new chunk, they count the trees, and the habitat adds nut trees.
     habitat.handlers,

@@ -1,5 +1,6 @@
 import type { CustomInputEvent, LuaPlayer, OnSelectedEntityChangedEvent, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
+import { handlers_of } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as feeder from "./feeder";
 import type { SelectionView } from "./lifecycle";
@@ -48,6 +49,9 @@ function on_survey_input(event: CustomInputEvent): void {
 }
 
 export const handlers: Handlers = {
-  events: [handle([defines.events.on_selected_entity_changed], on_selected_entity_changed)],
+  events: [
+    handle([defines.events.on_selected_entity_changed], on_selected_entity_changed),
+    ...handlers_of(survey.kind),
+  ],
   inputs: { [constants.names.survey_input]: on_survey_input },
 };

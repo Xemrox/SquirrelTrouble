@@ -12,7 +12,6 @@ import type {
 } from "factorio:runtime";
 import * as constants from "./constants";
 import { handle, handle_entities, type Handlers } from "./event_binding";
-import * as feeders from "./feeders/module";
 import * as habitat from "./habitat/module";
 import * as incidents from "./incidents/module";
 import * as regions from "./regions/module";
@@ -67,17 +66,6 @@ function on_entity_removed(event: EntityRemovedEvent): void {
     }
 
     squirrels.on_squirrel_removed(entity, game.tick);
-    return;
-  }
-
-  if (feeders.is_feeder_entity(entity)) {
-    feeders.unregister(entity);
-    return;
-  }
-
-  if (entity.name === constants.names.survey_station) {
-    selection.survey.clear_entity(entity);
-    regions.mark_dirty(entity.surface.index, entity.position);
   }
 }
 
@@ -89,20 +77,6 @@ function on_entity_created(event: EntityCreatedEvent): void {
     habitat.register_sapling(entity, game.tick);
 
     if (event.player_index !== undefined) habitat.maybe_show_sapling_hint(event.player_index);
-  } else if (feeders.is_feeder_entity(entity)) {
-    feeders.register(entity);
-
-    if (event.player_index !== undefined) {
-      const player = game.get_player(event.player_index);
-      if (player) player.print(["message.squirrel-madness-feeder-placed"]);
-    }
-  } else if (entity.name === constants.names.survey_station) {
-    regions.mark_dirty(entity.surface.index, entity.position);
-
-    if (event.player_index !== undefined) {
-      const player = game.get_player(event.player_index);
-      if (player) player.print(["message.squirrel-madness-survey-station-placed"]);
-    }
   }
 }
 
@@ -113,8 +87,6 @@ function on_entity_cloned(event: OnEntityClonedEvent): void {
 
   if (habitat.is_tracked_tree(clone)) {
     habitat.register_cloned_tree(event.source, clone, event.tick);
-  } else if (feeders.is_feeder_entity(clone)) {
-    feeders.register(clone);
   } else if (clone.name === constants.names.stash) {
     squirrels.register_cloned_stash(clone);
   } else if (squirrels.is_squirrel_entity(clone)) {
@@ -126,19 +98,14 @@ function on_entity_cloned(event: OnEntityClonedEvent): void {
 }
 
 /**
- * A sapling, harvested nut tree or feeder that another mod moved. The event filter leaves out squirrels and stashes:
+ * A sapling or harvested nut tree that another mod moved. The event filter leaves out squirrels and stashes:
  * their records hold the entity, so they stay valid.
  */
 function on_entity_teleported(event: ScriptRaisedTeleportedEvent): void {
   const entity = event.entity as LuaEntity | undefined;
   if (!(entity && entity.valid)) return;
 
-  if (habitat.is_tracked_tree(entity)) {
-    habitat.move_tracked_tree(entity, event.old_surface_index, event.old_position, event.tick);
-  } else {
-    feeders.register(entity);
-  }
-
+  habitat.move_tracked_tree(entity, event.old_surface_index, event.old_position, event.tick);
   regions.mark_dirty(event.old_surface_index, event.old_position);
 }
 
@@ -192,8 +159,6 @@ export const handlers: Handlers = {
         { filter: "type", type: "splitter" },
         { filter: "name", name: names.nut_sapling },
         { filter: "name", name: names.nut_tree_harvested },
-        { filter: "name", name: names.feeder },
-        { filter: "name", name: names.steel_feeder },
         { filter: "name", name: names.stash },
         { filter: "name", name: names.squirrel },
         { filter: "name", name: names.squirrel_panicked },
@@ -206,8 +171,6 @@ export const handlers: Handlers = {
       [
         { filter: "name", name: names.nut_sapling },
         { filter: "name", name: names.nut_tree_harvested },
-        { filter: "name", name: names.feeder },
-        { filter: "name", name: names.steel_feeder },
       ],
       on_entity_teleported,
     ),

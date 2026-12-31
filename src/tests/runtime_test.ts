@@ -1175,7 +1175,7 @@ describe("runtime event filters", () => {
         filtered.push(filter.name!);
       }
 
-      assert.same(expected, filtered);
+      assert.same(expected.toSorted(), filtered.toSorted());
     });
   }
 
@@ -1189,7 +1189,7 @@ describe("runtime event filters", () => {
     const { stash, squirrel, squirrel_panicked, squirrel_sitting } = names;
     const own_names = [...trees_and_feeders, stash, squirrel, squirrel_panicked, squirrel_sitting];
     const belts = ["type transport-belt", "type underground-belt", "type splitter"];
-    assert.same([...belts, ...own_names.map((name) => `name ${name}`)], filtered);
+    assert.same([...belts, ...own_names.map((name) => `name ${name}`)].toSorted(), filtered.toSorted());
   });
 });
 

@@ -11,29 +11,48 @@ import type {
   LuaEntity,
   LuaEntityClonedEventFilter,
   LuaEntityDamagedEventFilter,
+  LuaEntityDiedEventFilter,
+  LuaPlayerBuiltEntityEventFilter,
+  LuaPlayerMinedEntityEventFilter,
+  LuaRobotBuiltEntityEventFilter,
+  LuaRobotMinedEntityEventFilter,
+  LuaScriptRaisedBuiltEventFilter,
+  LuaScriptRaisedDestroyEventFilter,
+  LuaScriptRaisedReviveEventFilter,
   LuaScriptRaisedTeleportedEventFilter,
   uint32,
 } from "factorio:runtime";
 
 type Handler<Event> = (this: void, event: Event) => void;
 
-type EntityType = Extract<LuaEntityClonedEventFilter, { filter: "type" }>["type"];
+export type EntityType = Extract<LuaEntityClonedEventFilter, { filter: "type" }>["type"];
 
 /** The binding must understand each filter, so other kinds of the game, such as a ghost or `invert`, are a type error. */
 export type EntityFilter = { filter: "name"; name: string } | { filter: "type"; type: EntityType };
 
 /** The filters of the events that `handle_entities` accepts. Another event with a filter for entities can join them. */
-type GameFilter = LuaEntityClonedEventFilter | LuaEntityDamagedEventFilter | LuaScriptRaisedTeleportedEventFilter;
+export type GameFilter =
+  | LuaPlayerBuiltEntityEventFilter
+  | LuaRobotBuiltEntityEventFilter
+  | LuaScriptRaisedBuiltEventFilter
+  | LuaScriptRaisedReviveEventFilter
+  | LuaPlayerMinedEntityEventFilter
+  | LuaRobotMinedEntityEventFilter
+  | LuaEntityDiedEventFilter
+  | LuaScriptRaisedDestroyEventFilter
+  | LuaEntityClonedEventFilter
+  | LuaEntityDamagedEventFilter
+  | LuaScriptRaisedTeleportedEventFilter;
 
 /** All events about an entity have it in one of these fields. */
-interface EntityEvent {
+export interface EntityEvent {
   readonly entity?: LuaEntity;
   /** Only on_entity_cloned has it: the clone. */
   readonly destination?: LuaEntity;
 }
 
 /** What `handle` and `handle_entities` create. */
-interface EventHandler {
+export interface EventHandler {
   readonly events: readonly EventId<object>[];
   /** Without it, the handler wants all of the events. */
   readonly filters?: readonly EntityFilter[];
@@ -49,6 +68,11 @@ export interface Handlers {
   readonly events?: readonly EventHandler[];
   /** The key is the name of the custom input. */
   readonly inputs?: Readonly<Record<string, Handler<CustomInputEvent>>>;
+}
+
+/** The entity that the event is about. */
+export function subject_of({ entity, destination }: EntityEvent): LuaEntity | undefined {
+  return entity ?? destination;
 }
 
 /** The handler gets each of the events, whatever they are about. */
@@ -104,8 +128,7 @@ function allows(filters: readonly EntityFilter[], name: string | undefined, type
  */
 function in_order_if_allowed(handlers: EventHandler[]): Handler<object> {
   return (event) => {
-    const { entity: subject, destination }: EntityEvent = event;
-    const entity = subject ?? destination;
+    const entity = subject_of(event);
     // Before the first handler, because it can destroy the entity.
     const is_there = entity !== undefined && entity.valid;
     const name = is_there ? entity.name : undefined;

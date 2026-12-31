@@ -1,5 +1,7 @@
 import type { LuaEntity, LuaSurface, MapPosition, uint32, uint64 } from "factorio:runtime";
 import * as constants from "../constants";
+import { handlers_of, named, tell_builder, type EntityKind } from "../entity_kinds";
+import type { Handlers } from "../event_binding";
 import * as regions from "../regions/module";
 import type { FeederRecord } from "../storage";
 import * as position_util from "../util/position";
@@ -47,6 +49,22 @@ export function unregister(entity: LuaEntity | uint64 | undefined): void {
     regions.mark_dirty(record.surface_index, record.position);
   }
 }
+
+export const kind: EntityKind = {
+  matches: named(constants.feeder_entity_names),
+  built(feeder, event) {
+    register(feeder);
+    tell_builder(event, "message.squirrel-madness-feeder-placed");
+  },
+  removed: unregister,
+  cloned: register,
+  moved(feeder, event) {
+    register(feeder);
+    regions.mark_dirty(event.old_surface_index, event.old_position);
+  },
+};
+
+export const handlers: Handlers = { events: handlers_of(kind) };
 
 export function nut_count(entity: LuaEntity): uint32 {
   return inventory_ops.get_nut_count(entity);

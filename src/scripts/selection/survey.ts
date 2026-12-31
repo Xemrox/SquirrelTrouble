@@ -8,6 +8,7 @@ import type {
   uint32,
 } from "factorio:runtime";
 import * as constants from "../constants";
+import { named, tell_builder, type EntityKind } from "../entity_kinds";
 import * as regions from "../regions/module";
 import type { SurveyState } from "../storage";
 import * as nearest from "../util/nearest";
@@ -228,6 +229,22 @@ export const refresh_all: (this: void, tick: uint32) => void = view.refresh_all;
 export const clear_entity: (this: void, entity: LuaEntity) => void = view.clear_entity;
 export const clear_all: (this: void) => void = view.clear_all;
 export const state: (this: void, player_index: uint32) => SurveySelectionState | undefined = view.state;
+
+export const kind: EntityKind = {
+  matches: named([constants.names.survey_station]),
+  built(station, event) {
+    regions.mark_dirty(station.surface.index, station.position);
+    tell_builder(event, "message.squirrel-madness-survey-station-placed");
+  },
+  removed(station) {
+    clear_entity(station);
+    regions.mark_dirty(station.surface.index, station.position);
+  },
+  cloned: { nothing_because: "Nobody keeps a record of the stations. A survey looks for one near the player." },
+  moved: {
+    nothing_because: "Nobody keeps a record of the stations. The overlay follows the station that the player selects.",
+  },
+};
 
 export function find_nearest_station(
   surface: LuaSurface,
