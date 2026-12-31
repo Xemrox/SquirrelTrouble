@@ -34,11 +34,30 @@ function add_history(surface_index: uint32): void {
   storage.squirrel_target_cooldowns.set(`${surface_index}:chest:5,5`, game.tick + 5000);
   storage.region_refresh_enqueued.set(`${surface_index}:0:0`, true);
   storage.region_refresh_queue.push({ surface_index, region_x: 0, region_y: 0 });
+  const replacement_id = storage.next_entity_replacement_id;
+  storage.next_entity_replacement_id = replacement_id + 1;
   storage.pending_entity_replacements.push({
+    replacement_id,
+    task_id: delayed_tasks.run_after(5, "habitat.replacement", { surface_index, replacement_id }),
     surface_index,
     position: { x: 10, y: 10 },
     name: constants.names.nut_tree_harvested,
     due_tick: game.tick + 5,
+  });
+  // An id for each surface, far above those of real trees.
+  const tree_id = 100000 + surface_index;
+  const mature_tick = game.tick + 5000;
+  storage.saplings.set(tree_id, {
+    surface_index,
+    position: { x: 12, y: 10 },
+    mature_tick,
+    task_id: delayed_tasks.run_at(mature_tick, "habitat.sapling", { surface_index, tree_id }),
+  });
+  storage.harvested_nut_trees.set(tree_id, {
+    surface_index,
+    position: { x: 14, y: 10 },
+    mature_tick,
+    task_id: delayed_tasks.run_at(mature_tick, "habitat.harvested_nut_tree", { surface_index, tree_id }),
   });
 }
 

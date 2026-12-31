@@ -4,6 +4,7 @@
 
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
+import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as habitat from "../../scripts/habitat/module";
 import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
@@ -353,7 +354,7 @@ describe("debug remote", () => {
     habitat.on_tree_removed(nut_tree, true, undefined, game.tick);
     assert.equal(1, storage.pending_entity_replacements.length);
     nut_tree.destroy();
-    habitat.resolve_pending_replacements(game.tick + 1, surface().index);
+    delayed_tasks.run_due(game.tick + 1);
     assert.is_nil(surface().find_entity(constants.names.nut_tree, position));
 
     assert.equal(1, call("force_recover_all_harvested_nut_trees", surface().index));

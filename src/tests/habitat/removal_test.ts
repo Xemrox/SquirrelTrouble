@@ -100,6 +100,8 @@ describe("removal of a tree", () => {
     assert.same(
       [
         {
+          replacement_id: 1,
+          task_id: 1,
           surface_index: scene.surface().index,
           position: tree.position,
           name: names.nut_tree_harvested,

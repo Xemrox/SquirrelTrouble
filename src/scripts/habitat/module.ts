@@ -1,5 +1,6 @@
 import type { BoundingBox, ChunkPosition, LuaEntity, LuaSurface, LuaTechnology, uint32 } from "factorio:runtime";
 import { names } from "../constants";
+import type { TaskHandler } from "../delayed_tasks";
 import { handlers_of, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
@@ -10,26 +11,23 @@ import * as seeding from "./seeding";
 import * as tutorials from "./tutorials";
 
 // The functions themselves, so that a call through this module costs nothing more.
-export const resolve_pending_replacements: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
-  lifecycle.resolve_pending_replacements;
+export const tasks: readonly TaskHandler[] = [
+  lifecycle.grow_sapling,
+  lifecycle.regrow_harvested_nut_tree,
+  lifecycle.place_replacement,
+];
+export const schedule_old_trees: (this: void) => void = lifecycle.schedule_old_trees;
 export const register_sapling: (this: void, entity: LuaEntity | undefined, tick?: uint32) => TrackedTree | undefined =
   lifecycle.register_sapling;
-export const mature_ready_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
-  lifecycle.mature_ready_saplings;
-export const force_mature_all_saplings: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
+export const force_mature_all_saplings: (this: void, surface_index?: uint32) => uint32 =
   lifecycle.force_mature_all_saplings;
 export const register_harvested_nut_tree: (
   this: void,
   entity: LuaEntity | undefined,
   tick?: uint32,
 ) => TrackedTree | undefined = lifecycle.register_harvested_nut_tree;
-export const recover_ready_harvested_nut_trees: (this: void, current_tick: uint32, surface_index?: uint32) => uint32 =
-  lifecycle.recover_ready_harvested_nut_trees;
-export const force_recover_all_harvested_nut_trees: (
-  this: void,
-  current_tick: uint32,
-  surface_index?: uint32,
-) => uint32 = lifecycle.force_recover_all_harvested_nut_trees;
+export const force_recover_all_harvested_nut_trees: (this: void, surface_index?: uint32) => uint32 =
+  lifecycle.force_recover_all_harvested_nut_trees;
 export const on_tree_removed: (
   this: void,
   tree: LuaEntity,

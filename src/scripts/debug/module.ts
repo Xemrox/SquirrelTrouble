@@ -215,10 +215,10 @@ function create_commands() {
       return habitat.ensure_starting_grove(surface);
     },
     force_mature_all_saplings(surface_index?: uint32) {
-      return habitat.force_mature_all_saplings(game.tick, surface_index);
+      return habitat.force_mature_all_saplings(surface_index);
     },
     force_recover_all_harvested_nut_trees(surface_index?: uint32) {
-      return habitat.force_recover_all_harvested_nut_trees(game.tick, surface_index);
+      return habitat.force_recover_all_harvested_nut_trees(surface_index);
     },
     debug_spawn_squirrel(surface_index: uint32, x: number, y: number) {
       return squirrels.debug_spawn_squirrel(surface_index, { x, y }, game.tick);

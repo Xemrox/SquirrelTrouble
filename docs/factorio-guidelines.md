@@ -29,7 +29,7 @@ A module that several stages load, such as [constants.ts](../src/scripts/constan
 
 ### Delayed tasks
 
-A delayed task runs a named handler once, at a tick. Saves keep it. [delayed_tasks.ts](../src/scripts/delayed_tasks.ts) has the functions, and the example is the revenge wave in [waves.ts](../src/scripts/retaliation/waves.ts). For a new task:
+A delayed task runs a named handler once, at a tick. Saves keep it. [delayed_tasks.ts](../src/scripts/delayed_tasks.ts) has the functions, and the example is the revenge wave in [waves.ts](../src/scripts/retaliation/waves.ts). For the task of an entity that can move, be cloned, or go away, the example is the growing tree in [lifecycle.ts](../src/scripts/habitat/lifecycle.ts). For a new task:
 
 1. Add its name and the type of its data to `TaskData` in [storage.ts](../src/scripts/storage.ts). The data only says which record the task belongs to. It needs a `surface_index`, because the tasks of a deleted or cleared surface go away. When the record outlives its surface, as the pin in [feedback.ts](../src/scripts/retaliation/feedback.ts) does, let the cleanup remove it.
 2. Write the handler with `on_due(name, run)`, and export it in the `tasks` of the package. When the package is new there, add its `tasks` to the list in `runtime.ts`. A task without a handler is logged and dropped.
@@ -37,7 +37,7 @@ A delayed task runs a named handler once, at a tick. Saves keep it. [delayed_tas
 4. When the record goes away or gets another tick, call `cancel(id)`. The handler must also do nothing when the record is gone.
 5. For the records in old saves, add a [migration](old-saves.md) that creates their tasks.
 
-Tasks for the same tick run in the order in which they were created. They all run at one place in the list of the jobs.
+Tasks for the same tick run in the order in which they were created. They all run at one place in the list of the jobs: first, so that the regions count a tree that grew in the same tick.
 
 ### Kinds of entities
 

@@ -172,6 +172,22 @@ function recorded_handlers(): RecordedHandlers {
   return handlers;
 }
 
+/** Registers a sapling or a picked nut tree that becomes a nut tree at the tick. */
+function register_due(tree: LuaEntity, due_tick: uint32): void {
+  if (tree.name === constants.names.nut_sapling) {
+    habitat.register_sapling(tree, due_tick - constants.nut_sapling_growth_time);
+  } else {
+    habitat.register_harvested_nut_tree(tree, due_tick - constants.nut_tree_harvest_regrowth_time);
+  }
+}
+
+/** Lets the engineer mine a nut tree there. The picked nut tree comes one tick later. */
+function harvest(position: MapPosition, tick: uint32): void {
+  const nut_tree = spawn(constants.names.nut_tree, position, { force: "neutral" });
+  habitat.on_tree_removed(nut_tree, true, undefined, tick);
+  nut_tree.destroy();
+}
+
 function run_tick(tick: uint32): void {
   recorded_handlers().events.get(defines.events.on_tick)!({ tick });
 }
@@ -341,8 +357,9 @@ describe("runtime entity creation", () => {
       assert.is_true(is_dirty);
 
       const ready = game.tick + constants.nut_tree_harvest_regrowth_time;
-      assert.equal(0, habitat.recover_ready_harvested_nut_trees(ready - 1));
-      assert.equal(1, habitat.recover_ready_harvested_nut_trees(ready));
+      delayed_tasks.run_due(ready - 1);
+      assert.is_nil(surface().find_entity(constants.names.nut_tree, at(3.5, 0.5)));
+      delayed_tasks.run_due(ready);
       assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(3.5, 0.5)));
       assert.equal(0, table_size(storage.harvested_nut_trees));
     });
@@ -465,6 +482,8 @@ describe("runtime entity removal", () => {
     assert.same(
       [
         {
+          replacement_id: 1,
+          task_id: 1,
           surface_index: surface().index,
           position,
           name: constants.names.nut_tree_harvested,
@@ -480,7 +499,9 @@ describe("runtime entity removal", () => {
       },
       () => {
         assert.is_not_nil(surface().find_entity(constants.names.nut_tree_harvested, position));
-        assert.same(position, only_entry(storage.harvested_nut_trees).position);
+        const entry = only_entry(storage.harvested_nut_trees);
+        assert.same(position, entry.position);
+        assert.equal(mined_tick + 1 + constants.nut_tree_harvest_regrowth_time, entry.mature_tick);
       },
     );
   });
@@ -533,11 +554,7 @@ describe("runtime entity removal", () => {
 
   it("keeps the regrowth of a picked nut tree when a player removes ghosts on the same spot", () => {
     const tree = spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), { force: "neutral" });
-    storage.harvested_nut_trees = by_id({
-      surface_index: surface().index,
-      position: tree.position,
-      mature_tick: game.tick + 1000,
-    });
+    habitat.register_harvested_nut_tree(tree);
 
     for (const [ghost_name, inner_name] of pairs({ "entity-ghost": "wooden-chest", "tile-ghost": "concrete" })) {
       const ghost = surface().create_entity({
@@ -751,20 +768,15 @@ describe("runtime cloned entities", () => {
     } as const)) {
       it(`lets a clone grow at the same time as its source: ${name}, ${method}`, () => {
         const source = spawn(name, at(0.5, 0.5), { force: "neutral" });
-        storage[table_name] = by_id({
-          surface_index: surface().index,
-          position: source.position,
-          mature_tick: game.tick + 1000,
-        });
-        storage.next_sapling_id = 2;
-        storage.next_harvested_nut_tree_id = 2;
+        register_due(source, game.tick + 1000);
 
         clone();
 
+        const surface_index = surface().index;
         assert.same(
           [
-            { surface_index: surface().index, position: source.position, mature_tick: game.tick + 1000 },
-            { surface_index: surface().index, position: clone_of(name).position, mature_tick: game.tick + 1000 },
+            { surface_index, position: source.position, mature_tick: game.tick + 1000, task_id: 1 },
+            { surface_index, position: clone_of(name).position, mature_tick: game.tick + 1000, task_id: 2 },
           ],
           storage[table_name],
         );
@@ -846,8 +858,8 @@ describe("runtime cloned entities", () => {
     });
     spawn(constants.names.nut_tree_harvested, at(0.5, 4.5), { force: "neutral" }).clone({ position: at(12.5, 4.5) });
 
-    habitat.force_mature_all_saplings(game.tick);
-    habitat.force_recover_all_harvested_nut_trees(game.tick);
+    habitat.force_mature_all_saplings();
+    habitat.force_recover_all_harvested_nut_trees();
 
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 0.5)));
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 4.5)));
@@ -883,9 +895,9 @@ describe("runtime cloned entities", () => {
   });
 
   it("gives a clone the growth of its source when it replaces another sapling", () => {
-    const source = spawn(constants.names.nut_sapling, at(0.5, 0.5), { force: "neutral", raise_built: true });
+    const source = spawn(constants.names.nut_sapling, at(0.5, 0.5), { force: "neutral" });
+    register_due(source, game.tick + 1000);
     const replaced = spawn(constants.names.nut_sapling, at(12.5, 0.5), { force: "neutral", raise_built: true });
-    storage.saplings.get(1)!.mature_tick = game.tick + 1000;
 
     surface().clone_area({
       source_area: area_around(ORIGIN, 2),
@@ -899,6 +911,8 @@ describe("runtime cloned entities", () => {
     for (const [, entry] of storage.saplings) {
       assert.equal(game.tick + 1000, entry.mature_tick);
     }
+    // The task of the sapling that is gone must not stay.
+    assert.equal(2, table_size(storage.delayed_tasks));
     assert.is_true(source.valid);
   });
 
@@ -917,7 +931,7 @@ describe("runtime cloned entities", () => {
     const clone = spawn(constants.names.nut_sapling, at(6, 0), { force: "neutral" });
     source.destroy();
 
-    handler_of(defines.events.on_entity_cloned)({ source, destination: clone });
+    handler_of(defines.events.on_entity_cloned)({ source, destination: clone, tick: game.tick });
 
     assert.same(clone.position, only_entry(storage.saplings).position);
   });
@@ -1030,11 +1044,7 @@ describe("runtime teleported entities", () => {
   } as const)) {
     it(`keeps the growth of a tree that moves: ${name}`, () => {
       const tree = spawn(name, at(3.5, 0.5), { force: "neutral" });
-      storage[table_name] = by_id({
-        surface_index: surface().index,
-        position: tree.position,
-        mature_tick: game.tick + 1000,
-      });
+      register_due(tree, game.tick + 1000);
 
       move(tree, at(9.5, 0.5));
 
@@ -1044,6 +1054,7 @@ describe("runtime teleported entities", () => {
           surface_index: surface().index,
           position: at(9.5, 0.5),
           mature_tick: game.tick + 1000,
+          task_id: 2,
         },
         entry,
       );
@@ -1543,19 +1554,52 @@ describe("runtime map and research events", () => {
   });
 });
 
+/** The trees that the region of ORIGIN counted last, without a new count. */
+function counted(): { dirty: boolean | undefined; nut_trees: number | undefined; picked: number | undefined } {
+  const { dirty, nut_tree_count, harvested_nut_tree_count } = raw_region(ORIGIN);
+  return { dirty, nut_trees: nut_tree_count, picked: harvested_nut_tree_count };
+}
+
 describe("runtime tick", () => {
   before_each(prepare);
   after_each(restore);
 
   it("brings back a mined nut tree when its replacement is due", () => {
-    storage.pending_entity_replacements = [
-      { surface_index: surface().index, position: at(3, 0), name: constants.names.nut_tree_harvested, due_tick: 1000 },
-    ];
+    const { tick } = game;
+    harvest(at(3, 0), tick + 9);
 
-    run_tick(999);
+    run_tick(tick + 9);
     assert.is_nil(surface().find_entity(constants.names.nut_tree_harvested, at(3, 0)));
-    run_tick(1000);
+    run_tick(tick + 10);
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree_harvested, at(3, 0)));
+  });
+
+  describe("with all regions up to date", () => {
+    before_each(() => {
+      do run_tick(game.tick);
+      while (storage.region_refresh_queue.length > 0);
+      assert.same({ dirty: false, nut_trees: 0, picked: 0 }, counted());
+    });
+
+    it("counts a picked nut tree in its region in the tick in which it takes the place of a mined one", () => {
+      harvest(at(3, 0), game.tick);
+
+      // Without the picked nut tree, the region would lose a tree for a moment, and a survey could show it.
+      run_tick(game.tick + 1);
+
+      assert.same({ dirty: false, nut_trees: 0, picked: 1 }, counted());
+    });
+
+    it("counts a nut tree in its region in the tick in which it grows", () => {
+      register_due(spawn(constants.names.nut_sapling, at(3, 0), { force: "neutral" }), game.tick + 10);
+      register_due(spawn(constants.names.nut_tree_harvested, at(8, 0), { force: "neutral" }), game.tick + 10);
+      report_at(ORIGIN);
+      assert.same({ dirty: false, nut_trees: 0, picked: 1 }, counted());
+
+      run_tick(game.tick + 10);
+
+      assert.same({ dirty: false, nut_trees: 2, picked: 0 }, counted());
+    });
   });
 
   it("runs on a save that has no list of replacements yet", () => {
@@ -1666,7 +1710,6 @@ function run_refresh(): void {
 
 /** What the jobs call. The squirrels have their own list, and squirrels/module_test.ts checks what its jobs call. */
 const JOB_FUNCTIONS: [module_name: string, module: object, functions: string[]][] = [
-  ["habitat", habitat, ["resolve_pending_replacements", "recover_ready_harvested_nut_trees", "mature_ready_saplings"]],
   ["regions", regions, ["refresh_active_regions", "process_queue", "forget_expired_events"]],
   ["selection", selection, ["refresh_locked_squirrel_selections", "refresh_overlays"]],
   ["feeders", feeders, ["sync_registered"]],
@@ -1698,13 +1741,12 @@ describe("runtime order of the repeating jobs", () => {
 
     assert.same(
       [
-        "habitat.resolve_pending_replacements 1200",
+        "delayed_tasks.run_due 1200",
         "regions.refresh_active_regions false",
         "regions.process_queue 3 1200",
         "selection.refresh_locked_squirrel_selections 1200",
         "feeders.sync_registered",
         "selection.refresh_overlays 1200",
-        "delayed_tasks.run_due 1200",
         "squirrels.jobs[0] 1200",
         "squirrels.jobs[1] 1200",
         "squirrels.jobs[2] 1200",
@@ -1712,9 +1754,6 @@ describe("runtime order of the repeating jobs", () => {
         "squirrels.jobs[4] 1200",
         "squirrels.jobs[5] 1200",
         "storage.ensure",
-        "habitat.resolve_pending_replacements 1200",
-        "habitat.recover_ready_harvested_nut_trees 1200",
-        "habitat.mature_ready_saplings 1200",
         "squirrels.forget_expired_targets 1200",
         "incidents.forget_expired_rough_handling 1200",
         "incidents.forget_expired_incidents 1200",
@@ -1733,14 +1772,13 @@ describe("runtime order of the repeating jobs", () => {
 
     assert.same(
       {
+        "delayed_tasks.run_due": 600,
         // In every tick, and in the cleanup.
-        "habitat.resolve_pending_replacements": 601,
         "regions.refresh_active_regions": 601,
         "regions.process_queue": 600,
         "selection.refresh_locked_squirrel_selections": 600,
         "feeders.sync_registered": 40,
         "selection.refresh_overlays": 10,
-        "delayed_tasks.run_due": 600,
         "squirrels.jobs[0]": 600,
         "squirrels.jobs[1]": 2,
         "squirrels.jobs[2]": 600,
@@ -1748,8 +1786,6 @@ describe("runtime order of the repeating jobs", () => {
         "squirrels.jobs[4]": 30,
         "squirrels.jobs[5]": 30,
         "storage.ensure": 1,
-        "habitat.recover_ready_harvested_nut_trees": 1,
-        "habitat.mature_ready_saplings": 1,
         "squirrels.forget_expired_targets": 1,
         "incidents.forget_expired_rough_handling": 1,
         "incidents.forget_expired_incidents": 1,
@@ -1766,18 +1802,18 @@ describe("runtime periodic refresh", () => {
   after_each(restore);
 
   it("grows ready saplings, picked nut trees and mined nut trees", () => {
-    const ready = game.tick;
-    const index = surface().index;
-    spawn(constants.names.nut_sapling, at(3, 0), { force: "neutral" });
-    spawn(constants.names.nut_tree_harvested, at(8, 0), { force: "neutral" });
-    storage.saplings = by_id({ surface_index: index, position: at(3, 0), mature_tick: ready });
-    storage.harvested_nut_trees = by_id({ surface_index: index, position: at(8, 0), mature_tick: ready });
-    storage.next_harvested_nut_tree_id = 2;
-    storage.pending_entity_replacements = [
-      { surface_index: index, position: at(13, 0), name: constants.names.nut_tree_harvested, due_tick: ready },
-    ];
+    const sapling = spawn(constants.names.nut_sapling, at(3, 0), { force: "neutral" });
+    const picked = spawn(constants.names.nut_tree_harvested, at(8, 0), { force: "neutral" });
+    register_due(sapling, game.tick);
+    register_due(picked, game.tick);
+    harvest(at(13, 0), game.tick - 1);
 
+    // The refresh leaves them to their delayed tasks, which run in every tick.
     run_refresh();
+    assert.is_true(sapling.valid);
+    assert.is_true(picked.valid);
+    assert.equal(1, storage.pending_entity_replacements.length);
+    run_tick(game.tick + 1);
 
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(3, 0)));
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(8, 0)));

@@ -57,9 +57,10 @@ function on_configuration_changed(): void {
  * module, so that a test can replace the function.
  */
 export const jobs: readonly Job[] = [
-  // Before the regions, because a tree that comes back marks its region.
+  // Before the regions, because a tree that grows or comes back marks its region. After a harvest, the region would otherwise
+  // count one tree less until the next tick. In an old save, this can run before the job that adds the missing tables.
   every(1, (tick) => {
-    habitat.resolve_pending_replacements(tick);
+    delayed_tasks.run_due(tick);
   }),
   // Before the queue, because it queues the regions around a player who moved.
   every(1, () => {
@@ -79,26 +80,12 @@ export const jobs: readonly Job[] = [
   every(constants.survey_overlay_refresh_interval, (tick) => {
     selection.refresh_overlays(tick);
   }),
-  // In an old save, this can run before the job that adds the missing tables.
-  every(1, (tick) => {
-    delayed_tasks.run_due(tick);
-  }),
   // The package has the reasons for their order.
   ...squirrels.jobs,
 
-  // The cleanup, and the growth of trees. First the missing tables of an old save, which the others need.
+  // The cleanup. First the missing tables of an old save, which the others need.
   every(constants.cleanup_interval, () => {
     storage_lib.ensure();
-  }),
-  // The first job of the list has usually done this already.
-  every(constants.cleanup_interval, (tick) => {
-    habitat.resolve_pending_replacements(tick);
-  }),
-  every(constants.cleanup_interval, (tick) => {
-    habitat.recover_ready_harvested_nut_trees(tick);
-  }),
-  every(constants.cleanup_interval, (tick) => {
-    habitat.mature_ready_saplings(tick);
   }),
   every(constants.cleanup_interval, (tick) => {
     squirrels.forget_expired_targets(tick);
@@ -122,7 +109,7 @@ export const jobs: readonly Job[] = [
 ];
 
 /** The handlers of all delayed tasks. Their order does not count. */
-export const tasks: readonly delayed_tasks.TaskHandler[] = [...retaliation.tasks];
+export const tasks: readonly delayed_tasks.TaskHandler[] = [...habitat.tasks, ...retaliation.tasks];
 
 function on_tick(event: OnTickEvent): void {
   run_due(jobs, event.tick);

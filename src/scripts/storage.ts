@@ -97,9 +97,15 @@ export interface TrackedTree {
   surface_index: uint32;
   position: MapPosition;
   mature_tick: uint32;
+  /** The delayed task that lets it grow. */
+  task_id: uint32;
 }
 
 export interface PendingReplacement {
+  /** Its delayed task finds it with this id. */
+  replacement_id: uint32;
+  /** The delayed task that places the entity. */
+  task_id: uint32;
   surface_index: uint32;
   position: MapPosition;
   name: string;
@@ -548,6 +554,9 @@ export interface SquirrelSelectionLock {
  * together with its surface. Saves hold the names and the data, so a change needs a migration.
  */
 export interface TaskData {
+  "habitat.harvested_nut_tree": { surface_index: uint32; tree_id: uint32 };
+  "habitat.replacement": { surface_index: uint32; replacement_id: uint32 };
+  "habitat.sapling": { surface_index: uint32; tree_id: uint32 };
   "retaliation.pin": { surface_index: uint32; feedback_id: uint32 };
   "retaliation.wave": { surface_index: uint32; player_index: uint32 };
 }
@@ -625,6 +634,7 @@ type StoredNumbers = {
   last_refresh_tick: uint32;
   next_sapling_id: uint32;
   next_harvested_nut_tree_id: uint32;
+  next_entity_replacement_id: uint32;
   next_squirrel_id: uint32;
   next_squirrel_stash_id: uint32;
   next_squirrel_incident_id: uint32;
@@ -665,7 +675,7 @@ function drop_by_key_start(name: NameOf<ReadonlyLuaMap<string, unknown>>, is_gon
 }
 
 /** The key says nothing about the surface, and each entry has a surface_index. */
-function drop_by_entry(name: "feeders", is_gone: IsGone): void {
+function drop_by_entry(name: "feeders" | "harvested_nut_trees" | "saplings", is_gone: IsGone): void {
   for (const [key, entry] of storage[name]) {
     if (is_gone(entry.surface_index)) storage[name].delete(key);
   }
@@ -696,8 +706,8 @@ type DropEntries<Name> = (name: Name, is_gone: IsGone) => void;
 const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   regions: drop_by_key,
   seeded_chunks: drop_by_key,
-  saplings: keep,
-  harvested_nut_trees: keep,
+  saplings: drop_by_entry,
+  harvested_nut_trees: drop_by_entry,
   pending_entity_replacements: drop_from_list,
   force_tutorials: keep,
   feeders: drop_by_entry,
@@ -732,6 +742,7 @@ const NUMBERS: StoredNumbers = {
   last_refresh_tick: 0,
   next_sapling_id: 1,
   next_harvested_nut_tree_id: 1,
+  next_entity_replacement_id: 1,
   next_squirrel_id: 1,
   next_squirrel_stash_id: 1,
   next_squirrel_incident_id: 1,
