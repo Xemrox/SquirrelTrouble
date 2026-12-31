@@ -166,9 +166,20 @@ test("all referenced assets of this mod resolve to real files", () => {
   checkAssetReferences(collectAssetReferences().filter(isOwnAsset), null);
 });
 
+/** The headless Factorio is enough for all other tests, but it has the prototypes of the base game without the images. */
+function isHeadless(): boolean {
+  const configured = readEnv()["FACTORIO_PATH"];
+  return configured !== undefined && fs.existsSync(path.resolve(path.dirname(configured), "../../data/base/info.json"));
+}
+
 // GitHub Actions has no Factorio install. Everywhere else, a missing install is an error.
 const factorioRoot = findFactorioRoot();
-const skip = process.env["CI"] && !factorioRoot ? "no Factorio install" : false;
+function findSkipReason(): string | false {
+  if (factorioRoot) return false;
+  if (isHeadless()) return "the headless Factorio has no images";
+  return process.env["CI"] ? "no Factorio install" : false;
+}
+const skip = findSkipReason();
 
 test("all referenced assets of the base game and other mods resolve to real files", { skip }, () => {
   checkAssetReferences(
