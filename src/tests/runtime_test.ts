@@ -320,6 +320,55 @@ describe("runtime entity creation", () => {
     assert.is_nil(storage.force_tutorials.get(player().force.index));
   });
 
+  const SCRIPTED_TREES: Record<string, Action> = {
+    script_raised_built: () => {
+      spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), { raise_built: true, force: "neutral" });
+    },
+    // The game makes no ghost of a tree, but another mod can raise the event itself.
+    script_raised_revive: () => {
+      const tree = spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), { force: "neutral" });
+      script.raise_script_revive({ entity: tree });
+    },
+  };
+  for (const [event, place_tree] of pairs(SCRIPTED_TREES)) {
+    it(`lets a picked nut tree that a script places become a nut tree after the usual time: ${event}`, () => {
+      const is_dirty = dirties_region(place_tree);
+
+      const entry = only_entry(storage.harvested_nut_trees);
+      assert.equal(surface().index, entry.surface_index);
+      assert.same(at(3.5, 0.5), entry.position);
+      assert.is_true(is_dirty);
+
+      const ready = game.tick + constants.nut_tree_harvest_regrowth_time;
+      assert.equal(0, habitat.recover_ready_harvested_nut_trees(ready - 1));
+      assert.equal(1, habitat.recover_ready_harvested_nut_trees(ready));
+      assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(3.5, 0.5)));
+      assert.equal(0, table_size(storage.harvested_nut_trees));
+    });
+  }
+
+  it("shows no hint about saplings for a picked nut tree", () => {
+    const tree = spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), { force: "neutral" });
+
+    const messages = player_messages.during(() => {
+      handler_of(defines.events.on_built_entity)({ entity: tree, player_index: player().index });
+    });
+
+    assert.same({}, messages);
+  });
+
+  it("does nothing for another tree that a script places", () => {
+    const is_dirty = dirties_region(() => {
+      for (const [index, name] of ["tree-01", constants.names.nut_tree].entries()) {
+        spawn(name, at(3.5 + 4 * index, 0.5), { raise_built: true, force: "neutral" });
+      }
+    });
+
+    assert.is_false(is_dirty);
+    assert.equal(0, table_size(storage.saplings));
+    assert.equal(0, table_size(storage.harvested_nut_trees));
+  });
+
   it("tracks a feeder that a script revives from its ghost", () => {
     const ghost = surface().create_entity({
       name: "entity-ghost",

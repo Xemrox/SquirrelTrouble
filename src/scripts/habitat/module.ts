@@ -61,11 +61,15 @@ export const on_research_finished: (this: void, research: LuaTechnology | undefi
 export const kind: EntityKind = {
   matches: of_type(["tree"]),
   built(tree, event) {
-    // A picked nut tree that a script places does not grow back yet: #118. The regions count the other trees themselves.
-    if (tree.name !== names.nut_sapling) return;
-
-    lifecycle.register_sapling(tree, game.tick);
-    tutorials.maybe_show_sapling_hint(event.player_index);
+    // The regions count the other trees themselves.
+    if (tree.name === names.nut_sapling) {
+      lifecycle.register_sapling(tree, game.tick);
+      tutorials.maybe_show_sapling_hint(event.player_index);
+    } else if (tree.name === names.nut_tree_harvested) {
+      // Another mod placed it, because our own code raises no event. Its growth starts from the beginning.
+      lifecycle.register_harvested_nut_tree(tree, game.tick);
+      regions.mark_dirty(tree.surface.index, tree.position);
+    }
   },
   removed(tree, event) {
     const mined =
