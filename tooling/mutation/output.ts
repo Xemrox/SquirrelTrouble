@@ -120,33 +120,46 @@ export class OutputReader {
     // Nothing of the mod runs between the events of skipped tests.
     if (event.type === "testSkipped" || event.type === "testTodo") return;
     const inTest = this.last.type === "testStarted" || this.last.type === "stepStarted";
-    for (const place of this.findPlaces(event, inTest)) {
-      for (const id of this.pending) {
-        this.reading.reached.set(id, (this.reading.reached.get(id) ?? new Set()).add(place));
-      }
-    }
-    this.pending = [];
+    this.addReached(this.findPlaces(event, inTest));
     this.last = event;
 
-    if (event.type === "testPassed") {
-      const { path, source } = event.test!;
-      const ms = this.now() - this.startedAt;
-      this.reading.passed.push({ path, file: source?.file ?? "", ms, steps: this.steps });
-      this.steps = 0;
-    } else if (!inTest) {
-      this.reading.otherSteps = Math.max(this.reading.otherSteps, this.steps);
-      this.steps = 0;
-    }
+    if (event.type === "testPassed") this.addPassed(event.test!);
+    else if (!inTest) this.reading.otherSteps = Math.max(this.reading.otherSteps, this.takeSteps());
     if (event.type === "testStarted") {
       this.lastTest = event.test!.path;
       this.startedAt = this.now();
     }
-    const errors = event.errors ?? (event.error === undefined ? [] : [event.error]);
-    const name = (event.test ?? event.block)?.path || "Loading the tests";
-    if (errors.length > 0) {
-      this.reading.failures.push(`${name}: ${errors.join("\n")}`);
-      this.reading.failed ??= name;
+    this.addFailure(event);
+  }
+
+  /** The changes that were reached since the last event belong to these tests or groups of tests. */
+  private addReached(places: string[]): void {
+    for (const id of this.pending) {
+      const known = this.reading.reached.get(id) ?? new Set();
+      for (const place of places) known.add(place);
+      this.reading.reached.set(id, known);
     }
+    this.pending = [];
+  }
+
+  private addPassed({ path, source }: NonNullable<TestEvent["test"]>): void {
+    const ms = this.now() - this.startedAt;
+    this.reading.passed.push({ path, file: source?.file ?? "", ms, steps: this.takeSteps() });
+  }
+
+  /** Returns the number of steps, and starts to count again. */
+  private takeSteps(): number {
+    const { steps } = this;
+    this.steps = 0;
+    return steps;
+  }
+
+  private addFailure({ test, block, errors, error }: TestEvent): void {
+    const found = errors ?? (error === undefined ? [] : [error]);
+    if (found.length === 0) return;
+    const name = (test ?? block)?.path || "Loading the tests";
+    this.reading.failures.push(`${name}: ${found.join("\n")}`);
+    this.reading.failed ??= name;
   }
 
   /** Returns the tests, or the group of tests, in which the mod ran since the last event. */
