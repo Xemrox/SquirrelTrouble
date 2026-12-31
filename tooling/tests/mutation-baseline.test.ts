@@ -238,6 +238,10 @@ test("a TypeScript module keeps its excuses like a Lua script, and a ported Lua 
   assert.equal(findHarmless(read()[T], other), undefined);
 });
 
+test("an entry without a list of survivors excuses nothing", () => {
+  assert.equal(findHarmless({ score: 85 }, SURVIVOR), undefined);
+});
+
 test("an endless loop in a TypeScript module does not make its score uncertain", (t) => {
   const T = "src/scripts/a.ts";
   assert.equal(inFolder(t).update([results(T, 85, { timedOut: 60 })], [T]), "Updated 1 of 1 scripts");

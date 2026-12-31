@@ -146,6 +146,28 @@ test("measures both kinds of coverage in two checkouts, writes the record, and d
   assert.deepEqual(fs.readdirSync(root).toSorted(), ["record.json", "template"]);
 });
 
+test("collects the metrics with the script of the checkout", async (t) => {
+  const { options } = createLuaVersion(t);
+  const { collect: _, ...others } = options;
+  const prepare = async (name: string) => {
+    const checkout = await options.prepare(name);
+    fs.mkdirSync(path.join(checkout.repo, "scripts"));
+    // The tool refuses a checkout with changed files.
+    fs.appendFileSync(path.join(checkout.repo, ".git/info/exclude"), "/scripts/\n");
+    const metrics = JSON.stringify({ ...METRICS, sha: options.commit });
+    fs.writeFileSync(
+      path.join(checkout.repo, "scripts/collect-metrics.js"),
+      `console.log(${JSON.stringify(metrics)});`,
+    );
+    return checkout;
+  };
+
+  const record = await main({ ...others, prepare });
+
+  assert.equal(record.commit, options.commit);
+  assert.equal(record.total.functions, METRICS.details.length);
+});
+
 test("keeps the old record when something is wrong", async (t) => {
   type Options = ReturnType<typeof createLuaVersion>["options"];
   // Each of these spoils one thing.

@@ -733,6 +733,17 @@ test("a weak tool or a weak change in it fails the check, and the baseline can e
   assert.equal((await runCheck([], { [TOOL_A]: [7] }, change, baseline)).exitCode, 0);
 });
 
+test("the check can load the baseline of the repo", async () => {
+  const exitCode = await main([TOOL_A], {
+    find: () => ({ [TOOL_A]: [] }),
+    tools: [TOOL_A],
+    measureTool: async () => [toolResults[TOOL_A]],
+    hash: () => "same",
+    out: { log: () => {}, error: () => {} },
+  });
+  assert.equal(exitCode, 0);
+});
+
 test("a tool without a result fails the check, and the other tools are still measured", async () => {
   const { exitCode, measured, output } = await runCheck(
     [],
