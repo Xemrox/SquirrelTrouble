@@ -1,8 +1,9 @@
 // Behavioral tests for scripts/surface_data.ts. The game deletes and clears real surfaces that have a history, so its own
 // events start the removal.
 
-import type { LuaSurface, uint32 } from "factorio:runtime";
+import type { LuaEntity, LuaSurface, uint32 } from "factorio:runtime";
 import * as constants from "../scripts/constants";
+import * as feeders from "../scripts/feeders/module";
 import * as regions from "../scripts/regions/module";
 import * as retaliation from "../scripts/retaliation/module";
 import * as squirrels from "../scripts/squirrels/module";
@@ -11,6 +12,8 @@ import * as surface_data from "../scripts/surface_data";
 
 const POSITION = { x: 5, y: 5 };
 const MISSING_SURFACE_INDEX = 9999;
+// No entity of the game has this unit number.
+const MISSING_FEEDER_NUMBER = 999999999;
 const DEATHS = 3;
 
 /** The history that needs no entity, so it can also belong to a surface that does not exist. */
@@ -43,6 +46,19 @@ function add_squirrel_with_loot(surface: LuaSurface): uint32 {
   record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
   assert.is_not_nil(stash_ops.ensure_stash(record, record.carrying, POSITION));
   return squirrel_id;
+}
+
+/** The event of the built entity creates the record. */
+function add_stocked_feeder(surface: LuaSurface): LuaEntity {
+  const feeder = surface.create_entity({
+    name: constants.names.feeder,
+    position: POSITION,
+    force: "player",
+    raise_built: true,
+  })!;
+  feeder.insert({ name: constants.names.nut, count: 5 });
+  assert.is_not_nil(storage.feeders.get(feeder.unit_number!));
+  return feeder;
 }
 
 /** The surface index of an entry, when it is a table that has one. */
@@ -170,17 +186,58 @@ describe("surface data", () => {
     });
   });
 
+  const ways_to_lose: { name: string; lose: (this: void, surface: LuaSurface) => void }[] = [
+    { name: "deleted", lose: (surface) => game.delete_surface(surface) },
+    { name: "cleared", lose: (surface) => surface.clear() },
+  ];
+
+  for (const { name, lose } of ways_to_lose) {
+    it(`removes the feeders of a ${name} surface, and marks no region for them`, () => {
+      async(200);
+      const interval = constants.feeder_visual_update_interval;
+      // Right after an update of the feeders, so that the next one cannot hide the records that the event left.
+      after_ticks(interval - (game.tick % interval) + 1, () => {
+        const lost = create_surface("lost");
+        const kept = create_surface("kept");
+        const { index } = lost;
+        add_stocked_feeder(lost);
+        const kept_number = add_stocked_feeder(kept).unit_number!;
+        feeders.sync_registered();
+        lose(lost);
+
+        after_ticks(2, () => {
+          assert.same([], tables_with_data(index));
+
+          after_ticks(interval + 1, () => {
+            assert.same([], tables_with_data(index));
+            assert.equal(5, storage.feeders.get(kept_number)!.nut_count);
+            assert.is_not_nil(storage.regions.get(kept.index));
+            done();
+          });
+        });
+      });
+    });
+  }
+
   it("removes the data of a surface that was deleted before this version", () => {
     const kept = create_surface("kept");
     add_history(kept.index);
+    const kept_number = add_stocked_feeder(kept).unit_number!;
     const before = tables_with_data(kept.index);
     add_history(MISSING_SURFACE_INDEX);
-    assert.is_true(tables_with_data(MISSING_SURFACE_INDEX).length >= 7);
+    storage.feeders.set(MISSING_FEEDER_NUMBER, {
+      surface_index: MISSING_SURFACE_INDEX,
+      position: POSITION,
+      nut_count: 5,
+      stocked: true,
+    });
+    assert.is_true(tables_with_data(MISSING_SURFACE_INDEX).length >= 8);
 
     surface_data.remove_of_missing_surfaces();
 
     assert.same([], tables_with_data(MISSING_SURFACE_INDEX));
     assert.same(before, tables_with_data(kept.index));
+    assert.is_not_nil(storage.feeders.get(kept_number));
     assert.is_true(noted_deaths(kept.index) > 0);
   });
 

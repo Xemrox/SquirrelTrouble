@@ -629,6 +629,13 @@ function drop_by_key_start(name: NameOf<ReadonlyLuaMap<string, unknown>>, is_gon
   }
 }
 
+/** The key says nothing about the surface, and each entry has a surface_index. */
+function drop_by_entry(name: "feeders", is_gone: IsGone): void {
+  for (const [key, entry] of storage[name]) {
+    if (is_gone(entry.surface_index)) storage[name].delete(key);
+  }
+}
+
 /** The table is a list, and each entry has a surface_index. */
 function drop_from_list(name: NameOf<{ surface_index: uint32 }[]>, is_gone: IsGone): void {
   const lists: Record<typeof name, { surface_index: uint32 }[]> = storage;
@@ -651,7 +658,7 @@ const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   harvested_nut_trees: keep,
   pending_entity_replacements: drop_from_list,
   force_tutorials: keep,
-  feeders: keep,
+  feeders: drop_by_entry,
   squirrels: keep,
   squirrel_stashes: drop_by_key,
   squirrel_region_activity: drop_by_key,

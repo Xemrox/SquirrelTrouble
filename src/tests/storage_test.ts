@@ -271,6 +271,7 @@ describe("storage of a save", () => {
         regions: {},
         seeded_chunks: {},
         pending_entity_replacements: {},
+        feeders: {},
         squirrel_stashes: {},
         squirrel_region_activity: {},
         squirrel_target_cooldowns: { "502": 800 },
