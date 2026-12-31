@@ -61,20 +61,34 @@ test("gets only the commit itself, and not the history before it", async (t) => 
   assert.equal(git(repo, "rev-list", "--count", "HEAD"), "1");
 });
 
-// A small program takes the place of pnpm, so that the test needs no network.
-test("installs the packages of the lock file", { skip: process.platform === "win32" }, async (t) => {
-  const { root, options } = createSource(t);
-  const { prepare: _, ...defaults } = options;
+/** Puts a small program in the place of pnpm, so that a test needs no network. It writes each argument to a line of its own. */
+function replacePnpm(t: TestContext, root: string): void {
   const programs = path.join(root, "programs");
   fs.mkdirSync(programs);
-  fs.writeFileSync(path.join(programs, "pnpm"), '#!/bin/sh\necho "$@" > ../arguments\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(programs, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$@" > ../arguments\n', { mode: 0o755 });
   const before = process.env["PATH"];
   t.after(() => (process.env["PATH"] = before));
   process.env["PATH"] = `${programs}${path.delimiter}${before}`;
+}
+
+test("installs the packages of the lock file", { skip: process.platform === "win32" }, async (t) => {
+  const { root, options } = createSource(t);
+  const { prepare: _, ...defaults } = options;
+  replacePnpm(t, root);
 
   const { parent } = await prepareCheckout("a", defaults);
 
-  assert.match(fs.readFileSync(path.join(parent, "arguments"), "utf8"), /^install --frozen-lockfile\b/);
+  assert.match(fs.readFileSync(path.join(parent, "arguments"), "utf8"), /^install\n--frozen-lockfile\n/);
+});
+
+test("pnpm gets an argument with spaces in one piece", { skip: process.platform === "win32" }, async (t) => {
+  const { root, options } = createSource(t);
+  const checkout = await prepareCheckout("a", options);
+  replacePnpm(t, root);
+
+  await runIn(checkout, "pnpm", "run", "two words; $HOME");
+
+  assert.equal(fs.readFileSync(path.join(checkout.parent, "arguments"), "utf8"), "run\ntwo words; $HOME\n");
 });
 
 test("gets the commit from origin when a shallow clone does not contain it", async (t) => {
@@ -87,17 +101,30 @@ test("gets the commit from origin when a shallow clone does not contain it", asy
   assert.equal(fs.readFileSync(path.join(repo, "version"), "utf8"), "old");
 });
 
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+
 test("removes checkouts that are older than a day", async (t) => {
   const { options } = createSource(t);
   const { parent } = await prepareCheckout("a", options);
   const { parent: recent } = await prepareCheckout("a", options);
-  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
-  fs.utimesSync(parent, old, old);
+  fs.utimesSync(parent, hoursAgo(25), hoursAgo(25));
+  fs.utimesSync(recent, hoursAgo(23), hoursAgo(23));
 
   await prepareCheckout("b", options);
 
   assert.equal(fs.existsSync(parent), false);
   assert.equal(fs.existsSync(recent), true);
+});
+
+test("goes on when another run deletes its checkout during the cleanup", async (t) => {
+  const { root, options } = createSource(t);
+  fs.mkdirSync(options.folder);
+  // The folder lists this link, but nothing is behind it. A junction needs no special rights on Windows.
+  fs.symlinkSync(path.join(root, "deleted"), path.join(options.folder, "gone"), "junction");
+
+  const { repo } = await prepareCheckout("a", options);
+
+  assert.equal(fs.readFileSync(path.join(repo, "version"), "utf8"), "old");
 });
 
 test("refuses a checkout with another commit or with changed files", async (t) => {
