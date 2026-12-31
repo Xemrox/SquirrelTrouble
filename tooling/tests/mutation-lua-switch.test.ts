@@ -264,8 +264,9 @@ function runWith(active: string | undefined, name: string, ...values: unknown[])
   };
   const chunk = luaparse.parse(body, { luaVersion: "5.2", comments: false });
   const code = `(${parameters}) => ${writeBlock(chunk.body)}`;
-  const result: unknown = vm.runInNewContext(code, globals)(...values);
-  return [result, ...calls];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the code is a function
+  const start = vm.runInNewContext(code, globals) as (...given: unknown[]) => unknown;
+  return [start(...values), ...calls];
 }
 
 test("an expression evaluates only the chosen part, also when its value is nil or false", () => {

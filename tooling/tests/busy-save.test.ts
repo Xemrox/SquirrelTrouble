@@ -202,20 +202,21 @@ test("plays the save as a server with a copy of the mod", async (t) => {
   assert.ok(!fs.existsSync(path.join(mod, "busy-save")));
   const game = path.join(root, "game");
   assert.match(fs.readFileSync(path.join(game, "config.ini"), "utf8"), /^write-data=.*game$/m);
-  const { mods } = JSON.parse(fs.readFileSync(path.join(game, "mods/mod-list.json"), "utf8"));
-  assert.deepEqual(
-    Object.fromEntries(mods.map((entry: Record<string, unknown>) => [entry["name"], entry["enabled"]])),
-    {
-      base: true,
-      squirrel_madness: true,
-      "elevated-rails": false,
-      quality: false,
-      recycler: false,
-      "space-age": false,
-    },
+  const { mods } = JSON.parse<{ mods: { name: string; enabled: boolean }[] }>(
+    fs.readFileSync(path.join(game, "mods/mod-list.json"), "utf8"),
   );
+  assert.deepEqual(Object.fromEntries(mods.map(({ name, enabled }) => [name, enabled])), {
+    base: true,
+    squirrel_madness: true,
+    "elevated-rails": false,
+    quality: false,
+    recycler: false,
+    "space-age": false,
+  });
   // Nobody else can find or join the game, and it runs without a player.
-  const settings = JSON.parse(fs.readFileSync(path.join(game, "server.json"), "utf8"));
+  const settings = JSON.parse<{ visibility: object; auto_pause: boolean }>(
+    fs.readFileSync(path.join(game, "server.json"), "utf8"),
+  );
   assert.deepEqual([settings.visibility, settings.auto_pause], [{ public: false, lan: false }, false]);
   assert.deepEqual(starts[0]?.args, serverArguments(game));
   const minutes = (starts[0]?.limit ?? 0) / 60_000;

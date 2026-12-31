@@ -71,62 +71,7 @@ const instrumented = (code: string) => ({
   },
 });
 
-test("a change that TypeScriptToLua cannot translate is left out, with the reason", (t) => {
-  const { build, read } = createMod(t);
-  const leftOut = build(BAD);
-  assert.deepEqual([...leftOut.keys()].toSorted(), ["1", "3"]);
-  assert.match(leftOut.get("1")!, /RegularExpressionLiteral/);
-  assert.match(read(), /mutation_active\("2"\)[^]*mutation_active\("0"\)/);
-});
-
-test("a change with a warning of the compiler is in the build", (t) => {
-  const { build, read } = createMod(t);
-  const code = 'export function f(count: number) { if ((__changes("0", count), count > 0)) { return 1; } return 2; }';
-  assert.deepEqual(
-    [...build(code + "\nexport const g = (count: number) => { if (count) { return 1; } return 2; };")],
-    [],
-  );
-  assert.match(read(), /mutation_active\("0"\)/);
-});
-
-test("a build without the changes stops the command", (t) => {
-  assert.throws(() => createMod(t).build("export const a = 1;"), /does not contain the changes/);
-});
-
-test("an error outside of the changes stops the command", (t) => {
-  const { build } = createMod(t);
-  assert.throws(() => build("export const a = /x/;"), /not because of a single change[^]*a\.ts/);
-});
-
-test("the code with the changes gets a line for each operand, like the normal build", (t) => {
-  const { build, read } = createMod(t);
-  build('export const f = (a: boolean, b: boolean) => a &&\n  (__changes("0", !b), b);');
-  assert.match(read(), /a and\n/);
-});
-
-test("each module is translated beside the normal code of the others, so it has the same Lua code as alone", async (t) => {
-  // With this change of the type in a.ts, the `+` in b.ts would add numbers.
-  const [first, second] = ['export const name = () => (__changes("0", 1), 2);', 'import { name } from "./a";\n'];
-  const code = `${second}export const twice = (__changes("1", 1), name() + name());`;
-  const [both, alone] = [createMod(t), createMod(t)];
-  both.build(first);
-  assert.equal(fs.existsSync(path.join(both.mod, "scripts/b.lua")), false);
-  both.build(code, "b");
-  alone.build(code, "b");
-  assert.match(both.read("b"), /name\(\) \.\. .*name\(\)/);
-  assert.equal(both.read("b"), alone.read("b"));
-});
-
-test("the changes can use each helper function of TypeScriptToLua", (t) => {
-  const { build, mod } = createMod(t);
-  build('export const a = (list: number[]) => (__changes("0", list.reverse()), list);');
-  const library = fs.readFileSync(path.join(mod, "lualib_bundle.lua"), "utf8");
-  for (const name of ["__TS__ArrayReverse", "__TS__ArraySort"]) assert.ok(library.includes(name), name);
-});
-
-test("a module that is not part of the mod is an error", (t) => {
-  assert.throws(() => createMod(t).build("export const a = 1;", "missing"), /does not contain .*missing\.ts/);
-});
+// These tests need no compiler, so they are fast. They come first, because a mutation test ends at the first failure.
 
 const moduleOf = (name: string, count: number) => ({
   file: `src/scripts/${name}.ts`,
@@ -277,6 +222,63 @@ test("a new run removes the folders of runs that were killed long ago, and no ot
     fs.readdirSync(parent).toSorted(),
     [running, other, created].map((name) => path.basename(name)).toSorted(),
   );
+});
+
+test("a change that TypeScriptToLua cannot translate is left out, with the reason", (t) => {
+  const { build, read } = createMod(t);
+  const leftOut = build(BAD);
+  assert.deepEqual([...leftOut.keys()].toSorted(), ["1", "3"]);
+  assert.match(leftOut.get("1")!, /RegularExpressionLiteral/);
+  assert.match(read(), /mutation_active\("2"\)[^]*mutation_active\("0"\)/);
+});
+
+test("a change with a warning of the compiler is in the build", (t) => {
+  const { build, read } = createMod(t);
+  const code = 'export function f(count: number) { if ((__changes("0", count), count > 0)) { return 1; } return 2; }';
+  assert.deepEqual(
+    [...build(code + "\nexport const g = (count: number) => { if (count) { return 1; } return 2; };")],
+    [],
+  );
+  assert.match(read(), /mutation_active\("0"\)/);
+});
+
+test("a build without the changes stops the command", (t) => {
+  assert.throws(() => createMod(t).build("export const a = 1;"), /does not contain the changes/);
+});
+
+test("an error outside of the changes stops the command", (t) => {
+  const { build } = createMod(t);
+  assert.throws(() => build("export const a = /x/;"), /not because of a single change[^]*a\.ts/);
+});
+
+test("the code with the changes gets a line for each operand, like the normal build", (t) => {
+  const { build, read } = createMod(t);
+  build('export const f = (a: boolean, b: boolean) => a &&\n  (__changes("0", !b), b);');
+  assert.match(read(), /a and\n/);
+});
+
+test("each module is translated beside the normal code of the others, so it has the same Lua code as alone", async (t) => {
+  // With this change of the type in a.ts, the `+` in b.ts would add numbers.
+  const [first, second] = ['export const name = () => (__changes("0", 1), 2);', 'import { name } from "./a";\n'];
+  const code = `${second}export const twice = (__changes("1", 1), name() + name());`;
+  const [both, alone] = [createMod(t), createMod(t)];
+  both.build(first);
+  assert.equal(fs.existsSync(path.join(both.mod, "scripts/b.lua")), false);
+  both.build(code, "b");
+  alone.build(code, "b");
+  assert.match(both.read("b"), /name\(\) \.\. .*name\(\)/);
+  assert.equal(both.read("b"), alone.read("b"));
+});
+
+test("the changes can use each helper function of TypeScriptToLua", (t) => {
+  const { build, mod } = createMod(t);
+  build('export const a = (list: number[]) => (__changes("0", list.reverse()), list);');
+  const library = fs.readFileSync(path.join(mod, "lualib_bundle.lua"), "utf8");
+  for (const name of ["__TS__ArrayReverse", "__TS__ArraySort"]) assert.ok(library.includes(name), name);
+});
+
+test("a module that is not part of the mod is an error", (t) => {
+  assert.throws(() => createMod(t).build("export const a = 1;", "missing"), /does not contain .*missing\.ts/);
 });
 
 const EVENT = "FACTORIO-TEST-EVENT:";
@@ -484,7 +486,7 @@ async function startFactorioTest(t: TestContext, start: (attempt: number) => obj
   const run = createData({ factorio: "factorio", signal: stop.signal }, folder, "mod", factorioTest);
   const message = await run.then(
     () => "started",
-    (error: Error) => error.message,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
   return { attempts, message };
 }

@@ -117,7 +117,7 @@ function createGame(t: TestContext, lines: string[], ending: keyof typeof ENDING
     run,
     /** Also false after a game that hangs was not stopped. */
     isStarted: () => fs.existsSync(started),
-    started: (): Started => JSON.parse(fs.readFileSync(started, "utf8")),
+    started: () => JSON.parse<Started>(fs.readFileSync(started, "utf8")),
   };
 }
 
