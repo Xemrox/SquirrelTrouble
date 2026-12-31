@@ -34,7 +34,11 @@ export const kind: EntityKind = {
     // The population refills itself. Without raise_destroy, no incident, no grief and no loot follows.
     clone.destroy();
   },
-  moved: { nothing_because: "The record holds the entity, so it still finds the squirrel, which goes on from there." },
+  moved: {
+    nothing_because:
+      "The record holds the entity, so the squirrel goes on from there, and later walks back to its home. " +
+      "The game cannot move a squirrel to another surface.",
+  },
 };
 
 function on_squirrel_damaged(event: OnEntityDamagedEvent): void {

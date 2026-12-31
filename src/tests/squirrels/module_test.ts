@@ -1,12 +1,14 @@
 // Behavioral tests for scripts/squirrels/module.ts: the game loop over all squirrels and regions.
 // decisions_test.ts covers what a single squirrel does.
 
-import type { LuaPlayer } from "factorio:runtime";
+import type { LuaEntity, LuaPlayer, MapPosition } from "factorio:runtime";
 import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as squirrels from "../../scripts/squirrels/module";
+import * as modes from "../../scripts/squirrels/modes";
 import * as stash from "../../scripts/squirrels/stash";
+import type { SquirrelRecord } from "../../scripts/storage";
 import * as scene from "../scene";
 import { change_mode } from "./records";
 import * as theft_scene from "./theft_scene";
@@ -228,5 +230,102 @@ describe("squirrel death", () => {
     });
 
     assert.equal(1, corpses.length);
+  });
+});
+
+function beside_belt(dx: number, dy: number): MapPosition {
+  return { x: BELT_ORIGIN.x + dx, y: BELT_ORIGIN.y + dy };
+}
+
+/** A stash with something in it, so that it stays also when no squirrel wants it. */
+function place_stash(position: MapPosition): LuaEntity {
+  const entity = theft_scene.place(constants.names.stash, position);
+  entity.insert({ name: "copper-plate", count: 1 });
+  const coord = regions.position_to_region_coord(position);
+  stash.register_stash(entity, coord.x, coord.y);
+  return entity;
+}
+
+/** A squirrel that brings three iron plates to the stash. */
+function send_to(target: LuaEntity): SquirrelRecord {
+  const [, record] = theft_scene.spawn_squirrel();
+  record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
+  modes.start_retreat(record, record.entity, game.tick);
+  assert.equal(target, record.target!.entity);
+  return record;
+}
+
+function move(entity: LuaEntity, position: MapPosition): void {
+  assert.is_true(entity.teleport(position, undefined, true));
+}
+
+/** Waits until the squirrel has no loot any more. */
+function expect_loot_in(record: SquirrelRecord, target: LuaEntity): void {
+  async(1200);
+  on_tick(() => {
+    if (record.carrying) return undefined;
+
+    assert.equal(3, target.get_item_count("iron-plate"));
+    done();
+    return false;
+  });
+}
+
+describe("squirrels.module with a stash that another mod moves", () => {
+  before_each(theft_scene.set_up);
+  after_each(theft_scene.tear_down);
+
+  it("lets a squirrel on its way bring its loot to the new place in its region", () => {
+    const moved = place_stash(beside_belt(10.5, 0.5));
+    const record = send_to(moved);
+
+    move(moved, beside_belt(10.5, 20.5));
+
+    assert.same(moved.position, record.destination);
+    expect_loot_in(record, moved);
+  });
+
+  for (const [direction, destination] of pairs({ east: beside_belt(60.5, 0.5), south: beside_belt(10.5, 60.5) })) {
+    it(`lets a squirrel on its way bring its loot to another stash when its stash leaves the region: ${direction}`, () => {
+      const moved = place_stash(beside_belt(10.5, 0.5));
+      const other = place_stash(beside_belt(-5.5, 10.5));
+      const record = send_to(moved);
+
+      move(moved, destination);
+
+      assert.equal(other, record.target!.entity);
+      assert.same(other.position, record.destination);
+      expect_loot_in(record, other);
+    });
+  }
+
+  it("lets a squirrel on its way start a stash when its only stash leaves the region", () => {
+    const moved = place_stash(beside_belt(10.5, 0.5));
+    const record = send_to(moved);
+
+    move(moved, theft_scene.CHEST_ORIGIN);
+
+    const started = record.target!.entity;
+    assert.not_equal(moved, started);
+    expect_loot_in(record, started);
+  });
+
+  it("does not disturb the squirrels that do something else", () => {
+    const moved = place_stash(beside_belt(10.5, 0.5));
+    const fleeing = send_to(moved);
+    change_mode(fleeing, "flee");
+    const other = place_stash(beside_belt(-5.5, 10.5));
+    stash.set_record_stash(fleeing, 1);
+    const elsewhere = send_to(moved);
+    stash.set_record_stash(elsewhere, 2);
+    modes.start_retreat(elsewhere, elsewhere.entity, game.tick);
+    assert.equal(other, elsewhere.target!.entity);
+    // A new walk would set the time again.
+    elsewhere.action_due_tick = 1;
+
+    move(moved, beside_belt(10.5, 20.5));
+
+    assert.equal("flee", fleeing.mode);
+    assert.equal(1, elsewhere.action_due_tick);
   });
 });

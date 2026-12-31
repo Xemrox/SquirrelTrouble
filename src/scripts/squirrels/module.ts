@@ -23,6 +23,7 @@ import type { SquirrelDebugReport, SquirrelTargetReport } from "./debug";
 import * as decisions from "./decisions";
 import * as flee from "./flee";
 import * as lifecycle from "./lifecycle";
+import * as modes from "./modes";
 import * as placeholder_ops from "./placeholder";
 import * as population_ops from "./population";
 import * as record_ops from "./record";
@@ -175,6 +176,13 @@ export const selection_overlay_state: (
   tick?: uint32,
 ) => SquirrelOverlayState | undefined = view_ops.selection_overlay_state;
 
+/** The squirrels on their way to the stash walk to its new place, or to another stash when it left their region. */
+function redirect_squirrels(stash_id: uint32, tick: uint32): void {
+  update_each_squirrel((record, entity) => {
+    if (record.mode === "retreat" && record.stash_id === stash_id) modes.start_retreat(record, entity, tick);
+  }, tick);
+}
+
 export const stash_kind: EntityKind = {
   matches: named([constants.names.stash]),
   built: { nothing_because: "The squirrel that creates a stash registers it. The mod does not use other stashes." },
@@ -184,7 +192,12 @@ export const stash_kind: EntityKind = {
     const coord = regions.position_to_region_coord(clone.position);
     stash_ops.register_stash(clone, coord.x, coord.y);
   },
-  moved: { nothing_because: "A gap: the record keeps the old position and region, #119." },
+  moved(stash, event) {
+    // From now on, it belongs to the region where it stands.
+    const coord = regions.position_to_region_coord(stash.position);
+    const stash_id = stash_ops.move_stash(stash, event.old_surface_index, coord.x, coord.y);
+    if (stash_id !== undefined) redirect_squirrels(stash_id, event.tick);
+  },
 };
 
 /** The belts on which squirrels sit. The placeholder that holds their place must not go to anybody. */

@@ -1,6 +1,6 @@
 import type { BoundingBox, int32, LuaEntity, LuaInventory, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
-import type { CarriedItems, SquirrelRecord } from "../storage";
+import type { CarriedItems, ForestStash, SquirrelRecord } from "../storage";
 import * as position_util from "../util/position";
 import * as position_ops from "./position";
 import * as storage_ops from "./storage";
@@ -59,19 +59,24 @@ export function available_region_stashes(surface_index: uint32, region_x: int32,
   return matches;
 }
 
-export function register_stash(entity: LuaEntity | undefined, region_x: int32, region_y: int32): uint32 | undefined {
-  if (!(entity && entity.valid)) return undefined;
-
-  const stash_id = storage_ops.next_stash_id();
-  storage_ops.get_surface_stashes(entity.surface.index).set(stash_id, {
+function store_stash(stash_id: uint32, entity: LuaEntity, region_x: int32, region_y: int32): void {
+  const surface_index = entity.surface.index;
+  storage_ops.get_surface_stashes(surface_index).set(stash_id, {
     stash_id,
     entity,
-    surface_index: entity.surface.index,
+    surface_index,
     region_x,
     region_y,
     position: position_ops.clone(entity.position),
   });
-  storage_ops.get_region_stash_entry(entity.surface.index, region_x, region_y).ids.set(stash_id, true);
+  storage_ops.get_region_stash_entry(surface_index, region_x, region_y).ids.set(stash_id, true);
+}
+
+export function register_stash(entity: LuaEntity | undefined, region_x: int32, region_y: int32): uint32 | undefined {
+  if (!(entity && entity.valid)) return undefined;
+
+  const stash_id = storage_ops.next_stash_id();
+  store_stash(stash_id, entity, region_x, region_y);
   return stash_id;
 }
 
@@ -98,12 +103,9 @@ export function recount_stash_targets(): void {
   storage.squirrel_stash_target_counts = target_counts;
 }
 
-export function unregister_stash(surface_index: uint32, stash_id: uint32): void {
-  const stash = storage_ops.get_surface_stashes(surface_index).get(stash_id);
-  if (!stash) return;
-
+/** The table of the surface holds the stash. */
+function remove_from_surface(surface_index: uint32, stash_id: uint32, stash: ForestStash): void {
   storage_ops.get_surface_stashes(surface_index).delete(stash_id);
-  storage_ops.get_stash_target_counts().delete(stash_id);
 
   const region_entry = storage_ops.get_region_stash_entry(surface_index, stash.region_x, stash.region_y);
   region_entry.ids.delete(stash_id);
@@ -112,6 +114,35 @@ export function unregister_stash(surface_index: uint32, stash_id: uint32): void 
     const region_key = storage_ops.region_key(stash.region_x, stash.region_y);
     storage_ops.get_surface_stashes_by_region(surface_index).delete(region_key);
   }
+}
+
+export function unregister_stash(surface_index: uint32, stash_id: uint32): void {
+  const stash = storage_ops.get_surface_stashes(surface_index).get(stash_id);
+  if (!stash) return;
+
+  remove_from_surface(surface_index, stash_id, stash);
+  storage_ops.get_stash_target_counts().delete(stash_id);
+}
+
+/**
+ * For a stash that another mod moved. It now belongs to the given region, and keeps its id. Returns the id, or nil when the
+ * mod does not know the stash.
+ */
+export function move_stash(
+  entity: LuaEntity,
+  old_surface_index: uint32,
+  region_x: int32,
+  region_y: int32,
+): uint32 | undefined {
+  for (const [stash_id, stash] of storage_ops.get_surface_stashes(old_surface_index)) {
+    if (stash.entity === entity) {
+      remove_from_surface(old_surface_index, stash_id, stash);
+      store_stash(stash_id, entity, region_x, region_y);
+      return stash_id;
+    }
+  }
+
+  return undefined;
 }
 
 export function stash_can_accept(entity: LuaEntity, item_stack: CarriedItems | undefined): boolean | undefined {
@@ -213,7 +244,9 @@ export function ensure_stash(
     record.stash_id !== undefined
       ? storage_ops.get_surface_stashes(record.surface_index).get(record.stash_id)
       : undefined;
-  const preferred_entity = preferred && target_ops.resolve_entity_reference(preferred.entity);
+  // Another mod can move the stash to another region. Then it belongs to the squirrels there.
+  const is_in_region = preferred && preferred.region_x === record.region_x && preferred.region_y === record.region_y;
+  const preferred_entity = is_in_region ? target_ops.resolve_entity_reference(preferred.entity) : undefined;
   if (preferred_entity && stash_can_accept(preferred_entity, item_stack)) return preferred_entity;
 
   const region_stashes = available_region_stashes(record.surface_index, record.region_x, record.region_y);

@@ -935,6 +935,45 @@ function move(entity: LuaEntity, position: MapPosition): void {
   assert.is_true(entity.teleport(position, undefined, true));
 }
 
+/** The regions that list the stash, as `surface:x,y`. */
+function regions_with_stash(stash_id: uint32): string[] {
+  const places: string[] = [];
+  for (const [surface_index, by_region] of storage.squirrel_stashes_by_region) {
+    for (const [key, { ids }] of by_region) {
+      if (ids.has(stash_id)) places.push(`${surface_index}:${key}`);
+    }
+  }
+  return places;
+}
+
+/** Checks that the mod knows the stash where it stands, and nowhere else. */
+function assert_known_in_place(stash: LuaEntity, stash_id: uint32): void {
+  const surface_index = stash.surface.index;
+  const coord = regions.position_to_region_coord(stash.position);
+  for (const [index, stashes] of storage.squirrel_stashes) {
+    assert.equal(index === surface_index, stashes.has(stash_id));
+  }
+  assert.same(
+    {
+      stash_id,
+      entity: stash,
+      surface_index,
+      region_x: coord.x,
+      region_y: coord.y,
+      position: stash.position,
+    },
+    storage.squirrel_stashes.get(surface_index)!.get(stash_id),
+  );
+  assert.same([`${surface_index}:${coord.x},${coord.y}`], regions_with_stash(stash_id));
+}
+
+/** The stash belongs to the region where it stands. */
+function spawn_stash(position: MapPosition): LuaMultiReturn<[stash: LuaEntity, stash_id: uint32]> {
+  const stash = spawn(constants.names.stash, position, { force: "neutral" });
+  const coord = regions.position_to_region_coord(position);
+  return $multi(stash, stash_ops.register_stash(stash, coord.x, coord.y)!);
+}
+
 describe("runtime teleported entities", () => {
   before_each(prepare);
   after_each(restore);
@@ -1017,6 +1056,58 @@ describe("runtime teleported entities", () => {
       assert.is_true(entry.mature_tick >= game.tick + constants.nut_tree_harvest_regrowth_time);
     });
   }
+
+  for (const [distance, destination] of pairs({ "one tile": at(4.5, 0.5), "one region": at(70.5, 0.5) })) {
+    it(`keeps track of a stash that moves by ${distance}`, () => {
+      const [stash, stash_id] = spawn_stash(at(3.5, 0.5));
+      const [, other_id] = spawn_stash(at(3.5, 5.5));
+      stash.insert({ name: "iron-plate", count: 7 });
+
+      move(stash, destination);
+
+      assert.same(destination, stash.position);
+      assert_known_in_place(stash, stash_id);
+      assert.equal(7, stash.get_item_count("iron-plate"));
+      assert.equal(1, regions_with_stash(other_id).length);
+    });
+  }
+
+  it("leaves a stash alone that moves when the mod did not know it", () => {
+    const [stash, stash_id] = spawn_stash(at(3.5, 0.5));
+
+    move(spawn(constants.names.stash, at(3.5, 5.5), { force: "neutral" }), at(9.5, 5.5));
+
+    assert_known_in_place(stash, stash_id);
+    assert.equal(1, table_size(storage.squirrel_stashes.get(surface().index)!));
+  });
+
+  // The game moves no stash to another surface yet: teleport() raises an error. So the test puts the entity there itself.
+  it("keeps track of a stash that is on another surface after the event, and its squirrel takes another one", () => {
+    const [old_entity, stash_id] = spawn_stash(at(3.5, 0.5));
+    const [, squirrel_id] = spawn_squirrel(at(5, 5));
+    const record = storage.squirrels.get(squirrel_id)!;
+    stash_ops.set_record_stash(record, stash_id);
+    const stash = scene.create_second_surface(ORIGIN).create_entity({
+      name: constants.names.stash,
+      position: at(70.5, 0.5),
+      force: "neutral",
+    })!;
+    storage.squirrel_stashes.get(surface().index)!.get(stash_id)!.entity = stash;
+    old_entity.destroy();
+
+    handler_of(defines.events.script_raised_teleported)({
+      entity: stash,
+      old_surface_index: surface().index,
+      old_position: at(3.5, 0.5),
+      tick: game.tick,
+    });
+
+    assert_known_in_place(stash, stash_id);
+    const new_stash = stash_ops.ensure_stash(record, { name: "iron-plate", count: 3 });
+    assert.equal(surface(), new_stash!.surface);
+    assert.not_equal(stash_id, record.stash_id);
+    assert.is_nil(storage.squirrel_stash_target_counts.get(stash_id));
+  });
 
   it("still knows a stash and a squirrel that move", () => {
     const stash = spawn(constants.names.stash, at(3.5, 0.5), { force: "neutral" });
@@ -1236,7 +1327,11 @@ describe("runtime event filters", () => {
       events.on_entity_cloned,
       ["type tree", ...belts, ...feeder_names, `name ${names.stash}`, ...all_squirrels],
     ],
-    ["script_raised_teleported", events.script_raised_teleported, ["type tree", ...feeder_names]],
+    [
+      "script_raised_teleported",
+      events.script_raised_teleported,
+      ["type tree", ...feeder_names, `name ${names.stash}`],
+    ],
     ["on_entity_damaged", events.on_entity_damaged, hurt_squirrels],
   ];
 

@@ -40,7 +40,7 @@ The old entity goes away without an event. Does anything still point to it: reco
 
 - Does old state go away: fear, target, goal, ride?
 - Does it change from the index of the old region to that of the new one?
-- What if another mod moves it? Event: `script_raised_teleported`. Answer `moved` in its [description](factorio-guidelines.md#kinds-of-entities). It needs a reaction when its record holds a position.
+- What if another mod moves it? Event: `script_raised_teleported`. Answer `moved` in its [description](factorio-guidelines.md#kinds-of-entities). It needs a reaction when its record holds a position. In 2.1.28, `teleport()` moves only players, characters, cars and spidertrons to another surface, and raises an error for all others. So other mods clone them there and destroy the original.
 - Squirrels only: does it stay when no player is near? `remove_distant_squirrels` skips only records with `relocated`.
 
 ## It is removed or disappears, or you store data about it
