@@ -7,6 +7,7 @@ import { setTimeout } from "node:timers/promises";
 import { OutputReader } from "../mutation/output.ts";
 import type { Game, Run } from "../mutation/game.ts";
 import {
+  createData,
   createTranslator,
   createFolder as createRunFolder,
   findGroups,
@@ -26,9 +27,9 @@ function createFolder(t: TestContext): string {
   return folder;
 }
 
-const write = (file: string, content: string, mode?: number) => {
+const write = (file: string, content: string) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content, { mode });
+  fs.writeFileSync(file, content);
 };
 
 /** A small mod with two modules. */
@@ -471,37 +472,55 @@ test("a stopped build is reported as stopped, and not as a build that failed", a
   await assert.rejects(run.measure([A]), /Stopped by SIGINT/);
 });
 
-test("FactorioTest gets several attempts to start, and then the command fails with its output", async (t) => {
+/** Starts FactorioTest until it works. `start` gets the number of the attempt. */
+async function startFactorioTest(t: TestContext, start: (attempt: number) => object, stop = new AbortController()) {
+  const folder = createFolder(t);
   let attempts = 0;
-  const factorioTest = () => ({ status: 1, stdout: "too slow\n", stderr: `attempt ${++attempts}` });
-  const { runs, measure } = createRun(t, { programs: { factorioTest } });
-  await assert.rejects(measure([A]), /FactorioTest does not start:\ntoo slow\nattempt 5$/);
-  assert.deepEqual(runs, []);
+  const factorioTest = () => {
+    const started = { ...STARTED, ...start(++attempts) };
+    if (started.status === 0) fs.mkdirSync(path.join(folder, "data/mods/squirrel_madness"));
+    return started;
+  };
+  const run = createData({ factorio: "factorio", signal: stop.signal }, folder, "mod", factorioTest);
+  const message = await run.then(
+    () => "started",
+    (error: Error) => error.message,
+  );
+  return { attempts, message };
+}
+
+test("FactorioTest gets several attempts to start, and then the command fails with its output", async (t) => {
+  assert.deepEqual(await startFactorioTest(t, (attempt) => ({ status: attempt === 5 ? 0 : 1 })), {
+    attempts: 5,
+    message: "started",
+  });
+  assert.deepEqual(
+    await startFactorioTest(t, (attempt: number) => ({
+      status: 1,
+      stdout: "too slow\n",
+      stderr: `attempt ${attempt}`,
+    })),
+    {
+      attempts: 5,
+      message: "FactorioTest does not start:\ntoo slow\nattempt 5",
+    },
+  );
 });
 
 test("a stopped FactorioTest does not start again", async (t) => {
-  let attempts = 0;
-  const run = createRun(t, {
-    programs: {
-      factorioTest: () => {
-        attempts++;
-        run.stop.abort(new Error("Stopped by SIGINT"));
-        return { status: null, stdout: "", stderr: "" };
-      },
-    },
-  });
-  await assert.rejects(run.measure([A]), /Stopped by SIGINT/);
-  assert.equal(attempts, 1);
+  const stop = new AbortController();
+  const interrupt = () => {
+    stop.abort(new Error("Stopped by SIGINT"));
+    return { status: null };
+  };
+  assert.deepEqual(await startFactorioTest(t, interrupt, stop), { attempts: 1, message: "Stopped by SIGINT" });
 });
 
 test("a FactorioTest that cannot run at all is an error at once", async (t) => {
-  let attempts = 0;
-  const factorioTest = () => {
-    attempts++;
-    return { ...STARTED, error: new Error("spawn ENOENT") };
-  };
-  await assert.rejects(createRun(t, { programs: { factorioTest } }).measure([A]), /spawn ENOENT/);
-  assert.equal(attempts, 1);
+  assert.deepEqual(await startFactorioTest(t, () => ({ status: null, error: new Error("spawn ENOENT") })), {
+    attempts: 1,
+    message: "spawn ENOENT",
+  });
 });
 
 test("a change that TypeScriptToLua cannot translate is in the output and in the result, but does not count", async (t) => {

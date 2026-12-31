@@ -163,8 +163,8 @@ function addSwitch(mod: string): void {
 }
 
 /** Lets FactorioTest create a data directory with everything except our mod. */
-async function createData(
-  { factorio, signal }: Options,
+export async function createData(
+  { factorio, signal }: Pick<Options, "factorio" | "signal">,
   folder: string,
   mod: string,
   factorioTest: Programs["factorioTest"],
@@ -445,7 +445,7 @@ async function measureIn(
   const modules = await translateModules(folder, files, translate, options, stop.signal);
   if (modules.length === 0) return;
 
-  const data = await createData({ ...options, signal: stop.signal }, folder, normal, programs.factorioTest);
+  const data = await createData({ factorio, signal: stop.signal }, folder, normal, programs.factorioTest);
   const setup: Setup = { factorio, data, folder };
   const runAll = async (mods: string[]) => {
     const games = new Map<string, Game>();
