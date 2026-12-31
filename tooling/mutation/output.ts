@@ -82,7 +82,7 @@ export class OutputReader {
 
   add(line: string): void {
     if (line.startsWith(EVENT)) {
-      const event: TestEvent = JSON.parse(line.slice(EVENT.length));
+      const event = JSON.parse<TestEvent>(line.slice(EVENT.length));
       this.addEvent(event);
     } else if (line.startsWith(SWITCH)) this.addMessage(line.slice(SWITCH.length));
     else if (line.startsWith(RESULT)) this.isPassed = line === `${RESULT}passed`;
