@@ -113,7 +113,7 @@ export interface ForceTutorials {
   wildlife_diversion_hint?: boolean;
 }
 
-// From scripts/feeders/module.
+// From scripts/feeders/records.
 
 export interface FeederRecord {
   surface_index: uint32;

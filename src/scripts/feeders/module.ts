@@ -1,16 +1,14 @@
-import type { BoundingBox, LuaEntity, LuaSurface, MapPosition, uint32, uint64 } from "factorio:runtime";
+import type { LuaEntity, LuaSurface, MapPosition, uint32, uint64 } from "factorio:runtime";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
 import type { FeederRecord } from "../storage";
 import * as position_util from "../util/position";
 import * as coverage from "./coverage";
-import type { FeederCredit } from "./coverage";
 import * as inventory_ops from "./inventory";
 import * as nut_overlay from "./nut_overlay";
+import * as records from "./records";
 
 // The functions themselves, so that a call through this module costs nothing more.
-export const region_credit: (this: void, surface: LuaSurface, area: BoundingBox) => FeederCredit =
-  coverage.region_credit;
 export const find_protecting_feeder: (
   this: void,
   surface_index: uint32,
@@ -26,34 +24,15 @@ function find_feeder_at(surface: LuaSurface, position: MapPosition): LuaEntity |
   })[0];
 }
 
-function upsert_record(entity: LuaEntity, nuts: uint32): FeederRecord | undefined {
-  if (entity.unit_number === undefined) return undefined;
-
-  const previous = storage.feeders.get(entity.unit_number);
-  const record: FeederRecord = {
-    surface_index: entity.surface.index,
-    position: position_util.clone(entity.position),
-    nut_count: nuts,
-    stocked: inventory_ops.is_stocked(nuts),
-    nuts_drawing: previous && previous.nuts_drawing,
-  };
-  storage.feeders.set(entity.unit_number, record);
-  return record;
-}
-
-function is_feeder(entity: LuaEntity): boolean {
-  return entity.valid && inventory_ops.is_feeder_name(entity.name);
-}
-
 export function is_feeder_entity(entity: LuaEntity | undefined): boolean | undefined {
-  return entity && is_feeder(entity);
+  return entity && records.is_feeder(entity);
 }
 
 export function register(entity: LuaEntity | undefined): FeederRecord | undefined {
-  if (!(entity && is_feeder(entity))) return undefined;
+  if (!(entity && records.is_feeder(entity))) return undefined;
 
   regions.mark_dirty(entity.surface.index, entity.position);
-  return upsert_record(entity, inventory_ops.get_nut_count(entity));
+  return records.upsert_record(entity, inventory_ops.get_nut_count(entity));
 }
 
 /** Takes the feeder or its unit number. */
@@ -106,25 +85,6 @@ export function rebuild_tracking(surface_index?: uint32): void {
   }
 }
 
-export function sync_entity(
-  entity: LuaEntity | undefined,
-): LuaMultiReturn<[entity: LuaEntity | undefined, changed_visual: boolean, changed_stocked: boolean]> {
-  if (!(entity && is_feeder(entity))) return $multi(undefined, false, false);
-
-  const record = entity.unit_number !== undefined ? storage.feeders.get(entity.unit_number) : undefined;
-  const nuts = inventory_ops.get_nut_count(entity);
-  let stocked_before = inventory_ops.is_stocked(nuts);
-  if (record) stocked_before = record.stocked;
-
-  const stocked_after = inventory_ops.is_stocked(nuts);
-  const current = upsert_record(entity, nuts);
-  const changed_visual = current !== undefined && nut_overlay.sync(current, entity, inventory_ops.shows_nuts(nuts));
-
-  if (stocked_before !== stocked_after) regions.mark_dirty(entity.surface.index, entity.position);
-
-  return $multi(entity, changed_visual, stocked_before !== stocked_after);
-}
-
 /** Returns how many feeders changed their look. */
 export function sync_registered(surface_index?: uint32): uint32 {
   const unit_numbers: uint64[] = [];
@@ -147,7 +107,7 @@ export function sync_registered(surface_index?: uint32): uint32 {
           storage.feeders.set(entity.unit_number, storage.feeders.get(entity.unit_number) ?? record);
         }
 
-        const [, changed_visual] = sync_entity(entity);
+        const [, changed_visual] = records.sync_entity(entity);
         if (changed_visual) changed += 1;
       }
     }
@@ -156,14 +116,14 @@ export function sync_registered(surface_index?: uint32): uint32 {
   return changed;
 }
 
-export interface FeederDebugState {
+export interface FeederOverlayState {
   name: string;
   nut_count: uint32;
   stocked: boolean;
   inventory_size: uint32;
 }
 
-export function debug_state(surface_index: uint32, position: MapPosition): FeederDebugState | undefined {
+export function overlay_state(surface_index: uint32, position: MapPosition): FeederOverlayState | undefined {
   const surface = game.surfaces[surface_index];
   if (!surface) return undefined;
 

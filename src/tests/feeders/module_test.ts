@@ -14,6 +14,7 @@ import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as inventory_ops from "../../scripts/feeders/inventory";
 import * as feeders from "../../scripts/feeders/module";
+import * as records from "../../scripts/feeders/records";
 import * as regions from "../../scripts/regions/module";
 import type { FeederRecord } from "../../scripts/storage";
 
@@ -158,45 +159,6 @@ describe("feeders.module tracking", () => {
     assert.is_true(region.dirty);
   });
 
-  it("sync_entity marks the region dirty when an empty feeder is refilled", () => {
-    const feeder = new_feeder();
-    feeders.register(feeder);
-    const region = regions.mark_dirty(surface().index, ORIGIN);
-    region.dirty = false;
-    feeder.get_inventory(defines.inventory.chest)!.insert({ name: NUT, count: constants.stocked_feeder_threshold });
-
-    const [, , stocked_changed] = feeders.sync_entity(feeder);
-
-    assert.is_true(stocked_changed);
-    assert.is_true(region.dirty);
-  });
-
-  it("sync_entity leaves the region alone while an empty feeder stays below the stock threshold", () => {
-    const feeder = new_feeder();
-    feeders.register(feeder);
-    const region = regions.mark_dirty(surface().index, ORIGIN);
-    region.dirty = false;
-    feeder.insert({ name: NUT, count: constants.stocked_feeder_threshold - 1 });
-
-    const [entity, changed_visual, changed_stocked] = feeders.sync_entity(feeder);
-
-    assert.equal(feeder, entity);
-    assert.is_true(changed_visual);
-    assert.is_false(changed_stocked);
-    assert.is_false(region.dirty);
-  });
-
-  it("sync_entity adds the record of a feeder that has none", () => {
-    const feeder = new_feeder();
-    feeder.insert({ name: NUT, count: constants.stocked_feeder_threshold });
-
-    const [, changed_visual, changed_stocked] = feeders.sync_entity(feeder);
-
-    assert.is_true(changed_visual);
-    assert.is_false(changed_stocked);
-    assert.is_true(record_of(feeder)!.stocked);
-  });
-
   it("unregister ignores a feeder without a record, an unknown number, and nothing", () => {
     const known = new_feeder();
     feeders.register(known);
@@ -214,7 +176,7 @@ describe("feeders.module tracking", () => {
     const chest = new_feeder("wooden-chest");
 
     assert.is_nil(feeders.register(chest));
-    const [entity, changed_visual, changed_stocked] = feeders.sync_entity(chest);
+    const [entity, changed_visual, changed_stocked] = records.sync_entity(chest);
     assert.is_nil(entity);
     assert.is_false(changed_visual);
     assert.is_false(changed_stocked);
@@ -261,7 +223,7 @@ describe("feeders.module tracking", () => {
     const feeder = new_feeder();
     feeder.insert({ name: NUT, count: constants.feeder_visual_stock_threshold });
     feeders.register(feeder);
-    feeders.sync_entity(feeder);
+    records.sync_entity(feeder);
     const drawing = record_of(feeder)!.nuts_drawing;
 
     feeders.sync_registered(surface().index);
@@ -303,11 +265,11 @@ describe("feeders.module tracking", () => {
 
       assert.same(
         { name: constants.names.feeder, nut_count: 0, stocked: false, inventory_size: wooden_size },
-        feeders.debug_state(surface().index, ORIGIN),
+        feeders.overlay_state(surface().index, ORIGIN),
       );
       assert.same(
         { name: constants.names.steel_feeder, nut_count: 0, stocked: false, inventory_size: steel_size },
-        feeders.debug_state(surface().index, STEEL_POSITION),
+        feeders.overlay_state(surface().index, STEEL_POSITION),
       );
     });
 
@@ -317,13 +279,13 @@ describe("feeders.module tracking", () => {
 
       assert.same(
         { name: constants.names.feeder, nut_count: 0, stocked: false, inventory_size: 0 },
-        feeders.debug_state(surface().index, ORIGIN),
+        feeders.overlay_state(surface().index, ORIGIN),
       );
     });
 
     it("returns nothing for a place without a feeder and for a surface that does not exist", () => {
-      assert.is_nil(feeders.debug_state(surface().index, ORIGIN));
-      assert.is_nil(feeders.debug_state(surface().index + 1000, ORIGIN));
+      assert.is_nil(feeders.overlay_state(surface().index, ORIGIN));
+      assert.is_nil(feeders.overlay_state(surface().index + 1000, ORIGIN));
     });
   });
 });

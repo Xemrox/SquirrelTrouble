@@ -1,5 +1,5 @@
-// Behavioral tests for scripts/feeders/coverage.ts through the feeders module
-// interface: region credit for an area and the protection check for a position.
+// Behavioral tests for scripts/feeders/coverage.ts: region credit for an area, and
+// through the feeders module interface the protection check for a position.
 
 import type { BoundingBox, LuaEntity, MapPosition, uint32 } from "factorio:runtime";
 import { set_up, surface, tear_down } from "../scene";
@@ -35,7 +35,7 @@ describe("feeders coverage", () => {
     spawn_feeder(constants.names.steel_feeder, { x: ORIGIN.x + 4, y: ORIGIN.y }, 20);
     spawn_feeder(constants.names.feeder, { x: ORIGIN.x + 8, y: ORIGIN.y }, 19);
 
-    const credit = feeders.region_credit(surface(), {
+    const credit = coverage.region_credit(surface(), {
       left_top: { x: ORIGIN.x - 10, y: ORIGIN.y - 10 },
       right_bottom: { x: ORIGIN.x + 20, y: ORIGIN.y + 10 },
     });
@@ -61,7 +61,7 @@ describe("feeders coverage", () => {
     it("gives the default region credit", () => {
       spawn_feeder(constants.names.steel_feeder, ORIGIN, constants.stocked_feeder_threshold);
 
-      const credit = feeders.region_credit(surface(), {
+      const credit = coverage.region_credit(surface(), {
         left_top: { x: ORIGIN.x - 10, y: ORIGIN.y - 10 },
         right_bottom: { x: ORIGIN.x + 10, y: ORIGIN.y + 10 },
       });
@@ -100,7 +100,7 @@ describe("feeders coverage", () => {
     assert.equal(others, feeder.insert({ name: constants.names.nut, count: others, quality: "quality-unknown" }));
 
     assert.equal(feeder, feeders.find_protecting_feeder(surface().index, { x: ORIGIN.x + 2, y: ORIGIN.y }));
-    const credit = feeders.region_credit(surface(), {
+    const credit = coverage.region_credit(surface(), {
       left_top: { x: ORIGIN.x - 10, y: ORIGIN.y - 10 },
       right_bottom: { x: ORIGIN.x + 10, y: ORIGIN.y + 10 },
     });

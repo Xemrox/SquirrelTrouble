@@ -18,7 +18,7 @@ const view = lifecycle.new({
   storage_key: "feeder_selection_overlays",
   matches: feeders.is_feeder_entity,
   describe(_, feeder) {
-    const feeder_state = feeders.debug_state(feeder.surface.index, feeder.position);
+    const feeder_state = feeders.overlay_state(feeder.surface.index, feeder.position);
     if (!feeder_state) return undefined;
 
     const { stocked } = feeder_state;

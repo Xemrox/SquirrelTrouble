@@ -120,7 +120,7 @@ function create_commands() {
       return feeders.sync_registered(surface_index);
     },
     debug_get_feeder_state(surface_index: uint32, x: number, y: number) {
-      return feeders.debug_state(surface_index, { x, y });
+      return feeders.overlay_state(surface_index, { x, y });
     },
     debug_show_feeder_overlay(player_index: PlayerIndex, surface_index: uint32, x: number, y: number) {
       const player = game.get_player(player_index);
