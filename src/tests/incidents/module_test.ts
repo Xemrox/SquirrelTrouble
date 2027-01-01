@@ -9,6 +9,7 @@ import * as constants from "../../scripts/constants";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";
 import * as relocation from "../../scripts/relocation";
+import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
 import type { Incident, RelocationCandidate, RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import * as theft_scene from "../squirrels/theft_scene";
@@ -444,14 +445,14 @@ describe("incidents", () => {
     player().selected = squirrel_entity;
     selection.update_for_player(player(), game.tick);
     assert.equal(squirrel_entity, player().selected);
-    assert.is_not_nil(selection.squirrel.lock_state(player().index));
+    assert.is_not_nil(selection_debug.squirrel.lock_state(player().index));
     player().teleport(position);
 
     after_ticks(3, () => {
       const snapshot = squirrels.snapshot(squirrel_id);
       const after = fresh_region_report(position);
       const { selected } = player();
-      const lock = selection.squirrel.lock_state(player().index);
+      const lock = selection_debug.squirrel.lock_state(player().index);
       player().teleport(start_position);
 
       assert.is_not_nil(snapshot);

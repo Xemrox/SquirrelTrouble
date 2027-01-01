@@ -21,7 +21,7 @@ export const kind: EntityKind = {
   matches: named(squirrel_entity_name_list),
   built: { nothing_because: "Only the mod creates squirrels, and it adds the record itself." },
   removed(squirrel, event) {
-    selection.squirrel.clear_entity(squirrel);
+    selection.clear_squirrel(squirrel);
 
     if (event.name === defines.events.on_entity_died) {
       const player = player_from_actor(event.cause);

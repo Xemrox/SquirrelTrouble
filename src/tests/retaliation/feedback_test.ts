@@ -22,8 +22,8 @@ import * as constants from "../../scripts/constants";
 import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";
-import * as feedback from "../../scripts/retaliation/feedback";
-import * as waves from "../../scripts/retaliation/waves";
+import * as retaliation_debug from "../../scripts/retaliation/debug";
+import * as retaliation from "../../scripts/retaliation/module";
 import type { RetaliationFeedback } from "../../scripts/storage";
 import * as theft_scene from "../squirrels/theft_scene";
 import * as death_scene from "./death_scene";
@@ -40,13 +40,13 @@ function add_marker(position: MapPosition, text: string): LuaCustomChartTag {
 
 /** Returns the entry of the pin. */
 function report_death(position: MapPosition): RetaliationFeedback {
-  feedback.notify(surface(), player().force, player().index, new_incident({ position }));
-  const entries = feedback.storage_feedback();
+  retaliation.notify(surface(), player().force, player().index, new_incident({ position }));
+  const entries = retaliation_debug.storage_feedback();
   return entries[entries.length - 1]!;
 }
 
 function report_relocation(target_player: LuaPlayer, squirrel_id?: uint32): void {
-  feedback.notify_relocation(
+  retaliation.notify_relocation(
     target_player,
     squirrel_id,
     new_incident({
@@ -61,7 +61,7 @@ function report_relocation(target_player: LuaPlayer, squirrel_id?: uint32): void
 /** The pin of the only entry, which is a relocation. */
 function relocation_pin(): LuaPin {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the entry of a death has a chart tag
-  return feedback.storage_feedback()[0]!.tag as LuaPin;
+  return retaliation_debug.storage_feedback()[0]!.tag as LuaPin;
 }
 
 /**
@@ -95,7 +95,7 @@ describe("retaliation marks on the map", () => {
 
   it("shows the map around the place of a death", () => {
     assert_charts_around(ORIGIN, (force) => {
-      feedback.notify(surface(), force, undefined, new_incident());
+      retaliation.notify(surface(), force, undefined, new_incident());
     });
   });
 
@@ -108,7 +108,7 @@ describe("retaliation marks on the map", () => {
   });
 
   it("names a player of the force as the author of a death site when the killer is unknown", () => {
-    feedback.notify(surface(), player().force, undefined, new_incident());
+    retaliation.notify(surface(), player().force, undefined, new_incident());
 
     assert.equal(player(), player().force.find_chart_tags(surface())[0]!.last_user);
   });
@@ -158,13 +158,13 @@ describe("retaliation marks on the map", () => {
     async(60);
     const settings = { width: 64, height: 64 } as MapGenSettings;
     const other_surface = game.create_surface(`retaliation-test-${game.tick}`, settings);
-    feedback.notify(
+    retaliation.notify(
       other_surface,
       player().force,
       player().index,
       new_incident({ surface_index: other_surface.index, position: { x: 0, y: 0 } }),
     );
-    assert.equal(1, feedback.storage_feedback().length);
+    assert.equal(1, retaliation_debug.storage_feedback().length);
     game.delete_surface(other_surface);
 
     after_ticks(2, () => {
@@ -183,9 +183,9 @@ describe("retaliation marks on the map", () => {
   it("drops the alert of a nest that is gone", () => {
     const nest = build_nest(from_origin(18, 0));
     const incident = new_incident();
-    incident.revenge_source = waves.escalate(incident).revenge_source;
-    feedback.notify(surface(), player().force, player().index, incident);
-    assert.equal(2, feedback.storage_feedback().length);
+    incident.revenge_source = retaliation.escalate(incident).revenge_source;
+    retaliation.notify(surface(), player().force, player().index, incident);
+    assert.equal(2, retaliation_debug.storage_feedback().length);
     nest.destroy();
 
     assert.equal(0, expire_feedback());
@@ -220,7 +220,7 @@ describe("retaliation marks on the map", () => {
   });
 
   it("keeps the pin of a relocation in view, and names also the region 0,0", () => {
-    feedback.notify_relocation(
+    retaliation.notify_relocation(
       player(),
       undefined,
       new_incident({
@@ -246,7 +246,7 @@ describe("retaliation marks on the map", () => {
       ORIGIN.x + 6,
       ORIGIN.y,
     )!;
-    feedback.notify_relocation(player(), squirrel_id, new_incident({ kind: "relocation" }));
+    retaliation.notify_relocation(player(), squirrel_id, new_incident({ kind: "relocation" }));
 
     const pin = relocation_pin();
     assert.equal("Relocated squirrel", pin.label);
@@ -255,12 +255,12 @@ describe("retaliation marks on the map", () => {
   });
 
   it("pins nothing without a player, an incident, a destination, or for another kind of incident", () => {
-    feedback.notify_relocation(undefined, undefined, new_incident({ kind: "relocation" }));
-    feedback.notify_relocation(player(), undefined, undefined);
-    feedback.notify_relocation(player(), undefined, new_incident({ kind: "relocation" }));
-    feedback.notify_relocation(player(), undefined, new_incident({ destination_position: DESTINATION }));
+    retaliation.notify_relocation(undefined, undefined, new_incident({ kind: "relocation" }));
+    retaliation.notify_relocation(player(), undefined, undefined);
+    retaliation.notify_relocation(player(), undefined, new_incident({ kind: "relocation" }));
+    retaliation.notify_relocation(player(), undefined, new_incident({ destination_position: DESTINATION }));
 
-    assert.equal(0, feedback.storage_feedback().length);
+    assert.equal(0, retaliation_debug.storage_feedback().length);
   });
 
   it("removes all pins with its text that are at most one tile away when its own pin is unknown", () => {
@@ -294,7 +294,7 @@ describe("retaliation marks on the map", () => {
 
     assert.equal(3, expire_feedback(-1));
 
-    const entries = feedback.storage_feedback();
+    const entries = retaliation_debug.storage_feedback();
     assert.equal(0, entries[0]!.incident_id);
     assert.equal(2, entries[1]!.incident_id);
     assert.equal(4, entries[2]!.incident_id);
@@ -317,7 +317,7 @@ function report_all_kinds(): RetaliationFeedback[] {
   build_nest(from_origin(18, 0));
   report_death_at(ORIGIN);
   report_relocation(player());
-  const entries = feedback.storage_feedback();
+  const entries = retaliation_debug.storage_feedback();
   assert.same(
     ["death-site-pin", "revenge-source-alert", "relocation-destination-pin"],
     entries.map(({ kind }) => kind),
@@ -335,16 +335,16 @@ describe("retaliation pin tasks", () => {
     const { expires_tick } = alert!;
 
     delayed_tasks.run_due(expires_tick - 1);
-    feedback.forget_expired(expires_tick - 1);
-    assert.equal(3, feedback.storage_feedback().length);
+    retaliation.forget_expired(expires_tick - 1);
+    assert.equal(3, retaliation_debug.storage_feedback().length);
     for (const pin of pins) assert.is_true(pin.valid);
 
     delayed_tasks.run_due(expires_tick);
     for (const pin of pins) assert.is_false(pin.valid);
-    assert.same([alert], feedback.storage_feedback());
+    assert.same([alert], retaliation_debug.storage_feedback());
 
-    feedback.forget_expired(expires_tick);
-    assert.same([], feedback.storage_feedback());
+    retaliation.forget_expired(expires_tick);
+    assert.same([], retaliation_debug.storage_feedback());
   });
 
   it("do nothing when the entry of their pin is gone", () => {
@@ -355,7 +355,7 @@ describe("retaliation pin tasks", () => {
 
     delayed_tasks.run_due(expires_tick);
 
-    assert.same([kept], feedback.storage_feedback());
+    assert.same([kept], retaliation_debug.storage_feedback());
     assert.is_true(kept.tag!.valid);
   });
 
@@ -363,7 +363,7 @@ describe("retaliation pin tasks", () => {
     const { expires_tick, task_id } = report_death(ORIGIN);
     assert.is_true(storage.delayed_tasks.has(task_id!));
 
-    feedback.forget_expired(expires_tick);
+    retaliation.forget_expired(expires_tick);
 
     assert.is_false(storage.delayed_tasks.has(task_id!));
   });
@@ -378,13 +378,13 @@ describe("retaliation pin tasks", () => {
       async(60);
       const lost = game.create_surface(`lost-${name}-${game.tick}`, { width: 64, height: 64 });
       const surface_index = lost.index;
-      feedback.notify(lost, player().force, player().index, new_incident({ surface_index, position: ON_SMALL_MAP }));
-      feedback.notify_relocation(
+      retaliation.notify(lost, player().force, player().index, new_incident({ surface_index, position: ON_SMALL_MAP }));
+      retaliation.notify_relocation(
         player(),
         undefined,
         new_incident({ surface_index, kind: "relocation", destination_position: ON_SMALL_MAP }),
       );
-      const [death, relocation] = feedback.storage_feedback();
+      const [death, relocation] = retaliation_debug.storage_feedback();
       const pins = [death!.tag!, relocation!.tag!];
       const { expires_tick } = relocation!;
       lose(lost);
@@ -392,13 +392,13 @@ describe("retaliation pin tasks", () => {
       after_ticks(2, () => {
         assert.same({}, storage.delayed_tasks);
         delayed_tasks.run_due(expires_tick);
-        feedback.forget_expired(expires_tick - 1);
-        assert.equal(2, feedback.storage_feedback().length);
+        retaliation.forget_expired(expires_tick - 1);
+        assert.equal(2, retaliation_debug.storage_feedback().length);
         assert.is_true(pins[1]!.valid);
 
-        feedback.forget_expired(expires_tick);
+        retaliation.forget_expired(expires_tick);
 
-        assert.same([], feedback.storage_feedback());
+        assert.same([], retaliation_debug.storage_feedback());
         for (const pin of pins) assert.is_false(pin.valid);
         if (lost.valid) game.delete_surface(lost);
         done();
@@ -420,7 +420,7 @@ describe("retaliation pin tasks", () => {
     storage.delayed_tasks = new LuaMap();
     storage.delayed_task_queue = [];
 
-    feedback.schedule_old_pins();
+    retaliation.schedule_old_pins();
 
     assert.is_nil(alert!.task_id);
     assert.same(
@@ -436,7 +436,7 @@ describe("retaliation pin tasks", () => {
     assert.is_true(pins[1]!.valid);
     delayed_tasks.run_due(tick + 100);
     assert.is_false(pins[1]!.valid);
-    assert.same([alert], feedback.storage_feedback());
+    assert.same([alert], retaliation_debug.storage_feedback());
   });
 });
 
@@ -459,7 +459,7 @@ describe("retaliation pin on a relocated squirrel", () => {
   });
 
   function assert_pinned(): void {
-    assert.is_true(game.tick < feedback.storage_feedback()[0]!.expires_tick);
+    assert.is_true(game.tick < retaliation_debug.storage_feedback()[0]!.expires_tick);
     const pins = player().get_pins();
     assert.equal(1, pins.length);
     const pin = pins[0]!;
@@ -549,10 +549,10 @@ function custom_alerts(): Alert[] {
 
 function report_death_at(position: MapPosition): void {
   const incident = new_incident({ position });
-  const { retaliation_level, revenge_source } = waves.escalate(incident);
+  const { retaliation_level, revenge_source } = retaliation.escalate(incident);
   incident.retaliation_level = retaliation_level;
   incident.revenge_source = revenge_source;
-  feedback.notify(surface(), player().force, player().index, incident);
+  retaliation.notify(surface(), player().force, player().index, incident);
 }
 
 describe("retaliation alerts", () => {
@@ -584,18 +584,18 @@ describe("retaliation alerts", () => {
     report_death_at(ORIGIN);
 
     assert.equal(0, custom_alerts().length);
-    assert.equal(1, feedback.storage_feedback().length);
+    assert.equal(1, retaliation_debug.storage_feedback().length);
   });
 
   it("shows no alert when the nest is gone before the players hear of the death", () => {
     const nest = build_nest(from_origin(18, 0));
     const incident = new_incident();
-    incident.revenge_source = waves.escalate(incident).revenge_source;
+    incident.revenge_source = retaliation.escalate(incident).revenge_source;
     nest.destroy();
     // This one is close, but not where the revenge comes from.
     build_nest(from_origin(28, 0));
 
-    feedback.notify(surface(), player().force, player().index, incident);
+    retaliation.notify(surface(), player().force, player().index, incident);
 
     assert.equal(0, custom_alerts().length);
   });
@@ -677,7 +677,7 @@ describe("retaliation messages", () => {
     const incident = new_incident({ kind, message_key: "message.test" });
     if (level !== undefined) incident.retaliation_level = level;
     with_players(connected_players, culprit, () => {
-      feedback.notify(
+      retaliation.notify(
         surface(),
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
         force as unknown as LuaForce,
@@ -755,10 +755,10 @@ describe("retaliation messages", () => {
 
     with_players([culprit, colleague, stranger], culprit, () => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stand-in has only the functions that the test needs
-      feedback.notify(surface(), force as unknown as LuaForce, culprit.index, incident);
+      retaliation.notify(surface(), force as unknown as LuaForce, culprit.index, incident);
     });
 
-    const entries = feedback.storage_feedback();
+    const entries = retaliation_debug.storage_feedback();
     const kinds = ["death-site-pin", "revenge-source-alert", "death-site-pin", "revenge-source-alert"];
     assert.equal(kinds.length, entries.length);
     for (const index of $range(0, 3)) {
@@ -795,8 +795,8 @@ describe("retaliation messages", () => {
   });
 
   it("removes the mark of a player who is not connected any more", () => {
-    feedback.notify(surface(), player().force, player().index, new_incident());
-    const pin = feedback.storage_feedback()[0]!.tag!;
+    retaliation.notify(surface(), player().force, player().index, new_incident());
+    const pin = retaliation_debug.storage_feedback()[0]!.tag!;
 
     with_players([], undefined, () => {
       assert.equal(0, expire_feedback());

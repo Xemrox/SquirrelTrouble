@@ -136,7 +136,7 @@ export function report_rough_handling(
 
   regions.note_rough_handling(squirrel.surface.index, squirrel.position, 1, tick);
   const active_entity = squirrels.on_hurt(squirrel, tick, player);
-  selection.squirrel.clear_player(player);
+  selection.clear_squirrel_of_player(player);
 
   const { surface } = active_entity;
   const incident = record("rough-handling", surface, active_entity.position, player, tick, {
@@ -206,7 +206,7 @@ export function relocate_selected_squirrel(player: LuaPlayer, tick: uint32): Inc
     return undefined;
   }
 
-  const squirrel_id = squirrels.squirrel_id_for_entity(selection.squirrel.current(player));
+  const squirrel_id = squirrels.squirrel_id_for_entity(selection.selected_squirrel(player));
   if (!squirrels.entity_for_squirrel_id(squirrel_id)) {
     player.print(["message.squirrel-madness-relocation-no-selection"]);
     return undefined;

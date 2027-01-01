@@ -1,4 +1,4 @@
-import type { CustomInputEvent, LuaPlayer, OnSelectedEntityChangedEvent, uint32 } from "factorio:runtime";
+import type { CustomInputEvent, LuaEntity, LuaPlayer, OnSelectedEntityChangedEvent, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import { handlers_of } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
@@ -7,9 +7,14 @@ import type { SelectionView } from "./lifecycle";
 import * as squirrel from "./squirrel";
 import * as survey from "./survey";
 
-export { feeder, squirrel, survey };
-
 const views: SelectionView[] = [survey, feeder, squirrel];
+
+// The functions themselves, so that a call through this module costs nothing more.
+export const selected_squirrel: (this: void, player: LuaPlayer | undefined) => LuaEntity | undefined = squirrel.current;
+/** Ends the selection of a squirrel with its panel and its lock. The overlays of stations and feeders stay. */
+export const clear_squirrel_of_player: (this: void, player: LuaPlayer | undefined) => void = squirrel.clear_player;
+/** Takes the squirrel from all players who see its panel. Call this before the entity goes away. */
+export const clear_squirrel: (this: void, entity: LuaEntity) => void = squirrel.clear_entity;
 
 export function reset(): void {
   survey.clear_all();

@@ -27,6 +27,7 @@ import * as constants from "../../scripts/constants";
 import * as incidents from "../../scripts/incidents/module";
 import * as regions from "../../scripts/regions/module";
 import * as relocation from "../../scripts/relocation";
+import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
 import type { SquirrelSelectionState } from "../../scripts/selection/squirrel";
 import type { RelocationCandidate, SquirrelSelectionLock } from "../../scripts/storage";
@@ -130,13 +131,13 @@ describe("selection squirrel panel and overlays", () => {
     const technology = player().force.technologies[constants.technologies.wildlife_relocation]!;
     relocation_researched = technology.researched;
     technology.researched = false;
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     set_up(ORIGIN);
   });
 
   after_each(() => {
     remove_field(player(), "selected");
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     player().teleport({ x: 0, y: 0 }, surface());
     tear_down();
     player().force.technologies[constants.technologies.wildlife_relocation]!.researched = relocation_researched;
@@ -154,7 +155,7 @@ describe("selection squirrel panel and overlays", () => {
     assert.is_not_nil(snapshot);
     assert.is_not_nil(overlay);
 
-    const panel = selection.squirrel.state(player().index);
+    const panel = selection_debug.squirrel.state(player().index);
     assert.is_table(panel);
     assert.equal(entity.unit_number, panel!.unit_number);
     assert.equal(snapshot!.surface_index, panel!.surface_index);
@@ -183,13 +184,13 @@ describe("selection squirrel panel and overlays", () => {
     player().teleport({ x: ORIGIN.x + 6, y: ORIGIN.y - 6 }, surface());
     player().selected = entity;
     selection.update_for_player(player(), game.tick);
-    const before = selection.squirrel.state(player().index)!.habitat_pressure;
+    const before = selection_debug.squirrel.state(player().index)!.habitat_pressure;
 
     raise_pressure(squirrel_id);
 
     async(constants.survey_overlay_refresh_interval * 3);
     after_ticks(constants.survey_overlay_refresh_interval + 1, () => {
-      const panel = selection.squirrel.state(player().index);
+      const panel = selection_debug.squirrel.state(player().index);
       assert.is_table(panel);
       assert.is_true(panel!.habitat_pressure > before);
 
@@ -200,11 +201,11 @@ describe("selection squirrel panel and overlays", () => {
 
   it("calculates a changed region again before it shows the pressure", () => {
     const [squirrel_id, entity] = spawn_squirrel_in_forest();
-    const before = selection.squirrel.show(player(), entity, game.tick)!.habitat_pressure;
+    const before = selection_debug.squirrel.show(player(), entity, game.tick)!.habitat_pressure;
 
     raise_pressure(squirrel_id);
 
-    assert.is_true(selection.squirrel.show(player(), entity, game.tick)!.habitat_pressure > before);
+    assert.is_true(selection_debug.squirrel.show(player(), entity, game.tick)!.habitat_pressure > before);
   });
 
   it("searches a relocation destination only for a new selection", () => {
@@ -218,12 +219,12 @@ describe("selection squirrel panel and overlays", () => {
     };
 
     player().selected = entity;
-    selection.squirrel.show(player(), entity, game.tick);
-    selection.squirrel.refresh_all(game.tick);
-    selection.squirrel.refresh_all(game.tick);
+    selection_debug.squirrel.show(player(), entity, game.tick);
+    selection_debug.squirrel.refresh_all(game.tick);
+    selection_debug.squirrel.refresh_all(game.tick);
     const while_selected = searches;
-    selection.squirrel.clear(player().index);
-    selection.squirrel.show(player(), entity, game.tick);
+    selection_debug.squirrel.clear(player().index);
+    selection_debug.squirrel.show(player(), entity, game.tick);
     changeable_relocation.find_destination = find_destination;
 
     assert.equal(1, while_selected);
@@ -235,8 +236,8 @@ describe("selection squirrel panel and overlays", () => {
     const { find_destination } = changeable_relocation;
 
     function shows(key: string): Caption | undefined {
-      selection.squirrel.clear(player().index);
-      selection.squirrel.show(player(), entity, game.tick);
+      selection_debug.squirrel.clear(player().index);
+      selection_debug.squirrel.show(player(), entity, game.tick);
       for (const caption of panel_captions()) {
         if (caption[0] === `gui.squirrel-madness-squirrel-panel-relocation-${key}`) return caption;
       }
@@ -245,7 +246,7 @@ describe("selection squirrel panel and overlays", () => {
 
     const locked = shows("locked");
     const locked_lines = panel_lines();
-    const locked_panel = selection.squirrel.state(player().index);
+    const locked_panel = selection_debug.squirrel.state(player().index);
 
     player().force.technologies[constants.technologies.wildlife_relocation]!.researched = true;
     changeable_relocation.find_destination = () => $multi(undefined, []);
@@ -306,7 +307,7 @@ describe("selection squirrel panel and overlays", () => {
       ];
       return $multi(candidates[0], candidates);
     };
-    selection.squirrel.show(player(), entity, game.tick);
+    selection_debug.squirrel.show(player(), entity, game.tick);
     changeable_relocation.find_destination = find_destination;
 
     const shown: string[] = [];
@@ -321,7 +322,7 @@ describe("selection squirrel panel and overlays", () => {
     player().force.technologies[constants.technologies.wildlife_relocation]!.researched = true;
     const { find_destination } = changeable_relocation;
     changeable_relocation.find_destination = () => $multi(undefined, []);
-    const state = selection.squirrel.show(player(), entity, game.tick)!;
+    const state = selection_debug.squirrel.show(player(), entity, game.tick)!;
     changeable_relocation.find_destination = find_destination;
 
     assert.is_false(state.relocation_locked);
@@ -331,7 +332,7 @@ describe("selection squirrel panel and overlays", () => {
 
   it("has the name of the squirrel as its title, and room for the long lines", () => {
     const [, entity] = spawn_squirrel_in_forest();
-    selection.squirrel.show(player(), entity, game.tick);
+    selection_debug.squirrel.show(player(), entity, game.tick);
 
     const frame = player().gui.left[PANEL_NAME]!;
     assert.same(["entity-name.squirrel"], frame.caption);
@@ -349,7 +350,7 @@ describe("selection squirrel panel and overlays", () => {
       squirrel_unrest_band: "low",
     });
 
-    const state = selection.squirrel.show(player(), entity, game.tick)!;
+    const state = selection_debug.squirrel.show(player(), entity, game.tick)!;
 
     const caption = panel_captions()[2]!;
     assert.equal("gui.squirrel-madness-squirrel-panel-pressure", caption[0]);
@@ -361,7 +362,7 @@ describe("selection squirrel panel and overlays", () => {
   it("draws the reach for targets as a disc, and the reach for belts as a ring around it", () => {
     const [, entity] = spawn_squirrel_in_forest();
     changeable_constants.debug_squirrel_selection_overlay = true;
-    const state = selection.squirrel.show(player(), entity, game.tick)!;
+    const state = selection_debug.squirrel.show(player(), entity, game.tick)!;
     changeable_constants.debug_squirrel_selection_overlay = false;
 
     const circles: { filled: boolean; radius: number }[] = [];
@@ -386,7 +387,7 @@ describe("selection squirrel panel and overlays", () => {
     player().selected = entity;
     selection.update_for_player(player(), game.tick);
 
-    assert.equal(0, selection.squirrel.state(player().index)!.render_count);
+    assert.equal(0, selection_debug.squirrel.state(player().index)!.render_count);
   });
 
   it("shows no panel for a squirrel that the mod does not track", () => {
@@ -397,7 +398,7 @@ describe("selection squirrel panel and overlays", () => {
     selection.update_for_player(player(), game.tick);
 
     assert.equal(untracked, player().selected);
-    assert.is_nil(selection.squirrel.state(player().index));
+    assert.is_nil(selection_debug.squirrel.state(player().index));
     assert.is_nil(player().gui.left[PANEL_NAME]);
   });
 
@@ -610,7 +611,7 @@ describe("selection squirrel panel after the squirrel got into another region", 
     relocation_researched = technology.researched;
     technology.researched = true;
     player_position = player().physical_position;
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     set_up(ORIGIN);
     trees = spawn_forest(18, ORIGIN);
     const coord = regions.position_to_region_coord(ORIGIN);
@@ -625,7 +626,7 @@ describe("selection squirrel panel after the squirrel got into another region", 
   after_each(() => {
     changeable_relocation.find_destination = find_destination;
     remove_field(player(), "selected");
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     tear_down();
     player().teleport(player_position, surface());
     player().force.technologies[constants.technologies.wildlife_relocation]!.researched = relocation_researched;
@@ -633,7 +634,7 @@ describe("selection squirrel panel after the squirrel got into another region", 
 
   /** The panel must show what a search from the present place of the squirrel finds. */
   function assert_panel_is_fresh(): void {
-    const panel = selection.squirrel.state(player().index);
+    const panel = selection_debug.squirrel.state(player().index);
     assert.is_not_nil(panel);
     const [best, candidates] = find_destination(surface(), squirrel.position, game.tick);
     assert.is_not_nil(best);
@@ -679,12 +680,12 @@ describe("selection squirrel panel after the squirrel got into another region", 
     async(200);
     player().update_selected_entity(squirrel.position);
     after_ticks(2, () => {
-      assert.is_not_nil(selection.squirrel.state(player().index));
+      assert.is_not_nil(selection_debug.squirrel.state(player().index));
       assert.is_not_nil(incidents.relocate_selected_squirrel(player(), game.tick));
       player().clear_selected_entity();
       after_ticks(REFRESHED, () => {
         assert.is_nil(player().selected);
-        assert.is_nil(selection.squirrel.state(player().index));
+        assert.is_nil(selection_debug.squirrel.state(player().index));
         done();
       });
     });
@@ -699,7 +700,7 @@ describe("selection squirrel panel after the squirrel got into another region", 
         searches += 1;
         return $multi(undefined, []);
       };
-      selection.squirrel.show(player(), squirrel, game.tick);
+      selection_debug.squirrel.show(player(), squirrel, game.tick);
       assert.equal(1, searches);
     });
 
@@ -708,8 +709,8 @@ describe("selection squirrel panel after the squirrel got into another region", 
       const before = searches;
       assert.is_true(squirrel.teleport({ x: x + dx, y: y + dy }));
       // The second time, the squirrel is still in the same region.
-      selection.squirrel.show(player(), squirrel, game.tick);
-      selection.squirrel.show(player(), squirrel, game.tick);
+      selection_debug.squirrel.show(player(), squirrel, game.tick);
+      selection_debug.squirrel.show(player(), squirrel, game.tick);
       return searches - before;
     }
 
@@ -726,9 +727,9 @@ describe("selection squirrel panel after the squirrel got into another region", 
       const { found } = storage.squirrel_selection_overlays.get(player().index)!.content!;
       remove_field(found!, "origin");
 
-      selection.squirrel.show(player(), squirrel, game.tick);
+      selection_debug.squirrel.show(player(), squirrel, game.tick);
       assert.equal(2, searches);
-      selection.squirrel.show(player(), squirrel, game.tick);
+      selection_debug.squirrel.show(player(), squirrel, game.tick);
       assert.equal(2, searches);
     });
   });
@@ -751,7 +752,7 @@ describe("selection squirrel with an open window", () => {
   let squirrel: LuaEntity;
 
   before_each(() => {
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     set_up(ORIGIN);
     inventory().clear();
     player_position = player().physical_position;
@@ -766,7 +767,7 @@ describe("selection squirrel with an open window", () => {
   after_each(() => {
     // First, because a changed selection reads what is open.
     player().opened = undefined;
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     remove_field(player(), "selected");
     inventory().clear();
     player().teleport(player_position, surface());
@@ -802,7 +803,7 @@ describe("selection squirrel with an open window", () => {
     function lock_squirrel(): SquirrelSelectionLock {
       player().selected = squirrel;
       selection.update_for_player(player(), game.tick);
-      const lock = selection.squirrel.lock_state(player().index);
+      const lock = selection_debug.squirrel.lock_state(player().index);
       assert.is_not_nil(lock);
       return lock!;
     }
@@ -815,7 +816,7 @@ describe("selection squirrel with an open window", () => {
 
       selection.refresh_locked_squirrel_selections(game.tick + 1);
 
-      assert.equal(lock, selection.squirrel.lock_state(player().index));
+      assert.equal(lock, selection_debug.squirrel.lock_state(player().index));
       assert_open();
     });
 
@@ -823,14 +824,14 @@ describe("selection squirrel with an open window", () => {
       const lock = lock_squirrel();
       const furnace = spawn("stone-furnace", -6);
       // Without the lock, the selection event of the furnace does not go back to the squirrel.
-      selection.squirrel.clear_lock(player().index);
+      selection_debug.squirrel.clear_lock(player().index);
       player().selected = furnace;
       storage.squirrel_selection_locks.set(player().index, lock);
       window.open();
       assert_open();
       assert.equal(furnace, player().selected);
 
-      assert.equal(squirrel, selection.squirrel.refresh(player(), game.tick + 1));
+      assert.equal(squirrel, selection_debug.squirrel.refresh(player(), game.tick + 1));
       assert_open();
     });
 
@@ -858,13 +859,13 @@ function spawn_chest(dx: number): LuaEntity {
 }
 
 function current_lock(): SquirrelSelectionLock {
-  const current = selection.squirrel.lock_state(player().index);
+  const current = selection_debug.squirrel.lock_state(player().index);
   assert.is_not_nil(current);
   return current!;
 }
 
 function refresh(tick: uint32): LuaEntity | undefined {
-  return selection.squirrel.refresh(player(), tick);
+  return selection_debug.squirrel.refresh(player(), tick);
 }
 
 function click(entity: LuaEntity, tick: uint32): void {
@@ -877,12 +878,12 @@ function click(entity: LuaEntity, tick: uint32): void {
  * once.
  */
 function move_cursor_to(entity: LuaEntity | undefined): void {
-  const held = selection.squirrel.lock_state(player().index);
-  selection.squirrel.clear_lock(player().index);
+  const held = selection_debug.squirrel.lock_state(player().index);
+  selection_debug.squirrel.clear_lock(player().index);
   if (entity) player().selected = entity;
   else remove_field(player(), "selected");
   if (held) storage.squirrel_selection_locks.set(player().index, held);
-  else selection.squirrel.clear_lock(player().index);
+  else selection_debug.squirrel.clear_lock(player().index);
   assert.equal(entity, player().selected);
 }
 
@@ -902,7 +903,7 @@ describe("selection squirrel hold", () => {
   }
 
   before_each(() => {
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     set_up(ORIGIN);
     start = game.tick;
     player_position = player().physical_position;
@@ -912,7 +913,7 @@ describe("selection squirrel hold", () => {
 
   after_each(() => {
     player().opened = undefined;
-    selection.squirrel.reset();
+    selection_debug.squirrel.reset();
     remove_field(player(), "selected");
     player().teleport(player_position, surface());
     if (other_surface) {
@@ -933,7 +934,7 @@ describe("selection squirrel hold", () => {
     move_cursor_to(chest);
     assert.is_nil(refresh(start + HOLD + 1));
     assert.equal(chest, player().selected);
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("starts the hold time again only when the player selects the squirrel", () => {
@@ -1013,7 +1014,7 @@ describe("selection squirrel hold", () => {
       [squirrel, other],
       [other, squirrel],
     ] as const) {
-      selection.squirrel.reset();
+      selection_debug.squirrel.reset();
       click(first, start);
       move_cursor_to(second);
       selection.refresh_locked_squirrel_selections(start + 1);
@@ -1029,10 +1030,10 @@ describe("selection squirrel hold", () => {
 
     assert.is_nil(refresh(start + 1));
     assert.is_nil(refresh(start + 20));
-    assert.is_not_nil(selection.squirrel.lock_state(player().index));
+    assert.is_not_nil(selection_debug.squirrel.lock_state(player().index));
 
     assert.is_nil(refresh(start + 21));
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("lasts for the whole 20 ticks again after the player came back to the squirrel", () => {
@@ -1047,7 +1048,7 @@ describe("selection squirrel hold", () => {
 
     move_cursor_to(undefined);
     assert.is_nil(refresh(start + 21));
-    assert.is_not_nil(selection.squirrel.lock_state(player().index));
+    assert.is_not_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("lasts for the whole 20 ticks again after the player pointed at a chest", () => {
@@ -1064,23 +1065,23 @@ describe("selection squirrel hold", () => {
     assert.is_nil(refresh(start + 2));
     move_cursor_to(undefined);
     assert.is_nil(refresh(start + 21));
-    assert.is_not_nil(selection.squirrel.lock_state(player().index));
+    assert.is_not_nil(selection_debug.squirrel.lock_state(player().index));
 
     assert.is_nil(refresh(start + 41));
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("leaves another selected entity and its window alone when it lets go of the squirrel", () => {
     const chest = spawn_chest(6);
     move_cursor_to(chest);
     player().opened = chest;
-    selection.squirrel.show(player(), squirrel, start);
+    selection_debug.squirrel.show(player(), squirrel, start);
 
-    selection.squirrel.clear_player(player());
+    selection.clear_squirrel_of_player(player());
 
     assert.equal(chest, player().selected);
     assert.equal(chest, player().opened);
-    assert.is_nil(selection.squirrel.state(player().index));
+    assert.is_nil(selection_debug.squirrel.state(player().index));
     assert.is_nil(player().gui.left[PANEL_NAME]);
   });
 
@@ -1093,7 +1094,7 @@ describe("selection squirrel hold", () => {
     assert.is_nil(refresh(start + 1));
 
     assert.equal(chest, player().selected);
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("goes on when the player points at another entity than the one that they opened", () => {
@@ -1116,7 +1117,7 @@ describe("selection squirrel hold", () => {
     assert.is_nil(refresh(start + 1));
 
     assert.equal(chest, player().selected);
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("does not take anything on another surface for the squirrel", () => {
@@ -1159,8 +1160,8 @@ describe("selection squirrel hold", () => {
       next_refresh_tick: start,
     });
 
-    selection.squirrel.clear_player(undefined);
-    assert.is_nil(selection.squirrel.refresh(undefined, start));
+    selection.clear_squirrel_of_player(undefined);
+    assert.is_nil(selection_debug.squirrel.refresh(undefined, start));
     selection.refresh_locked_squirrel_selections(start + 1);
 
     assert.equal(start, storage.squirrel_selection_locks.get(gone)!.next_refresh_tick);

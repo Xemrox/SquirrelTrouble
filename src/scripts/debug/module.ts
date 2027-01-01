@@ -8,12 +8,14 @@ import * as incidents from "../incidents/module";
 import * as regions_debug from "../regions/debug";
 import * as regions from "../regions/module";
 import * as relocation from "../relocation";
+import * as retaliation_debug from "../retaliation/debug";
 import * as retaliation from "../retaliation/module";
+import * as selection_debug from "../selection/debug";
 import * as selection from "../selection/module";
 import * as squirrel_steps from "../squirrel_steps";
 import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
-import type { LaunchedWave, RetaliationFeedback } from "../storage";
+import type { LaunchedWave } from "../storage";
 
 /** What the game accepts as an interface. The type calls the results void, but the caller gets them. */
 type Commands = Parameters<LuaRemote["add_interface"]>[1];
@@ -46,7 +48,7 @@ function launch_waves(tick: uint32): { launched: uint32 } {
 function expire_feedback(tick: uint32): uint32 {
   delayed_tasks.run_due(tick);
   retaliation.forget_expired(tick);
-  return retaliation.storage_feedback().length;
+  return retaliation_debug.storage_feedback().length;
 }
 
 function create_commands() {
@@ -66,12 +68,12 @@ function create_commands() {
         selected_entity = surface.find_entity(constants.names.survey_station, { x: selected_x, y: selected_y });
       }
 
-      const result = selection.survey.resolve_request(game.forces.player, surface, { x, y }, selected_entity);
+      const result = selection_debug.survey.resolve_request(game.forces.player, surface, { x, y }, selected_entity);
       return {
         mode: result.mode,
         source: result.source,
         anchor_position: { x: result.anchor_position.x, y: result.anchor_position.y },
-        station_powered: selection.survey.is_powered_station(result.station) ?? false,
+        station_powered: selection_debug.survey.is_powered_station(result.station) ?? false,
       };
     },
     debug_get_survey_station_state(surface_index: uint32, x: number, y: number) {
@@ -81,7 +83,7 @@ function create_commands() {
       const station = surface.find_entity(constants.names.survey_station, { x, y });
       if (!station) return undefined;
 
-      return { energy: station.energy, powered: selection.survey.is_powered_station(station) };
+      return { energy: station.energy, powered: selection_debug.survey.is_powered_station(station) };
     },
     debug_get_survey_cluster(surface_index: uint32, x: number, y: number) {
       const surface = game.surfaces[surface_index];
@@ -97,16 +99,16 @@ function create_commands() {
       const station = surface.find_entity(constants.names.survey_station, { x, y });
       if (!station) return undefined;
 
-      return selection.survey.show(player, station, game.tick);
+      return selection_debug.survey.show(player, station, game.tick);
     },
     debug_get_survey_overlay_state(player_index: uint32) {
-      return selection.survey.state(player_index);
+      return selection_debug.survey.state(player_index);
     },
     debug_get_survey_panel_state(player_index: uint32) {
-      return selection.survey.state(player_index);
+      return selection_debug.survey.state(player_index);
     },
     debug_clear_survey_overlay(player_index: uint32) {
-      return selection.survey.clear(player_index);
+      return selection_debug.survey.clear(player_index);
     },
     debug_show_squirrel_overlay(player_index: PlayerIndex, surface_index: uint32, x: number, y: number) {
       const player = game.get_player(player_index);
@@ -118,7 +120,7 @@ function create_commands() {
 
       if (!constants.debug_squirrel_selection_overlay) return undefined;
 
-      return selection.squirrel.show(player, squirrel, game.tick);
+      return selection_debug.squirrel.show(player, squirrel, game.tick);
     },
     debug_show_squirrel_panel(player_index: PlayerIndex, surface_index: uint32, x: number, y: number) {
       const player = game.get_player(player_index);
@@ -128,17 +130,17 @@ function create_commands() {
       const squirrel = find_squirrel(surface, x, y);
       if (!squirrel) return undefined;
 
-      return selection.squirrel.show(player, squirrel, game.tick);
+      return selection_debug.squirrel.show(player, squirrel, game.tick);
     },
     debug_get_squirrel_panel_state(player_index: uint32) {
-      return selection.squirrel.state(player_index);
+      return selection_debug.squirrel.state(player_index);
     },
     debug_get_squirrel_overlay_state(player_index: uint32) {
-      const state = selection.squirrel.state(player_index);
+      const state = selection_debug.squirrel.state(player_index);
       return state && state.render_count > 0 ? state : undefined;
     },
     debug_clear_squirrel_overlay(player_index: uint32) {
-      return selection.squirrel.clear(player_index);
+      return selection_debug.squirrel.clear(player_index);
     },
     debug_sync_feeders(surface_index?: uint32) {
       feeders.rebuild_tracking(surface_index);
@@ -159,13 +161,13 @@ function create_commands() {
       })[0];
       if (!feeder) return undefined;
 
-      return selection.feeder.show(player, feeder, game.tick);
+      return selection_debug.feeder.show(player, feeder, game.tick);
     },
     debug_get_feeder_overlay_state(player_index: uint32) {
-      return selection.feeder.state(player_index);
+      return selection_debug.feeder.state(player_index);
     },
     debug_clear_feeder_overlay(player_index: uint32) {
-      return selection.feeder.clear(player_index);
+      return selection_debug.feeder.clear(player_index);
     },
     force_recompute_at_position(surface_index: uint32, x: number, y: number) {
       const surface = game.surfaces[surface_index];
@@ -290,30 +292,16 @@ function create_commands() {
       return incidents.list(surface_index);
     },
     debug_get_retaliation_state(surface_index: uint32, player_index: uint32) {
-      return retaliation.state(surface_index, player_index);
+      return retaliation_debug.state(surface_index, player_index);
     },
     debug_get_retaliation_feedback(player_index: uint32 | false = false) {
-      const entries: RetaliationFeedback[] = [];
-
-      for (const entry of retaliation.storage_feedback()) {
-        if (player_index === false || entry.player_index === player_index) {
-          entries.push({
-            kind: entry.kind,
-            player_index: entry.player_index,
-            incident_id: entry.incident_id,
-            expires_tick: entry.expires_tick,
-            entity_unit_number: entry.entity_unit_number,
-          });
-        }
-      }
-
-      return entries;
+      return retaliation_debug.report_feedback(player_index);
     },
     debug_refresh_player_selection(player_index: PlayerIndex, tick?: uint32) {
       const player = game.get_player(player_index);
       if (!(player && player.valid)) return undefined;
 
-      const restored = selection.squirrel.refresh(player, tick ?? game.tick);
+      const restored = selection_debug.squirrel.refresh(player, tick ?? game.tick);
       selection.update_for_player(player, tick ?? game.tick);
 
       const selected = player.selected ?? restored;
@@ -321,7 +309,7 @@ function create_commands() {
         return { name: selected.name, unit_number: selected.unit_number, surface_index: selected.surface.index };
       }
 
-      const lock = selection.squirrel.lock_state(player_index);
+      const lock = selection_debug.squirrel.lock_state(player_index);
       if (!lock) return undefined;
 
       const locked = squirrels.entity_for_squirrel_id(lock.squirrel_id);
@@ -333,7 +321,7 @@ function create_commands() {
       };
     },
     debug_get_squirrel_selection_lock(player_index: uint32) {
-      return selection.squirrel.lock_state(player_index);
+      return selection_debug.squirrel.lock_state(player_index);
     },
     debug_refresh_locked_squirrel_selections(tick?: uint32) {
       selection.refresh_locked_squirrel_selections(tick ?? game.tick);

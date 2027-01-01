@@ -6,7 +6,7 @@ import * as constants from "../scripts/constants";
 import * as delayed_tasks from "../scripts/delayed_tasks";
 import * as feeders from "../scripts/feeders/module";
 import * as regions from "../scripts/regions/module";
-import * as retaliation from "../scripts/retaliation/module";
+import * as retaliation_debug from "../scripts/retaliation/debug";
 import * as squirrels from "../scripts/squirrels/module";
 import * as stash_ops from "../scripts/squirrels/stash";
 import * as surface_data from "../scripts/surface_data";
@@ -20,7 +20,7 @@ const DEATHS = 3;
 /** The history that needs no entity, so it can also belong to a surface that does not exist. */
 function add_history(surface_index: uint32): void {
   regions.note_squirrel_death(surface_index, POSITION, DEATHS);
-  retaliation.state(surface_index, 1).recent_incidents = [
+  retaliation_debug.state(surface_index, 1).recent_incidents = [
     { incident_id: 1, tick: game.tick, severity: 5, kind: "death" },
   ];
   const chunks = new LuaSet<string>();
@@ -181,7 +181,7 @@ describe("surface data", () => {
 
         assert.is_not_nil(storage.squirrels.get(kept_id));
         assert.is_true(noted_deaths(kept.index) > 0);
-        assert.equal(5, retaliation.state(kept.index, 1).total_severity);
+        assert.equal(5, retaliation_debug.state(kept.index, 1).total_severity);
         assert.is_not_nil(storage.seeded_chunks.get(kept.index));
 
         after_ticks(constants.squirrel_cleanup_interval + 100, () => {

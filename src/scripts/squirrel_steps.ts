@@ -15,7 +15,7 @@ export function step(player: LuaPlayer, surface: LuaSurface, position: MapPositi
   // Without a squirrel, there is no distance.
   if (squirrel && (distance_squared ?? math.huge) <= constants.squirrel_step_trigger_radius ** 2) {
     squirrels.on_step(squirrel, tick, player);
-    selection.squirrel.clear_player(player);
+    selection.clear_squirrel_of_player(player);
   }
 }
 
