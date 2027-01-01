@@ -8,6 +8,7 @@ import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as habitat from "../../scripts/habitat/module";
 import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
+import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
 import * as squirrels from "../../scripts/squirrels/module";
 import type { Incident, SquirrelMode, SquirrelSelectionLock, SquirrelState } from "../../scripts/storage";
@@ -435,7 +436,7 @@ describe("debug remote", () => {
         { given: later, expected: later },
       ];
       for (const { given, expected } of cases) {
-        selection.squirrel.clear_lock(player().index);
+        selection_debug.squirrel.clear_lock(player().index);
         call("debug_refresh_player_selection", player().index, given);
 
         const lock: SquirrelSelectionLock = call("debug_get_squirrel_selection_lock", player().index);

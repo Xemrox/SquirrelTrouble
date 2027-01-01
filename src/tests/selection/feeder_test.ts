@@ -6,7 +6,7 @@ import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as feeders from "../../scripts/feeders/module";
 import type { FeederSelectionState } from "../../scripts/selection/feeder";
-import * as selection from "../../scripts/selection/module";
+import * as selection_debug from "../../scripts/selection/debug";
 
 const ORIGIN = { x: 1500, y: 1500 };
 
@@ -20,7 +20,7 @@ describe("selection feeder overlay", () => {
   });
 
   after_each(() => {
-    selection.feeder.clear(player().index);
+    selection_debug.feeder.clear(player().index);
     tear_down();
   });
 
@@ -33,8 +33,8 @@ describe("selection feeder overlay", () => {
     assert.is_not_nil(feeder);
     assert.equal(20, feeder!.get_inventory(defines.inventory.chest)!.insert({ name: constants.names.nut, count: 20 }));
 
-    selection.feeder.show(player(), feeder!, game.tick);
-    const overlay = selection.feeder.state(player().index);
+    selection_debug.feeder.show(player(), feeder!, game.tick);
+    const overlay = selection_debug.feeder.state(player().index);
 
     assert.is_table(overlay);
     assert.equal(feeders.protection_radius(feeder!.name), overlay!.radius);
@@ -48,7 +48,7 @@ describe("selection feeder overlay", () => {
     })!;
 
     function check_circles(is_green: boolean): void {
-      const { render_ids } = selection.feeder.show(player(), feeder, game.tick)!;
+      const { render_ids } = selection_debug.feeder.show(player(), feeder, game.tick)!;
       assert.equal(2, render_ids.length);
       for (const render_id of render_ids) {
         const circle = rendering.get_object_by_id(render_id)!;

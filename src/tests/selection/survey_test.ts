@@ -14,7 +14,7 @@ import type {
 import { set_region_values, set_up, spawn_forest, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
-import * as selection from "../../scripts/selection/module";
+import * as selection_debug from "../../scripts/selection/debug";
 import type { SurveyRequest, SurveySelectionState } from "../../scripts/selection/survey";
 
 /** A message or a part of it: the locale key, and then its parameters. */
@@ -60,12 +60,12 @@ function corner_of(target: ScriptRenderTarget): MapPosition {
 /** What the station panel shows for a key, for example "forces". */
 function panel_line(station: LuaEntity, key: string): Message | undefined {
   const player = game.players[1]!;
-  selection.survey.show(player, station, game.tick);
+  selection_debug.survey.show(player, station, game.tick);
   let found: Message | undefined;
   for (const caption of panel_captions(player)) {
     if (caption[0] === `gui.squirrel-madness-survey-panel-${key}`) found = caption;
   }
-  selection.survey.clear(player.index);
+  selection_debug.survey.clear(player.index);
   return found;
 }
 
@@ -108,7 +108,7 @@ describe("selection survey report", () => {
         printed.set(message[0], message);
       },
     });
-    selection.survey.print_result(reader, { mode: "exact", anchor_position: POSITION });
+    selection_debug.survey.print_result(reader, { mode: "exact", anchor_position: POSITION });
 
     const forces = printed.get("message.squirrel-madness-region-forces");
     assert.is_table(forces);
@@ -146,7 +146,7 @@ describe("selection survey report", () => {
         messages.push(message);
       },
     });
-    selection.survey.print_result(reader, { mode: "exact", anchor_position: POSITION });
+    selection_debug.survey.print_result(reader, { mode: "exact", anchor_position: POSITION });
 
     assert.same(["message.squirrel-madness-region-factors", trees, 2, 3, 4, 5, 6, 7], messages[1]);
     assert.same(["message.squirrel-madness-region-forces", 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], messages[2]);
@@ -172,13 +172,13 @@ describe("selection survey report", () => {
       .insert({ name: constants.names.nut, count: constants.stocked_feeder_threshold });
     spawn(constants.names.feeder, -9);
 
-    selection.survey.show(player, station, game.tick);
+    selection_debug.survey.show(player, station, game.tick);
 
     const cluster = regions.get_forest_cluster_report_at_position(surface(), station.position, game.tick);
     const captions = new LuaMap<string, Message>();
     for (const caption of panel_captions(player)) captions.set(caption[0], caption);
 
-    selection.survey.clear(player.index);
+    selection_debug.survey.clear(player.index);
 
     /** The index of the first parameter is 1. */
     function shown(key: string, index: number): string {
@@ -228,13 +228,13 @@ describe("selection survey mode and station overlay", () => {
   }
 
   function resolve_at_corner(selected_entity?: LuaEntity): SurveyRequest {
-    return selection.survey.resolve_request(game.forces.player, surface(), CORNER, selected_entity);
+    return selection_debug.survey.resolve_request(game.forces.player, surface(), CORNER, selected_entity);
   }
 
   /** An engineer at the corner who presses the survey key. Returns the messages in their order. */
   function survey_at_corner(): Message[] {
     const messages: Message[] = [];
-    selection.survey.run_for_player(
+    selection_debug.survey.run_for_player(
       engineer({
         valid: true,
         position: CORNER,
@@ -407,7 +407,7 @@ describe("selection survey mode and station overlay", () => {
     const print = (mode: "exact" | "broad"): Message => {
       const messages: Message[] = [];
       const reader = engineer({ print: (message) => void messages.push(message) });
-      selection.survey.print_result(reader, { mode, anchor_position: CORNER });
+      selection_debug.survey.print_result(reader, { mode, anchor_position: CORNER });
       return messages[0]!;
     };
 
@@ -566,7 +566,7 @@ describe("selection survey mode and station overlay", () => {
       machine.energy = 1000;
       assert.is_true(machine.energy > 0);
 
-      assert.is_false(selection.survey.is_powered_station(machine));
+      assert.is_false(selection_debug.survey.is_powered_station(machine));
       assert.equal("broad", resolve_at_corner(machine).mode);
     }
   });
@@ -577,15 +577,15 @@ describe("selection survey mode and station overlay", () => {
     player.selected = machine;
     assert.equal(machine, player.selected);
 
-    const current = selection.survey.current(player);
+    const current = selection_debug.survey.current(player);
     remove_field(player, "selected");
 
     assert.is_nil(current);
   });
 
   it("does not fail without a player", () => {
-    selection.survey.run_for_player(undefined);
-    selection.survey.run_for_player(
+    selection_debug.survey.run_for_player(undefined);
+    selection_debug.survey.run_for_player(
       engineer({
         valid: false,
         position: CORNER,

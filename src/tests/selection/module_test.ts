@@ -6,6 +6,7 @@ import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import { run_due } from "../../scripts/repeating_jobs";
 import * as runtime from "../../scripts/runtime";
+import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
 
 const ORIGIN = { x: 3400, y: 3000 };
@@ -39,7 +40,7 @@ describe("selection refresh", () => {
 
     function powered_after_refresh(tick: uint32): boolean | undefined {
       run_due(runtime.jobs, tick);
-      return selection.survey.state(player.index)!.powered;
+      return selection_debug.survey.state(player.index)!.powered;
     }
 
     assert.is_false(powered_after_refresh(2 * interval - 1));
@@ -60,9 +61,9 @@ describe("selection refresh", () => {
     const squirrel = squirrels.entity_for_squirrel_id(
       squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick),
     )!;
-    selection.survey.show(player, spawn(constants.names.survey_station, -8), game.tick);
-    selection.feeder.show(player, spawn(constants.names.feeder, 8), game.tick);
-    selection.squirrel.show(player, squirrel, game.tick);
+    selection_debug.survey.show(player, spawn(constants.names.survey_station, -8), game.tick);
+    selection_debug.feeder.show(player, spawn(constants.names.feeder, 8), game.tick);
+    selection_debug.squirrel.show(player, squirrel, game.tick);
     storage.squirrel_selection_locks.set(player.index, {
       surface_index: squirrel.surface.index,
       expires_tick: game.tick,
@@ -71,10 +72,10 @@ describe("selection refresh", () => {
 
     selection.reset();
 
-    for (const view of [selection.survey, selection.feeder, selection.squirrel])
+    for (const view of [selection_debug.survey, selection_debug.feeder, selection_debug.squirrel])
       assert.is_nil(view.state(player.index));
     assert.same([], player.gui.left.children_names);
-    assert.is_nil(selection.squirrel.lock_state(player.index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player.index));
   });
 
   it("does not fail without a player", () => {

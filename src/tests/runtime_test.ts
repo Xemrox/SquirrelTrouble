@@ -14,6 +14,7 @@ import * as incidents from "../scripts/incidents/module";
 import * as regions from "../scripts/regions/module";
 import * as retaliation from "../scripts/retaliation/module";
 import * as runtime from "../scripts/runtime";
+import * as selection_debug from "../scripts/selection/debug";
 import * as selection from "../scripts/selection/module";
 import * as squirrel_kind from "../scripts/squirrel_kind";
 import * as squirrels from "../scripts/squirrels/module";
@@ -609,7 +610,7 @@ describe("runtime entity removal", () => {
     const station = spawn(constants.names.survey_station, at(5, 0));
     const chest = spawn("wooden-chest", at(-5, 0));
     const inserter = spawn("burner-inserter", at(-8, 0));
-    selection.survey.show(player(), station, game.tick);
+    selection_debug.survey.show(player(), station, game.tick);
 
     assert.is_false(
       dirties_region(() => {
@@ -617,27 +618,27 @@ describe("runtime entity removal", () => {
         inserter.die();
       }),
     );
-    assert.is_not_nil(selection.survey.state(player().index));
+    assert.is_not_nil(selection_debug.survey.state(player().index));
 
     assert.is_true(
       dirties_region(() => {
         station.die();
       }),
     );
-    assert.is_nil(selection.survey.state(player().index));
+    assert.is_nil(selection_debug.survey.state(player().index));
   });
 
   it("reports a kill by the engineer, removes the squirrel panel and lets the region grieve", () => {
     const [squirrel] = spawn_squirrel(at(5, 0));
-    selection.squirrel.show(player(), squirrel, game.tick);
-    assert.is_not_nil(selection.squirrel.state(player().index));
+    selection_debug.squirrel.show(player(), squirrel, game.tick);
+    assert.is_not_nil(selection_debug.squirrel.state(player().index));
 
     squirrel.die(player().force, player().character);
 
     assert.same({ death: 1 }, incidents_by_kind());
     assert.equal(player().index, only_entry(storage.squirrel_incidents).player_index);
     assert.equal(1, report_at(ORIGIN).recent_squirrel_deaths);
-    assert.is_nil(selection.squirrel.state(player().index));
+    assert.is_nil(selection_debug.squirrel.state(player().index));
     assert.equal(0, table_size(storage.squirrels));
     assert.equal(game.tick + constants.squirrel_grief_duration, activity_at(at(5, 0)).grief_until_tick);
   });
@@ -1265,10 +1266,10 @@ describe("runtime player events", () => {
   it("shows a feeder's radius while the player selects it", () => {
     const feeder = spawn(constants.names.feeder, at(5, 0));
     player().selected = feeder;
-    assert.equal(feeder.unit_number, selection.feeder.state(player().index)!.unit_number!);
+    assert.equal(feeder.unit_number, selection_debug.feeder.state(player().index)!.unit_number!);
 
     remove_field(player(), "selected");
-    assert.is_nil(selection.feeder.state(player().index));
+    assert.is_nil(selection_debug.feeder.state(player().index));
   });
 
   it("runs the region survey for the survey key", () => {
@@ -1360,7 +1361,7 @@ describe("runtime event filters", () => {
     const kinds: Record<string, EntityKind> = {
       tree: habitat.kind,
       feeder: feeders.kind,
-      station: selection.survey.kind,
+      station: selection_debug.survey.kind,
       stash: squirrels.stash_kind,
       belt: squirrels.belt_kind,
       inserter: squirrels.inserter_kind,
@@ -1644,12 +1645,12 @@ describe("runtime tick", () => {
   });
 
   it("removes the panel of a station that the player no longer selects", () => {
-    selection.survey.show(player(), spawn(constants.names.survey_station, at(5, 0)), game.tick);
+    selection_debug.survey.show(player(), spawn(constants.names.survey_station, at(5, 0)), game.tick);
     remove_field(player(), "selected");
 
     run_tick(next_busy_tick());
 
-    assert.is_nil(selection.survey.state(player().index));
+    assert.is_nil(selection_debug.survey.state(player().index));
   });
 
   it("releases the squirrel selection after the player looks away", () => {
@@ -1663,9 +1664,9 @@ describe("runtime tick", () => {
     });
 
     run_tick(game.tick);
-    assert.is_not_nil(selection.squirrel.lock_state(player().index));
+    assert.is_not_nil(selection_debug.squirrel.lock_state(player().index));
     run_tick(game.tick + 20);
-    assert.is_nil(selection.squirrel.lock_state(player().index));
+    assert.is_nil(selection_debug.squirrel.lock_state(player().index));
   });
 
   it("removes the pin of a squirrel death after its time", () => {
@@ -1898,12 +1899,12 @@ describe("runtime periodic refresh", () => {
 function prepare_untracked_world(): void {
   const feeder = spawn(constants.names.feeder, at(-5.5, 0.5));
   feeder.insert({ name: constants.names.nut, count: 20 });
-  selection.feeder.show(player(), feeder, game.tick);
+  selection_debug.feeder.show(player(), feeder, game.tick);
   loose_storage().squirrel_incidents = undefined;
 }
 
 function check_tracked_world(): void {
-  assert.is_nil(selection.feeder.state(player().index));
+  assert.is_nil(selection_debug.feeder.state(player().index));
   assert.same({}, storage.squirrel_incidents);
   const feeder = surface().find_entity(constants.names.feeder, at(-5.5, 0.5));
   assert.equal(20, storage.feeders.get(feeder!.unit_number!)!.nut_count);
@@ -2063,7 +2064,7 @@ describe("runtime load of a save without squirrel indexes", () => {
 
     assert.equal(1, counted_squirrels());
     assert.equal(record.squirrel_id, squirrels.squirrel_id_for_entity(record.entity));
-    const shown = selection.squirrel.show(player(), record.entity, game.tick);
+    const shown = selection_debug.squirrel.show(player(), record.entity, game.tick);
     assert.is_not_nil(shown);
     assert.equal("calm", shown!.state);
   });

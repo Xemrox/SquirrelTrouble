@@ -7,6 +7,7 @@ import { set_region_values, set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as lifecycle from "../../scripts/selection/lifecycle";
+import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
 
 const ORIGIN = { x: 3400, y: 3000 };
@@ -66,15 +67,15 @@ describe("selection lifecycle", () => {
     const feeder = spawn(constants.names.steel_feeder, 6);
 
     select(station);
-    const station_ids = selection.survey.state(player().index)!.render_ids;
+    const station_ids = selection_debug.survey.state(player().index)!.render_ids;
     assert.is_true(all_drawn(station_ids));
     assert.is_not_nil(player().gui.left[SURVEY_PANEL]);
 
     select(feeder);
     assert.is_true(none_drawn(station_ids));
     assert.is_nil(player().gui.left[SURVEY_PANEL]);
-    assert.is_nil(selection.survey.state(player().index));
-    assert.is_true(all_drawn(selection.feeder.state(player().index)!.render_ids));
+    assert.is_nil(selection_debug.survey.state(player().index));
+    assert.is_true(all_drawn(selection_debug.feeder.state(player().index)!.render_ids));
   });
 
   it("replaces the station panel with the squirrel panel when a squirrel is selected", () => {
@@ -125,7 +126,7 @@ describe("selection lifecycle", () => {
       const squirrel = squirrels.entity_for_squirrel_id(squirrel_id);
       assert.is_not_nil(squirrel);
       select(squirrel);
-      const { relocation_region_x: x, relocation_region_y: y } = selection.squirrel.state(player().index)!;
+      const { relocation_region_x: x, relocation_region_y: y } = selection_debug.squirrel.state(player().index)!;
       selected.push({ x, y });
     }
     technology.researched = was_researched;
@@ -138,22 +139,22 @@ describe("selection lifecycle", () => {
     const feeder = spawn(constants.names.steel_feeder, 6);
 
     select(station);
-    for (const render_id of selection.survey.state(player().index)!.render_ids)
+    for (const render_id of selection_debug.survey.state(player().index)!.render_ids)
       assert.is_true(rendering.get_object_by_id(render_id)!.draw_on_ground);
 
     select(feeder);
-    for (const render_id of selection.feeder.state(player().index)!.render_ids)
+    for (const render_id of selection_debug.feeder.state(player().index)!.render_ids)
       assert.is_true(rendering.get_object_by_id(render_id)!.draw_on_ground);
   });
 
   it("removes the shapes, the panel and the stored values of all players", () => {
     select(spawn(constants.names.survey_station, 0));
-    const { render_ids } = selection.survey.state(player().index)!;
+    const { render_ids } = selection_debug.survey.state(player().index)!;
     // A player who was removed from the game leaves an entry.
     const gone: uint32 = 1000;
     storage.survey_station_overlays.set(gone, { surface_index: surface().index, render_ids: [] });
 
-    selection.survey.clear_all();
+    selection_debug.survey.clear_all();
 
     assert.is_true(none_drawn(render_ids));
     assert.is_nil(player().gui.left[SURVEY_PANEL]);
@@ -162,22 +163,22 @@ describe("selection lifecycle", () => {
 
   it("removes everything when the player selects nothing", () => {
     select(spawn(constants.names.steel_feeder, 0));
-    const { render_ids } = selection.feeder.state(player().index)!;
+    const { render_ids } = selection_debug.feeder.state(player().index)!;
 
     select(undefined);
 
     assert.is_true(none_drawn(render_ids));
-    assert.is_nil(selection.feeder.state(player().index));
+    assert.is_nil(selection_debug.feeder.state(player().index));
   });
 
   it("does not pile up shapes or panel lines when it refreshes", () => {
     select(spawn(constants.names.survey_station, 0));
-    const before = selection.survey.state(player().index)!;
+    const before = selection_debug.survey.state(player().index)!;
     const lines = player().gui.left[SURVEY_PANEL]!.children[0]!.children.length;
 
-    selection.survey.refresh_all(game.tick);
+    selection_debug.survey.refresh_all(game.tick);
 
-    const after = selection.survey.state(player().index)!;
+    const after = selection_debug.survey.state(player().index)!;
     assert.is_true(none_drawn(before.render_ids));
     assert.is_true(all_drawn(after.render_ids));
     assert.equal(before.render_count, after.render_count);
@@ -188,9 +189,9 @@ describe("selection lifecycle", () => {
   it("clears the player's view when the selected entity is removed", () => {
     const station = spawn(constants.names.survey_station, 0);
     select(station);
-    const { render_ids } = selection.survey.state(player().index)!;
+    const { render_ids } = selection_debug.survey.state(player().index)!;
 
-    selection.survey.clear_entity(station);
+    selection_debug.survey.clear_entity(station);
 
     assert.is_true(none_drawn(render_ids));
     assert.is_nil(player().gui.left[SURVEY_PANEL]);
@@ -201,17 +202,17 @@ describe("selection lifecycle", () => {
     const other = spawn(constants.names.survey_station, 6);
     select(station);
 
-    selection.survey.clear_entity(other);
+    selection_debug.survey.clear_entity(other);
 
-    assert.is_true(all_drawn(selection.survey.state(player().index)!.render_ids));
+    assert.is_true(all_drawn(selection_debug.survey.state(player().index)!.render_ids));
     assert.is_not_nil(player().gui.left[SURVEY_PANEL]);
   });
 
   it("says whether there was something to clear", () => {
     select(spawn(constants.names.steel_feeder, 0));
 
-    assert.is_true(selection.feeder.clear(player().index));
-    assert.is_false(selection.feeder.clear(player().index));
+    assert.is_true(selection_debug.feeder.clear(player().index));
+    assert.is_false(selection_debug.feeder.clear(player().index));
   });
 
   it("stores what the player sees without the shapes, because their render objects are enough", () => {
@@ -231,8 +232,8 @@ describe("selection lifecycle", () => {
     const record = storage.feeder_selection_overlays.get(player().index)!;
     remove_field(record, "content");
 
-    assert.is_nil(selection.feeder.state(player().index));
-    assert.is_true(selection.feeder.clear(player().index));
+    assert.is_nil(selection_debug.feeder.state(player().index));
+    assert.is_true(selection_debug.feeder.clear(player().index));
     assert.is_true(none_drawn(record.render_ids));
   });
 
