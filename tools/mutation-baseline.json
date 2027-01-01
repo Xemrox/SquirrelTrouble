@@ -136,7 +136,7 @@
     ]
   },
   "src/scripts/habitat/seeding.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 83.1,
     "mutants": 172,
     "noticed": 143,
@@ -368,7 +368,7 @@
     "survivors": []
   },
   "src/scripts/retaliation/feedback.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 91.3,
     "mutants": 255,
     "noticed": 233,
@@ -407,7 +407,7 @@
     "survivors": []
   },
   "src/scripts/retaliation/waves.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 88.7,
     "mutants": 178,
     "noticed": 158,
@@ -446,14 +446,12 @@
     ]
   },
   "src/scripts/selection/all_views.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
-    "score": 92.8,
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
+    "score": 100,
     "mutants": 14,
-    "noticed": 13,
+    "noticed": 14,
     "timedOut": 0,
-    "survivors": [
-      {"line":20,"column":9,"code":"else view.clear(player.index);","operator":"CallExpression","original":"view.clear(player.index);","replacement":";"}
-    ]
+    "survivors": []
   },
   "src/scripts/selection/debug.ts": {
     "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
@@ -474,10 +472,10 @@
     ]
   },
   "src/scripts/selection/lifecycle.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
-    "score": 89.9,
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
+    "score": 90.7,
     "mutants": 119,
-    "noticed": 107,
+    "noticed": 108,
     "timedOut": 0,
     "survivors": [
       {"line":110,"column":21,"code":"params.players = [player.index];","operator":"ArrayDeclaration","original":"[player.index]","replacement":"[]"},
@@ -489,7 +487,6 @@
       {"line":190,"column":63,"code":"record && record.unit_number === entity.unit_number && record.surface_index === entity.surface.index;","operator":"ConditionalExpression","original":"record.surface_index === entity.surface.index","replacement":"true"},
       {"line":195,"column":8,"code":"view.clear(player.index);","operator":"CallExpression","original":"view.clear(player.index);","replacement":";"},
       {"line":216,"column":39,"code":"const player_indices: uint32[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
-      {"line":223,"column":13,"code":"else view.clear(player_index);","operator":"CallExpression","original":"view.clear(player_index);","replacement":";"},
       {"line":228,"column":39,"code":"const player_indices: uint32[] = [];","operator":"ArrayDeclaration","original":"[]","replacement":"[\"Stryker was here\"]"},
       {"line":230,"column":57,"code":"if (record.unit_number === entity.unit_number && record.surface_index === entity.surface.index)","operator":"ConditionalExpression","original":"record.surface_index === entity.surface.index","replacement":"true"}
     ]
@@ -505,7 +502,7 @@
     ]
   },
   "src/scripts/selection/squirrel.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 93.5,
     "mutants": 262,
     "noticed": 245,
@@ -531,7 +528,7 @@
     ]
   },
   "src/scripts/selection/survey.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 95.8,
     "mutants": 191,
     "noticed": 183,
@@ -815,7 +812,7 @@
     ]
   },
   "src/scripts/squirrels/population.ts": {
-    "commit": "2b5fda0ed2deea10c5a47f003ddc8353534baa94",
+    "commit": "8f3d5f99c8b0a371ca930c0642c388a4b1815550",
     "score": 94.1,
     "mutants": 327,
     "noticed": 308,
