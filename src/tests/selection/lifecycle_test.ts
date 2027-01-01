@@ -31,7 +31,7 @@ function select(entity: LuaEntity | undefined): void {
   if (entity) player().selected = entity;
   else remove_field(player(), "selected");
   assert.equal(entity, player().selected);
-  selection.update_for_player(player(), game.tick);
+  selection_debug.update_for_player(player(), game.tick);
 }
 
 function all_drawn(render_ids: uint64[]): boolean {

@@ -303,7 +303,7 @@ function create_commands() {
       if (!(player && player.valid)) return undefined;
 
       const restored = selection_debug.squirrel.refresh(player, tick ?? game.tick);
-      selection.update_for_player(player, tick ?? game.tick);
+      selection_debug.update_for_player(player, tick ?? game.tick);
 
       const selected = player.selected ?? restored;
       if (selected && selected.valid) {

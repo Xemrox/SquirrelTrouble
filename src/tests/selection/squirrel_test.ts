@@ -149,7 +149,7 @@ describe("selection squirrel panel and overlays", () => {
     player().selected = entity;
     assert.equal(entity, player().selected);
 
-    selection.update_for_player(player(), game.tick);
+    selection_debug.update_for_player(player(), game.tick);
 
     const snapshot = squirrels_debug.snapshot(squirrel_id);
     const overlay = squirrels.selection_overlay_state(entity, game.tick);
@@ -184,7 +184,7 @@ describe("selection squirrel panel and overlays", () => {
     // Squirrels without a player near them are removed.
     player().teleport({ x: ORIGIN.x + 6, y: ORIGIN.y - 6 }, surface());
     player().selected = entity;
-    selection.update_for_player(player(), game.tick);
+    selection_debug.update_for_player(player(), game.tick);
     const before = selection_debug.squirrel.state(player().index)!.habitat_pressure;
 
     raise_pressure(squirrel_id);
@@ -386,7 +386,7 @@ describe("selection squirrel panel and overlays", () => {
     assert.is_false(constants.debug_squirrel_selection_overlay);
 
     player().selected = entity;
-    selection.update_for_player(player(), game.tick);
+    selection_debug.update_for_player(player(), game.tick);
 
     assert.equal(0, selection_debug.squirrel.state(player().index)!.render_count);
   });
@@ -396,7 +396,7 @@ describe("selection squirrel panel and overlays", () => {
     assert.is_not_nil(untracked);
 
     player().selected = untracked!;
-    selection.update_for_player(player(), game.tick);
+    selection_debug.update_for_player(player(), game.tick);
 
     assert.equal(untracked, player().selected);
     assert.is_nil(selection_debug.squirrel.state(player().index));
@@ -807,7 +807,7 @@ describe("selection squirrel with an open window", () => {
 
     function lock_squirrel(): SquirrelSelectionLock {
       player().selected = squirrel;
-      selection.update_for_player(player(), game.tick);
+      selection_debug.update_for_player(player(), game.tick);
       const lock = selection_debug.squirrel.lock_state(player().index);
       assert.is_not_nil(lock);
       return lock!;

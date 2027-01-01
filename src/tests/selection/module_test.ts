@@ -36,7 +36,7 @@ describe("selection refresh", () => {
     });
     assert.is_not_nil(station);
     player.selected = station!;
-    selection.update_for_player(player, interval);
+    selection_debug.update_for_player(player, interval);
     station!.energy = 60000;
 
     function powered_after_refresh(tick: uint32): boolean | undefined {
@@ -80,6 +80,6 @@ describe("selection refresh", () => {
   });
 
   it("does not fail without a player", () => {
-    selection.update_for_player(undefined, game.tick);
+    selection_debug.update_for_player(undefined, game.tick);
   });
 });
