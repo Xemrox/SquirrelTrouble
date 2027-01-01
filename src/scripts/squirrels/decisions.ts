@@ -1,7 +1,8 @@
 // What a squirrel does next: when it is idle, when it arrives, and when its time for an action is over.
-// All functions need a valid entity. All can replace it, so callers must read record.entity afterwards.
+// The entity of the record must be valid. All functions can replace it, so never keep it across a call: read it from the
+// record again.
 
-import type { LuaEntity, uint32 } from "factorio:runtime";
+import type { uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import type { SquirrelMode, SquirrelRecord } from "../storage";
 import * as belt_theft from "./belt_theft";
@@ -18,7 +19,7 @@ import * as state_ops from "./state";
 import * as target_ops from "./target";
 import * as targeting from "./targeting";
 
-export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function process_idle_decision(record: SquirrelRecord, tick: uint32): void {
   if (flee.flee_if_afraid(record, tick)) return;
 
   const [state, report] = state_ops.squirrel_state_for_region(
@@ -34,7 +35,7 @@ export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity,
     return;
   }
 
-  const [local_target, local_intent] = targeting.find_local_target(record, state, report, tick, entity.position);
+  const [local_target, local_intent] = targeting.find_local_target(record, state, report, tick, record.entity.position);
   if (local_target) {
     modes.start_target_run(record, local_target, local_intent, tick);
     return;
@@ -46,7 +47,7 @@ export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity,
     state,
     report,
     tick,
-    entity.position,
+    record.entity.position,
   );
   modes.start_roam(record, tick, report, excursion_target, excursion_intent);
 }
@@ -156,21 +157,21 @@ const ARRIVALS: Record<Exclude<SquirrelMode, ModeWithoutArrival>, Arrival> & { [
   };
 
 /** Call it in every tick. It does nothing unless the squirrel flees. */
-export function update_fleeing_squirrel(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function update_fleeing_squirrel(record: SquirrelRecord, tick: uint32): void {
   if (record.mode !== "flee") return;
 
   const fear_position = flee.current_fear_position(record, tick);
   if (!fear_position) {
-    process_idle_decision(record, entity, tick);
+    process_idle_decision(record, tick);
   } else if (flee.makes_no_progress(record, tick) || is_due(record, tick)) {
     flee.start_flee(record, tick, fear_position);
   }
 }
 
 /** Call it every squirrel_update_interval ticks, after update_fleeing_squirrel. */
-export function update_squirrel(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function update_squirrel(record: SquirrelRecord, tick: uint32): void {
   if (record.mode === "idle") {
-    if (tick >= record.next_decision_tick) process_idle_decision(record, entity, tick);
+    if (tick >= record.next_decision_tick) process_idle_decision(record, tick);
     return;
   }
 

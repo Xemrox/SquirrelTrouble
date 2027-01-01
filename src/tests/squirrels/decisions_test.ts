@@ -43,7 +43,7 @@ function place_belt(position: MapPosition): LuaEntity {
 }
 
 function update(record: SquirrelRecord, tick?: uint32): void {
-  decisions.update_squirrel(record, record.entity, tick ?? TICK);
+  decisions.update_squirrel(record, tick ?? TICK);
 }
 
 function assert_went_home(record: SquirrelRecord): void {
@@ -53,7 +53,7 @@ function assert_went_home(record: SquirrelRecord): void {
 }
 
 function decide(record: SquirrelRecord): void {
-  decisions.process_idle_decision(record, record.entity, TICK);
+  decisions.process_idle_decision(record, TICK);
 }
 
 describe("squirrels.decisions of an idle squirrel", () => {
@@ -544,7 +544,7 @@ describe("squirrels.decisions of a squirrel that retreats", () => {
 
     update(record);
     assert.equal(2, record.carrying!.count);
-    decisions.process_idle_decision(record, record.entity, record.next_decision_tick);
+    decisions.process_idle_decision(record, record.next_decision_tick);
 
     assert.equal("retreat", record.mode);
     assert.same(other_stash.position, record.destination);
@@ -584,7 +584,7 @@ describe("squirrels.decisions of a fleeing squirrel", () => {
   /** With each step of its flight, the squirrel counts one more. */
   function takes_step(tick: uint32): boolean {
     const steps = record.roam_step!;
-    decisions.update_fleeing_squirrel(record, record.entity, tick);
+    decisions.update_fleeing_squirrel(record, tick);
     assert.equal("flee", record.mode);
     return record.roam_step === steps + 1;
   }
@@ -595,7 +595,7 @@ describe("squirrels.decisions of a fleeing squirrel", () => {
 
     assert.is_false(takes_step(TICK + 1));
 
-    decisions.update_fleeing_squirrel(record, record.entity, TICK + 2);
+    decisions.update_fleeing_squirrel(record, TICK + 2);
     assert.equal("roam", record.mode);
   });
 
@@ -640,7 +640,7 @@ describe("squirrels.decisions of a fleeing squirrel", () => {
     record.action_due_tick = TICK;
     const destination = record.destination;
 
-    decisions.update_fleeing_squirrel(record, record.entity, TICK + 100);
+    decisions.update_fleeing_squirrel(record, TICK + 100);
 
     assert.equal("roam", record.mode);
     assert.equal(destination, record.destination);

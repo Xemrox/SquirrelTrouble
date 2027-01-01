@@ -279,7 +279,7 @@ export function ensure_population_in_region(
     const record = lifecycle.spawn(surface, position, region_x, region_y, tick);
     if (!record) break;
 
-    decisions.process_idle_decision(record, record.entity, tick);
+    decisions.process_idle_decision(record, tick);
     created += 1;
   }
 

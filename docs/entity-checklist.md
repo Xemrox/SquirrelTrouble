@@ -36,6 +36,8 @@ Create the new entity before you destroy the old one, so that everything can mov
 
 The old entity goes away without an event. Does anything still point to it: record, indexes, targets, selections, drawings, or an entry of the kinds under [It is removed or disappears, or you store data about it](#it-is-removed-or-disappears-or-you-store-data-about-it)?
 
+Squirrels only: a function that needs the record takes the record alone, and reads `record.entity`. Many calls can replace the entity, for example each one that starts a mode. So never keep the entity across such a call: read it from the record again.
+
 ## Code moves it, also to another surface
 
 - Does old state go away: fear, target, goal, ride?

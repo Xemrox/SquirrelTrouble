@@ -60,13 +60,9 @@ export function remove_records_by_surface(is_gone: (this: void, surface_index: u
   }
 }
 
-function update_each_squirrel(
-  update: (this: void, record: SquirrelRecord, entity: LuaEntity, tick: uint32) => void,
-  tick: uint32,
-): void {
+function update_each_squirrel(update: (this: void, record: SquirrelRecord, tick: uint32) => void, tick: uint32): void {
   for (const [, record] of storage_ops.get_squirrel_store()) {
-    const entity = target_ops.resolve_entity_reference(record.entity);
-    if (entity) update(record, entity, tick);
+    if (target_ops.resolve_entity_reference(record.entity)) update(record, tick);
   }
 }
 
