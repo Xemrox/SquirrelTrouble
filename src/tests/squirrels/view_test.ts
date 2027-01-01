@@ -6,6 +6,7 @@ import type { LuaEntity, uint32 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as carrying from "../../scripts/squirrels/carrying";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as view from "../../scripts/squirrels/view";
@@ -47,7 +48,7 @@ describe("squirrels.view", () => {
     const [squirrel_id, entity] = spawn_squirrel_in_forest();
     const coord = regions.position_to_region_coord(entity.position);
 
-    assert.equal(view.snapshot, squirrels.snapshot);
+    assert.equal(view.snapshot, squirrels_debug.snapshot);
     const snapshot = view.snapshot(squirrel_id)!;
 
     assert.is_not_nil(snapshot);

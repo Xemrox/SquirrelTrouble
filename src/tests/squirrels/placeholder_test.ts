@@ -6,7 +6,7 @@ import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as placeholder from "../../scripts/squirrels/placeholder";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelRecord } from "../../scripts/storage";
@@ -48,7 +48,7 @@ function holds_placeholder(inserter: LuaEntity): boolean {
 }
 
 function placeholder_count(belt: LuaEntity): uint32 {
-  return squirrels.debug_blocked_place_count(surface().index, belt.position);
+  return squirrels_debug.debug_blocked_place_count(surface().index, belt.position);
 }
 
 function sit_down(belt: LuaEntity): SquirrelRecord {

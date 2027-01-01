@@ -17,6 +17,7 @@ import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import * as modes from "../../scripts/squirrels/modes";
 import * as population from "../../scripts/squirrels/population";
@@ -721,13 +722,13 @@ describe("squirrels.population relocation", () => {
     theft_scene.set_up();
     // The game loop removes a squirrel that is more than one region away from every player.
     player().teleport({ x: theft_scene.BELT_ORIGIN.x + 3, y: theft_scene.BELT_ORIGIN.y }, surface());
-    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, theft_scene.BELT_ORIGIN, game.tick)!;
+    squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, theft_scene.BELT_ORIGIN, game.tick)!;
     record = storage.squirrels.get(squirrel_id)!;
     assert.is_not_nil(record);
   });
 
   after_each(() => {
-    squirrels.debug_clear_surface(surface().index);
+    squirrels_debug.debug_clear_surface(surface().index);
     theft_scene.tear_down();
   });
 
@@ -778,7 +779,7 @@ describe("squirrels.population relocation", () => {
     scare_and_relocate();
 
     // Shorter than the fear.
-    squirrels.debug_advance_runtime(constants.squirrel_decision_interval + constants.squirrel_update_interval);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_decision_interval + constants.squirrel_update_interval);
 
     assert.equal(record, storage.squirrels.get(squirrel_id));
     assert.not_equal("idle", record.mode);
@@ -801,10 +802,10 @@ describe("squirrels.population relocation", () => {
     relocate_far_away();
     const home = record.home_position;
     const beside = { x: home.x + 4, y: home.y };
-    const ordinary_id = squirrels.debug_spawn_squirrel(surface().index, beside, game.tick)!;
+    const ordinary_id = squirrels_debug.debug_spawn_squirrel(surface().index, beside, game.tick)!;
     assert.is_not_nil(storage.squirrels.get(ordinary_id));
 
-    squirrels.debug_advance_runtime(constants.squirrel_update_interval);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval);
 
     assert.equal(record, storage.squirrels.get(squirrel_id));
     assert.is_true(record.entity.valid);
@@ -821,7 +822,7 @@ describe("squirrels.population relocation", () => {
 
     for (const place of [near, far]) {
       player().teleport(place, surface());
-      squirrels.debug_advance_runtime(constants.squirrel_update_interval);
+      squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval);
       assert.equal(record, storage.squirrels.get(squirrel_id));
       assert.equal(entry, storage.squirrel_region_index.get(surface().index)!.get(key));
       assert.equal(table_size(entry.ids), entry.count);
@@ -837,10 +838,10 @@ describe("squirrels.population relocation", () => {
     const last_tick_of_rest = theft_scene.TICK + constants.squirrel_decision_interval - 1;
     assert.is_table(population.relocate(squirrel_id, coord.x + 1, coord.y, theft_scene.TICK));
 
-    squirrels.debug_advance_runtime(constants.squirrel_decision_interval - 1, theft_scene.TICK);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_decision_interval - 1, theft_scene.TICK);
     assert.equal("idle", record.mode);
 
-    squirrels.debug_advance_runtime(constants.squirrel_update_interval, last_tick_of_rest);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval, last_tick_of_rest);
     assert.not_equal("idle", record.mode);
   });
 
@@ -908,12 +909,12 @@ describe("squirrels.population relocation", () => {
     it("leaves the squirrel where it is, with its loot and its fear, and the game goes on", () => {
       record.carrying = { name: "iron-plate", count: 4 };
       squirrels.on_hurt(record.entity, game.tick, player());
-      const before = squirrels.snapshot(squirrel_id);
+      const before = squirrels_debug.snapshot(squirrel_id);
 
       assert.is_nil(population.relocate(squirrel_id, region_x, region_y, game.tick));
 
-      assert.same(before, squirrels.snapshot(squirrel_id));
-      squirrels.debug_advance_runtime(constants.squirrel_update_interval);
+      assert.same(before, squirrels_debug.snapshot(squirrel_id));
+      squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval);
       assert.equal(record, storage.squirrels.get(squirrel_id));
       assert.equal("flee", record.mode);
       assert.is_true(record.entity.valid);

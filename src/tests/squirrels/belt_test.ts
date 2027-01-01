@@ -3,7 +3,8 @@
 
 import type { LuaEntity, LuaTransportBeltControlBehavior, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
+import * as squirrel_migrations from "../../scripts/squirrels/migrations";
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as belt from "../../scripts/squirrels/belt";
@@ -58,7 +59,7 @@ const ROUNDING = 0.01;
 
 /** How many squirrels block a place on the belt. */
 function placeholder_count(belt_with_items: LuaEntity): uint32 {
-  return squirrels.debug_blocked_place_count(surface().index, belt_with_items.position);
+  return squirrels_debug.debug_blocked_place_count(surface().index, belt_with_items.position);
 }
 
 /** A squirrel that sits in a free place of the belt. */
@@ -539,7 +540,7 @@ describe("squirrels.belt submodule", () => {
     storage.squirrel_active_belt_riders.set(1, true);
     storage.squirrel_active_belt_riders.set(2, true);
 
-    squirrels.end_old_belt_rides();
+    squirrel_migrations.end_old_belt_rides();
 
     assert.is_nil(record.belt_ride);
     assert.is_nil(gone.belt_ride);
@@ -634,7 +635,7 @@ describe("squirrels.belt ride in the game loop", () => {
     const belts: LuaEntity[] = [];
     for (const part of course) belts.push(place(part.name ?? "transport-belt", part, part.direction, part.type));
     const start = { x: BELT_POS.x, y: BELT_POS.y + 2 };
-    const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, start, game.tick)!;
+    const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, start, game.tick)!;
     const record = storage.squirrels.get(squirrel_id)!;
     const changeable: { intent?: SquirrelIntent | undefined } = record;
     changeable.intent = intent ?? "inspect";

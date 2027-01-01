@@ -10,7 +10,7 @@ import * as decisions from "../../scripts/squirrels/decisions";
 import * as excursion from "../../scripts/squirrels/excursion";
 import * as flee from "../../scripts/squirrels/flee";
 import * as modes from "../../scripts/squirrels/modes";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as movement_ops from "../../scripts/squirrels/movement";
 import * as position_ops from "../../scripts/squirrels/position";
 import * as stash_ops from "../../scripts/squirrels/stash";
@@ -662,7 +662,7 @@ describe("squirrels.decisions in the game loop", () => {
     change_mode(record, "idle");
     record.next_decision_tick = LOOP_TICK;
 
-    squirrels.run_jobs(LOOP_TICK);
+    squirrels_debug.run_jobs(LOOP_TICK);
 
     assert.equal("roam", record.mode);
     assert.is_not_nil(record.excursion_target);
@@ -682,7 +682,7 @@ describe("squirrels.decisions in the game loop", () => {
     record.action_due_tick = LOOP_TICK + 1;
     excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "inspect");
 
-    squirrels.run_jobs(LOOP_TICK);
+    squirrels_debug.run_jobs(LOOP_TICK);
 
     assert.equal("approach", record.mode);
     assert.equal("inspect", record.intent);

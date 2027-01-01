@@ -5,7 +5,7 @@ import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as chest_theft from "../../scripts/squirrels/chest_theft";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelRecord } from "../../scripts/storage";
@@ -100,7 +100,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, chest.insert({ name: "wood", count: 5 }));
 
     start_theft(record, "approach", target_ops.serialize_target(chest, "chest", "iron-plate", 1));
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
     assert.equal(5, chest.get_item_count("wood"));
@@ -112,7 +112,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, stash.insert({ name: "iron-plate", count: 5 }));
 
     start_theft(record, "approach", target_ops.serialize_target(stash, "chest", "iron-plate", 3));
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
     assert.equal(5, stash.get_item_count("iron-plate"));
@@ -124,7 +124,7 @@ describe("squirrels.chest_theft of one squirrel at a chest", () => {
     assert.equal(5, chest.insert({ name: "iron-plate", count: 5 }));
     start_theft(record, "approach", target_ops.serialize_target(chest, "chest", "iron-plate", 3));
 
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert.equal(3, record.carrying!.count);
     assert.equal("retreat", record.mode);

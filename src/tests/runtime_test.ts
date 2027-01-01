@@ -18,10 +18,9 @@ import * as runtime from "../scripts/runtime";
 import * as selection_debug from "../scripts/selection/debug";
 import * as selection from "../scripts/selection/module";
 import * as squirrel_kind from "../scripts/squirrel_kind";
+import * as squirrels_debug from "../scripts/squirrels/debug";
+import * as squirrel_migrations from "../scripts/squirrels/migrations";
 import * as squirrels from "../scripts/squirrels/module";
-import * as stash_ops from "../scripts/squirrels/stash";
-import * as squirrel_storage from "../scripts/squirrels/storage";
-import * as variant from "../scripts/squirrels/variant";
 import * as storage_lib from "../scripts/storage";
 import type { Region } from "../scripts/storage";
 import * as player_places from "../scripts/util/player_places";
@@ -84,7 +83,7 @@ function handler_of(event: EventName): Handler {
 }
 
 function spawn_squirrel(position: MapPosition): LuaMultiReturn<[entity: LuaEntity, squirrel_id: uint32]> {
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, position);
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, position);
   const entity = squirrels.entity_for_squirrel_id(squirrel_id);
   assert.same(position, entity!.position);
   return $multi(entity!, squirrel_id!);
@@ -245,7 +244,7 @@ function restore(): void {
   player().teleport(saved_position, surface());
   storage_lib.ensure();
   selection.reset();
-  squirrels.debug_clear_surface(surface().index);
+  squirrels_debug.debug_clear_surface(surface().index);
   for (const tag of player().force.find_chart_tags(surface())) tag.destroy();
   scene.tear_down();
 }
@@ -670,7 +669,7 @@ describe("runtime entity removal", () => {
     const activity = activity_at(at(5, 0));
     const grief_before = activity.grief_until_tick;
 
-    const sitting = variant.ensure_entity_variant(record, constants.names.squirrel_sitting);
+    const sitting = squirrels_debug.ensure_entity_variant(record, constants.names.squirrel_sitting);
 
     assert.equal(record, storage.squirrels.get(squirrel_id)!);
     assert.equal(sitting, squirrels.entity_for_squirrel_id(squirrel_id));
@@ -793,7 +792,7 @@ describe("runtime cloned entities", () => {
       clone();
 
       const coord = regions.position_to_region_coord(at(12, 0));
-      const stashes = stash_ops.available_region_stashes(surface().index, coord.x, coord.y);
+      const stashes = squirrels_debug.available_region_stashes(surface().index, coord.x, coord.y);
       assert.equal(1, stashes.length);
       assert.equal(clone_of(constants.names.stash), stashes[0]!.entity);
       assert.equal(7, stashes[0]!.entity.get_item_count("iron-plate"));
@@ -803,7 +802,7 @@ describe("runtime cloned entities", () => {
       it(`removes a cloned squirrel and leaves the source as it was: ${name}, ${method}`, () => {
         const [, squirrel_id] = spawn_squirrel(at(0.5, 0.5));
         const record = storage.squirrels.get(squirrel_id)!;
-        const entity = variant.ensure_entity_variant(record, name);
+        const entity = squirrels_debug.ensure_entity_variant(record, name);
         record.carrying = { name: "iron-plate", count: 3 };
         const activity = activity_at(ORIGIN);
         const grief_before = activity.grief_until_tick;
@@ -989,7 +988,7 @@ function assert_known_in_place(stash: LuaEntity, stash_id: uint32): void {
 function spawn_stash(position: MapPosition): LuaMultiReturn<[stash: LuaEntity, stash_id: uint32]> {
   const stash = spawn(constants.names.stash, position, { force: "neutral" });
   const coord = regions.position_to_region_coord(position);
-  return $multi(stash, stash_ops.register_stash(stash, coord.x, coord.y)!);
+  return $multi(stash, squirrels_debug.register_stash(stash, coord.x, coord.y)!);
 }
 
 describe("runtime teleported entities", () => {
@@ -1101,7 +1100,7 @@ describe("runtime teleported entities", () => {
     const [old_entity, stash_id] = spawn_stash(at(3.5, 0.5));
     const [, squirrel_id] = spawn_squirrel(at(5, 5));
     const record = storage.squirrels.get(squirrel_id)!;
-    stash_ops.set_record_stash(record, stash_id);
+    squirrels_debug.set_record_stash(record, stash_id);
     const stash = scene.create_second_surface(ORIGIN).create_entity({
       name: constants.names.stash,
       position: at(70.5, 0.5),
@@ -1118,7 +1117,7 @@ describe("runtime teleported entities", () => {
     });
 
     assert_known_in_place(stash, stash_id);
-    const new_stash = stash_ops.ensure_stash(record, { name: "iron-plate", count: 3 });
+    const new_stash = squirrels_debug.ensure_stash(record, { name: "iron-plate", count: 3 });
     assert.equal(surface(), new_stash!.surface);
     assert.not_equal(stash_id, record.stash_id);
     assert.is_nil(storage.squirrel_stash_target_counts.get(stash_id));
@@ -1126,7 +1125,7 @@ describe("runtime teleported entities", () => {
 
   it("still knows a stash and a squirrel that move", () => {
     const stash = spawn(constants.names.stash, at(3.5, 0.5), { force: "neutral" });
-    const stash_id = stash_ops.register_stash(stash, 0, 0);
+    const stash_id = squirrels_debug.register_stash(stash, 0, 0);
     const [squirrel, squirrel_id] = spawn_squirrel(at(5, 5));
 
     move(stash, at(9.5, 0.5));
@@ -1249,7 +1248,7 @@ describe("runtime player events", () => {
 
     step_to(at(10, 0));
 
-    const snapshot = squirrels.snapshot(squirrel_id);
+    const snapshot = squirrels_debug.snapshot(squirrel_id);
     assert.is_not_nil(snapshot);
     assert.equal("flee", snapshot!.mode);
     assert.equal(player().index, snapshot!.feared_player_index);
@@ -1312,7 +1311,7 @@ describe("runtime player events", () => {
     });
 
     assert.same({}, messages);
-    assert.is_nil(squirrels.snapshot(squirrel_id)!.feared_player_index);
+    assert.is_nil(squirrels_debug.snapshot(squirrel_id)!.feared_player_index);
   });
 });
 
@@ -2026,7 +2025,7 @@ describe("runtime start of a game or a new mod version", () => {
 /** The same calls as in src/migrations/2026-12-26-rebuild-squirrel-indexes.ts, which a test cannot run. */
 function load_save(): void {
   storage_lib.ensure();
-  squirrels.rebuild_indexes();
+  squirrel_migrations.rebuild_indexes();
 }
 
 function add_old_stash(): LuaEntity {
@@ -2049,7 +2048,7 @@ function add_old_stash(): LuaEntity {
 
 function counted_squirrels(): uint32 {
   const coord = regions.position_to_region_coord(ORIGIN);
-  return squirrel_storage.get_region_squirrel_entry(surface().index, coord.x, coord.y).count;
+  return squirrels_debug.count_region_squirrels(surface().index, coord.x, coord.y);
 }
 
 // Commit 1e03673 from 2026-04-10 added the indexes of the squirrels and stashes.
@@ -2157,7 +2156,10 @@ describe("runtime load of a save without squirrel indexes", () => {
 
     load_save();
 
-    assert.equal(stash, stash_ops.ensure_stash(record, { name: "iron-plate", count: 1, quality: "normal" }, at(5, 0)));
+    assert.equal(
+      stash,
+      squirrels_debug.ensure_stash(record, { name: "iron-plate", count: 1, quality: "normal" }, at(5, 0)),
+    );
   });
 
   it("keeps an empty old stash while a squirrel is on its way to it", () => {
@@ -2167,10 +2169,10 @@ describe("runtime load of a save without squirrel indexes", () => {
 
     load_save();
 
-    stash_ops.cleanup_empty_stashes();
+    squirrels_debug.cleanup_empty_stashes();
     assert.is_true(stash.valid);
-    stash_ops.set_record_stash(record, undefined);
-    stash_ops.cleanup_empty_stashes();
+    squirrels_debug.set_record_stash(record, undefined);
+    squirrels_debug.cleanup_empty_stashes();
     assert.is_false(stash.valid);
   });
 

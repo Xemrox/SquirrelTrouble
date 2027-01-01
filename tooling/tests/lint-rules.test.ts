@@ -317,6 +317,30 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     good: ['import c from "../scripts/regions/debug";', 'import d from "../scripts/regions/module";'],
   },
   {
+    name: "a migration uses the entry point for migrations, but not the inside of a package",
+    rule: "mod(package-interface)",
+    advice: /Only migrations and tests import scripts\/squirrels\/migrations/,
+    file: "src/migrations/2026-12-28-rename-flee-goals.ts",
+    bad: ['import a from "../scripts/squirrels/flee";', 'import b from "../scripts/squirrels/migrations/old";'],
+    good: ['import c from "../scripts/squirrels/migrations";', 'import d from "../scripts/squirrels/module";'],
+  },
+  {
+    name: "a test uses the entry point for migrations, because no test can run a migration",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/squirrels\/module instead/,
+    file: "src/tests/runtime_test.ts",
+    bad: ['import a from "../scripts/squirrels/stash";'],
+    good: ['import b from "../scripts/squirrels/migrations";'],
+  },
+  {
+    name: "gameplay code does not use the entry point for migrations",
+    rule: "mod(package-interface)",
+    advice: /Only migrations and tests import scripts\/squirrels\/migrations/,
+    file: "src/scripts/surface_data.ts",
+    bad: ['import a from "./squirrels/migrations";'],
+    good: ['import b from "./squirrels/module";'],
+  },
+  {
     name: "a library is not a package of ours, also when its name looks like one",
     rule: "mod(package-interface)",
     advice: /Import scripts\/regions\/module instead/,
@@ -570,13 +594,14 @@ function innerUses(): string[] {
     })
     .filter(([file = "", target = ""]) => {
       const inner = /^scripts\/((?!util\/)[^/]+)\/(?!(module|debug)$)/.exec(target)?.[1];
+      if (/^(migrations|tests)\//.test(file) && /^scripts\/[^/]+\/migrations$/.test(target)) return false;
       return inner !== undefined && /^(?:scripts|tests)\/([^/]+)\//.exec(file)?.[1] !== inner;
     })
     .map(([file, target]) => `${file} -> ${target}`);
 }
 
 const permits = ({ from, to }: (typeof INNER_IMPORTS)[number], use: string): boolean =>
-  from.endsWith("/") ? use.startsWith(from) && use.endsWith(` -> ${to}`) : use === `${from} -> ${to}`;
+  use.startsWith(from) && use.endsWith(` -> ${to}`);
 
 test("the rule for packages lists each place where our code uses the inside of another package", () => {
   const uses = innerUses();
@@ -615,20 +640,23 @@ test("a storage module of a package does not declare the storage again", (t) => 
   assert.deepEqual(places.map((file) => file.replaceAll("\\", "/")).toSorted(), files);
 });
 
-test("a permission for one file does not count for a file with a similar name", (t) => {
-  const code = 'import a from "../scripts/squirrels/stash";\nimport b from "../scripts/squirrels/variant";\nf(a, b);\n';
+test("a permission for one folder does not count for a folder with a similar name", (t) => {
+  const code = 'import a from "../feeders/coverage";\nf(a);\n';
 
-  const found = findings(t, { "src/tests/runtime_test.ts": code, "src/tests/runtime_test_tools.ts": code });
+  const found = findings(t, { "src/scripts/regions/a.ts": code, "src/scripts/regions_tools/a.ts": code });
 
   const places = found.filter(({ code: rule }) => rule === "mod(package-interface)").map(({ filename }) => filename);
   assert.deepEqual(
     places.map((file) => file.replaceAll("\\", "/")),
-    ["src/tests/runtime_test_tools.ts", "src/tests/runtime_test_tools.ts"],
+    ["src/scripts/regions_tools/a.ts"],
   );
 });
 
-test("each permission names the issue that explains it", () => {
-  for (const { from, to, spec } of INNER_IMPORTS) assert.match(spec, /^#\d+$/, `${from} -> ${to}`);
+test("each permission is for a folder, and names the issue that explains it", () => {
+  for (const { from, to, spec } of INNER_IMPORTS) {
+    assert.match(from, /\/$/, `${from} -> ${to}`);
+    assert.match(spec, /^#\d+$/, `${from} -> ${to}`);
+  }
 });
 
 test("a comment that turns off a rule without a finding is an error", (t) => {

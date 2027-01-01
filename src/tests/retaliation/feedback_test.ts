@@ -16,6 +16,7 @@ import type {
   SignalID,
   uint32,
 } from "factorio:runtime";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import { fill_region_with_forest, spawn_forest, surface, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
@@ -448,7 +449,7 @@ describe("retaliation pin on a relocated squirrel", () => {
     spawn_forest(18, ORIGIN);
     const coord = regions.position_to_region_coord(ORIGIN);
     fill_region_with_forest(coord.x + 2, coord.y, 5);
-    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, from_origin(6, 1), game.tick)!;
+    squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, from_origin(6, 1), game.tick)!;
   });
 
   after_each(() => {

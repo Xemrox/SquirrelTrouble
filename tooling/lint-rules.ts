@@ -208,22 +208,12 @@ const oneStorageType: Rule = {
 const SINGLE_MODULES = "util";
 
 /**
- * The files that may import the inside of another package. A `from` with a slash at the end means every file in the folder.
- * lint-rules.test.ts fails when our code does this in another place, and when an entry is not
- * needed any more.
+ * The folders whose files may import the inside of another package. Each `from` ends with a slash. lint-rules.test.ts fails
+ * when our code does this in another place, and when an entry is not needed any more.
  */
 export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
   // Named by a spec. Only the coverage of the feeders, which needs no regions. So there is no circle between modules.
   { from: "scripts/regions/", to: "scripts/feeders/coverage", spec: "#6" },
-  // Named by a spec. The entry point for migrations replaces these.
-  { from: "migrations/2026-12-27-one-feeder-entity", to: "scripts/squirrels/target", spec: "#7" },
-  { from: "migrations/2026-12-28-rename-flee-goals", to: "scripts/squirrels/flee", spec: "#7" },
-  // Not named by a spec: the Lua code did this before the port, and the first step of a port keeps the structure (rule 3
-  // of #2). The second step of the package that is imported removes its entries (rule 5 of #2). Add none here.
-  { from: "tests/runtime_test", to: "scripts/squirrels/stash", spec: "#2" },
-  { from: "tests/runtime_test", to: "scripts/squirrels/storage", spec: "#2" },
-  { from: "tests/runtime_test", to: "scripts/squirrels/variant", spec: "#2" },
-  { from: "tests/surface_data_test", to: "scripts/squirrels/stash", spec: "#2" },
 ];
 
 /** The module that an import names, as a path from `src/` without ending. Other libraries give undefined. */
@@ -246,14 +236,14 @@ const packageInterface: Rule = {
       const target = name && importedModule(source, file, name);
       if (!target) return;
       const [, folder = "", inner = ""] = /^scripts\/([^/]+)\/(.+)$/.exec(target) ?? [];
-      const isInside = inner !== "" && !/^(module|debug)$/.test(inner) && folder !== own && folder !== SINGLE_MODULES;
-      const isAllowed = INNER_IMPORTS.some(
-        ({ from, to }) => to === target && (from.endsWith("/") ? file.startsWith(from) : file === from),
-      );
+      const isInterface =
+        /^(module|debug)$/.test(inner) || (inner === "migrations" && /^(migrations|tests)\//.test(file));
+      const isInside = inner !== "" && !isInterface && folder !== own && folder !== SINGLE_MODULES;
+      const isAllowed = INNER_IMPORTS.some(({ from, to }) => to === target && file.startsWith(from));
       if (!isInside || isAllowed) return;
       context.report({
         node,
-        message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
+        message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. Only migrations and tests import scripts/${folder}/migrations. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
       });
     }
 

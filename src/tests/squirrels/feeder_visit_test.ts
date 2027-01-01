@@ -7,7 +7,7 @@ import * as field from "./field";
 import * as constants from "../../scripts/constants";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as feeder_visit from "../../scripts/squirrels/feeder_visit";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as movement_ops from "../../scripts/squirrels/movement";
 import * as target_ops from "../../scripts/squirrels/target";
 import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
@@ -277,7 +277,7 @@ describe("squirrels.feeder_visit in the game loop", () => {
       },
       () => {
         for (const [squirrel_id] of storage.squirrels) {
-          const squirrel = squirrels.snapshot(squirrel_id);
+          const squirrel = squirrels_debug.snapshot(squirrel_id);
           carried_anything = carried_anything || (squirrel !== undefined && squirrel.carrying !== undefined);
         }
       },

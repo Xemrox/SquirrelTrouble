@@ -11,6 +11,7 @@ import type {
   MapPosition,
   uint32,
 } from "factorio:runtime";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import {
   create_second_surface,
@@ -110,7 +111,7 @@ function panel_captions(): Caption[] {
 
 /** Pressure rises while the squirrel stays selected. */
 function raise_pressure(squirrel_id: uint32): void {
-  const home = squirrels.snapshot(squirrel_id)!.home_position;
+  const home = squirrels_debug.snapshot(squirrel_id)!.home_position;
   regions.note_tree_loss(surface().index, home, 8, game.tick);
 }
 
@@ -150,7 +151,7 @@ describe("selection squirrel panel and overlays", () => {
 
     selection.update_for_player(player(), game.tick);
 
-    const snapshot = squirrels.snapshot(squirrel_id);
+    const snapshot = squirrels_debug.snapshot(squirrel_id);
     const overlay = squirrels.selection_overlay_state(entity, game.tick);
     assert.is_not_nil(snapshot);
     assert.is_not_nil(overlay);
@@ -341,7 +342,7 @@ describe("selection squirrel panel and overlays", () => {
 
   it("names the band of the habitat pressure next to its value", () => {
     const [squirrel_id, entity] = spawn_squirrel_in_forest();
-    const { region_x, region_y } = squirrels.snapshot(squirrel_id)!;
+    const { region_x, region_y } = squirrels_debug.snapshot(squirrel_id)!;
     set_region_values(region_x, region_y, {
       habitat_pressure: 77,
       habitat_pressure_band: "critical",
@@ -619,7 +620,11 @@ describe("selection squirrel panel after the squirrel got into another region", 
     fill_region_with_forest(coord.x + 2, coord.y, 5);
     fill_region_with_forest(coord.x + 4, coord.y, 5);
     player().teleport({ x: ORIGIN.x + 6, y: ORIGIN.y - 5 }, surface());
-    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, { x: ORIGIN.x + 6, y: ORIGIN.y + 1 }, game.tick)!;
+    squirrel_id = squirrels_debug.debug_spawn_squirrel(
+      surface().index,
+      { x: ORIGIN.x + 6, y: ORIGIN.y + 1 },
+      game.tick,
+    )!;
     squirrel = track_entity(squirrels.entity_for_squirrel_id(squirrel_id)!);
   });
 
@@ -758,7 +763,7 @@ describe("selection squirrel with an open window", () => {
     player_position = player().physical_position;
     // Near enough to open the chest.
     player().teleport({ x: ORIGIN.x + 3, y: ORIGIN.y }, surface());
-    const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick);
+    const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, game.tick);
     const entity = squirrels.entity_for_squirrel_id(squirrel_id);
     assert.is_not_nil(entity);
     squirrel = entity!;
@@ -896,7 +901,7 @@ describe("selection squirrel hold", () => {
   let other_surface: LuaSurface | undefined;
 
   function spawn_squirrel(dx: number): LuaEntity {
-    const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, { x: ORIGIN.x + dx, y: ORIGIN.y }, start);
+    const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, { x: ORIGIN.x + dx, y: ORIGIN.y }, start);
     const entity = squirrels.entity_for_squirrel_id(squirrel_id);
     assert.is_not_nil(entity);
     return entity!;
@@ -960,7 +965,7 @@ describe("selection squirrel hold", () => {
     move_cursor_to(spawn_chest(6));
     assert.equal(squirrel, refresh(start + 1));
 
-    squirrels.debug_force_belt_sit(surface().index, squirrel_id, belts[0]!.position, start + 1);
+    squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, belts[0]!.position, start + 1);
     const sitting = squirrels.entity_for_squirrel_id(squirrel_id)!;
     assert.equal(constants.names.squirrel_sitting, sitting.name);
     move_cursor_to(sitting);

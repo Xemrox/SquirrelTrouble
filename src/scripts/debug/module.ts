@@ -13,6 +13,7 @@ import * as retaliation from "../retaliation/module";
 import * as selection_debug from "../selection/debug";
 import * as selection from "../selection/module";
 import * as squirrel_steps from "../squirrel_steps";
+import * as squirrels_debug from "../squirrels/debug";
 import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
 import type { LaunchedWave } from "../storage";
@@ -209,7 +210,7 @@ function create_commands() {
       const surface = game.surfaces[surface_index];
       if (!surface) return 0;
 
-      return squirrels.seed_chunk_population(surface, { x: chunk_x, y: chunk_y }, undefined, game.tick);
+      return squirrels_debug.seed_chunk_population(surface, { x: chunk_x, y: chunk_y }, undefined, game.tick);
     },
     ensure_starting_grove(surface_index: uint32) {
       const surface = game.surfaces[surface_index];
@@ -224,7 +225,7 @@ function create_commands() {
       return habitat_debug.force_recover_all_harvested_nut_trees(surface_index);
     },
     debug_spawn_squirrel(surface_index: uint32, x: number, y: number) {
-      return squirrels.debug_spawn_squirrel(surface_index, { x, y }, game.tick);
+      return squirrels_debug.debug_spawn_squirrel(surface_index, { x, y }, game.tick);
     },
     debug_find_relocation_destination(surface_index: uint32, x: number, y: number) {
       const surface = game.surfaces[surface_index];
@@ -245,44 +246,44 @@ function create_commands() {
       return entity.die(game.forces.player);
     },
     debug_clear_surface_squirrels(surface_index?: uint32 | false) {
-      return squirrels.debug_clear_surface(surface_index);
+      return squirrels_debug.debug_clear_surface(surface_index);
     },
     debug_get_squirrel_report(surface_index?: uint32 | false) {
-      return squirrels.debug_report(surface_index, game.tick);
+      return squirrels_debug.debug_report(surface_index, game.tick);
     },
     debug_get_squirrel_target(squirrel_id: uint32) {
-      return squirrels.debug_target_for_squirrel(squirrel_id, game.tick);
+      return squirrels_debug.debug_target_for_squirrel(squirrel_id, game.tick);
     },
     debug_get_blocked_place_count(surface_index: uint32, x: number, y: number) {
-      return squirrels.debug_blocked_place_count(surface_index, { x, y });
+      return squirrels_debug.debug_blocked_place_count(surface_index, { x, y });
     },
     debug_get_squirrel_snapshot(squirrel_id: uint32) {
-      return squirrels.snapshot(squirrel_id);
+      return squirrels_debug.snapshot(squirrel_id);
     },
     debug_force_region_squirrels(surface_index: uint32, x: number, y: number) {
       const surface = game.surfaces[surface_index];
       if (!surface) return 0;
 
       const coord = regions.position_to_region_coord({ x, y });
-      return squirrels.ensure_population_in_region(surface, coord.x, coord.y, game.tick, true);
+      return squirrels_debug.ensure_population_in_region(surface, coord.x, coord.y, game.tick, true);
     },
     debug_squirrel_state_at_position(surface_index: uint32, x: number, y: number) {
-      return squirrels.debug_state_for_position(surface_index, { x, y }, game.tick);
+      return squirrels_debug.debug_state_for_position(surface_index, { x, y }, game.tick);
     },
     debug_squirrel_item_desirability(item_name: string) {
-      return squirrels.debug_item_desirability(item_name);
+      return squirrels_debug.debug_item_desirability(item_name);
     },
     debug_force_belt_sit(surface_index: uint32, squirrel_id: uint32, x: number, y: number) {
-      return squirrels.debug_force_belt_sit(surface_index, squirrel_id, { x, y }, game.tick);
+      return squirrels_debug.debug_force_belt_sit(surface_index, squirrel_id, { x, y }, game.tick);
     },
     debug_force_single_belt_grab(surface_index: uint32, squirrel_id: uint32, x: number, y: number) {
-      return squirrels.debug_force_single_belt_grab(surface_index, squirrel_id, { x, y }, game.tick);
+      return squirrels_debug.debug_force_single_belt_grab(surface_index, squirrel_id, { x, y }, game.tick);
     },
     debug_advance_squirrel_runtime(duration: uint32) {
-      return squirrels.debug_advance_runtime(duration, game.tick);
+      return squirrels_debug.debug_advance_runtime(duration, game.tick);
     },
     debug_cleanup_empty_stashes(surface_index?: uint32) {
-      return squirrels.cleanup_empty_stashes(surface_index);
+      return squirrels_debug.cleanup_empty_stashes(surface_index);
     },
     debug_handle_player_step(player_index: PlayerIndex, x: number, y: number, tick?: uint32) {
       const player = game.get_player(player_index);

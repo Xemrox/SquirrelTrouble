@@ -12,7 +12,7 @@ import * as regions from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
 import * as modes from "../../scripts/squirrels/modes";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as movement_ops from "../../scripts/squirrels/movement";
 import * as stash_ops from "../../scripts/squirrels/stash";
 import * as state_ops from "../../scripts/squirrels/state";
@@ -446,7 +446,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
   }
 
   function grab_from_belt(): void {
-    assert.is_table(squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK));
+    assert.is_table(squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK));
   }
 
   it("ends when the squirrel carries a full stack, and starts no new wait", () => {
@@ -497,7 +497,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     start_theft(record, "blocking", target_ops.serialize_target(belt, "belt", "iron-plate", 1));
     belt.destroy();
 
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
   });
@@ -508,7 +508,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     carry(1);
     belt.destroy();
 
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert.equal(1, record.carrying!.count);
     assert.equal("retreat", record.mode);
@@ -518,7 +518,7 @@ describe("squirrels.belt_theft of one squirrel at a belt", () => {
     const belt = place_belt(0);
 
     start_theft(record, "blocking", target_ops.serialize_target(belt, "belt", "iron-plate", 1));
-    squirrels.run_jobs(TICK);
+    squirrels_debug.run_jobs(TICK);
 
     assert_went_home_without_theft(record);
   });
@@ -549,7 +549,7 @@ function spawn_beside_belt(
   quality: string,
 ): LuaMultiReturn<[squirrel_id: uint32, belt: LuaEntity]> {
   const place_beside = { x: BELT_ORIGIN.x + 6, y: BELT_ORIGIN.y };
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, place_beside, game.tick)!;
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, place_beside, game.tick)!;
   const belt = create_belt_line({ x: BELT_ORIGIN.x + 8, y: BELT_ORIGIN.y }, 1, item_name, 0)[0]!;
   for (const _ of $range(1, count)) {
     assert.is_true(belt.get_transport_line(LEFT_LINE).insert_at_back({ name: item_name, count: 1, quality }));
@@ -635,7 +635,7 @@ function expect_squirrel_sits_at_item(
   )!;
   assert.is_true(belt.get_transport_line(line_index).insert_at(0.5, { name: "iron-plate", count: 1 }));
   const start_position = { x: BELT_ORIGIN.x, y: BELT_ORIGIN.y - 4 };
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, start_position, game.tick)!;
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, start_position, game.tick)!;
   const record = storage.squirrels.get(squirrel_id)!;
   if (start) start(record, belt);
 
@@ -712,7 +712,7 @@ describe("squirrels.belt_theft in the game loop", () => {
     it("keeps the quality of an item that it takes from a belt", () => {
       const [squirrel_id, belt] = spawn_beside_belt("iron-plate", 1, QUALITY);
 
-      squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, belt.position, game.tick);
+      squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, belt.position, game.tick);
 
       const loot = storage.squirrels.get(squirrel_id)!.carrying;
       assert.same({ name: "iron-plate", count: 1, quality: QUALITY }, loot);
@@ -724,7 +724,12 @@ describe("squirrels.belt_theft in the game loop", () => {
       const record = storage.squirrels.get(squirrel_id)!;
       record.carrying = { name: "iron-plate", count: 1, quality: QUALITY };
 
-      const snapshot = squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, belt.position, game.tick);
+      const snapshot = squirrels_debug.debug_force_single_belt_grab(
+        surface().index,
+        squirrel_id,
+        belt.position,
+        game.tick,
+      );
 
       assert.same({ name: "iron-plate", count: 1, quality: QUALITY }, record.carrying);
       assert.equal(1, total_belt_item_count([belt], "iron-plate"));

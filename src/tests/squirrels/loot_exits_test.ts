@@ -14,6 +14,7 @@ import type {
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as belt_theft from "../../scripts/squirrels/belt_theft";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import * as target_ops from "../../scripts/squirrels/target";
 import * as scene from "../scene";
@@ -50,7 +51,7 @@ describe("stolen loot", () => {
     player_position = player().position;
     scene.set_up(ORIGIN);
 
-    squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick)!;
+    squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, game.tick)!;
     squirrel_entity = squirrels.entity_for_squirrel_id(squirrel_id)!;
     assert.is_not_nil(squirrel_entity);
     carry_loot(squirrel_id);
@@ -58,7 +59,7 @@ describe("stolen loot", () => {
 
   after_each(() => {
     // A relocated squirrel can be outside of the place.
-    squirrels.debug_clear_surface(surface().index);
+    squirrels_debug.debug_clear_surface(surface().index);
     scene.tear_down();
     player().teleport(player_position, surface());
   });
@@ -76,13 +77,13 @@ describe("stolen loot", () => {
 
     assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick));
     assert.equal(4, count_on_ground(position));
-    assert.is_nil(squirrels.snapshot(squirrel_id)!.carrying);
+    assert.is_nil(squirrels_debug.snapshot(squirrel_id)!.carrying);
   });
 
   it("goes into a stash when the squirrel is removed because no player is near", () => {
     player().teleport({ x: 0, y: 0 }, surface());
-    squirrels.debug_advance_runtime(constants.squirrel_update_interval);
-    assert.is_nil(squirrels.snapshot(squirrel_id));
+    squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval);
+    assert.is_nil(squirrels_debug.snapshot(squirrel_id));
 
     let stashed = 0;
     for (const stash of surface().find_entities_filtered({
@@ -104,7 +105,7 @@ describe("stolen loot", () => {
     squirrel_entity.destroy();
     assert.equal(0, count_on_ground(home));
 
-    squirrels.debug_advance_runtime(constants.squirrel_cleanup_interval);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_cleanup_interval);
 
     assert.is_nil(storage.squirrels.get(squirrel_id));
     assert.equal(4, count_on_ground(home));
@@ -155,7 +156,7 @@ describe("stolen loot", () => {
     ): void {
       async(GAME_LOOP_TICKS + 60);
       generate({ x: 0, y: 0 });
-      const id = squirrels.debug_spawn_squirrel(island.index, { x: 5, y: 5 }, game.tick)!;
+      const id = squirrels_debug.debug_spawn_squirrel(island.index, { x: 5, y: 5 }, game.tick)!;
       carry_loot(id);
       if (prepare) prepare(id);
       if (kept_chunk) generate(kept_chunk);
@@ -215,7 +216,7 @@ describe("stolen loot", () => {
     const doomed_surface = game.create_surface(`squirrel-loot-test-${game.tick}`);
     doomed_surface.request_to_generate_chunks({ x: 0, y: 0 }, 1);
     doomed_surface.force_generate_chunk_requests();
-    const doomed_id = squirrels.debug_spawn_squirrel(doomed_surface.index, { x: 0, y: 0 }, game.tick);
+    const doomed_id = squirrels_debug.debug_spawn_squirrel(doomed_surface.index, { x: 0, y: 0 }, game.tick);
     assert.is_not_nil(doomed_id);
     carry_loot(doomed_id!);
     // The surface lives until the end of this tick. Without its entity, the squirrel cannot stash the loot before that.

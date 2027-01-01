@@ -7,8 +7,7 @@ import * as delayed_tasks from "../scripts/delayed_tasks";
 import * as feeders from "../scripts/feeders/module";
 import * as regions from "../scripts/regions/module";
 import * as retaliation_debug from "../scripts/retaliation/debug";
-import * as squirrels from "../scripts/squirrels/module";
-import * as stash_ops from "../scripts/squirrels/stash";
+import * as squirrels_debug from "../scripts/squirrels/debug";
 import * as surface_data from "../scripts/surface_data";
 
 const POSITION = { x: 5, y: 5 };
@@ -62,10 +61,10 @@ function add_history(surface_index: uint32): void {
 }
 
 function add_squirrel_with_loot(surface: LuaSurface): uint32 {
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface.index, POSITION)!;
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface.index, POSITION)!;
   const record = storage.squirrels.get(squirrel_id)!;
   record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
-  assert.is_not_nil(stash_ops.ensure_stash(record, record.carrying, POSITION));
+  assert.is_not_nil(squirrels_debug.ensure_stash(record, record.carrying, POSITION));
   return squirrel_id;
 }
 

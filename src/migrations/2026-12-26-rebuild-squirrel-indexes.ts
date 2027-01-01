@@ -2,7 +2,7 @@
 // on their way to each stash. The game runs this file once per save.
 // It cannot leave this to on_configuration_changed: the game does not call that handler because of a Lua migration.
 
-import * as squirrels from "../scripts/squirrels/module";
+import * as squirrels from "../scripts/squirrels/migrations";
 import * as storage_lib from "../scripts/storage";
 
 storage_lib.ensure();

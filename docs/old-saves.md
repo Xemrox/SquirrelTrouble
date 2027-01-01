@@ -4,7 +4,7 @@ How new or repaired data reaches a save that already exists. First read `auxilia
 
 - `on_configuration_changed` does not run when only code changed. To test changed code in that handler with an existing save, raise the version in `info.json`.
 - When a repair must reach every existing save, add a migration:
-  1. Write `src/migrations/<date>-<what it does>.ts`, as the files there do. The build makes a Lua file with the same name from it. A JSON migration has no code, so it goes to `squirrel_madness/migrations/`. Import only the `module` file of a package: the older files that import other files are exceptions in [lint-rules.ts](../tooling/lint-rules.ts).
+  1. Write `src/migrations/<date>-<what it does>.ts`, as the files there do. The build makes a Lua file with the same name from it. A JSON migration has no code, so it goes to `squirrel_madness/migrations/`. Import only the `module` file of a package, or its `migrations` file when it has one, as [the squirrels](../src/scripts/squirrels/migrations.ts) do. There, a function that only migrations call goes into this file.
   2. Add the name of the built file, with the ending `.lua` or `.json`, to the list in [migrations.test.ts](../tools/tests/migrations.test.ts).
 - Never rename or delete a migration that players have. A save remembers the names of the files that ran, so the game runs a renamed file again, and that can delete data. `pnpm run test:node` compares the names in the built mod with the list.
 - A Lua migration alone does not trigger `on_configuration_changed` in 2.1.28, although the API docs say so. Call what you need, for example `ensure()`, in the migration itself. A JSON migration does trigger it.

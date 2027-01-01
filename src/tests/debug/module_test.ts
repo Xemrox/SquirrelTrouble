@@ -10,6 +10,7 @@ import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
 import * as selection_debug from "../../scripts/selection/debug";
 import * as selection from "../../scripts/selection/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import type { Incident, SquirrelMode, SquirrelSelectionLock, SquirrelState } from "../../scripts/storage";
 import { set_up, spawn_forest, surface, tear_down } from "../scene";
@@ -125,7 +126,7 @@ describe("debug remote", () => {
 
     call("debug_handle_player_step", player().index, entity.position.x, entity.position.y, tick);
 
-    assert.equal(tick + constants.squirrel_fear_duration, squirrels.snapshot(squirrel_id)!.fear_until_tick);
+    assert.equal(tick + constants.squirrel_fear_duration, squirrels_debug.snapshot(squirrel_id)!.fear_until_tick);
   });
 
   it("ignores a step of a player that does not exist", () => {
@@ -133,7 +134,7 @@ describe("debug remote", () => {
 
     call("debug_handle_player_step", missing_player_index(), entity.position.x, entity.position.y);
 
-    assert.not_equal("flee", squirrels.snapshot(squirrel_id)!.mode);
+    assert.not_equal("flee", squirrels_debug.snapshot(squirrel_id)!.mode);
   });
 
   it("can clear all squirrels on a surface in one debug call", () => {

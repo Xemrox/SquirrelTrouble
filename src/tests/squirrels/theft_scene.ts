@@ -5,7 +5,7 @@ import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime
 import * as cooldowns from "../../scripts/squirrels/cooldowns";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import type { SquirrelInAnyMode, SquirrelMode, SquirrelRecord, SquirrelTarget } from "../../scripts/storage";
 import type { Area } from "../../scripts/util/position";
 import * as scene from "../scene";
@@ -44,7 +44,7 @@ export function tear_down(): void {
 /** The player comes near, so that the game loop does not remove the squirrel. */
 export function spawn_squirrel(): LuaMultiReturn<[squirrel_id: uint32, record: SquirrelRecord]> {
   player().teleport({ x: BELT_ORIGIN.x - 12, y: BELT_ORIGIN.y }, surface());
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, BELT_ORIGIN, TICK)!;
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, BELT_ORIGIN, TICK)!;
   const record = storage.squirrels.get(squirrel_id);
   assert.is_not_nil(record);
   return $multi(squirrel_id, record!);
@@ -154,7 +154,7 @@ export function fell_trees(trees: LuaEntity[], count: uint32): void {
 export function stolen_total(origin: MapPosition, item_name: string): uint32 {
   let total = 0;
   for (const [squirrel_id] of storage.squirrels) {
-    const squirrel = squirrels.snapshot(squirrel_id);
+    const squirrel = squirrels_debug.snapshot(squirrel_id);
     if (squirrel && squirrel.carrying && squirrel.carrying.name === item_name) total += squirrel.carrying.count;
   }
   for (const stash of surface().find_entities_filtered({
@@ -190,7 +190,7 @@ export function expect_rate_limited_thefts(): void {
     },
     () => {
       for (const [squirrel_id] of storage.squirrels) {
-        const squirrel = squirrels.snapshot(squirrel_id);
+        const squirrel = squirrels_debug.snapshot(squirrel_id);
         const carrying = squirrel !== undefined && squirrel.carrying !== undefined;
         if (squirrel && carrying && was_carrying.get(squirrel_id) !== true) {
           thefts += 1;

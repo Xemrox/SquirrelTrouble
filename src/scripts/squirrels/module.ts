@@ -1,26 +1,15 @@
 // The interface of the package, and the jobs that go through all squirrels.
 
-import type {
-  BoundingBox,
-  ChunkPosition,
-  int32,
-  LuaEntity,
-  LuaPlayer,
-  LuaSurface,
-  MapPosition,
-  uint32,
-} from "factorio:runtime";
+import type { int32, LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import { handlers_of, named, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
-import { every, run_due, type Job } from "../repeating_jobs";
-import type { SquirrelRecord, SquirrelState } from "../storage";
+import { every, type Job } from "../repeating_jobs";
+import type { SquirrelRecord } from "../storage";
 import * as belt_ops from "./belt";
 import * as carrying_ops from "./carrying";
 import * as cooldowns from "./cooldowns";
-import * as debug_ops from "./debug";
-import type { SquirrelDebugReport, SquirrelTargetReport } from "./debug";
 import * as decisions from "./decisions";
 import * as flee from "./flee";
 import * as lifecycle from "./lifecycle";
@@ -34,7 +23,7 @@ import * as storage_ops from "./storage";
 import * as target_ops from "./target";
 import * as variant_ops from "./variant";
 import * as view_ops from "./view";
-import type { SquirrelOverlayState, SquirrelSnapshot } from "./view";
+import type { SquirrelOverlayState } from "./view";
 
 const HURT_SOUND = "squirrel-madness-angry-squeak";
 
@@ -43,40 +32,12 @@ export const is_squirrel_entity: (this: void, entity: LuaEntity | undefined) => 
 export const squirrel_id_for_entity: (this: void, entity: LuaEntity | undefined) => uint32 | undefined =
   record_ops.id_for_entity;
 
-/** Returns how many stashes it removed. */
-export const cleanup_empty_stashes: (this: void, surface_index?: uint32) => uint32 = stash_ops.cleanup_empty_stashes;
-
 export const forget_expired_targets: (this: void, tick: uint32) => void = cooldowns.forget_expired_targets;
-
-/** For a migration. */
-export const end_old_belt_rides: (this: void) => void = belt_ops.end_old_rides;
 
 export const forget_unknown_loot: (this: void) => void = carrying_ops.forget_unknown_loot;
 
 export const normalize_entity_variants: (this: void) => void = variant_ops.normalize_entity_variants;
 
-export function rebuild_indexes(): void {
-  record_ops.index_all_records();
-  stash_ops.index_all_stashes();
-  stash_ops.recount_stash_targets();
-}
-
-/** Returns how many squirrels it added. With `fill_now`, it adds all that are missing at once. */
-export const ensure_population_in_region: (
-  this: void,
-  surface: LuaSurface,
-  region_x: int32,
-  region_y: int32,
-  tick: uint32,
-  fill_now?: boolean,
-) => uint32 = population_ops.ensure_population_in_region;
-export const seed_chunk_population: (
-  this: void,
-  surface: LuaSurface | undefined,
-  chunk_position: ChunkPosition,
-  area?: BoundingBox,
-  tick?: uint32,
-) => uint32 = population_ops.seed_chunk_population;
 /** The squirrel lives in the other region from now on. Returns nil when nothing moved. */
 export const relocate_squirrel: (
   this: void,
@@ -135,11 +96,6 @@ export const jobs: readonly Job[] = [
   }),
 ];
 
-/** Runs only the jobs of the squirrels, without the game loop. */
-export function run_jobs(tick: uint32): void {
-  run_due(jobs, tick);
-}
-
 export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32): void {
   if (!record_ops.is_squirrel_entity(entity)) return;
 
@@ -179,7 +135,6 @@ export function entity_for_squirrel_id(squirrel_id: uint32 | undefined): LuaEnti
   return entity;
 }
 
-export const snapshot: (this: void, squirrel_id: uint32) => SquirrelSnapshot | undefined = view_ops.snapshot;
 export const selection_overlay_state: (
   this: void,
   entity: LuaEntity | undefined,
@@ -242,58 +197,3 @@ export const handlers: Handlers = {
     }),
   ],
 };
-
-/** Calls `run_jobs` for each tick of the time, without the game loop. It begins after the start tick. */
-export function debug_advance_runtime(duration: uint32, start_tick?: uint32): SquirrelDebugReport {
-  let final_tick = start_tick ?? game.tick;
-
-  for (const _ of $range(1, duration)) {
-    final_tick += 1;
-    run_jobs(final_tick);
-  }
-
-  return debug_ops.debug_report(undefined, final_tick);
-}
-
-/** The position is only a wish: the squirrel appears at a free place near it. */
-export const debug_spawn_squirrel: (
-  this: void,
-  surface_index: uint32,
-  position: MapPosition,
-  tick?: uint32,
-) => uint32 | undefined = debug_ops.debug_spawn_squirrel;
-/** Returns how many squirrels it removed. */
-export const debug_clear_surface: (this: void, surface_index?: uint32 | false) => uint32 =
-  debug_ops.debug_clear_surface;
-export const debug_force_belt_sit: (
-  this: void,
-  surface_index: uint32,
-  squirrel_id: uint32,
-  position: MapPosition,
-  tick?: uint32,
-) => SquirrelSnapshot | undefined = debug_ops.debug_force_belt_sit;
-/** Puts the squirrel on the belt at the position, where it grabs once. Returns nil when it finds nothing there. */
-export const debug_force_single_belt_grab: (
-  this: void,
-  surface_index: uint32,
-  squirrel_id: uint32,
-  position: MapPosition,
-  tick?: uint32,
-) => SquirrelSnapshot | undefined = debug_ops.debug_force_single_belt_grab;
-export const debug_target_for_squirrel: (
-  this: void,
-  squirrel_id: uint32,
-  tick?: uint32,
-) => SquirrelTargetReport | undefined = debug_ops.debug_target_for_squirrel;
-export const debug_report: (this: void, surface_index?: uint32 | false, tick?: uint32) => SquirrelDebugReport =
-  debug_ops.debug_report;
-export const debug_state_for_position: (
-  this: void,
-  surface_index: uint32,
-  position: MapPosition,
-  tick?: uint32,
-) => SquirrelState = debug_ops.debug_state_for_position;
-export const debug_item_desirability: (this: void, item_name: string) => number = debug_ops.debug_item_desirability;
-/** How many squirrels block a place on the belt at the position. */
-export const debug_blocked_place_count: (this: void, surface_index: uint32, position: MapPosition) => uint32 =
-  debug_ops.debug_blocked_place_count;

@@ -7,6 +7,7 @@ import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as flee from "../../scripts/squirrels/flee";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import type { SquirrelSnapshot } from "../../scripts/squirrels/view";
 import * as target_ops from "../../scripts/squirrels/target";
@@ -725,7 +726,7 @@ describe("squirrels.flee after a step or rough handling", () => {
 
     step_at(sitting.position);
 
-    const snapshot = squirrels.snapshot(squirrel_id);
+    const snapshot = squirrels_debug.snapshot(squirrel_id);
     assert.is_not_nil(snapshot);
     assert.is_false(sitting.valid);
     assert.equal(constants.names.squirrel, snapshot!.entity_name);
@@ -777,7 +778,7 @@ describe("squirrels.flee after a step or rough handling", () => {
     // Only a relocated squirrel stays in the game when no player is near.
     before_each(() => {
       player().teleport({ x: START.x - 12, y: START.y }, surface());
-      squirrel_id = squirrels.debug_spawn_squirrel(surface().index, START, game.tick)!;
+      squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, START, game.tick)!;
       record = storage.squirrels.get(squirrel_id)!;
       const coord = regions.position_to_region_coord(START);
       assert.is_table(squirrels.relocate_squirrel(squirrel_id, coord.x + 1, coord.y, game.tick));
@@ -803,11 +804,11 @@ describe("squirrels.flee after a step or rough handling", () => {
       squirrels.on_hurt(record.entity, hurt_tick, player());
       assert.is_true(player().teleport({ x: 0, y: 0 }, other_surface));
 
-      squirrels.debug_advance_runtime(constants.squirrel_fear_duration - 1, hurt_tick);
+      squirrels_debug.debug_advance_runtime(constants.squirrel_fear_duration - 1, hurt_tick);
       assert.equal("flee", record.mode);
       assert.same(last_seen, record.fear_position);
 
-      squirrels.debug_advance_runtime(1, hurt_tick + constants.squirrel_fear_duration - 1);
+      squirrels_debug.debug_advance_runtime(1, hurt_tick + constants.squirrel_fear_duration - 1);
       return hurt_tick + constants.squirrel_fear_duration;
     }
 
@@ -825,7 +826,7 @@ describe("squirrels.flee after a step or rough handling", () => {
       assert.equal("retreat", record.mode);
       const stash_entity = scene.track_entity(record.target!.entity);
 
-      squirrels.debug_advance_runtime(constants.squirrel_update_interval, calm_tick);
+      squirrels_debug.debug_advance_runtime(constants.squirrel_update_interval, calm_tick);
       assert.is_nil(record.carrying);
       assert.equal(4, stash_entity.get_inventory(defines.inventory.chest)!.get_item_count("iron-plate"));
     });

@@ -3,6 +3,7 @@
 // of the incidents, because old saves contain it.
 
 import type { LocalisedString, LuaEntity, LuaPlayer, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import { fill_region_with_forest, set_up, spawn_forest, surface, tear_down, track_entity } from "../scene";
 import * as constants from "../../scripts/constants";
@@ -131,7 +132,7 @@ function hit_twice_from_belt(wait: uint32, expected: uint32): void {
   spawn_forest(18, ORIGIN);
   theft_scene.create_belt_line({ x: ORIGIN.x + 4, y: ORIGIN.y + 14 }, 8, "iron-plate", 0);
   const place = { x: ORIGIN.x + 6, y: ORIGIN.y + 12 };
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, place, game.tick)!;
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, place, game.tick)!;
   let first_hit: uint32 | undefined;
 
   on_tick(() => {
@@ -310,7 +311,7 @@ describe("incidents", () => {
     assert.equal(player().index, incident!.player_index);
     assert.equal(surface().index, incident!.surface_index);
     assert.same([incident], recorded_incidents());
-    assert.equal("flee", squirrels.snapshot(squirrel_id)!.mode);
+    assert.equal("flee", squirrels_debug.snapshot(squirrel_id)!.mode);
     assert.is_nil(incidents.report_rough_handling(squirrels.entity_for_squirrel_id(squirrel_id), player(), game.tick));
   });
 
@@ -357,7 +358,7 @@ describe("incidents", () => {
     assert.equal(destination!.best!.region_x, incident.destination_region_x);
     assert.equal(destination!.best!.region_y, incident.destination_region_y);
     assert.same([incident], recorded_incidents());
-    const relocated = squirrels.snapshot(squirrel_id);
+    const relocated = squirrels_debug.snapshot(squirrel_id);
     assert.is_not_nil(squirrels.entity_for_squirrel_id(squirrel_id));
     assert.is_not_nil(relocated);
     assert.equal(incident.destination_region_x, relocated!.region_x);
@@ -398,14 +399,14 @@ describe("incidents", () => {
 
   it("returns nil and moves nothing when a relocation lacks the squirrel or the player", () => {
     const [squirrel_id] = spawn_squirrel_for_relocation();
-    const before = squirrels.snapshot(squirrel_id)!;
+    const before = squirrels_debug.snapshot(squirrel_id)!;
 
     assert.is_nil(incidents.relocate(undefined, player(), game.tick));
     assert.is_nil(incidents.relocate(squirrel_id + 1, player(), game.tick));
     assert.is_nil(incidents.relocate(squirrel_id, undefined, game.tick));
 
     assert.equal(0, recorded_incidents().length);
-    const after = squirrels.snapshot(squirrel_id)!;
+    const after = squirrels_debug.snapshot(squirrel_id)!;
     assert.equal(before.region_x, after.region_x);
     assert.equal(before.region_y, after.region_y);
   });
@@ -449,7 +450,7 @@ describe("incidents", () => {
     player().teleport(position);
 
     after_ticks(3, () => {
-      const snapshot = squirrels.snapshot(squirrel_id);
+      const snapshot = squirrels_debug.snapshot(squirrel_id);
       const after = fresh_region_report(position);
       const { selected } = player();
       const lock = selection_debug.squirrel.lock_state(player().index);
@@ -488,7 +489,7 @@ describe("incidents", () => {
       after_ticks(3, () => {
         const view_position = map_player.position;
         const { physical_position } = map_player;
-        const snapshot = squirrels.snapshot(squirrel_id);
+        const snapshot = squirrels_debug.snapshot(squirrel_id);
         map_player.set_controller({ type: defines.controllers.character, character: engineer });
 
         assert.not_same(engineer_position, view_position);
@@ -630,7 +631,7 @@ describe("incidents", () => {
           message_key: "message.squirrel-madness-relocation-success",
           destination_region_x: best!.region_x,
           destination_region_y: best!.region_y,
-          destination_position: squirrels.snapshot(squirrel_id)!.home_position,
+          destination_position: squirrels_debug.snapshot(squirrel_id)!.home_position,
           destination_forest_health: best!.forest_health,
           destination_squirrel_trust: best!.squirrel_trust,
           destination_habitat_pressure: best!.habitat_pressure,
@@ -786,7 +787,7 @@ describe("incidents", () => {
 
     it("what a relocation of the selected squirrel lacks", () => {
       const [squirrel_id, squirrel] = spawn_squirrel_for_relocation();
-      const region_before = squirrels.snapshot(squirrel_id)!.region_x;
+      const region_before = squirrels_debug.snapshot(squirrel_id)!.region_x;
       player().selected = squirrel;
 
       research_relocation(false);
@@ -799,7 +800,7 @@ describe("incidents", () => {
         [["message.squirrel-madness-relocation-required"], ["message.squirrel-madness-relocation-no-selection"]],
         printed,
       );
-      assert.equal(region_before, squirrels.snapshot(squirrel_id)!.region_x);
+      assert.equal(region_before, squirrels_debug.snapshot(squirrel_id)!.region_x);
     });
   });
 });

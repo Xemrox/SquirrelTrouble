@@ -8,7 +8,7 @@ import * as constants from "../../scripts/constants";
 import type { RegionReport } from "../../scripts/regions/module";
 import type { SquirrelDebugReport, SquirrelDebugTarget, SquirrelTargetReport } from "../../scripts/squirrels/debug";
 import * as item_choice from "../../scripts/squirrels/item_choice";
-import * as squirrels from "../../scripts/squirrels/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as population from "../../scripts/squirrels/population";
 import * as state_ops from "../../scripts/squirrels/state";
 import * as targeting from "../../scripts/squirrels/targeting";
@@ -78,7 +78,7 @@ function record_of(squirrel_id: uint32 | undefined): SquirrelRecord {
 }
 
 function spawn_squirrel(tick: uint32 = TICK): LuaMultiReturn<[squirrel_id: uint32, record: SquirrelRecord]> {
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, tick);
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, tick);
   const record = record_of(squirrel_id);
   return $multi(squirrel_id!, record);
 }
@@ -138,12 +138,12 @@ describe("squirrels.debug", () => {
       () => $multi(local_target, local_target && "steal"),
       () => $multi(excursion_target, excursion_target && "inspect"),
     );
-    return squirrels.debug_target_for_squirrel(squirrel_id, TICK);
+    return squirrels_debug.debug_target_for_squirrel(squirrel_id, TICK);
   }
 
   function log_ticks(): uint32[] {
     const ticks: uint32[] = [];
-    const changeable: { run_jobs: (this: void, tick: uint32) => void } = squirrels;
+    const changeable: { run_jobs: (this: void, tick: uint32) => void } = squirrels_debug;
     const real_run_jobs = changeable.run_jobs;
     restore_functions.push(() => {
       changeable.run_jobs = real_run_jobs;
@@ -166,7 +166,7 @@ describe("squirrels.debug", () => {
 
   describe("debug_spawn_squirrel", () => {
     it("spawns a recorded squirrel at a free position", () => {
-      const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN, TICK);
+      const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, TICK);
 
       const record = record_of(squirrel_id);
       assert.equal(constants.names.squirrel, record.entity.name);
@@ -179,7 +179,7 @@ describe("squirrels.debug", () => {
     });
 
     it("uses the current tick by default", () => {
-      const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, ORIGIN);
+      const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN);
 
       assert.equal(game.tick, record_of(squirrel_id).next_decision_tick);
     });
@@ -188,7 +188,7 @@ describe("squirrels.debug", () => {
       create_entity("wooden-chest", { x: ORIGIN.x + 0.5, y: ORIGIN.y + 0.5 });
       const blocked = { x: ORIGIN.x + 0.5, y: ORIGIN.y + 0.5 };
 
-      const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, blocked, TICK);
+      const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, blocked, TICK);
 
       const entity = record_of(squirrel_id).entity;
       const dx = entity.position.x - blocked.x;
@@ -198,7 +198,7 @@ describe("squirrels.debug", () => {
     });
 
     it("spawns nothing on a surface that does not exist", () => {
-      assert.is_nil(squirrels.debug_spawn_squirrel(OTHER_SURFACE_INDEX, ORIGIN, TICK));
+      assert.is_nil(squirrels_debug.debug_spawn_squirrel(OTHER_SURFACE_INDEX, ORIGIN, TICK));
       assert.same({}, storage.squirrels);
     });
   });
@@ -214,7 +214,7 @@ describe("squirrels.debug", () => {
       const first_entity = first.entity;
       const second_entity = second.entity;
 
-      assert.equal(2, squirrels.debug_clear_surface(surface().index));
+      assert.equal(2, squirrels_debug.debug_clear_surface(surface().index));
 
       assert.is_false(first_entity.valid);
       assert.is_false(second_entity.valid);
@@ -229,7 +229,7 @@ describe("squirrels.debug", () => {
       const [, other] = spawn_squirrel();
       other.surface_index = OTHER_SURFACE_INDEX;
 
-      assert.equal(2, squirrels.debug_clear_surface());
+      assert.equal(2, squirrels_debug.debug_clear_surface());
       assert.same({}, storage.squirrels);
     });
 
@@ -237,7 +237,7 @@ describe("squirrels.debug", () => {
       const [, record] = spawn_squirrel();
       record.entity.destroy();
 
-      assert.equal(0, squirrels.debug_clear_surface(surface().index));
+      assert.equal(0, squirrels_debug.debug_clear_surface(surface().index));
       assert.same({}, storage.squirrels);
     });
   });
@@ -247,7 +247,7 @@ describe("squirrels.debug", () => {
       create_belt();
       const [squirrel_id, record] = spawn_squirrel();
 
-      const snapshot = squirrels.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK)!;
+      const snapshot = squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK)!;
 
       assert.equal(squirrel_id, snapshot.squirrel_id);
       assert.equal("blocking", snapshot.mode);
@@ -257,7 +257,7 @@ describe("squirrels.debug", () => {
       // The game advances a new item by one tick.
       assert_near(BELT_POSITION.x - 0.35 + 0.03, snapshot.position.x);
       assert_near(BELT_POSITION.y - 0.234, snapshot.position.y);
-      assert.equal(1, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION));
+      assert.equal(1, squirrels_debug.debug_blocked_place_count(surface().index, BELT_POSITION));
       assert.equal(TICK + constants.squirrel_belt_inspect_duration, record.blocking_until_tick);
     });
 
@@ -265,7 +265,7 @@ describe("squirrels.debug", () => {
       create_belt();
       const [squirrel_id, record] = spawn_squirrel();
 
-      squirrels.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION);
+      squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION);
 
       assert.equal(game.tick + constants.squirrel_belt_inspect_duration, record.blocking_until_tick);
     });
@@ -279,7 +279,7 @@ describe("squirrels.debug", () => {
       for (const item_name of ["iron-plate", "copper-plate"]) {
         const [squirrel_id, record] = spawn_squirrel();
         record.last_loot_name = item_name;
-        squirrels.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK);
+        squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK);
         assert.equal(item_name, record.target!.item_name);
       }
     });
@@ -291,7 +291,7 @@ describe("squirrels.debug", () => {
       const [squirrel_id, record] = spawn_squirrel();
       let_steal(record);
 
-      const snapshot = squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK)!;
+      const snapshot = squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK)!;
 
       assert.equal(squirrel_id, snapshot.squirrel_id);
       assert.same({ name: "iron-plate", count: 3 }, snapshot.carrying);
@@ -312,7 +312,7 @@ describe("squirrels.debug", () => {
       const [squirrel_id, record] = spawn_squirrel();
       let_steal(record);
 
-      squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION);
+      squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION);
 
       assert.equal(game.tick, record.last_action_tick);
     });
@@ -327,7 +327,12 @@ describe("squirrels.debug", () => {
         const [squirrel_id, record] = spawn_squirrel();
         let_steal(record);
         record.last_loot_name = item_name;
-        const snapshot = squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK)!;
+        const snapshot = squirrels_debug.debug_force_single_belt_grab(
+          surface().index,
+          squirrel_id,
+          BELT_POSITION,
+          TICK,
+        )!;
         assert.equal(item_name, snapshot.carrying!.name);
       }
     });
@@ -336,15 +341,15 @@ describe("squirrels.debug", () => {
       create_belt();
       const [squirrel_id, record] = spawn_squirrel();
 
-      assert.is_nil(squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK));
+      assert.is_nil(squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK));
       assert.equal("idle", record.mode);
-      assert.equal(0, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION));
+      assert.equal(0, squirrels_debug.debug_blocked_place_count(surface().index, BELT_POSITION));
     });
   });
 
   const BELT_COMMANDS: { name: string; force_on_belt: ForceOnBelt }[] = [
-    { name: "debug_force_belt_sit", force_on_belt: squirrels.debug_force_belt_sit },
-    { name: "debug_force_single_belt_grab", force_on_belt: squirrels.debug_force_single_belt_grab },
+    { name: "debug_force_belt_sit", force_on_belt: squirrels_debug.debug_force_belt_sit },
+    { name: "debug_force_single_belt_grab", force_on_belt: squirrels_debug.debug_force_single_belt_grab },
   ];
   for (const { name, force_on_belt } of BELT_COMMANDS) {
     describe(`${name} on any belt`, () => {
@@ -384,12 +389,12 @@ describe("squirrels.debug", () => {
     for (const belt_name of BELT_NAMES) {
       it(`counts the blocking squirrels on this belt type: ${belt_name}`, () => {
         const belt = create_belt(belt_name);
-        assert.equal(0, squirrels.debug_blocked_place_count(surface().index, belt.position));
+        assert.equal(0, squirrels_debug.debug_blocked_place_count(surface().index, belt.position));
 
         for (const expected of $range(1, 2)) {
           const [squirrel_id] = spawn_squirrel();
-          squirrels.debug_force_belt_sit(surface().index, squirrel_id, belt.position, TICK);
-          assert.equal(expected, squirrels.debug_blocked_place_count(surface().index, belt.position));
+          squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, belt.position, TICK);
+          assert.equal(expected, squirrels_debug.debug_blocked_place_count(surface().index, belt.position));
         }
       });
     }
@@ -397,8 +402,8 @@ describe("squirrels.debug", () => {
     it("is zero without a surface or a belt", () => {
       create_entity("wooden-chest", BELT_POSITION);
 
-      assert.equal(0, squirrels.debug_blocked_place_count(OTHER_SURFACE_INDEX, BELT_POSITION));
-      assert.equal(0, squirrels.debug_blocked_place_count(surface().index, BELT_POSITION));
+      assert.equal(0, squirrels_debug.debug_blocked_place_count(OTHER_SURFACE_INDEX, BELT_POSITION));
+      assert.equal(0, squirrels_debug.debug_blocked_place_count(surface().index, BELT_POSITION));
     });
   });
 
@@ -426,7 +431,7 @@ describe("squirrels.debug", () => {
             },
           ],
         },
-        squirrels.debug_report(surface().index, TICK),
+        squirrels_debug.debug_report(surface().index, TICK),
       );
     });
 
@@ -434,10 +439,10 @@ describe("squirrels.debug", () => {
       create_belt("transport-belt", [{ name: "iron-plate", count: 3 }]);
       const [squirrel_id, record] = spawn_squirrel();
       let_steal(record);
-      squirrels.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK);
+      squirrels_debug.debug_force_single_belt_grab(surface().index, squirrel_id, BELT_POSITION, TICK);
       record.stash_id = 12;
 
-      const squirrel = squirrels.debug_report(surface().index, TICK).squirrels[0]!;
+      const squirrel = squirrels_debug.debug_report(surface().index, TICK).squirrels[0]!;
 
       assert.equal(constants.names.squirrel_sitting, squirrel.entity_name);
       assert.equal("blocking", squirrel.mode);
@@ -463,7 +468,7 @@ describe("squirrels.debug", () => {
             item_count: 5,
           },
         ],
-        squirrels.debug_report(surface().index, TICK).stashes,
+        squirrels_debug.debug_report(surface().index, TICK).stashes,
       );
     });
 
@@ -477,10 +482,10 @@ describe("squirrels.debug", () => {
       add_stash(OTHER_SURFACE_INDEX, 2, 4);
       add_stash(LOWER_SURFACE_INDEX, 3, 8);
 
-      const own = squirrels.debug_report(surface().index);
+      const own = squirrels_debug.debug_report(surface().index);
       assert.same([first_id], squirrel_ids(own));
       assert.same([1], stash_ids(own));
-      const all = squirrels.debug_report();
+      const all = squirrels_debug.debug_report();
       assert.same([first_id, second_id, third_id], squirrel_ids(all));
       assert.same([1, 2, 3], stash_ids(all));
       assert.equal(game.tick, all.tick);
@@ -497,7 +502,7 @@ describe("squirrels.debug", () => {
         add_stash(surface().index, id, offset);
       }
 
-      const report = squirrels.debug_report(surface().index);
+      const report = squirrels_debug.debug_report(surface().index);
       assert.same([5001, 5002, 5003, 5004], squirrel_ids(report));
       assert.same([5001, 5002, 5003, 5004], stash_ids(report));
     });
@@ -507,43 +512,43 @@ describe("squirrels.debug", () => {
       record.entity.destroy();
       add_stash(surface().index, 1, 0).destroy();
 
-      assert.same({ squirrels: [], stashes: [], tick: TICK }, squirrels.debug_report(surface().index, TICK));
+      assert.same({ squirrels: [], stashes: [], tick: TICK }, squirrels_debug.debug_report(surface().index, TICK));
     });
 
     it("works before any stash storage exists", () => {
       const stored: Record<string, unknown> = storage;
       stored["squirrel_stashes"] = undefined;
 
-      assert.same([], squirrels.debug_report(surface().index).stashes);
+      assert.same([], squirrels_debug.debug_report(surface().index).stashes);
     });
   });
 
   describe("debug_state_for_position", () => {
     it("recomputes the region first", () => {
-      assert.equal(TREELESS_STATE, squirrels.debug_state_for_position(surface().index, ORIGIN, TICK));
+      assert.equal(TREELESS_STATE, squirrels_debug.debug_state_for_position(surface().index, ORIGIN, TICK));
     });
 
     it("tells the state of the region at the position", () => {
       state_ops.get_region_activity(surface().index, REGION_X, REGION_Y).grief_until_tick = TICK + 1;
       const next_region = { x: ORIGIN.x + constants.region_tile_span, y: ORIGIN.y };
 
-      assert.equal("grieving", squirrels.debug_state_for_position(surface().index, ORIGIN, TICK));
-      assert.not_equal("grieving", squirrels.debug_state_for_position(surface().index, next_region, TICK));
+      assert.equal("grieving", squirrels_debug.debug_state_for_position(surface().index, ORIGIN, TICK));
+      assert.not_equal("grieving", squirrels_debug.debug_state_for_position(surface().index, next_region, TICK));
     });
 
     it("tells the state at the given tick, or at the current tick", () => {
       const activity = state_ops.get_region_activity(surface().index, REGION_X, REGION_Y);
       activity.grief_until_tick = game.tick + 100;
 
-      assert.equal("grieving", squirrels.debug_state_for_position(surface().index, ORIGIN));
-      assert.equal(TREELESS_STATE, squirrels.debug_state_for_position(surface().index, ORIGIN, game.tick + 100));
+      assert.equal("grieving", squirrels_debug.debug_state_for_position(surface().index, ORIGIN));
+      assert.equal(TREELESS_STATE, squirrels_debug.debug_state_for_position(surface().index, ORIGIN, game.tick + 100));
     });
   });
 
   describe("debug_item_desirability", () => {
     it("scores an item, and gives zero for an unknown one", () => {
-      assert.equal(35, squirrels.debug_item_desirability("iron-plate"));
-      assert.equal(0, squirrels.debug_item_desirability("no-such-item"));
+      assert.equal(35, squirrels_debug.debug_item_desirability("iron-plate"));
+      assert.equal(0, squirrels_debug.debug_item_desirability("no-such-item"));
     });
   });
 
@@ -600,7 +605,7 @@ describe("squirrels.debug", () => {
       create_belt("transport-belt", [{ name: "automation-science-pack", count: 1 }]);
       const [squirrel_id] = spawn_squirrel();
 
-      const result = squirrels.debug_target_for_squirrel(squirrel_id, TICK)!;
+      const result = squirrels_debug.debug_target_for_squirrel(squirrel_id, TICK)!;
 
       const expected: SquirrelDebugTarget = {
         target_type: "belt",
@@ -619,16 +624,16 @@ describe("squirrels.debug", () => {
       const activity = state_ops.get_region_activity(surface().index, REGION_X, REGION_Y);
       activity.grief_until_tick = game.tick + 100;
 
-      assert.equal("grieving", squirrels.debug_target_for_squirrel(squirrel_id)!.state);
-      assert.equal(TREELESS_STATE, squirrels.debug_target_for_squirrel(squirrel_id, game.tick + 100)!.state);
+      assert.equal("grieving", squirrels_debug.debug_target_for_squirrel(squirrel_id)!.state);
+      assert.equal(TREELESS_STATE, squirrels_debug.debug_target_for_squirrel(squirrel_id, game.tick + 100)!.state);
     });
 
     it("returns nil for an unknown or vanished squirrel", () => {
       const [squirrel_id, record] = spawn_squirrel();
-      assert.is_nil(squirrels.debug_target_for_squirrel(squirrel_id + 1, TICK));
+      assert.is_nil(squirrels_debug.debug_target_for_squirrel(squirrel_id + 1, TICK));
 
       record.entity.destroy();
-      assert.is_nil(squirrels.debug_target_for_squirrel(squirrel_id, TICK));
+      assert.is_nil(squirrels_debug.debug_target_for_squirrel(squirrel_id, TICK));
     });
   });
 
@@ -639,7 +644,7 @@ describe("squirrels.debug", () => {
       const [, other] = spawn_squirrel();
       other.surface_index = OTHER_SURFACE_INDEX;
 
-      const report = squirrels.debug_advance_runtime(3, TICK);
+      const report = squirrels_debug.debug_advance_runtime(3, TICK);
 
       assert.same([TICK + 1, TICK + 2, TICK + 3], ticks);
       assert.equal(TICK + 3, report.tick);
@@ -649,7 +654,7 @@ describe("squirrels.debug", () => {
     it("starts at the current tick by default", () => {
       const ticks = log_ticks();
 
-      squirrels.debug_advance_runtime(1);
+      squirrels_debug.debug_advance_runtime(1);
 
       assert.same([game.tick + 1], ticks);
     });
@@ -672,7 +677,7 @@ describe("squirrels.debug", () => {
       });
       changeable.spawn_position_near_anchor = () => undefined;
 
-      assert.is_nil(squirrels.debug_spawn_squirrel(surface().index, ORIGIN, TICK));
+      assert.is_nil(squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, TICK));
       assert.same({}, storage.squirrels);
     });
 
@@ -687,7 +692,7 @@ describe("squirrels.debug", () => {
       });
       changeable.choose_belt_item = () => undefined;
 
-      assert.is_nil(squirrels.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK));
+      assert.is_nil(squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, BELT_POSITION, TICK));
       assert.is_nil(record.intent);
       assert.same(ORIGIN, position_of(record.entity));
     });

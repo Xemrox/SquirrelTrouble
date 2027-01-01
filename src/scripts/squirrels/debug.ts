@@ -1,7 +1,12 @@
-import type { int32, LuaEntity, MapPosition, uint32 } from "factorio:runtime";
+// What only the debug commands and tests need of the squirrels. Gameplay code uses scripts/squirrels/module.ts and must not
+// import this file.
+
+import type { BoundingBox, ChunkPosition, int32, LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import * as regions from "../regions/module";
+import { run_due } from "../repeating_jobs";
 import type {
+  CarriedItems,
   SquirrelInAnyMode,
   SquirrelIntent,
   SquirrelMode,
@@ -14,14 +19,17 @@ import * as belt_ops from "./belt";
 import * as belt_theft from "./belt_theft";
 import * as item_choice from "./item_choice";
 import * as lifecycle from "./lifecycle";
+import { jobs } from "./module";
 import * as population from "./population";
 import * as position_ops from "./position";
 import * as record_ops from "./record";
 import * as stash_ops from "./stash";
+import type { AvailableStash } from "./stash";
 import * as state_ops from "./state";
 import * as storage_ops from "./storage";
 import * as target_ops from "./target";
 import * as targeting from "./targeting";
+import * as variant_ops from "./variant";
 import * as view from "./view";
 import type { SquirrelSnapshot } from "./view";
 
@@ -72,6 +80,65 @@ export interface SquirrelDebugReport {
   tick: uint32;
 }
 
+export const snapshot: (this: void, squirrel_id: uint32) => SquirrelSnapshot | undefined = view.snapshot;
+
+/** Returns how many squirrels it added. With `fill_now`, it adds all that are missing at once. */
+export const ensure_population_in_region: (
+  this: void,
+  surface: LuaSurface,
+  region_x: int32,
+  region_y: int32,
+  tick: uint32,
+  fill_now?: boolean,
+) => uint32 = population.ensure_population_in_region;
+/** What the event of a new chunk does. */
+export const seed_chunk_population: (
+  this: void,
+  surface: LuaSurface | undefined,
+  chunk_position: ChunkPosition,
+  area?: BoundingBox,
+  tick?: uint32,
+) => uint32 = population.seed_chunk_population;
+export const count_region_squirrels: (this: void, surface_index: uint32, region_x: int32, region_y: int32) => uint32 =
+  population.count_region_squirrels;
+
+/** Returns the entity that the squirrel has now. */
+export const ensure_entity_variant: (
+  this: void,
+  record: SquirrelRecord | undefined,
+  desired_name: string,
+  direction?: defines.direction,
+) => LuaEntity | undefined = variant_ops.ensure_entity_variant;
+
+/** Returns how many stashes it removed. */
+export const cleanup_empty_stashes: (this: void, surface_index?: uint32) => uint32 = stash_ops.cleanup_empty_stashes;
+export const available_region_stashes: (
+  this: void,
+  surface_index: uint32,
+  region_x: int32,
+  region_y: int32,
+) => AvailableStash[] = stash_ops.available_region_stashes;
+export const register_stash: (
+  this: void,
+  entity: LuaEntity | undefined,
+  region_x: int32,
+  region_y: int32,
+) => uint32 | undefined = stash_ops.register_stash;
+export const set_record_stash: (this: void, record: SquirrelRecord | undefined, stash_id: uint32 | undefined) => void =
+  stash_ops.set_record_stash;
+/** Returns the stash for the loot of the squirrel, and creates one when it is needed. */
+export const ensure_stash: (
+  this: void,
+  record: SquirrelRecord,
+  item_stack?: CarriedItems,
+  origin_position?: MapPosition,
+) => LuaEntity | undefined = stash_ops.ensure_stash;
+
+/** Runs only the jobs of the squirrels, without the game loop. */
+export function run_jobs(tick: uint32): void {
+  run_due(jobs, tick);
+}
+
 function serialize_debug_target(target: SquirrelTarget | undefined): SquirrelDebugTarget | undefined {
   if (!target) return undefined;
 
@@ -88,6 +155,7 @@ function is_wanted(surface_index: uint32 | false | undefined, own_surface_index:
   return surface_index === undefined || surface_index === false || surface_index === own_surface_index;
 }
 
+/** Returns how many squirrels it removed. */
 export function debug_clear_surface(surface_index?: uint32 | false): uint32 {
   let destroyed = 0;
 
@@ -147,6 +215,7 @@ export function debug_force_belt_sit(
   return record && view.snapshot(squirrel_id);
 }
 
+/** Puts the squirrel on the belt at the position, where it grabs once. Returns nil when it finds nothing there. */
 export function debug_force_single_belt_grab(
   surface_index: uint32,
   squirrel_id: uint32,
@@ -264,6 +333,18 @@ export function debug_report(surface_index?: uint32 | false, tick?: uint32): Squ
   };
 }
 
+/** Calls `run_jobs` for each tick of the time, without the game loop. It begins after the start tick. */
+export function debug_advance_runtime(duration: uint32, start_tick?: uint32): SquirrelDebugReport {
+  let final_tick = start_tick ?? game.tick;
+
+  for (const _ of $range(1, duration)) {
+    final_tick += 1;
+    run_jobs(final_tick);
+  }
+
+  return debug_report(undefined, final_tick);
+}
+
 export function debug_state_for_position(surface_index: uint32, position: MapPosition, tick?: uint32): SquirrelState {
   const coord = regions.position_to_region_coord(position);
   const [state] = state_ops.squirrel_state_for_region(surface_index, coord.x, coord.y, tick ?? game.tick, true);
@@ -274,7 +355,7 @@ export function debug_item_desirability(item_name: string): number {
   return item_choice.item_desirability(item_name);
 }
 
-/** How many squirrels block a place on the belt. */
+/** How many squirrels block a place on the belt at the position. */
 export function debug_blocked_place_count(surface_index: uint32, position: MapPosition): uint32 {
   const belt = find_belt_at(surface_index, position);
   if (!belt) return 0;
@@ -286,6 +367,7 @@ export function debug_blocked_place_count(surface_index: uint32, position: MapPo
   return count;
 }
 
+/** The position is only a wish: the squirrel appears at a free place near it. */
 export function debug_spawn_squirrel(surface_index: uint32, position: MapPosition, tick?: uint32): uint32 | undefined {
   const surface = game.surfaces[surface_index];
   if (!surface) return undefined;

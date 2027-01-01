@@ -2,6 +2,7 @@
 // runtime_test.ts checks that a step of the engineer gets here.
 
 import type { LuaPlayer, uint32 } from "factorio:runtime";
+import * as squirrels_debug from "../scripts/squirrels/debug";
 import * as squirrels from "../scripts/squirrels/module";
 import { set_up, surface, tear_down } from "./scene";
 import { squirrel_step_trigger_radius } from "../scripts/constants";
@@ -20,7 +21,7 @@ function at(dx: number, dy: number): Position {
 }
 
 function spawn_squirrel(position: Position): uint32 {
-  const squirrel_id = squirrels.debug_spawn_squirrel(surface().index, position);
+  const squirrel_id = squirrels_debug.debug_spawn_squirrel(surface().index, position);
   const entity = squirrels.entity_for_squirrel_id(squirrel_id);
   assert.same(position, entity!.position);
   return squirrel_id!;
@@ -31,7 +32,7 @@ function step_to(position: Position, tick: uint32 = game.tick): void {
 }
 
 function flees(squirrel_id: uint32): boolean {
-  const snapshot = squirrels.snapshot(squirrel_id);
+  const snapshot = squirrels_debug.snapshot(squirrel_id);
   assert.is_not_nil(snapshot);
   return snapshot!.mode === "flee" && snapshot!.feared_player_index === player().index;
 }
@@ -42,7 +43,7 @@ describe("squirrel_steps", () => {
   });
 
   after_each(() => {
-    squirrels.debug_clear_surface(surface().index);
+    squirrels_debug.debug_clear_surface(surface().index);
     tear_down();
   });
 

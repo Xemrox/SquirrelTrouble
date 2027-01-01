@@ -1,6 +1,7 @@
 // Behavioral tests for scripts/selection/module.ts: when the overlays of the selection are refreshed.
 
 import type { LuaEntity, LuaPlayer, uint32 } from "factorio:runtime";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
@@ -59,7 +60,7 @@ describe("selection refresh", () => {
       return entity!;
     }
     const squirrel = squirrels.entity_for_squirrel_id(
-      squirrels.debug_spawn_squirrel(surface().index, ORIGIN, game.tick),
+      squirrels_debug.debug_spawn_squirrel(surface().index, ORIGIN, game.tick),
     )!;
     selection_debug.survey.show(player, spawn(constants.names.survey_station, -8), game.tick);
     selection_debug.feeder.show(player, spawn(constants.names.feeder, 8), game.tick);

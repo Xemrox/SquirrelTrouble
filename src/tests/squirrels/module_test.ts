@@ -5,6 +5,7 @@ import type { LuaEntity, LuaPlayer, MapPosition } from "factorio:runtime";
 import type { SquirrelDebugReport } from "../../scripts/squirrels/debug";
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
+import * as squirrels_debug from "../../scripts/squirrels/debug";
 import * as squirrels from "../../scripts/squirrels/module";
 import * as belt_ops from "../../scripts/squirrels/belt";
 import * as decisions from "../../scripts/squirrels/decisions";
@@ -50,13 +51,13 @@ describe("squirrels.module game loop", () => {
     fleeing.action_due_tick = tick;
     idle.next_decision_tick = tick;
 
-    squirrels.run_jobs(tick);
+    squirrels_debug.run_jobs(tick);
 
     assert.is_not_nil(fleeing.destination);
     assert.is_true(fleeing.action_due_tick > tick);
     assert.equal("idle", idle.mode);
 
-    squirrels.run_jobs(tick + 1);
+    squirrels_debug.run_jobs(tick + 1);
 
     assert.not_equal("idle", idle.mode);
   });
@@ -66,10 +67,10 @@ describe("squirrels.module game loop", () => {
     player().teleport(BELT_ORIGIN, surface());
     remote.call(constants.mod_name, "force_recompute_at_position", surface().index, BELT_ORIGIN.x, BELT_ORIGIN.y);
 
-    squirrels.run_jobs(constants.squirrel_update_interval);
+    squirrels_debug.run_jobs(constants.squirrel_update_interval);
     const first = squirrel_report();
 
-    squirrels.run_jobs(constants.squirrel_update_interval * 2);
+    squirrels_debug.run_jobs(constants.squirrel_update_interval * 2);
     const second = squirrel_report();
 
     assert.equal(1, first.squirrels.length);
@@ -118,10 +119,10 @@ describe("squirrels.module game loop", () => {
     )!;
     stash.register_stash(empty, coord.x, coord.y);
 
-    squirrels.run_jobs(theft_scene.TICK - 1);
+    squirrels_debug.run_jobs(theft_scene.TICK - 1);
     assert.is_true(empty.valid);
 
-    squirrels.run_jobs(theft_scene.TICK);
+    squirrels_debug.run_jobs(theft_scene.TICK);
     assert.is_false(empty.valid);
   });
 
@@ -149,10 +150,10 @@ describe("squirrels.module game loop", () => {
     entity!.destroy();
 
     assert.is_not_nil(storage.squirrels.get(squirrel_id));
-    squirrels.debug_advance_runtime(constants.squirrel_cleanup_interval - 1, CLEANUP_TICK);
+    squirrels_debug.debug_advance_runtime(constants.squirrel_cleanup_interval - 1, CLEANUP_TICK);
     assert.is_not_nil(storage.squirrels.get(squirrel_id));
 
-    squirrels.debug_advance_runtime(1, CLEANUP_TICK + constants.squirrel_cleanup_interval - 1);
+    squirrels_debug.debug_advance_runtime(1, CLEANUP_TICK + constants.squirrel_cleanup_interval - 1);
 
     assert.is_nil(storage.squirrels.get(squirrel_id));
   });
@@ -172,7 +173,7 @@ describe("squirrels.module game loop", () => {
       }
     }
 
-    squirrels.run_jobs(tick);
+    squirrels_debug.run_jobs(tick);
 
     for (const squirrel_id of vanished) assert.is_nil(storage.squirrels.get(squirrel_id));
     for (const squirrel_id of kept) assert.is_not_nil(squirrels.entity_for_squirrel_id(squirrel_id));
@@ -203,7 +204,7 @@ describe("squirrels.module order of the jobs", () => {
   });
 
   it("runs all jobs in their order in a tick in which all of them are due", () => {
-    squirrels.run_jobs(600);
+    squirrels_debug.run_jobs(600);
 
     assert.same(
       [
@@ -219,7 +220,7 @@ describe("squirrels.module order of the jobs", () => {
   });
 
   it("runs only the belt riders and the fleeing squirrels in every tick", () => {
-    squirrels.run_jobs(601);
+    squirrels_debug.run_jobs(601);
 
     assert.same(["advance_active_belt_riders 601", "update_fleeing_squirrel 601"], noted.calls);
   });
@@ -232,7 +233,7 @@ describe("squirrels.module reaction to pain", () => {
   it("returns the new entity of a squirrel that gets up from a belt", () => {
     const [squirrel_id, record] = theft_scene.spawn_squirrel();
     theft_scene.place("transport-belt", theft_scene.BELT_POSITION);
-    squirrels.debug_force_belt_sit(surface().index, squirrel_id, theft_scene.BELT_POSITION, theft_scene.TICK);
+    squirrels_debug.debug_force_belt_sit(surface().index, squirrel_id, theft_scene.BELT_POSITION, theft_scene.TICK);
     const sitting = record.entity;
     assert.equal(constants.names.squirrel_sitting, sitting.name);
 
