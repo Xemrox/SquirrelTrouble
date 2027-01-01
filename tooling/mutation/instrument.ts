@@ -222,13 +222,11 @@ function rewrite(code: string, types: string[], prefix: string, leftOut: Readonl
     };
 
     // TypeScriptToLua writes `else if` itself and does not ask lua-switch.ts, so the condition of a change there would stay false.
-    const rewriteElse = (node: ts.IfStatement, change: ts.Statement): ts.Statement =>
-      factory.updateIfStatement(
-        node,
-        visitExpression(node.expression),
-        ts.visitNode(node.thenStatement, (child) => visit(child), ts.isStatement),
-        factory.createBlock([rewriteStatement(change)]),
-      );
+    const rewriteChanged = (node: ts.IfStatement): ts.Statement => {
+      const result = rewriteStatement(node);
+      const isElse = ts.isIfStatement(node.parent) && node.parent.elseStatement === node;
+      return isElse ? factory.createBlock([result]) : result;
+    };
 
     const visit = (node: ts.Node, fixed?: string): ts.Node => {
       if (ts.isConditionalExpression(node) && idOfCondition(node.condition) !== undefined) {
@@ -240,12 +238,7 @@ function rewrite(code: string, types: string[], prefix: string, leftOut: Readonl
           return rewriteTypeof(node, right);
         }
       }
-      if (ts.isIfStatement(node)) {
-        if (idOfCondition(node.expression) !== undefined) return rewriteStatement(node);
-        const { elseStatement: last } = node;
-        if (last && ts.isIfStatement(last) && idOfCondition(last.expression) !== undefined)
-          return rewriteElse(node, last);
-      }
+      if (ts.isIfStatement(node) && idOfCondition(node.expression) !== undefined) return rewriteChanged(node);
       const name = calledName(node);
       if (ts.isCallExpression(node) && name?.startsWith(CAST)) {
         const isFixed = types[Number(name.slice(CAST.length))] === "const";
