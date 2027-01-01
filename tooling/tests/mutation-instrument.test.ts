@@ -223,6 +223,17 @@ test("a function can hold more changes than Lua allows local variables", async (
   assert.equal(lua.match(/\blocal\b/g)?.length, 1, "only the table of the exports");
 });
 
+test("a change of the only statement after `else` has a condition that the game can answer", async () => {
+  const module = await translate(
+    `declare function g(): void; declare function h(): void;
+     export function f(a: boolean, b: boolean) { if (a) g(); else if (b) g(); else h(); }`,
+  );
+  assert.equal(module.changes.length, 8);
+  for (const { id, replacement } of module.changes) {
+    assert.ok(module.lua.includes(`mutation_active("${id}")`), `${id} ${replacement}\n${module.lua}`);
+  }
+});
+
 test("an optional chain, which needs several statements, runs only when its side is chosen", async () => {
   const module = await translate("export const f = (a?: { f?: (this: void) => number }) => a?.f?.();");
   const id = idOf(module, "a.f");

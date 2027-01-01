@@ -147,8 +147,12 @@ export function createTranslator(source: string, output: string) {
       }
     }
     const lua = path.join(output, toLua(file));
-    if (changes.length > leftOut.size && !fs.readFileSync(lua, "utf8").includes("mutation_active(")) {
-      throw new Error(`The build does not contain the changes: ${lua}`);
+    const code = fs.readFileSync(lua, "utf8");
+    // Without its condition, a change would count as one that no test reaches.
+    const missing = changes.filter(({ id }) => !leftOut.has(id) && !code.includes(`mutation_active("${id}")`));
+    if (missing.length > 0) {
+      const places = missing.map((change) => `  ${describeChange(file, change)}`).join("\n");
+      throw new Error(`The build does not contain ${missing.length} of the changes: ${lua}\n${places}`);
     }
     return leftOut;
   };

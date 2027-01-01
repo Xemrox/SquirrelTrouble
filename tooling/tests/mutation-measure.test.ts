@@ -62,7 +62,7 @@ const CHANGE = {
   location: { start: { line: 1, column: 1 }, end: { line: 1, column: 1 } },
 };
 const instrumented = (code: string) => ({
-  changes: ["0", "1", "2", "3"].map((id) => ({ ...CHANGE, id })),
+  changes: [...code.matchAll(/"(\d)"/g)].map(([, id = ""]) => ({ ...CHANGE, id })),
   write: (leftOut: ReadonlySet<string>) => {
     let result = `// @ts-nocheck\n${code}`;
     if (leftOut.has("1")) result = result.replace('"1", /x/, ', "");
@@ -270,8 +270,13 @@ test("a change with a warning of the compiler is in the build", (t) => {
   assert.match(read(), /mutation_active\("0"\)/);
 });
 
-test("a build without the changes stops the command", (t) => {
-  assert.throws(() => createMod(t).build("export const a = 1;"), /does not contain the changes/);
+test("a build without the condition of one change stops the command, and names the change", (t) => {
+  // TypeScriptToLua does not ask the plugin for an `else if`. So instrument.ts never writes this.
+  const code = `export function f(a: boolean) {
+    if ((__changes("0", !a), a)) { return 1; } else if (false) { __change("1"); } else { return 2; }
+    return 3;
+  }`;
+  assert.throws(() => createMod(t).build(code), /does not contain 1 of the changes: .*a\.lua\n  scripts.a\.ts:1 ""$/);
 });
 
 test("an error outside of the changes stops the command", (t) => {
