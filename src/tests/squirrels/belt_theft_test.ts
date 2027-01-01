@@ -131,7 +131,7 @@ function spawn_thief(belt: LuaEntity, prepare?: (thief: SquirrelRecord) => void)
 }
 
 function grab(record: SquirrelRecord): void {
-  belt_theft.perform_belt_theft(record, record.entity, FIELD_TICK);
+  belt_theft.perform_belt_theft(record, FIELD_TICK);
 }
 
 function plate_count(belt: LuaEntity, quality = "normal"): uint32 {

@@ -46,7 +46,7 @@ function spawn_visitor(feeder: LuaEntity, nibbles: uint32): SquirrelRecord {
 }
 
 function perform_step(record: SquirrelRecord): void {
-  feeder_visit.perform_feeder_visit(record, record.entity, TICK);
+  feeder_visit.perform_feeder_visit(record, TICK);
 }
 
 function assert_went_home(record: SquirrelRecord): void {

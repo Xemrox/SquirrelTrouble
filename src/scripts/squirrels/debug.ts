@@ -226,7 +226,7 @@ export function debug_force_single_belt_grab(
   const record = sit_on_belt(surface_index, squirrel_id, position, current_tick, false);
   if (!record) return undefined;
 
-  belt_theft.perform_belt_theft(record, record.entity, current_tick);
+  belt_theft.perform_belt_theft(record, current_tick);
   return view.snapshot(squirrel_id);
 }
 

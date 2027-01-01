@@ -29,7 +29,7 @@ export function start_feeder_visit(record: SquirrelRecord, feeder_entity: LuaEnt
 }
 
 /** One step of a visit: the squirrel eats one nut and waits, or it goes home. Call it when the action is due. */
-export function perform_feeder_visit(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function perform_feeder_visit(record: SquirrelRecord, tick: uint32): void {
   const feeder = target_ops.resolve_target_reference(record.surface_index, record.target);
   const nibbles = record.feeder_nibbles_remaining ?? 0;
   if (!feeder || nibbles <= 0 || tick >= (record.blocking_until_tick ?? tick) || !feeders.take_nut(feeder)) {
@@ -44,5 +44,5 @@ export function perform_feeder_visit(record: SquirrelRecord, entity: LuaEntity, 
   }
 
   record.action_due_tick = tick + constants.squirrel_feeder_nibble_interval;
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
 }

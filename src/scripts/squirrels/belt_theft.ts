@@ -130,10 +130,10 @@ export function finish_belt_inspection(record: SquirrelRecord, tick: uint32): vo
   modes.send_home(record, tick);
 }
 
-function wait_for_next_grab(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function wait_for_next_grab(record: SquirrelRecord, tick: uint32): void {
   record.intent = "steal";
   record.action_due_tick = tick + constants.squirrel_belt_grab_interval;
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
 }
 
 function finish_theft(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32): void {
@@ -155,26 +155,20 @@ function leave_protected_belt(record: SquirrelRecord, belt_entity: LuaEntity, fe
  * beside it, or walks to another belt and continues there with the full time. With loot, it does not walk to another
  * belt when its time is over.
  */
-function look_for_item_nearby(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  belt_entity: LuaEntity,
-  item_name: string,
-  tick: uint32,
-): void {
+function look_for_item_nearby(record: SquirrelRecord, belt_entity: LuaEntity, item_name: string, tick: uint32): void {
   const report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick);
   const replacement = targeting.find_nearby_belt_target(
     record,
     record.state,
     report,
     tick,
-    entity.position,
+    record.entity.position,
     item_name,
     loot_quality(record),
   );
   if (replacement && replacement.entity.type === "underground-belt") {
     record.target = replacement;
-    wait_for_next_grab(record, entity, tick);
+    wait_for_next_grab(record, tick);
   } else if (replacement && !(record.carrying && tick >= (record.blocking_until_tick ?? tick))) {
     modes.start_target_run(record, replacement, "steal", tick);
   } else if (record.carrying) {
@@ -202,9 +196,9 @@ function grab_items(
 
 /**
  * One grab. Then the squirrel waits for the next grab, retreats, goes home, or visits a feeder.
- * Can replace the entity, so callers must read record.entity afterwards.
+ * Can replace the entity.
  */
-export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function perform_belt_theft(record: SquirrelRecord, tick: uint32): void {
   const belt_entity = target_ops.resolve_target_reference(record.surface_index, record.target);
   const item_name = record.target && record.target.item_name;
   if (!belt_entity || item_name === undefined) {
@@ -235,7 +229,7 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
   }
 
   if (!grab_items(record, belt_entity, item_name, capacity, tick)) {
-    look_for_item_nearby(record, entity, belt_entity, item_name, tick);
+    look_for_item_nearby(record, belt_entity, item_name, tick);
     return;
   }
 
@@ -250,5 +244,5 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
     return;
   }
 
-  wait_for_next_grab(record, entity, tick);
+  wait_for_next_grab(record, tick);
 }

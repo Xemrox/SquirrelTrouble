@@ -109,9 +109,9 @@ function continue_blocking(record: SquirrelRecord, tick: uint32): void {
   if (record.intent === "inspect") {
     belt_theft.finish_belt_inspection(record, tick);
   } else if (record.intent === "feed") {
-    feeder_visit.perform_feeder_visit(record, record.entity, tick);
+    feeder_visit.perform_feeder_visit(record, tick);
   } else {
-    belt_theft.perform_belt_theft(record, record.entity, tick);
+    belt_theft.perform_belt_theft(record, tick);
   }
 }
 
