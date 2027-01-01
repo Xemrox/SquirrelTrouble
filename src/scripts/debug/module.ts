@@ -7,12 +7,13 @@ import * as incidents from "../incidents/module";
 import * as regions_debug from "../regions/debug";
 import * as regions from "../regions/module";
 import * as relocation from "../relocation";
+import * as retaliation_debug from "../retaliation/debug";
 import * as retaliation from "../retaliation/module";
 import * as selection from "../selection/module";
 import * as squirrel_steps from "../squirrel_steps";
 import * as squirrels from "../squirrels/module";
 import * as storage_lib from "../storage";
-import type { LaunchedWave, RetaliationFeedback } from "../storage";
+import type { LaunchedWave } from "../storage";
 
 /** What the game accepts as an interface. The type calls the results void, but the caller gets them. */
 type Commands = Parameters<LuaRemote["add_interface"]>[1];
@@ -45,7 +46,7 @@ function launch_waves(tick: uint32): { launched: uint32 } {
 function expire_feedback(tick: uint32): uint32 {
   delayed_tasks.run_due(tick);
   retaliation.forget_expired(tick);
-  return retaliation.storage_feedback().length;
+  return retaliation_debug.storage_feedback().length;
 }
 
 function create_commands() {
@@ -289,24 +290,10 @@ function create_commands() {
       return incidents.list(surface_index);
     },
     debug_get_retaliation_state(surface_index: uint32, player_index: uint32) {
-      return retaliation.state(surface_index, player_index);
+      return retaliation_debug.state(surface_index, player_index);
     },
     debug_get_retaliation_feedback(player_index: uint32 | false = false) {
-      const entries: RetaliationFeedback[] = [];
-
-      for (const entry of retaliation.storage_feedback()) {
-        if (player_index === false || entry.player_index === player_index) {
-          entries.push({
-            kind: entry.kind,
-            player_index: entry.player_index,
-            incident_id: entry.incident_id,
-            expires_tick: entry.expires_tick,
-            entity_unit_number: entry.entity_unit_number,
-          });
-        }
-      }
-
-      return entries;
+      return retaliation_debug.report_feedback(player_index);
     },
     debug_refresh_player_selection(player_index: PlayerIndex, tick?: uint32) {
       const player = game.get_player(player_index);

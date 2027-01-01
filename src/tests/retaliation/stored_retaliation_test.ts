@@ -5,6 +5,7 @@ import type { uint32 } from "factorio:runtime";
 import * as squirrels from "../../scripts/squirrels/module";
 import { surface } from "../scene";
 import * as constants from "../../scripts/constants";
+import * as retaliation_debug from "../../scripts/retaliation/debug";
 import * as retaliation from "../../scripts/retaliation/module";
 import * as death_scene from "./death_scene";
 import {
@@ -97,7 +98,7 @@ describe("stored retaliation", () => {
     const { tick } = game;
     retaliation.escalate(new_incident());
     process_waves(tick + constants.retaliation_wave_delay);
-    retaliation.state(surface().index, 7);
+    retaliation_debug.state(surface().index, 7);
 
     const state = {
       surface_index: surface().index,
@@ -142,7 +143,7 @@ describe("stored retaliation", () => {
 
     // This one expires. So the others move to the start of the list.
     retaliation.notify(surface(), force, player().index, new_incident({ incident_id: 2 }));
-    retaliation.storage_feedback()[0]!.expires_tick = game.tick;
+    retaliation_debug.storage_feedback()[0]!.expires_tick = game.tick;
     retaliation.notify(surface(), force, player().index, death);
     retaliation.notify_relocation(player(), squirrel_id, relocation);
     retaliation.notify_relocation(player(), undefined, relocation);

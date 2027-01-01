@@ -3,13 +3,12 @@
 
 import type { LuaForce, LuaPlayer, LuaSurface, uint32 } from "factorio:runtime";
 import type { TaskHandler } from "../delayed_tasks";
-import type { Incident, RetaliationFeedback, RetaliationState } from "../storage";
+import type { Incident } from "../storage";
 import * as feedback from "./feedback";
 import * as waves from "./waves";
 import type { Escalation, SevereIncident } from "./waves";
 
 // The functions themselves, so that a call through this module costs nothing more.
-export const state: (this: void, surface_index: uint32, player_index: uint32) => RetaliationState = waves.state;
 export const escalate: (this: void, incident: SevereIncident) => Escalation = waves.escalate;
 export const schedule_old_waves: (this: void) => void = waves.schedule_old_waves;
 export const schedule_old_pins: (this: void) => void = feedback.schedule_old_pins;
@@ -27,7 +26,6 @@ export const notify_relocation: (
   squirrel_id: uint32 | undefined,
   incident: Incident | undefined,
 ) => void = feedback.notify_relocation;
-export const storage_feedback: (this: void) => RetaliationFeedback[] = feedback.storage_feedback;
 
 /** Removes the old incidents and waves, and the expired pins and alerts that no task removes. */
 export function forget_expired(tick: uint32): void {

@@ -7,6 +7,7 @@ import { fill_region_with_forest, spawn_forest, surface, track_entity } from "..
 import * as constants from "../../scripts/constants";
 import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
+import * as retaliation_debug from "../../scripts/retaliation/debug";
 import * as retaliation from "../../scripts/retaliation/module";
 import type { RetaliationFeedback, RetaliationState } from "../../scripts/storage";
 import * as death_scene from "./death_scene";
@@ -75,7 +76,7 @@ describe("retaliation", () => {
 
     assert.is_true(squirrel_entity.die(player().force, player().character));
 
-    const state = retaliation.state(surface().index, player().index);
+    const state = retaliation_debug.state(surface().index, player().index);
     assert.equal(constants.retaliation_death_severity, state.total_severity);
     assert.equal(1, state.recent_incidents.length);
     assert.is_table(state.pending_wave);
