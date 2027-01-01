@@ -55,6 +55,7 @@ function set_up(): void {
 function new_record(home?: MapPosition): SquirrelRecord {
   return record_with({
     squirrel_id: 10,
+    entity: squirrel,
     surface_index: surface().index,
     home_position: home ?? at(0, 0),
     mode: "idle",
@@ -411,7 +412,7 @@ describe("squirrels.flee flight", () => {
     record.intent = "steal";
     record.target = target;
     excursion.set_excursion_focus(record, target, "steal");
-    belt_ops.begin_belt_ride(record, squirrel, belt);
+    belt_ops.begin_belt_ride(record, belt);
     record.feeder_nibbles_remaining = 2;
     record.blocking_until_tick = 5000;
     flee.start_flee(record, squirrel, 1000, at(-3, 0));

@@ -30,7 +30,7 @@ export function spawn(
 export function put_away(record: SquirrelRecord, entity: LuaEntity): void {
   // An item from its place on a belt is no loot, so it drops there.
   belt_ops.clear_belt_ride(record);
-  carrying_ops.deposit_or_spill(record, entity);
+  carrying_ops.deposit_or_spill(record);
   entity.destroy();
   record_ops.remove_record(record.squirrel_id);
 }

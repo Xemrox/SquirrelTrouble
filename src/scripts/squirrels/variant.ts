@@ -57,7 +57,7 @@ export function ensure_entity_variant(
   record_ops.replace_record_entity(record, replacement);
   hand_over_pins(entity, replacement);
   entity.destroy();
-  render_ops.sync_render(record, replacement);
+  render_ops.sync_render(record);
   return replacement;
 }
 

@@ -129,7 +129,7 @@ function finish_retreat(record: SquirrelRecord, entity: LuaEntity, tick: uint32)
     // The squirrel cannot get there, so it drops the loot instead of trying forever.
     carrying_ops.spill(record, entity.surface, entity.position);
     modes.send_home(record, entity, tick);
-  } else if (carrying_ops.deposit(record, entity)) {
+  } else if (carrying_ops.deposit(record)) {
     modes.send_home(record, entity, tick);
   } else {
     modes.enter_idle(record, entity, tick);

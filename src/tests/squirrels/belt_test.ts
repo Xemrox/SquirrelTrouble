@@ -74,7 +74,7 @@ function sit(
   const target = { target_type: "belt", line_index } as SquirrelTarget;
   const record = record_with({ squirrel_id, surface_index: surface().index, entity, mode: "blocking", target });
   storage.squirrels.set(squirrel_id, record);
-  belt.begin_belt_ride(record, entity, belt_under_squirrel, belt.free_place(belt_under_squirrel, line_index));
+  belt.begin_belt_ride(record, belt_under_squirrel, belt.free_place(belt_under_squirrel, line_index));
   return record;
 }
 
@@ -124,7 +124,7 @@ function ride_to_end(record: SquirrelRecord, on_finished: () => void): void {
   storage.squirrel_active_belt_riders = new LuaMap();
   async(400);
   on_tick(() => {
-    belt.advance_belt_ride(record, record.entity, game.tick);
+    belt.advance_belt_ride(record, game.tick);
     if (record.belt_ride!.placeholder_id === undefined) {
       on_finished();
       done();
@@ -191,7 +191,7 @@ describe("squirrels.belt submodule", () => {
     const other_belt = place_eastward("transport-belt", 0, 3);
     const record = sit(1, rider, belt_entity);
 
-    belt.begin_belt_ride(record, rider, other_belt, belt.free_place(other_belt, 1));
+    belt.begin_belt_ride(record, other_belt, belt.free_place(other_belt, 1));
 
     assert.equal(0, placeholder_count(belt_entity));
     assert.equal(1, placeholder_count(other_belt));
@@ -199,13 +199,13 @@ describe("squirrels.belt submodule", () => {
 
   it("blocks nothing when it gets no place, and waits where it sits", () => {
     const record = sit(1, rider, belt_entity);
-    belt.begin_belt_ride(record, rider, belt_entity);
+    belt.begin_belt_ride(record, belt_entity);
     const ride = record.belt_ride!;
     const line = belt_entity.get_transport_line(1);
     assert.same(line.get_line_item_position(1 - constants.squirrel_belt_ride_edge_distance), ride.position);
     rider.teleport({ x: BELT_POS.x + 3, y: BELT_POS.y });
 
-    belt.advance_belt_ride(record, rider, 100);
+    belt.advance_belt_ride(record, 100);
 
     assert.equal(0, placeholder_count(belt_entity));
     assert.same(ride.position, rider.position);
@@ -267,7 +267,7 @@ describe("squirrels.belt submodule", () => {
     belt.clear_belt_ride(record);
     assert.is_true(rider.teleport(BELT_POS));
 
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
 
     assert.same(BELT_POS, rider.position);
   });
@@ -323,7 +323,7 @@ describe("squirrels.belt submodule", () => {
         target,
       });
       storage.squirrels.set(1, record);
-      belt.begin_belt_ride(record, rider, belt_entity, belt.free_place(belt_entity, 1));
+      belt.begin_belt_ride(record, belt_entity, belt.free_place(belt_entity, 1));
 
       belt.advance_active_belt_riders(105);
 
@@ -339,7 +339,7 @@ describe("squirrels.belt submodule", () => {
     const record = sit(1, rider, belt_entity);
     belt_entity.destroy();
 
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
 
     assert.is_nil(record.belt_ride);
     assert.same({}, storage.squirrel_active_belt_riders);
@@ -350,7 +350,7 @@ describe("squirrels.belt submodule", () => {
     belt_entity.destroy();
     const new_belt = place_eastward("transport-belt", 0);
 
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
 
     assert.equal(new_belt, record.belt_ride!.belt.entity);
     assert.equal(1, placeholder_count(new_belt));
@@ -369,7 +369,7 @@ describe("squirrels.belt submodule", () => {
     })!;
     assert.is_false(belt_entity.valid);
 
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
 
     assert.equal(1, placeholder_count(fast_belt));
     assert.equal(fast_belt, record.belt_ride!.belt.entity);
@@ -388,7 +388,7 @@ describe("squirrels.belt submodule", () => {
 
     assert.equal(1, placeholder_count(belt_entity));
     const place_before = clone(second.belt_ride!.position);
-    belt.advance_belt_ride(second, second.entity, 110);
+    belt.advance_belt_ride(second, 110);
     assert.same(place_before, second.belt_ride!.position);
     assert.equal(1, placeholder_count(belt_entity));
   });
@@ -417,7 +417,7 @@ describe("squirrels.belt submodule", () => {
       const record = sit(1, rider, ridden);
       record.target!.line_index = target_line;
 
-      belt.begin_belt_ride(record, rider, ridden);
+      belt.begin_belt_ride(record, ridden);
 
       assert.equal(expected, record.belt_ride!.line_index, `${ridden.name}, line ${target_line}`);
     }
@@ -427,7 +427,7 @@ describe("squirrels.belt submodule", () => {
   function rides_on_from_end(belt_under_squirrel: LuaEntity, line_index: uint32): boolean {
     const record = record_with({ squirrel_id: 1, surface_index: surface().index, entity: rider, mode: "blocking" });
     const line = belt_under_squirrel.get_transport_line(line_index);
-    belt.begin_belt_ride(record, rider, belt_under_squirrel, { line, remaining: 0.05 });
+    belt.begin_belt_ride(record, belt_under_squirrel, { line, remaining: 0.05 });
     const rides_on = record.belt_ride!.placeholder_id !== undefined;
     belt.clear_belt_ride(record);
     return rides_on;
@@ -503,27 +503,27 @@ describe("squirrels.belt submodule", () => {
     const line = belt_entity.get_transport_line(1);
     const record = sit(1, rider, belt_entity);
     record.action_due_tick = 500;
-    belt.begin_belt_ride(record, rider, belt_entity, { line, remaining: 0.05 });
+    belt.begin_belt_ride(record, belt_entity, { line, remaining: 0.05 });
     assert.is_nil(record.belt_ride!.placeholder_id);
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
     assert.equal(110, record.action_due_tick);
 
     record.action_due_tick = 500;
-    belt.begin_belt_ride(record, rider, belt_entity);
-    belt.advance_belt_ride(record, rider, 120);
+    belt.begin_belt_ride(record, belt_entity);
+    belt.advance_belt_ride(record, 120);
     assert.equal(500, record.action_due_tick);
 
     belt_entity.order_deconstruction("player");
-    belt.advance_belt_ride(record, rider, 130);
+    belt.advance_belt_ride(record, 130);
     assert.equal(130, record.action_due_tick);
   });
 
   it("ends a ride without a place, too, when the belt is gone", () => {
     const record = sit(1, rider, belt_entity);
-    belt.begin_belt_ride(record, rider, belt_entity);
+    belt.begin_belt_ride(record, belt_entity);
     belt_entity.destroy();
 
-    belt.advance_belt_ride(record, rider, 110);
+    belt.advance_belt_ride(record, 110);
 
     assert.is_nil(record.belt_ride);
   });

@@ -45,7 +45,7 @@ describe("squirrels.carrying submodule", () => {
 
   it("stores carried loot and refreshes the render", () => {
     const record = spawn_squirrel();
-    carrying.set_carrying(record, record.entity, constants.names.nut, 3);
+    carrying.set_carrying(record, constants.names.nut, 3);
 
     assert.equal(constants.names.nut, record.carrying!.name);
     assert.equal(3, record.carrying!.count);
@@ -56,16 +56,16 @@ describe("squirrels.carrying submodule", () => {
 
   it("accumulates count when carrying more of the same item", () => {
     const record = record_with({});
-    carrying.set_carrying(record, undefined, constants.names.nut, 3);
-    carrying.set_carrying(record, undefined, constants.names.nut, 4);
+    carrying.set_carrying(record, constants.names.nut, 3);
+    carrying.set_carrying(record, constants.names.nut, 4);
 
     assert.equal(7, record.carrying!.count);
   });
 
   it("replaces the loot when the squirrel takes another item", () => {
     const record = record_with({});
-    carrying.set_carrying(record, undefined, constants.names.nut, 3);
-    carrying.set_carrying(record, undefined, "wood", 2);
+    carrying.set_carrying(record, constants.names.nut, 3);
+    carrying.set_carrying(record, "wood", 2);
 
     assert.same({ name: "wood", count: 2 }, record.carrying);
   });
@@ -84,23 +84,23 @@ describe("squirrels.carrying submodule", () => {
     assert.is_true(stack >= 1);
     assert.equal(stack, carrying.carrying_remaining_capacity(record, constants.names.nut));
 
-    carrying.set_carrying(record, undefined, constants.names.nut, stack + 5);
+    carrying.set_carrying(record, constants.names.nut, stack + 5);
     assert.equal(0, carrying.carrying_remaining_capacity(record, constants.names.nut));
   });
 
   it("treats an empty squirrel as already deposited", () => {
     const record = spawn_squirrel();
 
-    assert.is_true(carrying.deposit(record, record.entity));
+    assert.is_true(carrying.deposit(record));
     const area = { left_top: at(-9, -9), right_bottom: at(9, 9) };
     assert.equal(0, surface().count_entities_filtered({ area, name: constants.names.stash }));
   });
 
   it("deposits carried loot into the stash and clears it", () => {
     const record = spawn_squirrel();
-    carrying.set_carrying(record, record.entity, constants.names.nut, 4);
+    carrying.set_carrying(record, constants.names.nut, 4);
 
-    const ok = carrying.deposit(record, record.entity);
+    const ok = carrying.deposit(record);
 
     assert.is_true(ok);
     assert.is_nil(record.carrying);
@@ -113,9 +113,9 @@ describe("squirrels.carrying submodule", () => {
     const record = spawn_squirrel();
     const inventory = almost_full_stash(record, 3);
     const before = inventory.get_item_count(constants.names.nut);
-    carrying.set_carrying(record, record.entity, constants.names.nut, 8);
+    carrying.set_carrying(record, constants.names.nut, 8);
 
-    const ok = carrying.deposit(record, record.entity);
+    const ok = carrying.deposit(record);
 
     assert.is_false(ok);
     assert.equal(before + 3, inventory.get_item_count(constants.names.nut));
@@ -126,9 +126,9 @@ describe("squirrels.carrying submodule", () => {
   it("spills the part of the loot that does not fit into the stash", () => {
     const record = spawn_squirrel();
     almost_full_stash(record, 3);
-    carrying.set_carrying(record, record.entity, constants.names.nut, 8);
+    carrying.set_carrying(record, constants.names.nut, 8);
 
-    carrying.deposit_or_spill(record, record.entity);
+    carrying.deposit_or_spill(record);
 
     assert.equal(5, nuts_on_ground());
     assert.is_nil(record.carrying);
@@ -150,7 +150,7 @@ describe("squirrels.carrying submodule", () => {
     const record = spawn_squirrel();
     record.carrying = { name: constants.names.nut, count: 4 };
 
-    const ok = carrying.deposit(record, record.entity);
+    const ok = carrying.deposit(record);
     surface().set_tiles(before, true);
 
     assert.is_false(ok);
@@ -163,7 +163,7 @@ describe("squirrels.carrying submodule", () => {
       for (const dy of $range(-1, 1)) belts.push(field.place("transport-belt", at(dx, dy)));
     }
     const record = spawn_squirrel();
-    carrying.set_carrying(record, record.entity, constants.names.nut, 4);
+    carrying.set_carrying(record, constants.names.nut, 4);
 
     carrying.spill(record, surface(), field.CENTER);
 
@@ -173,12 +173,12 @@ describe("squirrels.carrying submodule", () => {
 
   it("forgets loot from a mod that the player removed, and keeps all other loot", () => {
     const with_gone_item = spawn_squirrel();
-    carrying.set_carrying(with_gone_item, with_gone_item.entity, constants.names.nut, 4, "normal");
+    carrying.set_carrying(with_gone_item, constants.names.nut, 4, "normal");
     with_gone_item.carrying!.name = "item-of-a-removed-mod";
     const with_nuts = spawn_squirrel();
-    carrying.set_carrying(with_nuts, with_nuts.entity, constants.names.nut, 3, "normal");
+    carrying.set_carrying(with_nuts, constants.names.nut, 3, "normal");
     const without_quality = spawn_squirrel();
-    carrying.set_carrying(without_quality, without_quality.entity, constants.names.nut, 2);
+    carrying.set_carrying(without_quality, constants.names.nut, 2);
     const without_loot = spawn_squirrel();
 
     carrying.forget_unknown_loot();
@@ -194,7 +194,7 @@ describe("squirrels.carrying submodule", () => {
 
   it("makes loot normal when the player removed the mod with its quality", () => {
     const record = spawn_squirrel();
-    carrying.set_carrying(record, record.entity, constants.names.nut, 4, "normal");
+    carrying.set_carrying(record, constants.names.nut, 4, "normal");
     record.carrying!.quality = "quality-of-a-removed-mod";
 
     carrying.forget_unknown_loot();
@@ -206,9 +206,9 @@ describe("squirrels.carrying submodule", () => {
   it("spills carried loot on the ground when no stash is available", () => {
     const record = spawn_squirrel();
     record.surface_index = MISSING_SURFACE_INDEX;
-    carrying.set_carrying(record, record.entity, constants.names.nut, 4);
+    carrying.set_carrying(record, constants.names.nut, 4);
 
-    carrying.deposit_or_spill(record, record.entity);
+    carrying.deposit_or_spill(record);
 
     assert.equal(4, nuts_on_ground());
     assert.is_nil(record.carrying);

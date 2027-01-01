@@ -1,13 +1,13 @@
-import type { LuaEntity, LuaItemStack, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+import type { LuaItemStack, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import type { CarriedItems, SquirrelRecord } from "../storage";
 import * as render_ops from "./render";
 import * as stash_ops from "./stash";
 import * as storage_ops from "./storage";
 
-function clear_carrying(record: SquirrelRecord, entity: LuaEntity | undefined): void {
+function clear_carrying(record: SquirrelRecord): void {
   record.carrying = undefined;
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 export function carrying_stack_size(item_name: string): uint32 {
@@ -29,10 +29,10 @@ export function carrying_remaining_capacity(record: SquirrelRecord, item_name: s
  * Puts the loot into the stash. Returns false when no stash can take all of
  * it. The squirrel then keeps the rest.
  */
-export function deposit(record: SquirrelRecord, entity: LuaEntity): boolean {
+export function deposit(record: SquirrelRecord): boolean {
   if (!record.carrying) return true;
 
-  const stash = stash_ops.ensure_stash(record, record.carrying, entity.position);
+  const stash = stash_ops.ensure_stash(record, record.carrying, record.entity.position);
   const surface = game.surfaces[record.surface_index];
   if (!surface) return false;
 
@@ -41,10 +41,10 @@ export function deposit(record: SquirrelRecord, entity: LuaEntity): boolean {
     if (inventory && inventory.valid) {
       record.carrying.count = record.carrying.count - inventory.insert(record.carrying);
       if (record.carrying.count === 0) {
-        clear_carrying(record, entity);
+        clear_carrying(record);
         return true;
       }
-      render_ops.sync_render(record, entity);
+      render_ops.sync_render(record);
     }
   }
 
@@ -74,11 +74,11 @@ export function spill(record: SquirrelRecord, surface: LuaSurface, position: Map
   };
   if (!has_ground) spilled.max_radius = constants.region_tile_span;
   surface.spill_item_stack(spilled);
-  clear_carrying(record, undefined);
+  clear_carrying(record);
 }
 
-export function deposit_or_spill(record: SquirrelRecord, entity: LuaEntity): void {
-  if (!deposit(record, entity)) spill(record, entity.surface, entity.position);
+export function deposit_or_spill(record: SquirrelRecord): void {
+  if (!deposit(record)) spill(record, record.entity.surface, record.entity.position);
 }
 
 /**
@@ -89,7 +89,7 @@ export function forget_unknown_loot(): void {
   for (const [, record] of storage_ops.get_squirrel_store()) {
     const loot = record.carrying;
     if (loot && !prototypes.item[loot.name]) {
-      clear_carrying(record, undefined);
+      clear_carrying(record);
     } else if (loot && loot.quality !== undefined && !prototypes.quality[loot.quality]) {
       remove_field(loot, "quality");
     }
@@ -100,27 +100,21 @@ export function forget_unknown_loot(): void {
  * The squirrel only holds the items for a while, so they are no loot that it looks for again, and they come back as they
  * were.
  */
-export function hold(record: SquirrelRecord, entity: LuaEntity, stack: LuaItemStack): void {
+export function hold(record: SquirrelRecord, stack: LuaItemStack): void {
   const held: CarriedItems = { name: stack.name, count: stack.count, quality: stack.quality.name };
   if (stack.health < 1) held.health = stack.health;
   if (stack.is_ammo) held.ammo = stack.ammo;
   if (stack.is_tool) held.durability = stack.durability;
   if (stack.spoil_percent > 0) held.spoil_percent = stack.spoil_percent;
   record.carrying = held;
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 /**
  * A squirrel carries one quality at a time, so more of the same item must
  * have the quality of the loot.
  */
-export function set_carrying(
-  record: SquirrelRecord,
-  entity: LuaEntity | undefined,
-  item_name: string,
-  count: uint32,
-  quality?: string,
-): void {
+export function set_carrying(record: SquirrelRecord, item_name: string, count: uint32, quality?: string): void {
   let total = count;
 
   if (record.carrying && record.carrying.name === item_name) total = record.carrying.count + count;
@@ -128,5 +122,5 @@ export function set_carrying(
   record.carrying = { name: item_name, count: total };
   if (quality !== undefined) record.carrying.quality = quality;
   record.last_loot_name = item_name;
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }

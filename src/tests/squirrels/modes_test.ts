@@ -48,7 +48,7 @@ function spawn_busy_squirrel(): LuaMultiReturn<[record: SquirrelRecord, belt: Lu
   changeable.feeder_nibbles_remaining = 2;
   excursion.set_excursion_focus(record, target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1), "feed");
   stash_ops.set_record_stash(record, STASH_ID);
-  belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1));
+  belt_ops.begin_belt_ride(record, belt, belt_ops.free_place(belt, 1));
   variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction);
   assert.is_number(record.belt_ride!.placeholder_id);
 

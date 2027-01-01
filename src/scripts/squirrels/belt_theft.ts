@@ -32,14 +32,13 @@ function may_steal(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32)
 /** The first loot starts the wait for the next theft. */
 function take_loot(
   record: SquirrelRecord,
-  entity: LuaEntity,
   item_name: string,
   count: uint32,
   quality: string | undefined,
   tick: uint32,
 ): void {
   const is_first = !record.carrying;
-  carrying_ops.set_carrying(record, entity, item_name, count, quality);
+  carrying_ops.set_carrying(record, item_name, count, quality);
   if (is_first) cooldowns.note_theft(record, tick);
 }
 
@@ -90,19 +89,19 @@ function choose_place(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint
  * The squirrel takes the items in its place. Only for a thief they are loot. Every other squirrel drops them beside the
  * belt when it leaves.
  */
-function sit_down(record: SquirrelRecord, entity: LuaEntity, belt_entity: LuaEntity, tick: uint32): void {
+function sit_down(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32): void {
   const place = choose_place(record, belt_entity, tick);
   const stack = place && place.stack;
   const is_thief = record.intent === "steal";
   if (stack) {
     if (is_thief) {
-      take_loot(record, entity, stack.name, stack.count, stack.quality.name, tick);
+      take_loot(record, stack.name, stack.count, stack.quality.name, tick);
     } else {
-      carrying_ops.hold(record, entity, stack);
+      carrying_ops.hold(record, stack);
     }
     stack.clear();
   }
-  belt_ops.begin_belt_ride(record, entity, belt_entity, place, stack !== undefined && !is_thief);
+  belt_ops.begin_belt_ride(record, belt_entity, place, stack !== undefined && !is_thief);
 }
 
 /**
@@ -124,9 +123,9 @@ export function start_belt_block(
   record.blocking_until_tick = blocking_until_tick;
   record.action_due_tick = intent === "inspect" ? blocking_until_tick : tick;
   record.next_decision_tick = tick + constants.squirrel_decision_interval;
-  sit_down(record, entity, belt_entity, tick);
+  sit_down(record, belt_entity, tick);
   movement_ops.stop_entity(entity);
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
   return entity;
 }
 
@@ -200,7 +199,6 @@ function look_for_item_nearby(
 /** Returns false when the belt has no item that the squirrel can take. */
 function grab_items(
   record: SquirrelRecord,
-  entity: LuaEntity,
   belt_entity: LuaEntity,
   item_name: string,
   capacity: uint32,
@@ -210,7 +208,7 @@ function grab_items(
   const [removed, quality] = belt_ops.remove_belt_item(belt_entity, item_name, count, loot_quality(record));
   if (removed <= 0) return false;
 
-  take_loot(record, entity, item_name, removed, quality, tick);
+  take_loot(record, item_name, removed, quality, tick);
   return true;
 }
 
@@ -248,7 +246,7 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
     return;
   }
 
-  if (!grab_items(record, entity, belt_entity, item_name, capacity, tick)) {
+  if (!grab_items(record, belt_entity, item_name, capacity, tick)) {
     look_for_item_nearby(record, entity, belt_entity, item_name, tick);
     return;
   }

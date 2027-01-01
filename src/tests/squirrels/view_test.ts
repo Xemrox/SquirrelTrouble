@@ -83,12 +83,12 @@ describe("squirrels.view", () => {
   });
 
   it("shows in the snapshot whether the loot is drawn", () => {
-    const [squirrel_id, entity] = spawn_squirrel_in_forest();
+    const [squirrel_id] = spawn_squirrel_in_forest();
     const before = view.snapshot(squirrel_id)!;
     assert.is_false(before.render_sprite);
     assert.is_false(before.render_count);
 
-    carrying.set_carrying(storage.squirrels.get(squirrel_id)!, entity, constants.names.nut, 3);
+    carrying.set_carrying(storage.squirrels.get(squirrel_id)!, constants.names.nut, 3);
 
     const after = view.snapshot(squirrel_id)!;
     assert.is_true(after.render_sprite);

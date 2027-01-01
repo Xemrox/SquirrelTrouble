@@ -1,5 +1,5 @@
-import type { LuaEntity } from "factorio:runtime";
 import type { SquirrelRecord } from "../storage";
+import * as target_ops from "./target";
 
 export function direction_to_orientation(direction: defines.direction): number {
   if (direction === defines.direction.east) return 0.25;
@@ -16,10 +16,11 @@ export function destroy_render(record: SquirrelRecord): void {
   record.render_count_id = undefined;
 }
 
-export function sync_render(record: SquirrelRecord, entity: LuaEntity | undefined): void {
+export function sync_render(record: SquirrelRecord): void {
   destroy_render(record);
 
-  if (!(record.carrying && entity && entity.valid)) return;
+  const entity = target_ops.resolve_entity_reference(record.entity);
+  if (!(record.carrying && entity)) return;
 
   record.render_id = rendering.draw_sprite({
     sprite: `item/${record.carrying.name}`,

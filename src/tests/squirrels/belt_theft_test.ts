@@ -230,7 +230,7 @@ describe("squirrels.belt_theft", () => {
 
           const line_label = `${direction.name} line ${line_index}`;
           assert.is_true(distance_beside_line(belt, line_index, record.entity) < 0.15, line_label);
-          belt_ops.advance_belt_ride(record, record.entity, FIELD_TICK + 6);
+          belt_ops.advance_belt_ride(record, FIELD_TICK + 6);
           assert.is_true(
             distance_beside_line(belt, line_index, record.entity) < 0.15,
             `${line_label} after some ticks`,

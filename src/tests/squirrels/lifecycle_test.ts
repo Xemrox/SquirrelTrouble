@@ -32,7 +32,7 @@ function spawn(position?: MapPosition): SquirrelRecord {
 function spawn_with_nuts(count: uint32): SquirrelRecord {
   const record = spawn();
   assert.is_true(record.entity.teleport(AWAY));
-  carrying_ops.set_carrying(record, record.entity, NUT, count);
+  carrying_ops.set_carrying(record, NUT, count);
   return record;
 }
 
@@ -156,7 +156,7 @@ describe("squirrels.lifecycle submodule", () => {
       it(`ends the block of the belt under the squirrel: ${name}`, () => {
         const belt = field.place("transport-belt", AWAY);
         const record = spawn();
-        belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1));
+        belt_ops.begin_belt_ride(record, belt, belt_ops.free_place(belt, 1));
         const line = belt.get_transport_line(1);
         assert.equal(1, line.get_item_count(constants.names.belt_placeholder));
         assert.same(region_of(record).ids, storage.squirrel_active_belt_riders);

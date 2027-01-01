@@ -126,8 +126,8 @@ describe("squirrels.variant swap", () => {
   });
 
   it("shows the loot above the new entity", () => {
-    const [record, squirrel] = spawn_tracked(WALKING);
-    carrying.set_carrying(record, squirrel, constants.names.nut, 3);
+    const [record] = spawn_tracked(WALKING);
+    carrying.set_carrying(record, constants.names.nut, 3);
     const old_picture = record.render_id!;
 
     const sitting = variant.ensure_entity_variant(record, SITTING)!;

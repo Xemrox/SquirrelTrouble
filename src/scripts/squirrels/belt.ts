@@ -191,7 +191,6 @@ export function end_old_rides(): void {
  */
 export function begin_belt_ride(
   record: SquirrelRecord,
-  entity: LuaEntity,
   belt_entity: LuaEntity,
   place?: BeltPlace,
   drops_item?: boolean,
@@ -224,7 +223,7 @@ export function begin_belt_ride(
     drops_item: drops_item ? true : undefined,
   };
   set_record_belt_rider(record, true);
-  entity.teleport(position);
+  record.entity.teleport(position);
   refresh_belt_target_from_ride(record, belt_under_squirrel);
 }
 
@@ -245,8 +244,8 @@ type FoundPlace = LuaMultiReturn<[line: LuaTransportLine | undefined, item: Deta
  * Something took the placeholder, for example an inserter. The squirrel stays, and blocks its place again.
  * Returns nil when the belt is gone, or takes no placeholder.
  */
-function block_place_again(record: SquirrelRecord, ride: BeltRide, entity: LuaEntity): FoundPlace {
-  placeholder_ops.take_back(entity.surface, ride.position);
+function block_place_again(record: SquirrelRecord, ride: BeltRide): FoundPlace {
+  placeholder_ops.take_back(record.entity.surface, ride.position);
   const belt_entity = target_ops.resolve_target_reference(record.surface_index, ride.belt);
   if (!belt_entity) return $multi(undefined, undefined);
 
@@ -256,7 +255,7 @@ function block_place_again(record: SquirrelRecord, ride: BeltRide, entity: LuaEn
 }
 
 /** The placeholder, which can be on another belt since the last tick. */
-function find_place(record: SquirrelRecord, ride: BeltRide, id: uint32, entity: LuaEntity): FoundPlace {
+function find_place(record: SquirrelRecord, ride: BeltRide, id: uint32): FoundPlace {
   const belt_entity = target_ops.resolve_entity_reference(ride.belt.entity);
   if (belt_entity) {
     const line = belt_entity.get_transport_line(ride.line_index);
@@ -264,17 +263,19 @@ function find_place(record: SquirrelRecord, ride: BeltRide, id: uint32, entity: 
     if (item) return $multi(line, item);
   }
 
-  const [line, item] = placeholder_ops.find_near(entity.surface, ride.position, id);
+  const [line, item] = placeholder_ops.find_near(record.entity.surface, ride.position, id);
   if (item) return $multi(line, item);
 
-  return block_place_again(record, ride, entity);
+  return block_place_again(record, ride);
 }
 
 /** The squirrel follows its placeholder. Call it in every tick. */
-export function advance_belt_ride(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function advance_belt_ride(record: SquirrelRecord, tick: uint32): void {
   const ride = record.belt_ride;
   if (!ride) return;
 
+  // Nothing here replaces the entity.
+  const entity = record.entity;
   if (ride.placeholder_id === undefined) {
     // The belt also carries units, but this squirrel waits here for the end of its visit.
     entity.teleport(ride.position);
@@ -287,7 +288,7 @@ export function advance_belt_ride(record: SquirrelRecord, entity: LuaEntity, tic
     return;
   }
 
-  const [line, item] = find_place(record, ride, ride.placeholder_id, entity);
+  const [line, item] = find_place(record, ride, ride.placeholder_id);
   if (!(line && item)) {
     clear_belt_ride(record);
     return;
@@ -356,7 +357,7 @@ export function advance_active_belt_riders(tick: uint32): void {
       record.mode === "blocking" &&
       record.belt_ride
     ) {
-      advance_belt_ride(record, entity, tick);
+      advance_belt_ride(record, tick);
     } else if (record) {
       clear_belt_ride(record);
     } else {

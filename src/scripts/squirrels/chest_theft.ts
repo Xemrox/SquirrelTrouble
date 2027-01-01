@@ -40,7 +40,7 @@ export function perform_chest_theft(record: SquirrelRecord, entity: LuaEntity, t
   }
 
   const removed = inventory.remove({ name: item.name, count: target.count, quality: item.quality });
-  carrying_ops.set_carrying(record, entity, item.name, removed, item.quality);
+  carrying_ops.set_carrying(record, item.name, removed, item.quality);
   cooldowns.note_theft(record, tick);
   cooldowns.note_target_cooldown(chest, tick);
   modes.start_retreat(record, entity, tick);

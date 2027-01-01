@@ -162,7 +162,7 @@ describe("squirrels.placeholder", () => {
     player.insert({ name: PLACEHOLDER, count: 1 });
     player.insert({ name: "iron-plate", count: 1 });
 
-    belt_ops.advance_belt_ride(record, record.entity, game.tick);
+    belt_ops.advance_belt_ride(record, game.tick);
 
     assert.equal(0, player.get_item_count(PLACEHOLDER));
     assert.equal(1, player.remove_item({ name: "iron-plate", count: 1 }));
@@ -236,7 +236,7 @@ describe("squirrels.placeholder", () => {
     const record = sit_down(line.owner);
     line.owner.die();
 
-    belt_ops.advance_belt_ride(record, record.entity, game.tick);
+    belt_ops.advance_belt_ride(record, game.tick);
 
     assert.is_nil(record.belt_ride);
     const dropped = surface().find_entities_filtered({ type: "item-entity", position: field.CENTER, radius: 10 });

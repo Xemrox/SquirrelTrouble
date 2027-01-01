@@ -183,7 +183,7 @@ describe("squirrels.record submodule", () => {
 
     it("removes the picture of the loot, also while the entity stays", () => {
       const record = new_record();
-      carrying.set_carrying(record, record.entity, constants.names.nut, 3);
+      carrying.set_carrying(record, constants.names.nut, 3);
       const picture = record.render_id!;
       assert.is_true(picture.valid);
 

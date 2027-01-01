@@ -91,14 +91,14 @@ export function enter_idle(record: SquirrelRecord, entity: LuaEntity, tick: uint
   record.action_due_tick = tick + roam_ops.idle_pause_duration(record);
   record.next_decision_tick = record.action_due_tick;
   movement_ops.stop_entity(entity);
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 export function send_home(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
   entity = begin(record, entity, "roam");
   stash_ops.set_record_stash(record, undefined);
   walk_to(record, entity, record.home_position, 0.8, tick);
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 export function start_retreat(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
@@ -106,7 +106,7 @@ export function start_retreat(record: SquirrelRecord, entity: LuaEntity, tick: u
   entity = begin(record, entity, "retreat", "deposit", target_ops.serialize_target(stash, "stash"));
   const destination = stash ? stash.position : record.home_position;
   walk_to(record, entity, destination, constants.squirrel_stash_reach, tick, stash);
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 /** Reads record.state, so set it first. With a focus, the squirrel roams towards it. */

@@ -246,12 +246,12 @@ export function start_flee(record: SquirrelRecord, entity: LuaEntity, tick: uint
   reset_flee_progress(record, entity, tick);
   if (!record.destination) {
     movement_ops.stop_entity(entity);
-    render_ops.sync_render(record, entity);
+    render_ops.sync_render(record);
     return;
   }
 
   movement_ops.move_entity(entity, record.destination);
-  render_ops.sync_render(record, entity);
+  render_ops.sync_render(record);
 }
 
 /** Returns whether the squirrel is afraid. Then its flight starts or goes on. Can replace the entity. */

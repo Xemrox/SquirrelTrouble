@@ -201,7 +201,7 @@ function sit_on_belt(
   if (inspect) changeable.intent = "inspect";
   entity.teleport(belt.position);
   const sitting = belt_theft.start_belt_block(record, entity, belt, tick);
-  belt_ops.advance_belt_ride(record, sitting, tick);
+  belt_ops.advance_belt_ride(record, tick);
   return $multi(record, sitting);
 }
 

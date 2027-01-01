@@ -29,18 +29,18 @@ describe("squirrels.render submodule", () => {
   });
 
   it("draws a carried-item sprite and a count label", () => {
-    const record = record_with({ carrying: { name: constants.names.nut, count: 6 } });
+    const record = record_with({ entity: target, carrying: { name: constants.names.nut, count: 6 } });
 
-    render_ops.sync_render(record, target);
+    render_ops.sync_render(record);
 
     assert.is_not_nil(record.render_id);
     assert.is_not_nil(record.render_count_id);
   });
 
   it("draws both above the squirrel, and the count as white plain text", () => {
-    const record = record_with({ carrying: { name: constants.names.nut, count: 6 } });
+    const record = record_with({ entity: target, carrying: { name: constants.names.nut, count: 6 } });
 
-    render_ops.sync_render(record, target);
+    render_ops.sync_render(record);
 
     const label = record.render_count_id!;
     assert.same({ r: 1, g: 1, b: 1, a: 1 }, label.color);
@@ -53,17 +53,17 @@ describe("squirrels.render submodule", () => {
   });
 
   it("skips rendering when nothing is carried", () => {
-    const record = record_with({});
+    const record = record_with({ entity: target });
 
-    render_ops.sync_render(record, target);
+    render_ops.sync_render(record);
 
     assert.is_nil(record.render_id);
     assert.is_nil(record.render_count_id);
   });
 
   it("destroys existing render objects and clears their handles", () => {
-    const record = record_with({ carrying: { name: constants.names.nut, count: 6 } });
-    render_ops.sync_render(record, target);
+    const record = record_with({ entity: target, carrying: { name: constants.names.nut, count: 6 } });
+    render_ops.sync_render(record);
     assert.is_not_nil(record.render_id);
 
     render_ops.destroy_render(record);

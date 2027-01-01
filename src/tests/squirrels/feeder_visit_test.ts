@@ -67,7 +67,7 @@ describe("squirrels.feeder_visit", () => {
     record.destination = at(1, 1);
     record.arrival_distance = 0.1;
     excursion.set_excursion_focus(record, target_ops.serialize_target(belt, "belt", "iron-plate", 1), "steal");
-    belt_ops.begin_belt_ride(record, record.entity, belt, belt_ops.free_place(belt, 1));
+    belt_ops.begin_belt_ride(record, belt, belt_ops.free_place(belt, 1));
     variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction);
 
     feeder_visit.start_feeder_visit(record, record.entity, feeder, TICK);
