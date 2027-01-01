@@ -91,7 +91,7 @@ Our own lint rules are in [lint-rules.ts](../tooling/lint-rules.ts), with the pr
 
 [storage.ts](../src/scripts/storage.ts) declares `storage`, and names every stored key. `on_init`, `on_configuration_changed`, and the cleanup in the list of the [repeating jobs](factorio-guidelines.md#events) call its `ensure()`, which adds what is missing.
 
-- **A new key** needs its type in `StoredTables` or `StoredNumbers`, and a line in `TABLES` or `NUMBERS`. For a table, this line says how the entries of a deleted surface leave it.
+- **A new key** needs its type in `StoredTables` or `StoredNumbers`, and a line in `TABLES` or `NUMBERS`. For a table, this line says how the entries of a deleted or cleared surface leave it, or why the cleanup leaves them alone: [the cases](entity-checklist.md#it-is-removed-or-disappears-or-you-store-data-about-it).
 - **A key that you remove** goes to `REMOVED`, so that old saves drop it. It has no type. A test or a migration that needs one uses `// @ts-expect-error` with the reason, or `const stored: Record<string, unknown> = storage`.
 - **Shapes:** the types say what saves hold today. A field is optional when some saves lack it. A change needs a [migration](old-saves.md).
 - **Tables with ids or texts as keys** are a `LuaMap`, or a `LuaSet` when each value is `true`. Do not use a `Record`: its `delete` is slower, because it calls a helper of TypeScriptToLua. Only a list without gaps is an array.
