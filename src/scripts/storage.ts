@@ -698,8 +698,16 @@ function drop_from_list(name: NameOf<{ surface_index: uint32 }[]>, is_gone: IsGo
   lists[name] = kept;
 }
 
-/** The entries have no surface, or the module that writes them also drops them. */
-function keep(): void {}
+// The cleanup of a surface leaves the entries of some tables alone. Each of these functions does nothing, and its name says why.
+
+/** The entries belong to no surface. */
+function has_no_surface(): void {}
+
+/** Before this cleanup, `remove_data()` in surface_data.ts lets the squirrels package remove each squirrel, with these entries. */
+function dropped_with_squirrels(): void {}
+
+/** The entries go away without this cleanup. The comment beside the table says what removes them, and when. */
+function leaves_later(): void {}
 
 type DropEntries<Name> = (name: Name, is_gone: IsGone) => void;
 
@@ -709,32 +717,41 @@ const TABLES: { [Name in keyof StoredTables]: DropEntries<Name> } = {
   saplings: drop_by_entry,
   harvested_nut_trees: drop_by_entry,
   pending_entity_replacements: drop_from_list,
-  force_tutorials: keep,
+  // No test can check this, but the type of the entries has no surface.
+  force_tutorials: has_no_surface,
   feeders: drop_by_entry,
-  squirrels: keep,
+  squirrels: dropped_with_squirrels,
   squirrel_stashes: drop_by_key,
   squirrel_region_activity: drop_by_key,
   squirrel_target_cooldowns: drop_by_key_start,
   squirrel_region_index: drop_by_key,
-  squirrel_entity_index: keep,
+  squirrel_entity_index: dropped_with_squirrels,
   squirrel_stashes_by_region: drop_by_key,
-  squirrel_stash_target_counts: keep,
-  squirrel_damage_attribution: keep,
-  squirrel_incidents: keep,
+  squirrel_stash_target_counts: dropped_with_squirrels,
+  // incidents.forget_expired_rough_handling(), in the first cleanup job after the cooldown of the entry.
+  squirrel_damage_attribution: leaves_later,
+  // incidents.forget_expired_incidents(), in the first cleanup job after the retaliation window. Only debug commands read them.
+  squirrel_incidents: leaves_later,
   squirrel_retaliation: drop_by_key_start,
-  // The game keeps some pins of such a surface. So the cleanup removes the pins together with their entries when they expire.
-  squirrel_retaliation_feedback: keep,
+  // retaliation.forget_expired(), in the first cleanup job after the entry expires. The entries stay until then on purpose: the
+  // game keeps some pins of such a surface, and only the entry can remove its pin.
+  squirrel_retaliation_feedback: leaves_later,
   region_refresh_queue: drop_from_list,
   region_refresh_enqueued: drop_by_key_start,
-  player_region_centers: keep,
-  survey_station_overlays: keep,
-  feeder_selection_overlays: keep,
-  squirrel_selection_overlays: keep,
-  squirrel_selection_locks: keep,
-  squirrel_active_belt_riders: keep,
+  // regions.refresh_active_regions(), in the first tick in which the player is somewhere else. While the player stands on a
+  // cleared surface, the entry stays, and is right.
+  player_region_centers: leaves_later,
+  // For all three overlays: selection.refresh_overlays(), at its next interval, because the selected entity is gone.
+  survey_station_overlays: leaves_later,
+  feeder_selection_overlays: leaves_later,
+  squirrel_selection_overlays: leaves_later,
+  // selection.refresh_locked_squirrel_selections(), within 30 ticks, because the squirrel is gone. Only the lock of a player who
+  // was removed from the game stays. It does nothing.
+  squirrel_selection_locks: leaves_later,
+  squirrel_active_belt_riders: dropped_with_squirrels,
   delayed_tasks: drop_by_data,
-  // An entry without its task does nothing, and goes away at its tick.
-  delayed_task_queue: keep,
+  // delayed_tasks.run_due(), at the tick of the entry. Without its task, the entry does nothing.
+  delayed_task_queue: leaves_later,
 };
 
 const NUMBERS: StoredNumbers = {

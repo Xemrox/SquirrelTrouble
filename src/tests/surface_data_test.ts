@@ -1,12 +1,13 @@
 // Behavioral tests for scripts/surface_data.ts. The game deletes and clears real surfaces that have a history, so its own
 // events start the removal.
 
-import type { LuaEntity, LuaSurface, uint32 } from "factorio:runtime";
+import type { LuaEntity, LuaSurface, uint32, uint64 } from "factorio:runtime";
 import * as constants from "../scripts/constants";
 import * as delayed_tasks from "../scripts/delayed_tasks";
 import * as feeders from "../scripts/feeders/module";
 import * as regions from "../scripts/regions/module";
 import * as retaliation_debug from "../scripts/retaliation/debug";
+import * as selection_debug from "../scripts/selection/debug";
 import * as squirrels_debug from "../scripts/squirrels/debug";
 import * as surface_data from "../scripts/surface_data";
 
@@ -66,6 +67,38 @@ function add_squirrel_with_loot(surface: LuaSurface): uint32 {
   record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
   assert.is_not_nil(squirrels_debug.ensure_stash(record, record.carrying, POSITION));
   return squirrel_id;
+}
+
+interface SquirrelKeys {
+  squirrel_id: uint32;
+  unit_number: uint64;
+  stash_id: uint32;
+}
+
+/** The squirrel carries loot, has a stash, and sits on a belt. So each table of the squirrels has an entry of it. */
+function add_sitting_squirrel(surface: LuaSurface): SquirrelKeys {
+  const squirrel_id = add_squirrel_with_loot(surface);
+  const belt = surface.create_entity({ name: "transport-belt", position: { x: 5, y: 8 }, force: "player" })!;
+  assert.is_not_nil(squirrels_debug.debug_force_belt_sit(surface.index, squirrel_id, belt.position));
+  const record = storage.squirrels.get(squirrel_id)!;
+  return { squirrel_id, unit_number: record.entity_unit_number!, stash_id: record.stash_id! };
+}
+
+const SQUIRREL_TABLES = [
+  "squirrel_active_belt_riders",
+  "squirrel_entity_index",
+  "squirrel_stash_target_counts",
+  "squirrels",
+];
+
+/** Names the tables that have an entry of the squirrel, but no index of its surface in the key. */
+function tables_with_squirrel({ squirrel_id, unit_number, stash_id }: SquirrelKeys): string[] {
+  const names: string[] = [];
+  if (storage.squirrel_active_belt_riders.has(squirrel_id)) names.push("squirrel_active_belt_riders");
+  if (storage.squirrel_entity_index.has(unit_number)) names.push("squirrel_entity_index");
+  if (storage.squirrel_stash_target_counts.has(stash_id)) names.push("squirrel_stash_target_counts");
+  if (storage.squirrels.has(squirrel_id)) names.push("squirrels");
+  return names;
 }
 
 /** The event of the built entity creates the record. */
@@ -241,6 +274,125 @@ describe("surface data", () => {
     });
   }
 
+  for (const { name, lose } of ways_to_lose) {
+    it(`removes the squirrels of a ${name} surface from each of their tables`, () => {
+      async(200);
+      const interval = constants.squirrel_update_interval;
+      // Right after an update of the squirrels, so that the next one cannot hide what the event left.
+      after_ticks(interval - (game.tick % interval) + 1, () => {
+        const lost = create_surface("lost");
+        const keys = add_sitting_squirrel(lost);
+        assert.same(SQUIRREL_TABLES, tables_with_squirrel(keys));
+        lose(lost);
+
+        after_ticks(2, () => {
+          assert.same([], tables_with_squirrel(keys));
+          done();
+        });
+      });
+    });
+
+    it(`forgets what a player saw on a ${name} surface at the next refresh, and the held squirrel within 30 ticks`, () => {
+      async(200);
+      const interval = constants.survey_overlay_refresh_interval;
+      after_ticks(interval - (game.tick % interval) + 1, () => {
+        const { tick } = game;
+        const player = game.players[1]!;
+        const lost = create_surface("lost");
+        const { index } = lost;
+        const station = lost.create_entity({
+          name: constants.names.survey_station,
+          position: { x: -8, y: -8 },
+          force: "player",
+        })!;
+        const squirrel_id = add_squirrel_with_loot(lost);
+        const squirrel = storage.squirrels.get(squirrel_id)!.entity;
+        // The player does not point at them. Otherwise, the event of the selection would remove the entries at once.
+        assert.is_not_nil(selection_debug.survey.show(player, station, tick));
+        assert.is_not_nil(selection_debug.feeder.show(player, add_stocked_feeder(lost), tick));
+        assert.is_not_nil(selection_debug.squirrel.show(player, squirrel, tick));
+        storage.squirrel_selection_locks.set(player.index, {
+          squirrel_id,
+          squirrel_unit_number: squirrel.unit_number,
+          surface_index: index,
+          expires_tick: tick + constants.squirrel_selection_hold_ticks,
+          // The latest time that the mod sets.
+          next_refresh_tick: tick + 10,
+        });
+        lose(lost);
+
+        after_ticks(2, () => {
+          assert.same(
+            [
+              "feeder_selection_overlays",
+              "squirrel_selection_locks",
+              "squirrel_selection_overlays",
+              "survey_station_overlays",
+            ],
+            tables_with_data(index),
+          );
+        });
+        after_ticks(30, () => {
+          assert.same(
+            ["feeder_selection_overlays", "squirrel_selection_overlays", "survey_station_overlays"],
+            tables_with_data(index),
+          );
+        });
+        after_ticks(interval, () => {
+          assert.same([], tables_with_data(index));
+          done();
+        });
+      });
+    });
+  }
+
+  it("forgets the place of a player in the tick after the surface is deleted", () => {
+    async(100);
+    const player = game.players[1]!;
+    const { physical_position: position, physical_surface: surface } = player;
+    const deleted = create_surface("deleted");
+    const { index } = deleted;
+    player.teleport([0, 0], deleted);
+
+    after_ticks(2, () => {
+      assert.equal(index, storage.player_region_centers.get(player.index)!.surface_index);
+      game.delete_surface(deleted);
+
+      after_ticks(2, () => {
+        const center = storage.player_region_centers.get(player.index)!;
+        player.teleport(position, surface);
+        assert.not_equal(index, center.surface_index);
+        done();
+      });
+    });
+  });
+
+  it("keeps the place of a player on a cleared surface until the player leaves", () => {
+    async(100);
+    const player = game.players[1]!;
+    const { physical_position: position, physical_surface: surface } = player;
+    const cleared = create_surface("cleared");
+    const { index } = cleared;
+    player.teleport([0, 0], cleared);
+
+    after_ticks(2, () => {
+      cleared.clear();
+
+      after_ticks(2, () => {
+        const while_there = storage.player_region_centers.get(player.index)!;
+        const stands_there = player.physical_surface.index === index;
+        player.teleport(position, surface);
+        assert.is_true(stands_there);
+        assert.equal(index, while_there.surface_index);
+
+        after_ticks(1, () => {
+          assert.equal(surface.index, storage.player_region_centers.get(player.index)!.surface_index);
+          done();
+        });
+      });
+    });
+  });
+
   it("removes the data of a surface that was deleted before this version", () => {
     const kept = create_surface("kept");
     add_history(kept.index);
@@ -269,11 +421,16 @@ describe("surface data", () => {
     const lost_ids: uint32[] = [];
     for (const _ of $range(1, 3)) lost_ids.push(add_squirrel_with_loot(removed));
     const kept_id = add_squirrel_with_loot(kept);
+    const lost_keys = add_sitting_squirrel(removed);
+    const kept_keys = add_sitting_squirrel(kept);
 
     surface_data.remove(removed.index);
 
     for (const lost_id of lost_ids) assert.is_nil(storage.squirrels.get(lost_id));
     assert.is_not_nil(storage.squirrels.get(kept_id));
+    // In the same tick, so no job of the squirrels can have removed the entries.
+    assert.same([], tables_with_squirrel(lost_keys));
+    assert.same(SQUIRREL_TABLES, tables_with_squirrel(kept_keys));
   });
 
   it("handles a surface that is cleared before the storage of the mod exists", () => {
