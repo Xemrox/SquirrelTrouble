@@ -1,5 +1,5 @@
 // Puts functions that only note their calls in place of real ones, so that a test can check what runs, and in which order.
-// The caller must call the function through its table, such as `habitat.seed_chunk()` after `import * as habitat`.
+// The caller must call the function through its table, such as `seeding.seed_chunk()` after `import * as seeding`.
 
 export interface NotedCalls {
   /** The name of each called function, with the numbers and booleans that it got. */
