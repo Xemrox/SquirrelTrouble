@@ -176,7 +176,7 @@ describe("habitat.seeding submodule", () => {
   it("clamps explicit seeding to the available candidate trees", () => {
     scene.spawn_forest(2, ORIGIN);
 
-    const seeded = habitat.seed_nut_trees_in_area(surface(), area_around(ORIGIN, 24), 5, true);
+    const seeded = seeding.seed_nut_trees_in_area(surface(), area_around(ORIGIN, 24), 5, true);
 
     assert.equal(2, seeded);
     assert.equal(2, count_nut_trees(area_around(ORIGIN, 24)));
@@ -185,8 +185,8 @@ describe("habitat.seeding submodule", () => {
   it("seeds each chunk only once", () => {
     scene.spawn_forest(18, CHUNK_FOREST_ORIGIN);
 
-    const first = habitat.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA);
-    const second = habitat.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA);
+    const first = seeding.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA);
+    const second = seeding.seed_chunk(surface(), CHUNK_POSITION, CHUNK_AREA);
 
     assert.equal(1, first);
     assert.equal(0, second);
@@ -405,7 +405,7 @@ describe("habitat.seeding of the starting grove", () => {
   });
 
   it("does nothing on an unsupported surface", () => {
-    assert.equal(0, seeding.ensure_starting_grove(unsupported_surface()));
+    assert.equal(0, habitat.ensure_starting_grove(unsupported_surface()));
   });
 
   it("counts the nut trees that are already there and takes the others from the forest", () => {
@@ -413,7 +413,7 @@ describe("habitat.seeding of the starting grove", () => {
     place_nut_tree(20);
     const forest = scene.spawn_forest(4 * constants.starting_grove_target, { x: spawn.x, y: spawn.y - 80 });
 
-    const created = seeding.ensure_starting_grove(surface());
+    const created = habitat.ensure_starting_grove(surface());
 
     assert.equal(constants.starting_grove_target - 2, created);
     assert.equal(created, replaced(forest).length);
@@ -424,7 +424,7 @@ describe("habitat.seeding of the starting grove", () => {
     place_nut_tree(-20);
     const forest = scene.spawn_forest(2, { x: spawn.x, y: spawn.y - 80 });
 
-    assert.equal(constants.starting_grove_target - 1, seeding.ensure_starting_grove(surface()));
+    assert.equal(constants.starting_grove_target - 1, habitat.ensure_starting_grove(surface()));
 
     assert.same([1, 2], replaced(forest));
     assert.equal(constants.starting_grove_target, nut_trees_in(grove_area).length);
@@ -439,14 +439,14 @@ describe("habitat.seeding of the starting grove", () => {
       [0, outside],
     ]);
 
-    seeding.ensure_starting_grove(surface());
+    habitat.ensure_starting_grove(surface());
 
     assert.same([], replaced(trees));
     assert.equal(constants.starting_grove_target, nut_trees_in(grove_area).length);
   });
 
   it("plants the grove in a spiral that starts south of the east and turns to the south", () => {
-    seeding.ensure_starting_grove(surface());
+    habitat.ensure_starting_grove(surface());
 
     for (const attempt of $range(1, constants.starting_grove_target)) {
       const angle = (attempt / constants.starting_grove_fallback_attempts) * 2 * math.pi;
@@ -457,7 +457,7 @@ describe("habitat.seeding of the starting grove", () => {
   });
 
   it("plants each nut tree in the middle of a tile", () => {
-    seeding.ensure_starting_grove(surface());
+    habitat.ensure_starting_grove(surface());
 
     for (const { position } of nut_trees_in(grove_area)) {
       assert.same({ x: math.floor(position.x) + 0.5, y: math.floor(position.y) + 0.5 }, position);
@@ -477,7 +477,7 @@ describe("habitat.seeding of the starting grove", () => {
       surface().set_tiles(tiles);
     });
 
-    assert.equal(constants.starting_grove_target, seeding.ensure_starting_grove(surface()));
+    assert.equal(constants.starting_grove_target, habitat.ensure_starting_grove(surface()));
 
     assert.equal(0, count_nut_trees(lake));
     assert.equal(constants.starting_grove_target, count_nut_trees(grove_area));
@@ -493,7 +493,7 @@ describe("habitat.seeding of the starting grove", () => {
       return real_create(...values);
     });
 
-    assert.equal(constants.starting_grove_target, seeding.ensure_starting_grove(surface()));
+    assert.equal(constants.starting_grove_target, habitat.ensure_starting_grove(surface()));
 
     assert.equal(constants.starting_grove_target, count_nut_trees(grove_area));
   });
@@ -506,7 +506,7 @@ describe("habitat.seeding of the starting grove", () => {
     });
     scene.spawn_forest(1, { x: spawn.x, y: spawn.y - 80 });
 
-    seeding.ensure_starting_grove(surface());
+    habitat.ensure_starting_grove(surface());
 
     assert.same([false, false, false, false, false, false], raised);
   });
@@ -521,7 +521,7 @@ describe("habitat.seeding of the starting grove", () => {
       }
     }
 
-    seeding.ensure_starting_grove(surface());
+    habitat.ensure_starting_grove(surface());
 
     let nearest = math.huge;
     let farthest = 0;

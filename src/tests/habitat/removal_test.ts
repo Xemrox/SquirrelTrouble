@@ -5,7 +5,7 @@ import type { LuaEntity, LuaSurface, uint32 } from "factorio:runtime";
 import * as player_messages from "../player_messages";
 import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
-import * as habitat from "../../scripts/habitat/module";
+import * as habitat_debug from "../../scripts/habitat/debug";
 import * as regions from "../../scripts/regions/module";
 
 const { names } = constants;
@@ -47,7 +47,7 @@ function outcome(surface: LuaSurface, messages: string[]): Outcome {
 
 function remove(tree: LuaEntity, mined: boolean, by_player: boolean): Outcome {
   const messages = player_messages.during(() => {
-    habitat.on_tree_removed(tree, mined, by_player ? player_index() : undefined, game.tick);
+    habitat_debug.on_tree_removed(tree, mined, by_player ? player_index() : undefined, game.tick);
   });
   return outcome(tree.surface, messages);
 }
@@ -78,8 +78,8 @@ describe("removal of a tree", () => {
   for (const { name, mined, not_mined } of kinds) {
     function place_known(): LuaEntity {
       const tree = place(name);
-      habitat.register_sapling(tree, game.tick);
-      habitat.register_harvested_nut_tree(tree, game.tick);
+      habitat_debug.register_sapling(tree, game.tick);
+      habitat_debug.register_harvested_nut_tree(tree, game.tick);
       return tree;
     }
 
@@ -95,7 +95,7 @@ describe("removal of a tree", () => {
   it("plans a picked nut tree for the next tick at the same place", () => {
     const tree = place(names.nut_tree);
 
-    habitat.on_tree_removed(tree, true, undefined, 500);
+    habitat_debug.on_tree_removed(tree, true, undefined, 500);
 
     assert.same(
       [

@@ -5,7 +5,7 @@
 import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../../scripts/constants";
 import * as delayed_tasks from "../../scripts/delayed_tasks";
-import * as habitat from "../../scripts/habitat/module";
+import * as habitat_debug from "../../scripts/habitat/debug";
 import * as regions from "../../scripts/regions/module";
 import type { RegionReport } from "../../scripts/regions/module";
 import * as selection from "../../scripts/selection/module";
@@ -351,7 +351,7 @@ describe("debug remote", () => {
   it("recovers a harvested nut tree at once and counts it", () => {
     const nut_tree = build(constants.names.nut_tree, 0);
     const position = nut_tree.position;
-    habitat.on_tree_removed(nut_tree, true, undefined, game.tick);
+    habitat_debug.on_tree_removed(nut_tree, true, undefined, game.tick);
     assert.equal(1, storage.pending_entity_replacements.length);
     nut_tree.destroy();
     delayed_tasks.run_due(game.tick + 1);

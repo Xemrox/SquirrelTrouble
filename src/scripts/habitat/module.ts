@@ -1,10 +1,9 @@
-import type { BoundingBox, ChunkPosition, LuaEntity, LuaSurface, LuaTechnology, uint32 } from "factorio:runtime";
+import type { LuaSurface, uint32 } from "factorio:runtime";
 import { names } from "../constants";
 import type { TaskHandler } from "../delayed_tasks";
 import { handlers_of, of_type, type EntityKind } from "../entity_kinds";
 import { handle, type Handlers } from "../event_binding";
 import * as regions from "../regions/module";
-import type { TrackedTree } from "../storage";
 import * as lifecycle from "./lifecycle";
 import * as removal from "./removal";
 import * as seeding from "./seeding";
@@ -17,43 +16,8 @@ export const tasks: readonly TaskHandler[] = [
   lifecycle.place_replacement,
 ];
 export const schedule_old_trees: (this: void) => void = lifecycle.schedule_old_trees;
-export const register_sapling: (this: void, entity: LuaEntity | undefined, tick?: uint32) => TrackedTree | undefined =
-  lifecycle.register_sapling;
-export const force_mature_all_saplings: (this: void, surface_index?: uint32) => uint32 =
-  lifecycle.force_mature_all_saplings;
-export const register_harvested_nut_tree: (
-  this: void,
-  entity: LuaEntity | undefined,
-  tick?: uint32,
-) => TrackedTree | undefined = lifecycle.register_harvested_nut_tree;
-export const force_recover_all_harvested_nut_trees: (this: void, surface_index?: uint32) => uint32 =
-  lifecycle.force_recover_all_harvested_nut_trees;
-export const on_tree_removed: (
-  this: void,
-  tree: LuaEntity,
-  mined: boolean,
-  player_index: uint32 | undefined,
-  tick: uint32,
-) => void = removal.on_tree_removed;
-
-export const seed_nut_trees_in_area: (
-  this: void,
-  surface: LuaSurface | undefined,
-  area: BoundingBox,
-  desired_count?: uint32,
-  allow_sparse_patch?: boolean,
-) => uint32 = seeding.seed_nut_trees_in_area;
-export const seed_chunk: (
-  this: void,
-  surface: LuaSurface | undefined,
-  chunk_position: ChunkPosition,
-  area?: BoundingBox,
-) => uint32 = seeding.seed_chunk;
 export const ensure_starting_grove: (this: void, surface: LuaSurface | undefined) => uint32 =
   seeding.ensure_starting_grove;
-
-export const on_research_finished: (this: void, research: LuaTechnology | undefined) => void =
-  tutorials.on_research_finished;
 
 /** All entities of the type "tree", also saplings and dead trunks. The mod notes the loss of each living tree. */
 export const kind: EntityKind = {

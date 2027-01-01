@@ -7,7 +7,6 @@ import type { LuaPlayer, LuaTechnology, uint32 } from "factorio:runtime";
 import * as player_messages from "../player_messages";
 import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
-import * as habitat from "../../scripts/habitat/module";
 import * as tutorials from "../../scripts/habitat/tutorials";
 import * as regions from "../../scripts/regions/module";
 import type { ForceTutorials } from "../../scripts/storage";
@@ -125,9 +124,9 @@ describe("habitat.tutorials submodule", () => {
   it("records research tutorial flags for the early mitigation techs", () => {
     const force_tutorials = shared_force_flags();
 
-    habitat.on_research_finished(research("arboriculture", game.forces.player!));
-    habitat.on_research_finished(research("wildlife-diversion", game.forces.player!));
-    habitat.on_research_finished(research("arboriculture", game.forces.player!));
+    tutorials.on_research_finished(research("arboriculture", game.forces.player!));
+    tutorials.on_research_finished(research("wildlife-diversion", game.forces.player!));
+    tutorials.on_research_finished(research("arboriculture", game.forces.player!));
 
     assert.is_true(force_tutorials.arboriculture_hint);
     assert.is_true(force_tutorials.wildlife_diversion_hint);

@@ -9,6 +9,7 @@ import * as constants from "../scripts/constants";
 import * as delayed_tasks from "../scripts/delayed_tasks";
 import type { EntityKind } from "../scripts/entity_kinds";
 import * as feeders from "../scripts/feeders/module";
+import * as habitat_debug from "../scripts/habitat/debug";
 import * as habitat from "../scripts/habitat/module";
 import * as incidents from "../scripts/incidents/module";
 import * as regions from "../scripts/regions/module";
@@ -176,16 +177,16 @@ function recorded_handlers(): RecordedHandlers {
 /** Registers a sapling or a picked nut tree that becomes a nut tree at the tick. */
 function register_due(tree: LuaEntity, due_tick: uint32): void {
   if (tree.name === constants.names.nut_sapling) {
-    habitat.register_sapling(tree, due_tick - constants.nut_sapling_growth_time);
+    habitat_debug.register_sapling(tree, due_tick - constants.nut_sapling_growth_time);
   } else {
-    habitat.register_harvested_nut_tree(tree, due_tick - constants.nut_tree_harvest_regrowth_time);
+    habitat_debug.register_harvested_nut_tree(tree, due_tick - constants.nut_tree_harvest_regrowth_time);
   }
 }
 
 /** Lets the engineer mine a nut tree there. The picked nut tree comes one tick later. */
 function harvest(position: MapPosition, tick: uint32): void {
   const nut_tree = spawn(constants.names.nut_tree, position, { force: "neutral" });
-  habitat.on_tree_removed(nut_tree, true, undefined, tick);
+  habitat_debug.on_tree_removed(nut_tree, true, undefined, tick);
   nut_tree.destroy();
 }
 
@@ -555,7 +556,7 @@ describe("runtime entity removal", () => {
 
   it("keeps the regrowth of a picked nut tree when a player removes ghosts on the same spot", () => {
     const tree = spawn(constants.names.nut_tree_harvested, at(3.5, 0.5), { force: "neutral" });
-    habitat.register_harvested_nut_tree(tree);
+    habitat_debug.register_harvested_nut_tree(tree);
 
     for (const [ghost_name, inner_name] of pairs({ "entity-ghost": "wooden-chest", "tile-ghost": "concrete" })) {
       const ghost = surface().create_entity({
@@ -859,8 +860,8 @@ describe("runtime cloned entities", () => {
     });
     spawn(constants.names.nut_tree_harvested, at(0.5, 4.5), { force: "neutral" }).clone({ position: at(12.5, 4.5) });
 
-    habitat.force_mature_all_saplings();
-    habitat.force_recover_all_harvested_nut_trees();
+    habitat_debug.force_mature_all_saplings();
+    habitat_debug.force_recover_all_harvested_nut_trees();
 
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 0.5)));
     assert.is_not_nil(surface().find_entity(constants.names.nut_tree, at(12.5, 4.5)));

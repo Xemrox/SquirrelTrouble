@@ -2,6 +2,7 @@ import type { int32, LuaEntity, LuaRemote, LuaSurface, PlayerIndex, uint32 } fro
 import * as constants from "../constants";
 import * as delayed_tasks from "../delayed_tasks";
 import * as feeders from "../feeders/module";
+import * as habitat_debug from "../habitat/debug";
 import * as habitat from "../habitat/module";
 import * as incidents from "../incidents/module";
 import * as regions_debug from "../regions/debug";
@@ -195,7 +196,7 @@ function create_commands() {
       const surface = game.surfaces[surface_index];
       if (!surface) return 0;
 
-      return habitat.seed_nut_trees_in_area(
+      return habitat_debug.seed_nut_trees_in_area(
         surface,
         { left_top: { x: left, y: top }, right_bottom: { x: right, y: bottom } },
         desired_count,
@@ -215,10 +216,10 @@ function create_commands() {
       return habitat.ensure_starting_grove(surface);
     },
     force_mature_all_saplings(surface_index?: uint32) {
-      return habitat.force_mature_all_saplings(surface_index);
+      return habitat_debug.force_mature_all_saplings(surface_index);
     },
     force_recover_all_harvested_nut_trees(surface_index?: uint32) {
-      return habitat.force_recover_all_harvested_nut_trees(surface_index);
+      return habitat_debug.force_recover_all_harvested_nut_trees(surface_index);
     },
     debug_spawn_squirrel(surface_index: uint32, x: number, y: number) {
       return squirrels.debug_spawn_squirrel(surface_index, { x, y }, game.tick);

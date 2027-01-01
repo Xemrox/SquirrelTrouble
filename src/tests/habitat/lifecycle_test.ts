@@ -10,6 +10,7 @@ import * as scene from "../scene";
 import * as constants from "../../scripts/constants";
 import * as delayed_tasks from "../../scripts/delayed_tasks";
 import * as lifecycle from "../../scripts/habitat/lifecycle";
+import * as habitat from "../../scripts/habitat/module";
 import * as world from "../../scripts/habitat/world";
 import * as regions from "../../scripts/regions/module";
 import { ensure, type TrackedTree } from "../../scripts/storage";
@@ -846,7 +847,7 @@ describe("habitat.lifecycle submodule", () => {
     // As the migration does.
     ensure();
 
-    lifecycle.schedule_old_trees();
+    habitat.schedule_old_trees();
 
     const count = () => [count_entities(names.nut_tree), count_entities(names.nut_tree_harvested)];
     const counts: number[][] = [];
