@@ -1,6 +1,6 @@
 // The focus of an excursion: the target that a squirrel saw from far away and roams towards.
 
-import type { LuaEntity, uint32 } from "factorio:runtime";
+import type { uint32 } from "factorio:runtime";
 import type { SquirrelIntent, SquirrelRecord, SquirrelTarget } from "../storage";
 import * as cooldowns from "./cooldowns";
 import * as item_choice from "./item_choice";
@@ -32,7 +32,6 @@ export function set_excursion_focus(
  */
 export function target_on_arrival(
   record: SquirrelRecord,
-  entity: LuaEntity,
   tick: uint32,
 ): LuaMultiReturn<[target: SquirrelTarget | undefined, intent: SquirrelIntent | undefined]> {
   const focus = record.excursion_target;
@@ -44,7 +43,7 @@ export function target_on_arrival(
     return $multi(undefined, undefined);
   }
 
-  if (!position_ops.reached_position(entity, target_entity.position, 1.4)) return $multi(undefined, undefined);
+  if (!position_ops.reached_position(record.entity, target_entity.position, 1.4)) return $multi(undefined, undefined);
 
   const [state, report] = state_ops.squirrel_state_for_region(
     record.surface_index,

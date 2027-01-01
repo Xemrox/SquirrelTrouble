@@ -55,7 +55,7 @@ function sit_down(belt: LuaEntity): SquirrelRecord {
   const record = field.spawn_squirrel(at(0, 3), at(-6, 0));
   record.target = target_ops.serialize_target(belt, "belt", undefined, 1);
   record.intent = "inspect";
-  belt_theft.start_belt_block(record, record.entity, belt, game.tick);
+  belt_theft.start_belt_block(record, belt, game.tick);
   return record;
 }
 

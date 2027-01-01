@@ -91,7 +91,7 @@ describe("squirrels.roam submodule", () => {
   it("clamps an unbounded destination back toward home", () => {
     const record = record_with({ squirrel_id: 9, roam_step: 5, home_position: { x: 0, y: 0 } });
     const allowed = 6;
-    const destination = roam_ops.bounded_roam_destination(record, undefined, allowed, undefined, "calm");
+    const destination = roam_ops.bounded_roam_destination(record, allowed, undefined, "calm");
     const home_distance = position_math.distance(destination, record.home_position);
     assert.is_true(home_distance <= allowed + 0.0001);
   });
@@ -101,7 +101,6 @@ describe("squirrels.roam submodule", () => {
     // A far preferred target to the east should bias the destination east of home.
     const destination = roam_ops.bounded_roam_destination(
       record,
-      undefined,
       constants.squirrel_home_wander_distance,
       { x: 100, y: 0 },
       "calm",
@@ -151,7 +150,7 @@ describe("squirrels.roam submodule", () => {
       check_groups(
         (squirrel_id, roam_step) => {
           const record = squirrel(squirrel_id, roam_step);
-          const destination = roam_ops.bounded_roam_destination(record, undefined, FAR_AWAY, undefined, "calm");
+          const destination = roam_ops.bounded_roam_destination(record, FAR_AWAY, undefined, "calm");
           return (destination[axis] - HOME[axis]) / position_math.distance(destination, HOME);
         },
         (lowest, highest, group) => {
@@ -166,7 +165,7 @@ describe("squirrels.roam submodule", () => {
     check_groups(
       (squirrel_id, roam_step) => {
         const record = squirrel(squirrel_id, roam_step);
-        const destination = roam_ops.bounded_roam_destination(record, undefined, FAR_AWAY, target, "calm");
+        const destination = roam_ops.bounded_roam_destination(record, FAR_AWAY, target, "calm");
         const sideways = destination.y - HOME.y;
         assert.is_true(destination.x - HOME.x > math.abs(sideways), "not towards the target");
         return sideways;
@@ -221,7 +220,7 @@ describe("squirrels.roam submodule", () => {
         const limit = constants.squirrel_home_wander_distance;
         const record = field.spawn_squirrel(field.at(offset.x, offset.y), home);
 
-        const destination = roam_ops.bounded_roam_destination(record, record.entity, limit, undefined, "calm");
+        const destination = roam_ops.bounded_roam_destination(record, limit, undefined, "calm");
 
         const edge = { x: home.x + (offset.x * limit) / 20, y: home.y + (offset.y * limit) / 20 };
         assert.is_true(math.abs(position_math.distance(destination, home) - limit) < 0.01);

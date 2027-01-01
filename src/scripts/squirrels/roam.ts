@@ -1,8 +1,9 @@
-import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
+import type { MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
 import * as constants from "../constants";
 import type { SquirrelRecord, SquirrelState } from "../storage";
 import * as position_ops from "./position";
+import * as target_ops from "./target";
 
 const PAUSE_MULTIPLIERS: Record<SquirrelState, number> = {
   calm: 1.8,
@@ -53,12 +54,12 @@ export function excursion_step_distance(record: SquirrelRecord, state: SquirrelS
 
 export function bounded_roam_destination(
   record: SquirrelRecord,
-  entity: LuaEntity | undefined,
   max_home_distance: number | undefined,
   preferred_target_position: MapPosition | undefined,
   state: SquirrelState,
 ): MapPosition {
-  const origin = entity && entity.valid ? entity.position : record.home_position;
+  const entity = target_ops.resolve_entity_reference(record.entity);
+  const origin = entity ? entity.position : record.home_position;
   const angle_seed = seed_of(record, 67, 97);
   let angle = ((angle_seed % 360) / 180) * math.pi;
   let step_distance = roam_step_distance(record);

@@ -1,6 +1,6 @@
 // What a squirrel does next: idle, go home, retreat, roam, or approach a target. The caller has already decided. Each of
-// these functions ends what the squirrel did before. All can replace the entity, so callers must read record.entity
-// afterwards.
+// these functions ends what the squirrel did before. All can replace the entity, so never keep it across a call: read it
+// from the record again.
 // The other files that start an activity also use begin, so that nothing of the old one stays behind.
 
 import type { LuaEntity, MapPosition, uint32 } from "factorio:runtime";
@@ -21,15 +21,14 @@ import * as target_ops from "./target";
 
 /**
  * Ends what the squirrel did before and gives it the variant for what comes next: it sits only on a belt.
- * The caller sets the times, and the destination of a walk. Returns the current entity.
+ * The caller sets the times, and the destination of a walk.
  */
 export function begin(
   record: SquirrelRecord,
-  entity: LuaEntity,
   mode: SquirrelMode,
   intent?: SquirrelIntent,
   target?: SquirrelTarget,
-): LuaEntity {
+): void {
   // The only place that changes the mode, so the record is of no single mode here.
   const changeable: SquirrelInAnyMode = record;
   belt_ops.clear_belt_ride(record);
@@ -43,22 +42,22 @@ export function begin(
   changeable.target = target;
 
   if (mode === "blocking" && target && target.target_type === "belt") {
-    const direction = target.entity.direction;
-    return variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, direction) ?? entity;
+    variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, target.entity.direction);
+  } else {
+    variant_ops.ensure_entity_variant(record, constants.names.squirrel);
   }
-  return variant_ops.ensure_entity_variant(record, constants.names.squirrel) ?? entity;
 }
 
 /** The squirrel has the time to run straight to the destination, and the usual time for detours. */
 function walk_to(
   record: SquirrelRecord,
-  entity: LuaEntity,
   destination: MapPosition,
   arrival_distance: number,
   tick: uint32,
   target?: LuaEntity,
   radius?: number,
 ): void {
+  const entity = record.entity;
   // Every unit has a speed. The type does not say so, because it is the same for all entities.
   const straight_run = math.ceil(position_math.distance(entity.position, destination) / assert(entity.speed));
   record.destination = position_ops.clone(destination);
@@ -75,54 +74,52 @@ const BELT_WALK = { radius: 0, reach: 0.8 };
 const WALK = { radius: 0.8, reach: 1.6 };
 
 /** Whether the squirrel is where its walk leads. */
-export function has_arrived(record: SquirrelRecord, entity: LuaEntity): boolean {
+export function has_arrived(record: SquirrelRecord): boolean {
   if (!record.destination) return false;
 
   if (record.mode === "approach") {
     const target = target_ops.resolve_target_reference(record.surface_index, record.target);
-    if (target) return position_ops.distance_to_edge(entity, target) <= record.arrival_distance;
+    if (target) return position_ops.distance_to_edge(record.entity, target) <= record.arrival_distance;
   }
 
-  return position_ops.reached_position(entity, record.destination, record.arrival_distance);
+  return position_ops.reached_position(record.entity, record.destination, record.arrival_distance);
 }
 
-export function enter_idle(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
-  entity = begin(record, entity, "idle");
+export function enter_idle(record: SquirrelRecord, tick: uint32): void {
+  begin(record, "idle");
   record.action_due_tick = tick + roam_ops.idle_pause_duration(record);
   record.next_decision_tick = record.action_due_tick;
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
   render_ops.sync_render(record);
 }
 
-export function send_home(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
-  entity = begin(record, entity, "roam");
+export function send_home(record: SquirrelRecord, tick: uint32): void {
+  begin(record, "roam");
   stash_ops.set_record_stash(record, undefined);
-  walk_to(record, entity, record.home_position, 0.8, tick);
+  walk_to(record, record.home_position, 0.8, tick);
   render_ops.sync_render(record);
 }
 
-export function start_retreat(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function start_retreat(record: SquirrelRecord, tick: uint32): void {
   const stash = stash_ops.ensure_stash(record, record.carrying, record.home_position);
-  entity = begin(record, entity, "retreat", "deposit", target_ops.serialize_target(stash, "stash"));
+  begin(record, "retreat", "deposit", target_ops.serialize_target(stash, "stash"));
   const destination = stash ? stash.position : record.home_position;
-  walk_to(record, entity, destination, constants.squirrel_stash_reach, tick, stash);
+  walk_to(record, destination, constants.squirrel_stash_reach, tick, stash);
   render_ops.sync_render(record);
 }
 
 /** Reads record.state, so set it first. With a focus, the squirrel roams towards it. */
 export function start_roam(
   record: SquirrelRecord,
-  entity: LuaEntity,
   tick: uint32,
   report?: RegionReport,
   focus?: SquirrelTarget,
   focus_intent?: SquirrelIntent,
 ): void {
-  entity = begin(record, entity, "roam");
+  begin(record, "roam");
   record.roam_step = (record.roam_step ?? 0) + 1;
   let destination = roam_ops.bounded_roam_destination(
     record,
-    entity,
     intent_ops.state_wander_distance(record.state, report),
     focus && focus.position,
     record.state,
@@ -135,24 +132,23 @@ export function start_roam(
   }
 
   excursion.set_excursion_focus(record, focus, focus_intent);
-  walk_to(record, entity, destination, 0.8, tick);
+  walk_to(record, destination, 0.8, tick);
 }
 
 export function start_target_run(
   record: SquirrelRecord,
-  entity: LuaEntity,
   target: SquirrelTarget,
   intent: SquirrelIntent | undefined,
   tick: uint32,
 ): void {
-  entity = begin(record, entity, "approach", intent, target);
+  begin(record, "approach", intent, target);
   const walk = target.target_type === "belt" ? BELT_WALK : WALK;
-  walk_to(record, entity, target.position, walk.reach, tick, target.entity, walk.radius);
+  walk_to(record, target.position, walk.reach, tick, target.entity, walk.radius);
 }
 
 /** The squirrel looks at a chest without a theft. */
-export function start_inspection(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
-  entity = begin(record, entity, "inspect", record.intent, record.target);
+export function start_inspection(record: SquirrelRecord, tick: uint32): void {
+  begin(record, "inspect", record.intent, record.target);
   record.action_due_tick = tick + constants.squirrel_curious_pause_duration;
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
 }

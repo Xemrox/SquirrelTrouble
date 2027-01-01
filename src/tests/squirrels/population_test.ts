@@ -757,7 +757,7 @@ describe("squirrels.population relocation", () => {
   it("ends what the squirrel did before", () => {
     const belt_position = { x: theft_scene.BELT_ORIGIN.x + 2, y: theft_scene.BELT_ORIGIN.y };
     const belt = theft_scene.place("transport-belt", belt_position);
-    belt_theft.start_belt_block(record, record.entity, belt, game.tick);
+    belt_theft.start_belt_block(record, belt, game.tick);
     const changeable: SquirrelInAnyMode = record;
     changeable.feeder_nibbles_remaining = 2;
     assert.equal(constants.names.squirrel_sitting, record.entity.name);
@@ -849,7 +849,7 @@ describe("squirrels.population relocation", () => {
     const coord = regions.position_to_region_coord(theft_scene.BELT_ORIGIN);
     for (const tick of [theft_scene.TICK, undefined]) {
       const expected_tick = tick ?? game.tick;
-      modes.send_home(record, record.entity, 5);
+      modes.send_home(record, 5);
       record.state = "agitated";
       assert.equal(defines.command.go_to_location, record.entity.commandable!.command!.type);
 

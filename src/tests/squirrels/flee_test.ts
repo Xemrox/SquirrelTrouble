@@ -191,7 +191,7 @@ describe("squirrels.flee reaction to the player", () => {
   it("scares the squirrel, which flees at once", () => {
     const record = indexed_record();
 
-    flee.scare(record, squirrel, player(), TICK);
+    flee.scare(record, player(), TICK);
 
     assert.equal("flee", record.mode);
     assert.equal(player().index, record.feared_player_index);
@@ -200,15 +200,15 @@ describe("squirrels.flee reaction to the player", () => {
 
   it("flees only while the squirrel is afraid", () => {
     const record = indexed_record();
-    assert.is_false(flee.flee_if_afraid(record, squirrel, TICK));
+    assert.is_false(flee.flee_if_afraid(record, TICK));
     assert.equal("idle", record.mode);
 
     flee.set_squirrel_fear(record, player(), TICK);
-    assert.is_true(flee.flee_if_afraid(record, squirrel, TICK));
+    assert.is_true(flee.flee_if_afraid(record, TICK));
     assert.equal("flee", record.mode);
 
     change_mode(record, "idle");
-    assert.is_false(flee.flee_if_afraid(record, squirrel, TICK + constants.squirrel_fear_duration));
+    assert.is_false(flee.flee_if_afraid(record, TICK + constants.squirrel_fear_duration));
     assert.equal("idle", record.mode);
   });
 
@@ -236,7 +236,7 @@ describe("squirrels.flee flight", () => {
   it("runs toward home, one step at a time", () => {
     const record = new_record(at(20, 0));
     record.carrying = { name: "iron-plate", count: 1 };
-    flee.start_flee(record, squirrel, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
 
     assert_position(at(32, 0), record.flight_goal_position);
     assert_position(at(4, 0), record.destination);
@@ -246,7 +246,7 @@ describe("squirrels.flee flight", () => {
 
   it("runs straight away from the engineer when it is at home", () => {
     const record = new_record();
-    flee.start_flee(record, squirrel, 1000, at(-3, -4));
+    flee.start_flee(record, 1000, at(-3, -4));
 
     assert_position(at(19.2, 25.6), record.flight_goal_position);
     assert_position(at(2, 3), record.destination);
@@ -255,7 +255,7 @@ describe("squirrels.flee flight", () => {
   it("picks a direction from its number and step when the engineer stands on it at home", () => {
     const record = new_record();
     record.roam_step = 4;
-    flee.start_flee(record, squirrel, 1000, at(0, 0));
+    flee.start_flee(record, 1000, at(0, 0));
 
     // 10 * 67 + 5 * 31 = 825, which is 105 degrees.
     assert_position(at(-8.28, 30.91), record.flight_goal_position);
@@ -263,7 +263,7 @@ describe("squirrels.flee flight", () => {
 
   it("runs past an engineer who blocks the way home, and gets no closer", () => {
     const record = new_record(at(20, 0));
-    flee.start_flee(record, squirrel, 1000, at(2, -1));
+    flee.start_flee(record, 1000, at(2, -1));
 
     // Two tiles straight ahead are nearer to home, but not farther from the engineer.
     assert_position(at(3, 2), record.destination);
@@ -271,7 +271,7 @@ describe("squirrels.flee flight", () => {
 
   it("dodges to its right when the engineer stands exactly in its way", () => {
     const record = new_record(at(20, 0));
-    flee.start_flee(record, squirrel, 1000, at(2, 0));
+    flee.start_flee(record, 1000, at(2, 0));
 
     // The tile at 3, -2 is just as good.
     assert_position(at(3, 2), record.destination);
@@ -280,7 +280,7 @@ describe("squirrels.flee flight", () => {
   it("runs straight away when the engineer stands between it and its home", () => {
     for (const distance of [5, 10, 16, 18, 40]) {
       const record = new_record(at(20, 0));
-      flee.start_flee(record, squirrel, 1000, at(distance, 0));
+      flee.start_flee(record, 1000, at(distance, 0));
 
       assert_position(at(-32, 0), record.flight_goal_position);
       assert_position(at(-3, 0), record.destination);
@@ -291,7 +291,7 @@ describe("squirrels.flee flight", () => {
   it("keeps running away from an engineer who stays between it and its home", () => {
     const record = new_record(at(20, 0));
     for (const [step, place] of ipairs([at(-3, 0), at(-6, 0)])) {
-      flee.start_flee(record, squirrel, 1000 + step * 8, at(10, 0));
+      flee.start_flee(record, 1000 + step * 8, at(10, 0));
       assert_position(place, record.destination);
       squirrel.teleport(record.destination!);
     }
@@ -300,39 +300,39 @@ describe("squirrels.flee flight", () => {
   it("rests when its goal is less than one step away and the next step leads to the engineer", () => {
     const record = new_record();
     record.flight_goal_position = at(3, 0);
-    flee.start_flee(record, squirrel, 1000, at(20, 0));
+    flee.start_flee(record, 1000, at(20, 0));
     assert.is_nil(record.destination);
     assert_stopped();
     assert_position(at(3, 0), record.flight_goal_position);
 
     record.flight_goal_position = at(4, 0);
-    flee.start_flee(record, squirrel, 1008, at(20, 0));
+    flee.start_flee(record, 1008, at(20, 0));
     assert_position(at(-3, 0), record.destination);
   });
 
   it("runs straight away when the way home ends less than 16 tiles from the engineer", () => {
     const record = new_record(at(20, 0));
-    flee.start_flee(record, squirrel, 1000, at(32, 16));
+    flee.start_flee(record, 1000, at(32, 16));
     assert_position(at(32, 0), record.flight_goal_position);
 
     record.flight_goal_position = undefined;
-    flee.start_flee(record, squirrel, 1000, at(24, 10));
+    flee.start_flee(record, 1000, at(24, 10));
     assert_position(at(-29.54, -12.31), record.flight_goal_position);
   });
 
   it("keeps its goal until the engineer comes closer than 16 tiles to it", () => {
     const record = new_record();
-    flee.start_flee(record, squirrel, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
     assert_position(at(32, 0), record.flight_goal_position);
 
-    flee.start_flee(record, squirrel, 1008, at(32, 16));
+    flee.start_flee(record, 1008, at(32, 16));
     assert_position(at(32, 0), record.flight_goal_position);
 
-    flee.start_flee(record, squirrel, 1016, at(0, -3));
+    flee.start_flee(record, 1016, at(0, -3));
     assert_position(at(32, 0), record.flight_goal_position);
 
     // A step toward the old goal would still get away from the engineer here.
-    flee.start_flee(record, squirrel, 1024, at(20, 6));
+    flee.start_flee(record, 1024, at(20, 6));
     assert_position(at(-30.65, -9.2), record.flight_goal_position);
   });
 
@@ -351,7 +351,7 @@ describe("squirrels.flee flight", () => {
         wall_in([[dx, dy * side]]);
 
         const record = new_record(at(20, 0));
-        flee.start_flee(record, squirrel, 1000, at(0, -5 * side));
+        flee.start_flee(record, 1000, at(0, -5 * side));
         assert_position(at(dx, dy * side), record.destination);
       }
     }
@@ -364,7 +364,7 @@ describe("squirrels.flee flight", () => {
       [3, -5],
     ]);
     const record = new_record(at(20, 0));
-    flee.start_flee(record, squirrel, 1000, at(-5, 0));
+    flee.start_flee(record, 1000, at(-5, 0));
 
     assert_position(at(5, -3), record.destination);
   });
@@ -373,7 +373,7 @@ describe("squirrels.flee flight", () => {
     wall_in([]);
     const record = new_record(at(20, 0));
     record.carrying = { name: "iron-plate", count: 1 };
-    flee.start_flee(record, squirrel, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
 
     assert.is_nil(record.destination);
     assert_stopped();
@@ -387,18 +387,18 @@ describe("squirrels.flee flight", () => {
 
     // The free tile is 1.06 tiles away, then 0.78 tiles.
     squirrel.teleport(at(0.25, 0.25));
-    flee.start_flee(record, squirrel, 1000, at(-3, -3));
+    flee.start_flee(record, 1000, at(-3, -3));
     assert_position(at(1, 1), record.destination);
 
     squirrel.teleport(at(0.45, 0.45));
-    flee.start_flee(record, squirrel, 1008, at(-3, -3));
+    flee.start_flee(record, 1008, at(-3, -3));
     assert.is_nil(record.destination);
   });
 
   it("stands still when it has reached its goal", () => {
     const record = new_record();
     record.flight_goal_position = at(0, 0);
-    flee.start_flee(record, squirrel, 1000, at(-20, 0));
+    flee.start_flee(record, 1000, at(-20, 0));
 
     assert.is_nil(record.destination);
     assert_stopped();
@@ -415,7 +415,7 @@ describe("squirrels.flee flight", () => {
     belt_ops.begin_belt_ride(record, belt);
     record.feeder_nibbles_remaining = 2;
     record.blocking_until_tick = 5000;
-    flee.start_flee(record, squirrel, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
 
     assert.equal("flee", record.mode);
     assert.equal(5, record.roam_step);
@@ -430,16 +430,16 @@ describe("squirrels.flee flight", () => {
 
   it("plans the next step after 8 ticks, or earlier when the fear ends", () => {
     const record = new_record(at(20, 0));
-    flee.start_flee(record, squirrel, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
     assert.equal(1008, record.action_due_tick);
     assert.equal(1008, record.next_decision_tick);
 
     record.fear_until_tick = 1500;
-    flee.start_flee(record, squirrel, 1008, at(-3, 0));
+    flee.start_flee(record, 1008, at(-3, 0));
     assert.equal(1016, record.action_due_tick);
 
     record.fear_until_tick = 1019;
-    flee.start_flee(record, squirrel, 1016, at(-3, 0));
+    flee.start_flee(record, 1016, at(-3, 0));
     assert.equal(1019, record.action_due_tick);
     assert.equal(1019, record.next_decision_tick);
   });
@@ -454,7 +454,7 @@ describe("squirrels.flee flight", () => {
     const record = new_record(at(20, 0));
     record.entity = sitting;
     record.carrying = { name: "iron-plate", count: 1 };
-    flee.start_flee(record, sitting, 1000, at(-3, 0));
+    flee.start_flee(record, 1000, at(-3, 0));
 
     assert.is_false(sitting.valid);
     squirrel = record.entity;
@@ -481,7 +481,7 @@ describe("squirrels.flee end of the flight", () => {
   function run(record: SquirrelRecord, engineer_position: MapPosition, ticks: uint32): void {
     for (const _ of $range(1, ticks / 8)) {
       tick += 8;
-      flee.start_flee(record, squirrel, tick, engineer_position);
+      flee.start_flee(record, tick, engineer_position);
       if (record.destination) {
         const from = squirrel.position;
         const to = record.destination;
@@ -590,7 +590,7 @@ describe("squirrels.flee flight in an old save", () => {
 
 function fleeing_record(): SquirrelRecord {
   const record = new_record(at(20, 0));
-  flee.start_flee(record, squirrel, 1000, at(-3, 0));
+  flee.start_flee(record, 1000, at(-3, 0));
   return record;
 }
 
@@ -601,38 +601,38 @@ describe("squirrels.flee flight without progress", () => {
   it("needs a new step after 8 ticks without progress", () => {
     const record = fleeing_record();
 
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1007));
-    assert.is_true(flee.makes_no_progress(record, squirrel, 1008));
-    assert.is_true(flee.makes_no_progress(record, squirrel, 1020));
+    assert.is_false(flee.makes_no_progress(record, 1007));
+    assert.is_true(flee.makes_no_progress(record, 1008));
+    assert.is_true(flee.makes_no_progress(record, 1020));
   });
 
   it("counts a move of less than 0.2 tiles as no progress", () => {
     const record = fleeing_record();
     squirrel.teleport(at(0.19, 0));
 
-    assert.is_true(flee.makes_no_progress(record, squirrel, 1008));
+    assert.is_true(flee.makes_no_progress(record, 1008));
   });
 
   it("gets another 8 ticks after each move of 0.2 tiles", () => {
     const record = fleeing_record();
 
     squirrel.teleport(at(0.21, 0));
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1008));
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1015));
+    assert.is_false(flee.makes_no_progress(record, 1008));
+    assert.is_false(flee.makes_no_progress(record, 1015));
 
     squirrel.teleport(at(0.42, 0));
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1016));
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1023));
-    assert.is_true(flee.makes_no_progress(record, squirrel, 1024));
+    assert.is_false(flee.makes_no_progress(record, 1016));
+    assert.is_false(flee.makes_no_progress(record, 1023));
+    assert.is_true(flee.makes_no_progress(record, 1024));
   });
 
   it("starts to measure when a fleeing squirrel has no last place", () => {
     const record = new_record();
     change_mode(record, "flee");
 
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1000));
-    assert.is_false(flee.makes_no_progress(record, squirrel, 1007));
-    assert.is_true(flee.makes_no_progress(record, squirrel, 1008));
+    assert.is_false(flee.makes_no_progress(record, 1000));
+    assert.is_false(flee.makes_no_progress(record, 1007));
+    assert.is_true(flee.makes_no_progress(record, 1008));
   });
 
   it("counts only for a squirrel that flees and still exists", () => {
@@ -640,14 +640,17 @@ describe("squirrels.flee flight without progress", () => {
     const other_modes: SquirrelMode[] = ["approach", "roam"];
     for (const mode of other_modes) {
       change_mode(record, mode);
-      assert.is_false(flee.makes_no_progress(record, squirrel, 2000));
+      assert.is_false(flee.makes_no_progress(record, 2000));
     }
 
     change_mode(record, "flee");
-    assert.is_false(flee.makes_no_progress(undefined, squirrel, 2000));
-    assert.is_false(flee.makes_no_progress(record, undefined, 2000));
+    assert.is_false(flee.makes_no_progress(undefined, 2000));
+    const stored: { entity?: LuaEntity | undefined } = record;
+    stored.entity = undefined;
+    assert.is_false(flee.makes_no_progress(record, 2000));
+    stored.entity = squirrel;
     squirrel.destroy();
-    assert.is_false(flee.makes_no_progress(record, squirrel, 2000));
+    assert.is_false(flee.makes_no_progress(record, 2000));
   });
 });
 

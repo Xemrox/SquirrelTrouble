@@ -1,6 +1,6 @@
 // The fear of a squirrel, and its flight from the engineer who scared it.
 
-import type { LuaEntity, LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
+import type { LuaPlayer, MapPosition, uint32 } from "factorio:runtime";
 import { position as position_math } from "math2d";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
@@ -9,6 +9,7 @@ import * as movement_ops from "./movement";
 import * as position_ops from "./position";
 import * as render_ops from "./render";
 import * as storage_ops from "./storage";
+import * as target_ops from "./target";
 
 function squirrel_fear_is_active(record: SquirrelRecord, tick: uint32): boolean {
   return record.fear_until_tick !== undefined && tick < record.fear_until_tick;
@@ -55,9 +56,9 @@ export function set_squirrel_fear(
   return record.fear_until_tick;
 }
 
-function reset_flee_progress(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function reset_flee_progress(record: SquirrelRecord, tick: uint32): void {
   record.flee_last_progress_tick = tick;
-  record.flee_last_progress_position = entity.valid ? position_ops.clone(entity.position) : undefined;
+  record.flee_last_progress_position = record.entity.valid ? position_ops.clone(record.entity.position) : undefined;
 }
 
 function normalized_direction(from_position: MapPosition, to_position: MapPosition): MapPosition | undefined {
@@ -77,12 +78,8 @@ function flight_goal_in_direction(origin: MapPosition, direction: MapPosition): 
   };
 }
 
-function compute_flight_goal_position(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  avoid_position: MapPosition,
-): MapPosition {
-  const origin = entity.valid ? entity.position : record.home_position;
+function compute_flight_goal_position(record: SquirrelRecord, avoid_position: MapPosition): MapPosition {
+  const origin = record.entity.valid ? record.entity.position : record.home_position;
   const home_direction = normalized_direction(origin, record.home_position);
   const player_away_direction = normalized_direction(avoid_position, origin);
   let preferred_direction = home_direction ?? player_away_direction;
@@ -113,7 +110,7 @@ function rest_in_place(record: SquirrelRecord, origin: MapPosition, avoid_positi
   );
 }
 
-function flight_goal_position(record: SquirrelRecord, entity: LuaEntity, avoid_position: MapPosition): MapPosition {
+function flight_goal_position(record: SquirrelRecord, avoid_position: MapPosition): MapPosition {
   const current_goal = record.flight_goal_position;
   if (current_goal) {
     const min_distance_squared =
@@ -123,7 +120,7 @@ function flight_goal_position(record: SquirrelRecord, entity: LuaEntity, avoid_p
     }
   }
 
-  const computed_goal = compute_flight_goal_position(record, entity, avoid_position);
+  const computed_goal = compute_flight_goal_position(record, avoid_position);
   set_flight_goal(record, computed_goal);
   return computed_goal;
 }
@@ -180,14 +177,9 @@ function detour_takes_too_long(record: SquirrelRecord, origin: MapPosition, goal
   return tick >= assert(record.flight_nearest_goal_tick) + constants.squirrel_flee_detour_ticks;
 }
 
-function flee_destination(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  avoid_position: MapPosition,
-  tick: uint32,
-): MapPosition | undefined {
-  const origin = entity.valid ? entity.position : record.home_position;
-  const goal = flight_goal_position(record, entity, avoid_position);
+function flee_destination(record: SquirrelRecord, avoid_position: MapPosition, tick: uint32): MapPosition | undefined {
+  const origin = record.entity.valid ? record.entity.position : record.home_position;
+  const goal = flight_goal_position(record, avoid_position);
   if (position_math.distance_squared(origin, goal) < constants.squirrel_flee_step_distance ** 2) return undefined;
 
   if (detour_takes_too_long(record, origin, goal, tick)) {
@@ -209,16 +201,13 @@ function flee_destination(
  * Returns whether a fleeing squirrel needs a new step because it has hardly moved for some ticks. Its flight goes on, so
  * this is not yet a blocked flight.
  */
-export function makes_no_progress(
-  record: SquirrelRecord | undefined,
-  entity: LuaEntity | undefined,
-  tick: uint32,
-): boolean {
-  if (!(record && entity && entity.valid && record.mode === "flee")) return false;
+export function makes_no_progress(record: SquirrelRecord | undefined, tick: uint32): boolean {
+  const entity = record && target_ops.resolve_entity_reference(record.entity);
+  if (!(record && entity && record.mode === "flee")) return false;
 
   const last_position = record.flee_last_progress_position;
   if (!last_position) {
-    reset_flee_progress(record, entity, tick);
+    reset_flee_progress(record, tick);
     return false;
   }
 
@@ -226,47 +215,47 @@ export function makes_no_progress(
     position_math.distance_squared(entity.position, last_position) >=
     constants.squirrel_flee_progress_distance ** 2
   ) {
-    reset_flee_progress(record, entity, tick);
+    reset_flee_progress(record, tick);
     return false;
   }
 
   return tick >= record.flee_last_progress_tick + constants.squirrel_flee_no_progress_ticks;
 }
 
-export function start_flee(record: SquirrelRecord, entity: LuaEntity, tick: uint32, avoid_position: MapPosition): void {
-  entity = modes.begin(record, entity, "flee");
+export function start_flee(record: SquirrelRecord, tick: uint32, avoid_position: MapPosition): void {
+  modes.begin(record, "flee");
   record.roam_step = (record.roam_step ?? 0) + 1;
-  record.destination = flee_destination(record, entity, avoid_position, tick);
+  record.destination = flee_destination(record, avoid_position, tick);
   record.arrival_distance = 0.6;
   record.action_due_tick = math.min(
     tick + constants.squirrel_flee_repath_interval,
     record.fear_until_tick ?? tick + constants.squirrel_flee_repath_interval,
   );
   record.next_decision_tick = record.action_due_tick;
-  reset_flee_progress(record, entity, tick);
+  reset_flee_progress(record, tick);
   if (!record.destination) {
-    movement_ops.stop_entity(entity);
+    movement_ops.stop_entity(record.entity);
     render_ops.sync_render(record);
     return;
   }
 
-  movement_ops.move_entity(entity, record.destination);
+  movement_ops.move_entity(record.entity, record.destination);
   render_ops.sync_render(record);
 }
 
 /** Returns whether the squirrel is afraid. Then its flight starts or goes on. Can replace the entity. */
-export function flee_if_afraid(record: SquirrelRecord, entity: LuaEntity, tick: uint32): boolean {
+export function flee_if_afraid(record: SquirrelRecord, tick: uint32): boolean {
   const fear_position = current_fear_position(record, tick);
   if (!fear_position) return false;
 
-  start_flee(record, entity, tick, fear_position);
+  start_flee(record, tick, fear_position);
   return true;
 }
 
 /** The squirrel starts to fear the player, and its flight starts. Can replace the entity. */
-export function scare(record: SquirrelRecord, entity: LuaEntity, player: LuaPlayer, tick: uint32): void {
+export function scare(record: SquirrelRecord, player: LuaPlayer, tick: uint32): void {
   set_squirrel_fear(record, player, tick);
-  flee_if_afraid(record, entity, tick);
+  flee_if_afraid(record, tick);
 }
 
 export function was_just_scared_by(record: SquirrelRecord, player: LuaPlayer, tick: uint32): boolean {

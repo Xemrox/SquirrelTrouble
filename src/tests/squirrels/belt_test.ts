@@ -641,7 +641,7 @@ describe("squirrels.belt ride in the game loop", () => {
     changeable.intent = intent ?? "inspect";
     record.target = target_ops.serialize_target(belts[0], "belt", "iron-plate", 1)!;
     record.target.line_index = line_index;
-    belt_theft.start_belt_block(record, record.entity, belts[0]!, game.tick);
+    belt_theft.start_belt_block(record, belts[0]!, game.tick);
     return $multi(record, belts);
   }
 

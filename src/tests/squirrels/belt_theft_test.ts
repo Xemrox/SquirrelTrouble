@@ -125,7 +125,7 @@ function spawn_beside(belt: LuaEntity, item_name: string): SquirrelRecord {
 function spawn_thief(belt: LuaEntity, prepare?: (thief: SquirrelRecord) => void): SquirrelRecord {
   const record = spawn_beside(belt, "iron-plate");
   if (prepare) prepare(record);
-  belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
+  belt_theft.start_belt_block(record, belt, FIELD_TICK);
   movement_ops.move_entity(record.entity, at(3, 0));
   return record;
 }
@@ -190,9 +190,9 @@ describe("squirrels.belt_theft", () => {
       record.feeder_nibbles_remaining = 2;
       excursion.set_excursion_focus(record, record.target, "steal");
 
-      const entity = belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
+      belt_theft.start_belt_block(record, belt, FIELD_TICK);
 
-      assert.equal(entity, record.entity);
+      const entity = record.entity;
       assert.equal(constants.names.squirrel_sitting, entity.name);
       assert.equal(defines.command.stop, entity.commandable!.command!.type);
       assert.equal("blocking", record.mode);
@@ -226,7 +226,7 @@ describe("squirrels.belt_theft", () => {
         for (const line_index of $range(1, belt.get_max_transport_line_index())) {
           const record = spawn_beside(belt, "iron-plate");
           record.target!.line_index = line_index;
-          belt_theft.start_belt_block(record, record.entity, belt, FIELD_TICK);
+          belt_theft.start_belt_block(record, belt, FIELD_TICK);
 
           const line_label = `${direction.name} line ${line_index}`;
           assert.is_true(distance_beside_line(belt, line_index, record.entity) < 0.15, line_label);
@@ -249,7 +249,7 @@ describe("squirrels.belt_theft", () => {
       thief.intent = "inspect";
     });
 
-    belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK);
+    belt_theft.finish_belt_inspection(record, FIELD_TICK);
 
     assert_went_home(record);
     assert.is_true(is_on_cooldown(belt));
@@ -260,7 +260,7 @@ describe("squirrels.belt_theft", () => {
     const record = spawn_thief(belt);
     belt.destroy();
 
-    belt_theft.finish_belt_inspection(record, record.entity, FIELD_TICK);
+    belt_theft.finish_belt_inspection(record, FIELD_TICK);
 
     assert_went_home(record);
   });
@@ -671,7 +671,7 @@ function start_excursion(record: SquirrelRecord, belt: LuaEntity): void {
   assert.equal(belt, focus!.entity);
   // With the next roam step, squirrel 1 goes straight towards its focus and stops beside the belt.
   record.roam_step = 6;
-  modes.start_roam(record, record.entity, game.tick, report, focus, intent);
+  modes.start_roam(record, game.tick, report, focus, intent);
 
   let mode: SquirrelMode = "roam";
   on_tick(() => {

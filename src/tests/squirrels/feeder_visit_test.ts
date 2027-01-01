@@ -70,7 +70,7 @@ describe("squirrels.feeder_visit", () => {
     belt_ops.begin_belt_ride(record, belt, belt_ops.free_place(belt, 1));
     variant_ops.ensure_entity_variant(record, constants.names.squirrel_sitting, belt.direction);
 
-    feeder_visit.start_feeder_visit(record, record.entity, feeder, TICK);
+    feeder_visit.start_feeder_visit(record, feeder, TICK);
 
     assert.equal("blocking", record.mode);
     assert.equal("feed", record.intent);
@@ -101,7 +101,7 @@ describe("squirrels.feeder_visit", () => {
     for (const { pressure, nuts } of cases) {
       field.set_habitat_pressure(pressure);
       const record = field.spawn_squirrel(at(2, 0), at(-6, 0));
-      feeder_visit.start_feeder_visit(record, record.entity, feeder, TICK);
+      feeder_visit.start_feeder_visit(record, feeder, TICK);
       assert.equal(nuts, record.feeder_nibbles_remaining);
     }
   });

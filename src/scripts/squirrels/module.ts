@@ -100,7 +100,7 @@ export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32
   if (!record_ops.is_squirrel_entity(entity)) return;
 
   const record = record_ops.for_entity(entity);
-  if (record) lifecycle.remove_killed(record, entity);
+  if (record) lifecycle.remove_killed(record);
 
   const coord = regions.position_to_region_coord(entity.position);
   state_ops.get_region_activity(entity.surface.index, coord.x, coord.y).grief_until_tick =
@@ -113,7 +113,7 @@ export function on_squirrel_removed(entity: LuaEntity | undefined, tick?: uint32
  */
 export function on_hurt(entity: LuaEntity, tick: uint32 | undefined, player: LuaPlayer): LuaEntity {
   const record = record_ops.for_entity(entity);
-  if (record) flee.scare(record, entity, player, tick ?? game.tick);
+  if (record) flee.scare(record, player, tick ?? game.tick);
 
   const active_entity = (record && record.entity) ?? entity;
   player.play_sound({ path: HURT_SOUND, volume_modifier: 0.85 });
@@ -143,8 +143,8 @@ export const selection_overlay_state: (
 
 /** The squirrels on their way to the stash walk to its new place, or to another stash when it left their region. */
 function redirect_squirrels(stash_id: uint32, tick: uint32): void {
-  update_each_squirrel((record, entity) => {
-    if (record.mode === "retreat" && record.stash_id === stash_id) modes.start_retreat(record, entity, tick);
+  update_each_squirrel((record) => {
+    if (record.mode === "retreat" && record.stash_id === stash_id) modes.start_retreat(record, tick);
   }, tick);
 }
 

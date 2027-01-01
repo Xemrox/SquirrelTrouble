@@ -198,7 +198,7 @@ describe("stolen loot", () => {
           const belt = island.create_entity({ name: "transport-belt", position: { x: 5, y: 5 }, force: "player" })!;
           const record = storage.squirrels.get(id)!;
           record.target = target_ops.serialize_target(belt, "belt", undefined, 1);
-          belt_theft.start_belt_block(record, record.entity, belt, game.tick);
+          belt_theft.start_belt_block(record, belt, game.tick);
           assert.is_number(record.belt_ride!.placeholder_id);
         },
       );

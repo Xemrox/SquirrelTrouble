@@ -1,6 +1,6 @@
 // A squirrel steals from a chest.
 
-import type { ItemWithQualityCount, LuaEntity, LuaInventory, uint32 } from "factorio:runtime";
+import type { ItemWithQualityCount, LuaInventory, uint32 } from "factorio:runtime";
 import * as cooldowns from "./cooldowns";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
@@ -19,9 +19,9 @@ function find_item(inventory: LuaInventory, item_name: string | undefined): Item
 
 /**
  * The whole theft in one call. Afterwards the squirrel retreats with its loot, or it goes home.
- * Can replace the entity, so callers must read record.entity afterwards.
+ * Can replace the entity.
  */
-export function perform_chest_theft(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function perform_chest_theft(record: SquirrelRecord, tick: uint32): void {
   const target = record.target;
   const chest = target_ops.resolve_target_reference(record.surface_index, target);
   const inventory = chest && chest.get_inventory(defines.inventory.chest);
@@ -29,13 +29,13 @@ export function perform_chest_theft(record: SquirrelRecord, entity: LuaEntity, t
   const is_stash = chest && chest.name === constants.names.stash;
   // Another squirrel of the region can have stolen since this one set out.
   if (is_stash || !(chest && inventory && target && cooldowns.theft_is_available(record, tick))) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
     return;
   }
 
   const item = find_item(inventory, target.item_name);
   if (!item) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
     return;
   }
 
@@ -43,5 +43,5 @@ export function perform_chest_theft(record: SquirrelRecord, entity: LuaEntity, t
   carrying_ops.set_carrying(record, item.name, removed, item.quality);
   cooldowns.note_theft(record, tick);
   cooldowns.note_target_cooldown(chest, tick);
-  modes.start_retreat(record, entity, tick);
+  modes.start_retreat(record, tick);
 }

@@ -188,21 +188,21 @@ function sit_on_belt(
   position: MapPosition,
   tick: uint32,
   inspect: boolean,
-): LuaMultiReturn<[record: SquirrelRecord | undefined, entity: LuaEntity | undefined]> {
+): SquirrelRecord | undefined {
   const [record, entity] = storage_ops.find_squirrel(squirrel_id);
   const belt = find_belt_at(surface_index, position);
-  if (!(record && entity && belt)) return $multi(undefined, undefined);
+  if (!(record && entity && belt)) return undefined;
 
   // The squirrel gets its target before its mode, so the record is of no single mode here.
   const changeable: SquirrelInAnyMode = record;
   changeable.target = item_choice.choose_belt_item(belt, record.last_loot_name, inspect);
-  if (!changeable.target) return $multi(undefined, undefined);
+  if (!changeable.target) return undefined;
 
   if (inspect) changeable.intent = "inspect";
   entity.teleport(belt.position);
-  const sitting = belt_theft.start_belt_block(record, entity, belt, tick);
+  belt_theft.start_belt_block(record, belt, tick);
   belt_ops.advance_belt_ride(record, tick);
-  return $multi(record, sitting);
+  return record;
 }
 
 export function debug_force_belt_sit(
@@ -211,7 +211,7 @@ export function debug_force_belt_sit(
   position: MapPosition,
   tick?: uint32,
 ): SquirrelSnapshot | undefined {
-  const [record] = sit_on_belt(surface_index, squirrel_id, position, tick ?? game.tick, true);
+  const record = sit_on_belt(surface_index, squirrel_id, position, tick ?? game.tick, true);
   return record && view.snapshot(squirrel_id);
 }
 
@@ -223,10 +223,10 @@ export function debug_force_single_belt_grab(
   tick?: uint32,
 ): SquirrelSnapshot | undefined {
   const current_tick = tick ?? game.tick;
-  const [record, entity] = sit_on_belt(surface_index, squirrel_id, position, current_tick, false);
-  if (!(record && entity)) return undefined;
+  const record = sit_on_belt(surface_index, squirrel_id, position, current_tick, false);
+  if (!record) return undefined;
 
-  belt_theft.perform_belt_theft(record, entity, current_tick);
+  belt_theft.perform_belt_theft(record, record.entity, current_tick);
   return view.snapshot(squirrel_id);
 }
 

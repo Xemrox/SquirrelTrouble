@@ -405,7 +405,7 @@ describe("squirrels.decisions of a squirrel that walks in the game", () => {
       const [chest, inventory] = field.place_filled("wooden-chest", "iron-plate", 5, at(0, 0));
       const record = spawn_walker(start);
       const target = target_ops.serialize_target(chest, "chest", "iron-plate", 3)!;
-      modes.start_target_run(record, record.entity, target, "steal", game.tick);
+      modes.start_target_run(record, target, "steal", game.tick);
 
       expect_arrival(record, "approach", chest, () => {
         assert.equal("retreat", record.mode);
@@ -418,7 +418,7 @@ describe("squirrels.decisions of a squirrel that walks in the game", () => {
       const [feeder] = field.place_filled(constants.names.feeder, constants.names.nut, 5, at(0, 0));
       const record = spawn_walker(start);
       const target = target_ops.serialize_target(feeder, "feeder", constants.names.nut, 1)!;
-      modes.start_target_run(record, record.entity, target, "feed", game.tick);
+      modes.start_target_run(record, target, "feed", game.tick);
 
       expect_arrival(record, "approach", feeder, () => {
         assert.equal("blocking", record.mode);
@@ -430,7 +430,7 @@ describe("squirrels.decisions of a squirrel that walks in the game", () => {
       const belt = place_belt(at(0, 0));
       const record = spawn_walker(start);
       const target = target_ops.serialize_target(belt, "belt", "iron-plate", 1)!;
-      modes.start_target_run(record, record.entity, target, "inspect", game.tick);
+      modes.start_target_run(record, target, "inspect", game.tick);
 
       expect_arrival(record, "approach", belt, () => {
         assert.equal("blocking", record.mode);
@@ -443,7 +443,7 @@ describe("squirrels.decisions of a squirrel that walks in the game", () => {
       const record = spawn_walker(start);
       stash_ops.register_stash(stash, record.region_x, record.region_y);
       record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
-      modes.start_retreat(record, record.entity, game.tick);
+      modes.start_retreat(record, game.tick);
       assert.equal(stash, record.target!.entity);
 
       expect_arrival(record, "retreat", stash, () => {
@@ -457,7 +457,7 @@ describe("squirrels.decisions of a squirrel that walks in the game", () => {
 function retreat(): SquirrelRecord {
   const record = spawn_squirrel();
   record.carrying = { name: "iron-plate", count: 3 };
-  modes.start_retreat(record, record.entity, TICK - 1);
+  modes.start_retreat(record, TICK - 1);
   return record;
 }
 
@@ -576,7 +576,7 @@ describe("squirrels.decisions of a fleeing squirrel", () => {
     record = spawn_squirrel();
     record.fear_until_tick = TICK + 1000;
     record.fear_position = at(-5, 0);
-    flee.start_flee(record, record.entity, TICK, record.fear_position);
+    flee.start_flee(record, TICK, record.fear_position);
     // Only the tests of the due tick wait for it.
     record.action_due_tick = TICK + 500;
   }

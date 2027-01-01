@@ -15,22 +15,17 @@ function feeder_nibble_target(report: RegionReport | undefined): uint32 {
   return math.max(1, 1 + math.floor(habitat_pressure / 35));
 }
 
-/** Can replace the entity, so callers must read record.entity afterwards. */
-export function start_feeder_visit(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  feeder_entity: LuaEntity,
-  tick: uint32,
-): void {
+/** Can replace the entity. */
+export function start_feeder_visit(record: SquirrelRecord, feeder_entity: LuaEntity, tick: uint32): void {
   const report = state_ops.region_report(record.surface_index, record.region_x, record.region_y, tick);
 
   const target = target_ops.serialize_target(feeder_entity, "feeder", constants.names.nut, 1);
-  entity = modes.begin(record, entity, "blocking", "feed", target);
+  modes.begin(record, "blocking", "feed", target);
   record.feeder_nibbles_remaining = feeder_nibble_target(report);
   record.blocking_until_tick = tick + constants.squirrel_feeder_visit_duration;
   record.action_due_tick = tick;
   record.next_decision_tick = tick + constants.squirrel_decision_interval;
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
 }
 
 /** One step of a visit: the squirrel eats one nut and waits, or it goes home. Call it when the action is due. */
@@ -38,13 +33,13 @@ export function perform_feeder_visit(record: SquirrelRecord, entity: LuaEntity, 
   const feeder = target_ops.resolve_target_reference(record.surface_index, record.target);
   const nibbles = record.feeder_nibbles_remaining ?? 0;
   if (!feeder || nibbles <= 0 || tick >= (record.blocking_until_tick ?? tick) || !feeders.take_nut(feeder)) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
     return;
   }
 
   record.feeder_nibbles_remaining = nibbles - 1;
   if (nibbles <= 1) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
     return;
   }
 

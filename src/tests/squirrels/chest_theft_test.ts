@@ -29,7 +29,7 @@ function spawn_thief(chest: LuaEntity, count: uint32): SquirrelRecord {
 }
 
 function steal(record: SquirrelRecord): void {
-  chest_theft.perform_chest_theft(record, record.entity, field.TICK);
+  chest_theft.perform_chest_theft(record, field.TICK);
 }
 
 function assert_went_home(record: SquirrelRecord): void {

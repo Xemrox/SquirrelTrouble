@@ -112,10 +112,10 @@ describe("squirrels.lifecycle submodule", () => {
   describe("every way out", () => {
     const WAYS_OUT: Record<string, (this: void, record: SquirrelRecord) => void> = {
       put_away: (record) => {
-        lifecycle.put_away(record, record.entity);
+        lifecycle.put_away(record);
       },
       remove_killed: (record) => {
-        lifecycle.remove_killed(record, record.entity);
+        lifecycle.remove_killed(record);
       },
       remove_vanished: (record) => {
         record.entity.destroy();
@@ -174,7 +174,7 @@ describe("squirrels.lifecycle submodule", () => {
       const record = spawn_with_nuts(4);
       const entity = record.entity;
 
-      lifecycle.put_away(record, entity);
+      lifecycle.put_away(record);
 
       assert.is_false(entity.valid);
       assert.equal(1, stashes().length);
@@ -189,7 +189,7 @@ describe("squirrels.lifecycle submodule", () => {
       const full = inventory.get_item_count(NUT);
       inventory.remove({ name: NUT, count: 3 });
 
-      lifecycle.put_away(record, record.entity);
+      lifecycle.put_away(record);
 
       assert.equal(full, inventory.get_item_count(NUT));
       assert.equal(5, nuts_on_ground(AWAY));
@@ -199,7 +199,7 @@ describe("squirrels.lifecycle submodule", () => {
       const record = spawn();
       const entity = record.entity;
 
-      lifecycle.put_away(record, entity);
+      lifecycle.put_away(record);
 
       assert.is_false(entity.valid);
       assert.same({}, stashes());
@@ -211,7 +211,7 @@ describe("squirrels.lifecycle submodule", () => {
       const record = spawn_with_nuts(4);
       const stash = claim_stash(record);
 
-      lifecycle.remove_killed(record, record.entity);
+      lifecycle.remove_killed(record);
 
       assert.equal(4, nuts_on_ground(AWAY));
       assert.equal(4, nuts_on_ground());
@@ -221,7 +221,7 @@ describe("squirrels.lifecycle submodule", () => {
     it("leaves the entity to the game", () => {
       const record = spawn();
 
-      lifecycle.remove_killed(record, record.entity);
+      lifecycle.remove_killed(record);
 
       assert.is_true(record.entity.valid);
     });

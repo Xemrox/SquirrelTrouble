@@ -19,7 +19,7 @@ import * as target_ops from "./target";
 import * as targeting from "./targeting";
 
 export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
-  if (flee.flee_if_afraid(record, entity, tick)) return;
+  if (flee.flee_if_afraid(record, tick)) return;
 
   const [state, report] = state_ops.squirrel_state_for_region(
     record.surface_index,
@@ -30,13 +30,13 @@ export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity,
   record.state = state;
 
   if (record.carrying) {
-    modes.start_retreat(record, entity, tick);
+    modes.start_retreat(record, tick);
     return;
   }
 
   const [local_target, local_intent] = targeting.find_local_target(record, state, report, tick, entity.position);
   if (local_target) {
-    modes.start_target_run(record, entity, local_target, local_intent, tick);
+    modes.start_target_run(record, local_target, local_intent, tick);
     return;
   }
 
@@ -48,28 +48,28 @@ export function process_idle_decision(record: SquirrelRecord, entity: LuaEntity,
     tick,
     entity.position,
   );
-  modes.start_roam(record, entity, tick, report, excursion_target, excursion_intent);
+  modes.start_roam(record, tick, report, excursion_target, excursion_intent);
 }
 
 /** Returns whether the squirrel has reached the target of its excursion and now approaches it. */
-function approach_excursion_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32): boolean {
-  const [target, intent] = excursion.target_on_arrival(record, entity, tick);
+function approach_excursion_target(record: SquirrelRecord, tick: uint32): boolean {
+  const [target, intent] = excursion.target_on_arrival(record, tick);
   if (!target) return false;
 
-  modes.start_target_run(record, entity, target, intent, tick);
+  modes.start_target_run(record, target, intent, tick);
   return true;
 }
 
-function is_due(record: SquirrelRecord, entity: LuaEntity, tick: uint32): boolean {
-  return tick >= record.action_due_tick || modes.has_arrived(record, entity);
+function is_due(record: SquirrelRecord, tick: uint32): boolean {
+  return tick >= record.action_due_tick || modes.has_arrived(record);
 }
 
 /** A thief can have loot from the belt before. */
-function give_up_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function give_up_target(record: SquirrelRecord, tick: uint32): void {
   if (record.carrying) {
-    modes.start_retreat(record, entity, tick);
+    modes.start_retreat(record, tick);
   } else {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
   }
 }
 
@@ -77,41 +77,41 @@ function give_up_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32)
  * Also runs when the time for the walk is over. A squirrel that is still away from its target then gives up, and
  * squirrels leave the target alone for a while, because there may be no way to it.
  */
-function arrive_at_target(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function arrive_at_target(record: SquirrelRecord, tick: uint32): void {
   const target = record.target;
   const target_entity = target_ops.resolve_target_reference(record.surface_index, target);
   if (!target || !target_entity) {
-    give_up_target(record, entity, tick);
+    give_up_target(record, tick);
     return;
   }
 
-  if (!modes.has_arrived(record, entity)) {
+  if (!modes.has_arrived(record)) {
     cooldowns.note_target_cooldown(target_entity, tick);
-    give_up_target(record, entity, tick);
+    give_up_target(record, tick);
     return;
   }
 
   if (target.target_type === "belt") {
-    belt_theft.start_belt_block(record, entity, target_entity, tick);
+    belt_theft.start_belt_block(record, target_entity, tick);
   } else if (target.target_type === "feeder") {
-    feeder_visit.start_feeder_visit(record, entity, target_entity, tick);
+    feeder_visit.start_feeder_visit(record, target_entity, tick);
   } else if (target.target_type === "chest" && record.intent === "steal") {
-    chest_theft.perform_chest_theft(record, entity, tick);
+    chest_theft.perform_chest_theft(record, tick);
   } else if (target.target_type === "chest") {
-    modes.start_inspection(record, entity, tick);
+    modes.start_inspection(record, tick);
   } else {
-    give_up_target(record, entity, tick);
+    give_up_target(record, tick);
   }
 }
 
 /** The next step of a squirrel that sits on a belt or eats at a feeder. No intent means theft. */
-function continue_blocking(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function continue_blocking(record: SquirrelRecord, tick: uint32): void {
   if (record.intent === "inspect") {
-    belt_theft.finish_belt_inspection(record, entity, tick);
+    belt_theft.finish_belt_inspection(record, tick);
   } else if (record.intent === "feed") {
-    feeder_visit.perform_feeder_visit(record, entity, tick);
+    feeder_visit.perform_feeder_visit(record, record.entity, tick);
   } else {
-    belt_theft.perform_belt_theft(record, entity, tick);
+    belt_theft.perform_belt_theft(record, record.entity, tick);
   }
 }
 
@@ -119,24 +119,25 @@ function continue_blocking(record: SquirrelRecord, entity: LuaEntity, tick: uint
  * Loot must not jump into a stash that is far away. The stash can be another one than at the start of the retreat,
  * because that one can be full or gone.
  */
-function finish_retreat(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+function finish_retreat(record: SquirrelRecord, tick: uint32): void {
+  const entity = record.entity;
   const stash = record.carrying && stash_ops.ensure_stash(record, record.carrying, entity.position);
   const is_far = stash && !position_ops.reached_position(entity, stash.position, constants.squirrel_stash_reach);
 
   if (is_far && tick < record.action_due_tick) {
-    modes.start_retreat(record, entity, tick);
+    modes.start_retreat(record, tick);
   } else if (is_far) {
     // The squirrel cannot get there, so it drops the loot instead of trying forever.
     carrying_ops.spill(record, entity.surface, entity.position);
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
   } else if (carrying_ops.deposit(record)) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
   } else {
-    modes.enter_idle(record, entity, tick);
+    modes.enter_idle(record, tick);
   }
 }
 
-type Arrival = (this: void, record: SquirrelRecord, entity: LuaEntity, tick: uint32) => void;
+type Arrival = (this: void, record: SquirrelRecord, tick: uint32) => void;
 
 /** The update functions handle these modes themselves. */
 type ModeWithoutArrival = "idle" | "flee";
@@ -161,8 +162,8 @@ export function update_fleeing_squirrel(record: SquirrelRecord, entity: LuaEntit
   const fear_position = flee.current_fear_position(record, tick);
   if (!fear_position) {
     process_idle_decision(record, entity, tick);
-  } else if (flee.makes_no_progress(record, entity, tick) || is_due(record, entity, tick)) {
-    flee.start_flee(record, entity, tick, fear_position);
+  } else if (flee.makes_no_progress(record, tick) || is_due(record, tick)) {
+    flee.start_flee(record, tick, fear_position);
   }
 }
 
@@ -173,8 +174,8 @@ export function update_squirrel(record: SquirrelRecord, entity: LuaEntity, tick:
     return;
   }
 
-  if (record.mode === "roam" && approach_excursion_target(record, entity, tick)) return;
+  if (record.mode === "roam" && approach_excursion_target(record, tick)) return;
 
   const arrive = ARRIVALS[record.mode];
-  if (arrive && is_due(record, entity, tick)) arrive(record, entity, tick);
+  if (arrive && is_due(record, tick)) arrive(record, tick);
 }

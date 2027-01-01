@@ -1,6 +1,6 @@
 // How a squirrel enters the world and how it leaves. Each way out has its own rule for the stolen loot.
 
-import type { int32, LuaEntity, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
+import type { int32, LuaSurface, MapPosition, uint32 } from "factorio:runtime";
 import * as constants from "../constants";
 import type { SquirrelRecord } from "../storage";
 import * as belt_ops from "./belt";
@@ -27,17 +27,17 @@ export function spawn(
 }
 
 /** For a squirrel without a player near it. The loot goes into a stash, or on the ground when no stash can take it. */
-export function put_away(record: SquirrelRecord, entity: LuaEntity): void {
+export function put_away(record: SquirrelRecord): void {
   // An item from its place on a belt is no loot, so it drops there.
   belt_ops.clear_belt_ride(record);
   carrying_ops.deposit_or_spill(record);
-  entity.destroy();
+  record.entity.destroy();
   record_ops.remove_record(record.squirrel_id);
 }
 
 /** For a squirrel that is killed or mined. The loot drops where it was. */
-export function remove_killed(record: SquirrelRecord, entity: LuaEntity): void {
-  carrying_ops.spill(record, entity.surface, entity.position);
+export function remove_killed(record: SquirrelRecord): void {
+  carrying_ops.spill(record, record.entity.surface, record.entity.position);
   record_ops.remove_record(record.squirrel_id);
 }
 

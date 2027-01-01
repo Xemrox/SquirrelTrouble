@@ -336,8 +336,7 @@ export function remove_distant_squirrels(active_coords: ActiveRegionCoord[]): vo
           const record = storage_ops.get_squirrel_store().get(squirrel_id);
           if (record && !record.relocated) {
             // A vanished squirrel keeps its record here: remove_vanished_squirrels drops its loot first.
-            const entity = target_ops.resolve_entity_reference(record.entity);
-            if (entity) lifecycle.put_away(record, entity);
+            if (target_ops.resolve_entity_reference(record.entity)) lifecycle.put_away(record);
           }
         }
       }
@@ -388,12 +387,12 @@ export function relocate(
   record.relocated = true;
   flee.clear_squirrel_fear(record);
   record.state = "calm";
-  const idle_entity = modes.begin(record, entity, "idle");
+  modes.begin(record, "idle");
   record.action_due_tick = tick ?? game.tick;
   record.next_decision_tick = (tick ?? game.tick) + constants.squirrel_decision_interval;
   record.last_action_tick = tick ?? game.tick;
   record_ops.index_record(record);
-  movement_ops.stop_entity(idle_entity);
+  movement_ops.stop_entity(record.entity);
 
   return { position: position_ops.clone(destination), region_x, region_y };
 }

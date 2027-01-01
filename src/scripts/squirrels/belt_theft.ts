@@ -105,35 +105,29 @@ function sit_down(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32):
 }
 
 /**
- * Reads record.intent, where nil means "steal", and the item and the line of record.target, so set them first. Returns
- * the current entity, because the squirrel now has its sitting variant.
+ * Reads record.intent, where nil means "steal", and the item and the line of record.target, so set them first. Can
+ * replace the entity, because the squirrel now has its sitting variant.
  */
-export function start_belt_block(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  belt_entity: LuaEntity,
-  tick: uint32,
-): LuaEntity {
+export function start_belt_block(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32): void {
   const intent = record.intent ?? "steal";
   const target = target_ops.target_of(belt_entity, "belt", record.target && record.target.item_name, 1);
   target.line_index = (record.target && record.target.line_index) ?? 1;
-  entity = modes.begin(record, entity, "blocking", intent, target);
+  modes.begin(record, "blocking", intent, target);
   const blocking_until_tick =
     tick + (intent === "inspect" ? constants.squirrel_belt_inspect_duration : constants.squirrel_belt_block_duration);
   record.blocking_until_tick = blocking_until_tick;
   record.action_due_tick = intent === "inspect" ? blocking_until_tick : tick;
   record.next_decision_tick = tick + constants.squirrel_decision_interval;
   sit_down(record, belt_entity, tick);
-  movement_ops.stop_entity(entity);
+  movement_ops.stop_entity(record.entity);
   render_ops.sync_render(record);
-  return entity;
 }
 
-export function finish_belt_inspection(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
+export function finish_belt_inspection(record: SquirrelRecord, tick: uint32): void {
   const belt_entity = target_ops.resolve_target_reference(record.surface_index, record.target);
   if (belt_entity) cooldowns.note_target_cooldown(belt_entity, tick);
 
-  modes.send_home(record, entity, tick);
+  modes.send_home(record, tick);
 }
 
 function wait_for_next_grab(record: SquirrelRecord, entity: LuaEntity, tick: uint32): void {
@@ -142,23 +136,17 @@ function wait_for_next_grab(record: SquirrelRecord, entity: LuaEntity, tick: uin
   movement_ops.stop_entity(entity);
 }
 
-function finish_theft(record: SquirrelRecord, entity: LuaEntity, belt_entity: LuaEntity, tick: uint32): void {
+function finish_theft(record: SquirrelRecord, belt_entity: LuaEntity, tick: uint32): void {
   cooldowns.note_target_cooldown(belt_entity, tick);
-  modes.start_retreat(record, entity, tick);
+  modes.start_retreat(record, tick);
 }
 
-function leave_protected_belt(
-  record: SquirrelRecord,
-  entity: LuaEntity,
-  belt_entity: LuaEntity,
-  feeder: LuaEntity,
-  tick: uint32,
-): void {
+function leave_protected_belt(record: SquirrelRecord, belt_entity: LuaEntity, feeder: LuaEntity, tick: uint32): void {
   cooldowns.note_target_cooldown(belt_entity, tick);
   if (record.carrying) {
-    modes.start_retreat(record, entity, tick);
+    modes.start_retreat(record, tick);
   } else {
-    feeder_visit.start_feeder_visit(record, entity, feeder, tick);
+    feeder_visit.start_feeder_visit(record, feeder, tick);
   }
 }
 
@@ -188,11 +176,11 @@ function look_for_item_nearby(
     record.target = replacement;
     wait_for_next_grab(record, entity, tick);
   } else if (replacement && !(record.carrying && tick >= (record.blocking_until_tick ?? tick))) {
-    modes.start_target_run(record, entity, replacement, "steal", tick);
+    modes.start_target_run(record, replacement, "steal", tick);
   } else if (record.carrying) {
-    finish_theft(record, entity, belt_entity, tick);
+    finish_theft(record, belt_entity, tick);
   } else {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
   }
 }
 
@@ -221,28 +209,28 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
   const item_name = record.target && record.target.item_name;
   if (!belt_entity || item_name === undefined) {
     if (record.carrying) {
-      modes.start_retreat(record, entity, tick);
+      modes.start_retreat(record, tick);
     } else {
-      modes.send_home(record, entity, tick);
+      modes.send_home(record, tick);
     }
     return;
   }
 
   const feeder = feeders.find_protecting_feeder(record.surface_index, belt_entity.position);
   if (feeder) {
-    leave_protected_belt(record, entity, belt_entity, feeder, tick);
+    leave_protected_belt(record, belt_entity, feeder, tick);
     return;
   }
 
   // Another squirrel of the region can have stolen since this one set out.
   if (!record.carrying && !cooldowns.theft_is_available(record, tick)) {
-    modes.send_home(record, entity, tick);
+    modes.send_home(record, tick);
     return;
   }
 
   const capacity = carrying_ops.carrying_remaining_capacity(record, item_name);
   if (capacity <= 0) {
-    finish_theft(record, entity, belt_entity, tick);
+    finish_theft(record, belt_entity, tick);
     return;
   }
 
@@ -258,7 +246,7 @@ export function perform_belt_theft(record: SquirrelRecord, entity: LuaEntity, ti
     carrying_ops.carrying_remaining_capacity(record, item_name) <= 0 ||
     tick >= (record.blocking_until_tick ?? tick)
   ) {
-    finish_theft(record, entity, belt_entity, tick);
+    finish_theft(record, belt_entity, tick);
     return;
   }
 

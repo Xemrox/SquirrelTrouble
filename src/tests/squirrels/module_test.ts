@@ -299,7 +299,7 @@ function place_stash(position: MapPosition): LuaEntity {
 function send_to(target: LuaEntity): SquirrelRecord {
   const [, record] = theft_scene.spawn_squirrel();
   record.carrying = { name: "iron-plate", count: 3, quality: "normal" };
-  modes.start_retreat(record, record.entity, game.tick);
+  modes.start_retreat(record, game.tick);
   assert.equal(target, record.target!.entity);
   return record;
 }
@@ -367,7 +367,7 @@ describe("squirrels.module with a stash that another mod moves", () => {
     stash.set_record_stash(fleeing, 1);
     const elsewhere = send_to(moved);
     stash.set_record_stash(elsewhere, 2);
-    modes.start_retreat(elsewhere, elsewhere.entity, game.tick);
+    modes.start_retreat(elsewhere, game.tick);
     assert.equal(other, elsewhere.target!.entity);
     // A new walk would set the time again.
     elsewhere.action_due_tick = 1;

@@ -41,6 +41,7 @@ function roaming_to(
   const coord = regions.position_to_region_coord(CENTER);
   return record_with({
     squirrel_id: 10,
+    entity: squirrel,
     surface_index: surface().index,
     region_x: coord.x,
     region_y: coord.y,
@@ -52,7 +53,7 @@ function roaming_to(
 }
 
 function arrive(record: SquirrelRecord, tick: uint32): SquirrelTarget | undefined {
-  const [target] = excursion.target_on_arrival(record, squirrel, tick);
+  const [target] = excursion.target_on_arrival(record, tick);
   return target;
 }
 
@@ -66,7 +67,7 @@ interface ExpectedExcursion {
 }
 
 function assert_commits(record: SquirrelRecord, expected: ExpectedExcursion): void {
-  const [target, intent] = excursion.target_on_arrival(record, squirrel, expected.tick ?? TICK);
+  const [target, intent] = excursion.target_on_arrival(record, expected.tick ?? TICK);
 
   assert.is_not_nil(target);
   assert.equal(expected.entity, target!.entity);

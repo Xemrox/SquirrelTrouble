@@ -110,7 +110,7 @@ function start_roam(
   focus?: SquirrelTarget,
   focus_intent?: SquirrelIntent,
 ): void {
-  modes.start_roam(record, record.entity, TICK, report, focus, focus_intent);
+  modes.start_roam(record, TICK, report, focus, focus_intent);
 }
 
 describe("squirrels.modes", () => {
@@ -120,7 +120,7 @@ describe("squirrels.modes", () => {
   it("lets a squirrel stop where it is to idle", () => {
     const [record] = spawn_busy_squirrel();
 
-    modes.enter_idle(record, record.entity, TICK);
+    modes.enter_idle(record, TICK);
 
     assert.equal("idle", record.mode);
     assert.is_nil(record.intent);
@@ -139,7 +139,7 @@ describe("squirrels.modes", () => {
   it("sends a squirrel home and gives up its stash", () => {
     const [record] = spawn_busy_squirrel();
 
-    modes.send_home(record, record.entity, TICK);
+    modes.send_home(record, TICK);
 
     assert.equal("roam", record.mode);
     assert.is_nil(record.intent);
@@ -155,7 +155,7 @@ describe("squirrels.modes", () => {
   it("lets a squirrel retreat to a new stash with its loot", () => {
     const [record] = spawn_busy_squirrel();
 
-    modes.start_retreat(record, record.entity, TICK);
+    modes.start_retreat(record, TICK);
 
     assert.equal("retreat", record.mode);
     assert.equal("deposit", record.intent);
@@ -175,7 +175,7 @@ describe("squirrels.modes", () => {
     const record = spawn_squirrel(at(0, 0), at(-6, 0));
     record.surface_index = 9999;
 
-    modes.start_retreat(record, record.entity, TICK);
+    modes.start_retreat(record, TICK);
 
     assert.equal("retreat", record.mode);
     assert.is_nil(record.target);
@@ -204,7 +204,7 @@ describe("squirrels.modes", () => {
     const record = spawn_squirrel(at(0, 0), at(-6, 0));
     remove_field(record, "roam_step");
 
-    modes.start_roam(record, record.entity, TICK, undefined);
+    modes.start_roam(record, TICK, undefined);
 
     assert.equal("roam", record.mode);
     assert.equal(1, record.roam_step);
@@ -215,7 +215,7 @@ describe("squirrels.modes", () => {
     const [record, belt] = spawn_busy_squirrel();
     const target = target_ops.serialize_target(belt, "belt", "iron-plate", 1)!;
 
-    modes.start_target_run(record, record.entity, target, "inspect", TICK);
+    modes.start_target_run(record, target, "inspect", TICK);
 
     assert.equal("approach", record.mode);
     assert.equal("inspect", record.intent);
@@ -242,10 +242,10 @@ describe("squirrels.modes", () => {
     const stored: { [Name in keyof SquirrelFear]: unknown } = record;
     for (const [name, value] of pairs(fear)) stored[name] = value;
 
-    modes.start_retreat(record, record.entity, TICK);
-    modes.start_inspection(record, record.entity, TICK);
-    modes.send_home(record, record.entity, TICK);
-    modes.enter_idle(record, record.entity, TICK);
+    modes.start_retreat(record, TICK);
+    modes.start_inspection(record, TICK);
+    modes.send_home(record, TICK);
+    modes.enter_idle(record, TICK);
 
     for (const [name, value] of pairs(fear)) assert.same(value, stored[name], name);
   });
@@ -255,7 +255,7 @@ describe("squirrels.modes", () => {
     const chest = place("wooden-chest", at(5, 0));
 
     const target = target_ops.serialize_target(chest, "chest", "iron-plate", 1)!;
-    modes.start_target_run(record, record.entity, target, "steal", TICK);
+    modes.start_target_run(record, target, "steal", TICK);
 
     assert_walks_to(record, chest.position, 1.6, chest);
   });

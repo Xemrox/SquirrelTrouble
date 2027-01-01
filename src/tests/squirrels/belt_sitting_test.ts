@@ -72,7 +72,7 @@ function sit_down(belt: LuaEntity, intent: SquirrelIntent, item_name?: string, l
   const target = target_ops.serialize_target(belt, "belt", item_name, 1)!;
   target.line_index = line_index;
   record.target = target;
-  belt_theft.start_belt_block(record, record.entity, belt, game.tick);
+  belt_theft.start_belt_block(record, belt, game.tick);
   return record;
 }
 
@@ -185,14 +185,14 @@ describe("belt sitting", () => {
 
   const EXITS: Record<string, (record: SquirrelRecord) => void> = {
     flees: (record) => {
-      flee.start_flee(record, record.entity, game.tick, at(0, 8));
+      flee.start_flee(record, game.tick, at(0, 8));
       assert.equal("flee", record.mode);
     },
     "is put away because no player is near": (record) => {
-      lifecycle.put_away(record, record.entity);
+      lifecycle.put_away(record);
     },
     "is killed": (record) => {
-      lifecycle.remove_killed(record, record.entity);
+      lifecycle.remove_killed(record);
     },
     vanishes: (record) => {
       record.home_position = at(-40, 0);
@@ -235,7 +235,7 @@ describe("belt sitting", () => {
     }
     const record = sit_down(belts[1]!, "inspect", "firearm-magazine", 1);
 
-    lifecycle.remove_killed(record, record.entity);
+    lifecycle.remove_killed(record);
 
     const dropped = items_on_ground();
     assert.equal(1, dropped.length);
@@ -250,7 +250,7 @@ describe("belt sitting", () => {
     for (const { stack } of belts[1]!.get_transport_line(1).get_detailed_contents()) stack.durability = 20;
     const record = sit_down(belts[1]!, "inspect", "repair-pack", 1);
 
-    lifecycle.remove_killed(record, record.entity);
+    lifecycle.remove_killed(record);
 
     const dropped = items_on_ground();
     assert.equal(1, dropped.length);
