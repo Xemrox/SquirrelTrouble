@@ -258,7 +258,7 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
   {
     name: "another package uses only the interface of a package",
     rule: "mod(package-interface)",
-    advice: /Import scripts\/regions\/module instead, or scripts\/regions\/debug for a debug function/,
+    advice: /Import scripts\/regions\/module instead\. Only the debug commands in scripts\/debug\/ and tests import/,
     file: "src/scripts/habitat/world.ts",
     bad: [
       'import { a } from "../regions/queue";',
@@ -285,11 +285,13 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'import s from "../regions/queue.d.ts";',
       'import t from "../regions/module_parts";',
       'import u from "../regions/old_debug";',
+      'import * as v from "../regions/debug";',
+      'import type { W } from "../regions/debug";',
     ],
     good: [
       'import * as a from "../regions/module";',
       'export type { B } from "../regions/module";',
-      'import * as c from "../regions/debug";',
+      'import * as c from "./debug";',
       'import * as d from "./seeding";',
       'import * as e from "../habitat/seeding";',
       'import * as f from "../util/nearest";',
@@ -298,6 +300,22 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
       'import { position } from "math2d";',
       'export const j = "../regions/queue";',
     ],
+  },
+  {
+    name: "the debug commands use the debug functions of a package, but not its inside",
+    rule: "mod(package-interface)",
+    advice: /Import scripts\/regions\/module instead/,
+    file: "src/scripts/debug/module.ts",
+    bad: ['import a from "../regions/queue";', 'import b from "../regions/migrations";'],
+    good: ['import c from "../regions/debug";', 'import d from "../regions/module";'],
+  },
+  {
+    name: "gameplay code outside of a package does not use debug functions",
+    rule: "mod(package-interface)",
+    advice: /Only the debug commands in scripts\/debug\/ and tests import scripts\/regions\/debug/,
+    file: "src/scripts/debug_steps.ts",
+    bad: ['import a from "./regions/debug";'],
+    good: ['import b from "./regions/module";'],
   },
   {
     name: "a test uses the inside of its own package, but not of another one",
@@ -321,7 +339,11 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     rule: "mod(package-interface)",
     advice: /Only migrations and tests import scripts\/squirrels\/migrations/,
     file: "src/migrations/2026-12-28-rename-flee-goals.ts",
-    bad: ['import a from "../scripts/squirrels/flee";', 'import b from "../scripts/squirrels/migrations/old";'],
+    bad: [
+      'import a from "../scripts/squirrels/flee";',
+      'import b from "../scripts/squirrels/migrations/old";',
+      'import e from "../scripts/squirrels/debug";',
+    ],
     good: ['import c from "../scripts/squirrels/migrations";', 'import d from "../scripts/squirrels/module";'],
   },
   {
@@ -593,7 +615,8 @@ function innerUses(): string[] {
       ]);
     })
     .filter(([file = "", target = ""]) => {
-      const inner = /^scripts\/((?!util\/)[^/]+)\/(?!(module|debug)$)/.exec(target)?.[1];
+      const inner = /^scripts\/((?!util\/)[^/]+)\/(?!module$)/.exec(target)?.[1];
+      if (/^(scripts\/debug|tests)\//.test(file) && /^scripts\/[^/]+\/debug$/.test(target)) return false;
       if (/^(migrations|tests)\//.test(file) && /^scripts\/[^/]+\/migrations$/.test(target)) return false;
       return inner !== undefined && /^(?:scripts|tests)\/([^/]+)\//.exec(file)?.[1] !== inner;
     })

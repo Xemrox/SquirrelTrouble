@@ -230,20 +230,21 @@ const packageInterface: Rule = {
     const [, source = "", file = ""] = /^(.*\/src\/)(.*)\.ts$/.exec(context.filename.replaceAll("\\", "/")) ?? [];
     // The tests of a package are in the folder with its name.
     const own = /^(?:scripts|tests)\/([^/]+)\//.exec(file)?.[1];
+    const interfaces = ["module"];
+    if (/^(scripts\/debug|tests)\//.test(file)) interfaces.push("debug");
+    if (/^(migrations|tests)\//.test(file)) interfaces.push("migrations");
 
     function check(node: Node | null): void {
       const name = node && textOf(node);
       const target = name && importedModule(source, file, name);
       if (!target) return;
       const [, folder = "", inner = ""] = /^scripts\/([^/]+)\/(.+)$/.exec(target) ?? [];
-      const isInterface =
-        /^(module|debug)$/.test(inner) || (inner === "migrations" && /^(migrations|tests)\//.test(file));
-      const isInside = inner !== "" && !isInterface && folder !== own && folder !== SINGLE_MODULES;
+      const isInside = inner !== "" && !interfaces.includes(inner) && folder !== own && folder !== SINGLE_MODULES;
       const isAllowed = INNER_IMPORTS.some(({ from, to }) => to === target && file.startsWith(from));
       if (!isInside || isAllowed) return;
       context.report({
         node,
-        message: `Import scripts/${folder}/module instead, or scripts/${folder}/debug for a debug function. Only migrations and tests import scripts/${folder}/migrations. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
+        message: `Import scripts/${folder}/module instead. Only the debug commands in scripts/debug/ and tests import scripts/${folder}/debug. Only migrations and tests import scripts/${folder}/migrations. ${target} belongs to the inside of its package. When something is missing in the module, add it there, also a type that other packages need.`,
       });
     }
 
