@@ -36,7 +36,7 @@ export interface RegionReportOptions {
   tick?: uint32 | undefined;
 }
 
-export function serialize(region: Region): RegionReport {
+function serialize(region: Region): RegionReport {
   const report: Partial<RegionReport> = {
     surface_index: region.surface_index,
     region_x: region.region_x,

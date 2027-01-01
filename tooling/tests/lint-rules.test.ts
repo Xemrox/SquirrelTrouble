@@ -313,8 +313,8 @@ const RULES: { name: string; rule: string; advice: RegExp; file?: string; bad: s
     rule: "mod(package-interface)",
     advice: /Import scripts\/\w+\/module instead/,
     file: "src/tests/scene.ts",
-    bad: ['import a from "../scripts/regions/queue";', 'import b from "../scripts/squirrels/stash";'],
-    good: ['import c from "../scripts/regions/store";', 'import d from "../scripts/regions/module";'],
+    bad: ['import a from "../scripts/regions/store";', 'import b from "../scripts/squirrels/stash";'],
+    good: ['import c from "../scripts/regions/debug";', 'import d from "../scripts/regions/module";'],
   },
   {
     name: "a library is not a package of ours, also when its name looks like one",
@@ -616,14 +616,14 @@ test("a storage module of a package does not declare the storage again", (t) => 
 });
 
 test("a permission for one file does not count for a file with a similar name", (t) => {
-  const code = 'import a from "../scripts/regions/store";\nimport b from "../scripts/regions/math";\nf(a, b);\n';
+  const code = 'import a from "../scripts/squirrels/stash";\nimport b from "../scripts/squirrels/variant";\nf(a, b);\n';
 
-  const found = findings(t, { "src/tests/scene.ts": code, "src/tests/scene_tools.ts": code });
+  const found = findings(t, { "src/tests/runtime_test.ts": code, "src/tests/runtime_test_tools.ts": code });
 
   const places = found.filter(({ code: rule }) => rule === "mod(package-interface)").map(({ filename }) => filename);
   assert.deepEqual(
     places.map((file) => file.replaceAll("\\", "/")),
-    ["src/tests/scene_tools.ts", "src/tests/scene_tools.ts"],
+    ["src/tests/runtime_test_tools.ts", "src/tests/runtime_test_tools.ts"],
   );
 });
 

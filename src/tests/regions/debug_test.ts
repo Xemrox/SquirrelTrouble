@@ -1,13 +1,14 @@
 // Behavioral tests for scripts/regions/debug.ts: the forced recompute
-// (reached through the remote debug interface) and the raw region record
-// (called directly). Gameplay code reads regions only through the two report
-// functions.
+// (reached through the remote debug interface), and the raw region record and
+// the chosen values of a region (called directly). Gameplay code reads regions
+// only through the two report functions.
 
 import { set_up, surface, tear_down } from "../scene";
 import * as constants from "../../scripts/constants";
 import * as regions_debug from "../../scripts/regions/debug";
 import * as regions from "../../scripts/regions/module";
 import * as store from "../../scripts/regions/store";
+import type { Region } from "../../scripts/storage";
 
 const SPAN = constants.region_tile_span;
 const REGION_X = 31;
@@ -50,5 +51,30 @@ describe("regions debug interface", () => {
     // recompute overwrites the planted value anyway
     assert.is_true(report.forest_health >= 0);
     assert.equal(game.tick, report.last_updated_tick);
+  });
+
+  it("replaces a region with the given values, which count as just calculated", () => {
+    regions.note_tree_loss(surface().index, POSITION, 2, game.tick);
+
+    regions_debug.set_region(surface().index, REGION_X, REGION_Y, { forest_health: 81 });
+
+    const region = regions_debug.get_raw_region_at_position(surface(), POSITION);
+    const expected = store.default_region(surface().index, REGION_X, REGION_Y);
+    expected.forest_health = 81;
+    expected.dirty = false;
+    expected.last_updated_tick = game.tick;
+    assert.same(expected, region);
+  });
+
+  it("refuses a value that no region has, and keeps the region", () => {
+    regions.note_tree_loss(surface().index, POSITION, 2, 500);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a misspelled name
+    const values = { forest_helth: 81 } as Partial<Region>;
+
+    const [is_ok, message] = pcall(regions_debug.set_region, surface().index, REGION_X, REGION_Y, values);
+
+    assert.is_false(is_ok);
+    assert.is_true(tostring(message).includes("a region has no value forest_helth"));
+    assert.equal(1, regions_debug.get_raw_region_at_position(surface(), POSITION).tree_loss_events.length);
   });
 });

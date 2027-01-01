@@ -220,8 +220,6 @@ export const INNER_IMPORTS: { from: string; to: string; spec: string }[] = [
   { from: "migrations/2026-12-28-rename-flee-goals", to: "scripts/squirrels/flee", spec: "#7" },
   // Not named by a spec: the Lua code did this before the port, and the first step of a port keeps the structure (rule 3
   // of #2). The second step of the package that is imported removes its entries (rule 5 of #2). Add none here.
-  { from: "tests/scene", to: "scripts/regions/math", spec: "#2" },
-  { from: "tests/scene", to: "scripts/regions/store", spec: "#2" },
   { from: "tests/runtime_test", to: "scripts/squirrels/stash", spec: "#2" },
   { from: "tests/runtime_test", to: "scripts/squirrels/storage", spec: "#2" },
   { from: "tests/runtime_test", to: "scripts/squirrels/variant", spec: "#2" },

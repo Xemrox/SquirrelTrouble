@@ -22,6 +22,7 @@ import * as squirrel_storage from "../scripts/squirrels/storage";
 import * as variant from "../scripts/squirrels/variant";
 import * as storage_lib from "../scripts/storage";
 import type { Region } from "../scripts/storage";
+import * as player_places from "../scripts/util/player_places";
 import * as noted_calls from "./noted_calls";
 import * as player_messages from "./player_messages";
 import * as scene from "./scene";
@@ -1928,6 +1929,44 @@ describe("runtime start of a game or a new mod version", () => {
       }),
     );
     assert.equal(22, storage.region_refresh_queue.length);
+  });
+
+  it("calculates the region of a player at the start of a game, with the trees of the grove", () => {
+    player().force.set_spawn_position(ORIGIN, surface());
+
+    recorded_handlers().setup.get("on_init")!();
+
+    const coord = regions.position_to_region_coord(ORIGIN);
+    const nut_trees = surface().count_entities_filtered({
+      name: constants.names.nut_tree,
+      area: regions.region_area(coord.x, coord.y),
+    });
+    assert.is_true(nut_trees > 0);
+    assert.same({ dirty: false, nut_trees, picked: 0 }, counted());
+    assert.equal(game.tick, raw_region(ORIGIN).last_updated_tick);
+  });
+
+  it("calculates all regions around a player who joins after the start of a game", () => {
+    // A new game has no player yet when on_init runs.
+    const changeable: { active: (this: void) => player_places.ActivePlace[] } = player_places;
+    const { active } = player_places;
+    changeable.active = () => [];
+    const [is_ok, message] = pcall(recorded_handlers().setup.get("on_init")!);
+    changeable.active = active;
+    assert.is_true(is_ok, tostring(message));
+    assert.equal(0, storage.region_refresh_queue.length);
+
+    // Three regions per tick.
+    for (const _ of $range(1, 9)) run_tick(game.tick);
+
+    const radius = constants.active_region_radius;
+    for (const dx of $range(-radius, radius)) {
+      for (const dy of $range(-radius, radius)) {
+        const region = raw_region(at(dx * constants.region_tile_span, dy * constants.region_tile_span));
+        assert.is_false(region.dirty, `${dx},${dy}`);
+        assert.equal(game.tick, region.last_updated_tick, `${dx},${dy}`);
+      }
+    }
   });
 
   it("tracks the feeders, calms panicked squirrels and queues all regions for a new mod version", () => {

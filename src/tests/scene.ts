@@ -4,9 +4,8 @@
 // adds one.
 
 import type { BoundingBoxArray, int32, LuaEntity, LuaSurface, MapPosition, TileWrite, uint32 } from "factorio:runtime";
-import { region_key } from "../scripts/regions/math";
+import { set_region } from "../scripts/regions/debug";
 import { region_area } from "../scripts/regions/module";
-import { default_region, get_surface_regions } from "../scripts/regions/store";
 import { ensure, type Region } from "../scripts/storage";
 
 const TREE_NAME = "tree-01";
@@ -147,20 +146,7 @@ export function fill_region_with_forest(region_x: int32, region_y: int32, spacin
   return trees;
 }
 
-/**
- * Sets the values of a region, so that a test of a decision needs no trees. Every value that is not named
- * gets its default. The region counts as just calculated, so the mod uses the values as they are for
- * constants.region_max_age ticks, or until something changes the region.
- */
+/** Sets the values of a region, as `set_region` of the regions does, so that a test of a decision needs no trees. */
 export function set_region_values(region_x: int32, region_y: int32, values: Partial<Region>): void {
-  const surface_index = surface().index;
-  const region = default_region(surface_index, region_x, region_y);
-  const fields: { [Name in keyof Region]?: unknown } = region;
-  for (const [name, value] of pairs(values)) {
-    assert(fields[name] !== undefined, `a region has no value ${name}`);
-    fields[name] = value;
-  }
-  region.dirty = false;
-  region.last_updated_tick = game.tick;
-  get_surface_regions(surface_index).set(region_key(region_x, region_y), region);
+  set_region(surface().index, region_x, region_y, values);
 }

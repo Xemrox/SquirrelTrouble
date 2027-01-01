@@ -84,7 +84,7 @@ describe("regions.module public API", () => {
     region.pollution = 4.2;
     region.last_updated_tick = 9999;
 
-    const report = regions.serialize(region);
+    const report = regions.get_region_report_by_coord(surface(), REGION_X, REGION_Y);
 
     assert.equal(REGION_X, report.region_x);
     assert.equal(73, report.forest_health);
